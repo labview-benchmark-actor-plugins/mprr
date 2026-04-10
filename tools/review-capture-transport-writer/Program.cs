@@ -16,9 +16,33 @@ try
         ?? throw new InvalidOperationException("Output directory is required.");
     var fixtureKind = options.GetNormalizedFixtureKind();
     var fixtureId = string.IsNullOrWhiteSpace(options.FixtureId)
-        ? fixtureKind == "finite-resource-pressure" ? "finite-resource-pressure-v1" : "packet-catalog-v1"
+        ? fixtureKind switch
+        {
+            "finite-resource-pressure" => "finite-resource-pressure-v1",
+            "segment-seal-resilience" => "segment-seal-resilience-v1",
+            _ => "packet-catalog-v1"
+        }
         : options.FixtureId;
     Directory.CreateDirectory(outputDirectory);
+
+    if (string.Equals(fixtureKind, "segment-seal-resilience", StringComparison.Ordinal))
+    {
+        var sealFixture = SegmentSealResilienceFixture.Write(fixtureId, outputDirectory);
+        var sealSummary = new
+        {
+            fixtureKind,
+            fixtureId,
+            outputDirectory = Path.GetFullPath(outputDirectory),
+            transportSchemaId = ReviewCaptureTransportSchema.Current.ToString(),
+            fixtureManifestPath = sealFixture.FixtureManifestPath,
+            resilienceReceiptPath = sealFixture.ResilienceReceiptPath,
+            segmentCount = sealFixture.Segments.Length,
+            segments = sealFixture.Segments
+        };
+
+        Console.WriteLine(JsonSerializer.Serialize(sealSummary, JsonOptions.Value));
+        return;
+    }
 
     PressureFixtureSimulation? pressureSimulation = null;
     IReadOnlyList<TransportPacketSpec> fixturePackets = fixtureKind switch
@@ -157,7 +181,8 @@ internal sealed record CliOptions
             "",
             "fixture kinds:",
             "  packet-catalog            Retain timestamp-ordered cursor, click, keyboard, annotation, trigger, frame-image, and frame-end packets in one authoritative segment.",
-            "  finite-resource-pressure  Retain one writer-only finite-resource pressure receipt with explicit backlog and overflow evidence while preserving full packet sequence; requires --setup-profile-path.");
+            "  finite-resource-pressure  Retain one writer-only finite-resource pressure receipt with explicit backlog and overflow evidence while preserving full packet sequence; requires --setup-profile-path.",
+            "  segment-seal-resilience   Retain two sealed readable segments plus one interrupted-write segment and one non-clean sealed segment for reader resilience proofs.");
     }
 
     public static CliOptions Parse(string[] args)
@@ -235,7 +260,8 @@ internal sealed record CliOptions
 
         var fixtureKind = parsed.GetNormalizedFixtureKind();
         if (!string.Equals(fixtureKind, "packet-catalog", StringComparison.Ordinal)
-            && !string.Equals(fixtureKind, "finite-resource-pressure", StringComparison.Ordinal))
+            && !string.Equals(fixtureKind, "finite-resource-pressure", StringComparison.Ordinal)
+            && !string.Equals(fixtureKind, "segment-seal-resilience", StringComparison.Ordinal))
         {
             throw new ArgumentException($"Unsupported fixture kind: {fixtureKind}.{Environment.NewLine}{Environment.NewLine}{GetUsage()}");
         }

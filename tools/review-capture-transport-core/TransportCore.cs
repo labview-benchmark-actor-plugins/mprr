@@ -203,6 +203,17 @@ public sealed record TransportFixtureManifest
     public string ExpectedCorruptionClass { get; init; } = "none";
     public bool ExpectedRolloverBoundaryPresent { get; init; }
     public string[] SegmentPaths { get; init; } = Array.Empty<string>();
+    public TransportFixtureSegmentExpectation[] SegmentExpectations { get; init; } = Array.Empty<TransportFixtureSegmentExpectation>();
+}
+
+public sealed record TransportFixtureSegmentExpectation
+{
+    public string SegmentPath { get; init; } = string.Empty;
+    public int ExpectedPacketCount { get; init; }
+    public ulong ExpectedFirstPacketSequence { get; init; }
+    public ulong ExpectedLastPacketSequence { get; init; }
+    public string ExpectedAuthoritativeOutcome { get; init; } = "authoritative";
+    public string ExpectedCorruptionClass { get; init; } = "none";
 }
 
 public sealed record TransportManifestValidationResult
@@ -829,16 +840,26 @@ public static class TransportManifestValidator
                 $"Manifest transportSchemaId {fixtureManifest.TransportSchemaId} does not match retained schema {readResult.SchemaVersion}.");
         }
 
-        if (fixtureManifest.ExpectedSegmentCount != 1)
-        {
-            errors.Add(
-                $"Manifest expectedSegmentCount {fixtureManifest.ExpectedSegmentCount} does not match the current single-segment reader surface.");
-        }
-
         if (fixtureManifest.SegmentPaths.Length != fixtureManifest.ExpectedSegmentCount)
         {
             errors.Add(
                 $"Manifest segmentPaths count {fixtureManifest.SegmentPaths.Length} does not match expectedSegmentCount {fixtureManifest.ExpectedSegmentCount}.");
+        }
+
+        if (fixtureManifest.SegmentExpectations.Length > 0)
+        {
+            ValidateSegmentExpectationSet(readResult, fixtureManifest, errors);
+            return new TransportManifestValidationResult
+            {
+                Passed = errors.Count == 0,
+                Errors = errors.ToArray()
+            };
+        }
+
+        if (fixtureManifest.ExpectedSegmentCount != 1)
+        {
+            errors.Add(
+                $"Manifest expectedSegmentCount {fixtureManifest.ExpectedSegmentCount} does not match the current single-segment reader surface.");
         }
 
         if (fixtureManifest.SegmentPaths.Length > 0)
@@ -894,5 +915,79 @@ public static class TransportManifestValidator
             Passed = errors.Count == 0,
             Errors = errors.ToArray()
         };
+    }
+
+    private static void ValidateSegmentExpectationSet(
+        TransportSegmentReadResult readResult,
+        TransportFixtureManifest fixtureManifest,
+        List<string> errors)
+    {
+        if (fixtureManifest.SegmentExpectations.Length != fixtureManifest.ExpectedSegmentCount)
+        {
+            errors.Add(
+                $"Manifest segmentExpectations count {fixtureManifest.SegmentExpectations.Length} does not match expectedSegmentCount {fixtureManifest.ExpectedSegmentCount}.");
+        }
+
+        var retainedSegmentFileName = Path.GetFileName(readResult.SegmentPath);
+        var matchedExpectation = fixtureManifest.SegmentExpectations.FirstOrDefault(
+            expectation => string.Equals(
+                Path.GetFileName(expectation.SegmentPath),
+                retainedSegmentFileName,
+                StringComparison.Ordinal));
+        if (matchedExpectation is null)
+        {
+            errors.Add(
+                $"Manifest segmentExpectations do not include retained segment file {retainedSegmentFileName}.");
+            return;
+        }
+
+        if (fixtureManifest.SegmentPaths.Length > 0
+            && !fixtureManifest.SegmentPaths.Any(
+                segmentPath => string.Equals(
+                    Path.GetFileName(segmentPath),
+                    retainedSegmentFileName,
+                    StringComparison.Ordinal)))
+        {
+            errors.Add(
+                $"Manifest segmentPaths do not include retained segment file {retainedSegmentFileName}.");
+        }
+
+        if (matchedExpectation.ExpectedPacketCount != readResult.Packets.Length)
+        {
+            errors.Add(
+                $"Manifest segment expectation expectedPacketCount {matchedExpectation.ExpectedPacketCount} does not match retained packet count {readResult.Packets.Length}.");
+        }
+
+        var firstPacketSequence = readResult.Packets.Length == 0 ? 0UL : readResult.Packets[0].PacketSequence;
+        var lastPacketSequence = readResult.Packets.Length == 0 ? 0UL : readResult.Packets[^1].PacketSequence;
+        if (matchedExpectation.ExpectedFirstPacketSequence != firstPacketSequence)
+        {
+            errors.Add(
+                $"Manifest segment expectation expectedFirstPacketSequence {matchedExpectation.ExpectedFirstPacketSequence} does not match retained first sequence {firstPacketSequence}.");
+        }
+
+        if (matchedExpectation.ExpectedLastPacketSequence != lastPacketSequence)
+        {
+            errors.Add(
+                $"Manifest segment expectation expectedLastPacketSequence {matchedExpectation.ExpectedLastPacketSequence} does not match retained last sequence {lastPacketSequence}.");
+        }
+
+        if (!string.Equals(
+                matchedExpectation.ExpectedAuthoritativeOutcome,
+                readResult.AuthoritativeOutcome,
+                StringComparison.Ordinal))
+        {
+            errors.Add(
+                $"Manifest segment expectation expectedAuthoritativeOutcome {matchedExpectation.ExpectedAuthoritativeOutcome} does not match retained outcome {readResult.AuthoritativeOutcome}.");
+        }
+
+        if (!string.Equals(
+                matchedExpectation.ExpectedCorruptionClass,
+                readResult.CorruptionClass,
+                StringComparison.Ordinal))
+        {
+            errors.Add(
+                $"Manifest segment expectation expectedCorruptionClass {matchedExpectation.ExpectedCorruptionClass} does not match retained corruption class {readResult.CorruptionClass}.");
+        }
     }
 }

@@ -39,6 +39,12 @@
   resilience fixture with one interrupted write and one non-clean segment seal
   and prove previously sealed segments remain readable while the interrupted
   segment is classified non-authoritative
+- `TEST-UNIT-011`: run `tests/unit/reviewCaptureTransportSealResilienceDotnet.test.ts`
+  and prove the governed writer can retain two sealed readable segments plus
+  one interrupted-write segment and one non-clean sealed segment, the shared
+  fixture manifest validates the sealed segments without an in-process reader
+  helper, and the reader classifies the damaged segments as
+  `non-authoritative` with explicit corruption classes
 - `TEST-UNIT-004`: run `tests/unit/vmAttemptReviewCaptureScripts.test.ts`
   and prove the first attempt-scoped review-capture start/stop entrypoints
   remain `mprr`-owned, retain one durable running-session receipt, preserve

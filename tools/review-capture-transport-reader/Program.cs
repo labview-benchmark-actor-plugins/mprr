@@ -89,6 +89,17 @@ catch (Exception error)
 {
     if (error is TransportValidationException transportValidationError)
     {
+        if (options.Json && !string.IsNullOrWhiteSpace(options.SegmentPath))
+        {
+            var failureSummary = new
+            {
+                segmentPath = options.SegmentPath,
+                authoritativeOutcome = "non-authoritative",
+                corruptionClass = transportValidationError.CorruptionClass
+            };
+            Console.Out.WriteLine(JsonSerializer.Serialize(failureSummary, JsonOptions.Value));
+        }
+
         Console.Error.WriteLine($"{transportValidationError.CorruptionClass}: {transportValidationError.Message}");
     }
     else

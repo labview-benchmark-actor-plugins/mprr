@@ -73,8 +73,11 @@ contract:
 - the first governed finite-resource writer fixture retains one
   `transport-writer-reliability-receipt.json` receipt that references one
   copied `setup-profile.json`
-- interrupted-write, non-clean segment-seal, and `4 GiB` rollover fixtures are
-  the next governed expansion step after the migrated single-segment baseline
+- interrupted-write and non-clean segment-seal fixtures now retain one
+  governed multi-segment proof surface with sealed leading segments plus
+  explicit non-authoritative classification for the damaged segments
+- `4 GiB` rollover fixtures remain the next governed expansion step after the
+  interrupted-write and non-clean segment-seal slice
 
 ## VM Review-Capture Runtime Rules
 

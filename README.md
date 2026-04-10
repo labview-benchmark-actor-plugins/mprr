@@ -52,6 +52,7 @@ in the `vi-history-suite` tranche:
 - writer-only packet-catalog proof from raw bytes
 - writer-only finite-resource pressure proof with backlog and overflow receipts
 - reader-only fail-closed binary fixture proof
+- multi-segment interrupted-write and non-clean-seal resilience proof
 - VM review-capture runtime and VirtualBox bootstrap proof surfaces
 
 ## Commands
