@@ -20,10 +20,31 @@ try
         {
             "finite-resource-pressure" => "finite-resource-pressure-v1",
             "segment-seal-resilience" => "segment-seal-resilience-v1",
+            "rollover-boundary" => "rollover-boundary-v1",
             _ => "packet-catalog-v1"
         }
         : options.FixtureId;
     Directory.CreateDirectory(outputDirectory);
+
+    if (string.Equals(fixtureKind, "rollover-boundary", StringComparison.Ordinal))
+    {
+        var rolloverFixture = SegmentRolloverBoundaryFixture.Write(fixtureId, outputDirectory);
+        var rolloverSummary = new
+        {
+            fixtureKind,
+            fixtureId,
+            outputDirectory = Path.GetFullPath(outputDirectory),
+            transportSchemaId = ReviewCaptureTransportSchema.Current.ToString(),
+            captureBusPath = rolloverFixture.CaptureBusPath,
+            fixtureManifestPath = rolloverFixture.FixtureManifestPath,
+            rolloverReceiptPath = rolloverFixture.RolloverReceiptPath,
+            segmentCount = rolloverFixture.Segments.Length,
+            segments = rolloverFixture.Segments
+        };
+
+        Console.WriteLine(JsonSerializer.Serialize(rolloverSummary, JsonOptions.Value));
+        return;
+    }
 
     if (string.Equals(fixtureKind, "segment-seal-resilience", StringComparison.Ordinal))
     {
@@ -175,14 +196,15 @@ internal sealed record CliOptions
     {
         return string.Join(
             Environment.NewLine,
-            "Usage: dotnet ReviewCaptureTransportWriter.dll --output-dir <path> [--fixture-id <id>] [--fixture-kind <packet-catalog|finite-resource-pressure>] [--setup-profile-path <path>] [--frame-count <n>] [--frame-image-bytes <n>] [--target-fps <n>] [--max-ram-mib <n>] [--target-tail-frames <n>] [--min-tail-frames <n>] [--sink-spill-lag-ms <n>] [--help]",
+            "Usage: dotnet ReviewCaptureTransportWriter.dll --output-dir <path> [--fixture-id <id>] [--fixture-kind <packet-catalog|finite-resource-pressure|segment-seal-resilience|rollover-boundary>] [--setup-profile-path <path>] [--frame-count <n>] [--frame-image-bytes <n>] [--target-fps <n>] [--max-ram-mib <n>] [--target-tail-frames <n>] [--min-tail-frames <n>] [--sink-spill-lag-ms <n>] [--help]",
             "",
             "Emit one deterministic transport-writer fixture through the governed transport-writer surface.",
             "",
             "fixture kinds:",
             "  packet-catalog            Retain timestamp-ordered cursor, click, keyboard, annotation, trigger, frame-image, and frame-end packets in one authoritative segment.",
             "  finite-resource-pressure  Retain one writer-only finite-resource pressure receipt with explicit backlog and overflow evidence while preserving full packet sequence; requires --setup-profile-path.",
-            "  segment-seal-resilience   Retain two sealed readable segments plus one interrupted-write segment and one non-clean sealed segment for reader resilience proofs.");
+            "  segment-seal-resilience   Retain two sealed readable segments plus one interrupted-write segment and one non-clean sealed segment for reader resilience proofs.",
+            "  rollover-boundary         Retain a forced-threshold multi-segment fixture that exercises the same split logic used at the governed 4 GiB rollover boundary.");
     }
 
     public static CliOptions Parse(string[] args)
@@ -261,7 +283,8 @@ internal sealed record CliOptions
         var fixtureKind = parsed.GetNormalizedFixtureKind();
         if (!string.Equals(fixtureKind, "packet-catalog", StringComparison.Ordinal)
             && !string.Equals(fixtureKind, "finite-resource-pressure", StringComparison.Ordinal)
-            && !string.Equals(fixtureKind, "segment-seal-resilience", StringComparison.Ordinal))
+            && !string.Equals(fixtureKind, "segment-seal-resilience", StringComparison.Ordinal)
+            && !string.Equals(fixtureKind, "rollover-boundary", StringComparison.Ordinal))
         {
             throw new ArgumentException($"Unsupported fixture kind: {fixtureKind}.{Environment.NewLine}{Environment.NewLine}{GetUsage()}");
         }

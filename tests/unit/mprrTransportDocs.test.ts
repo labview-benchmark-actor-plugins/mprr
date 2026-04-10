@@ -90,6 +90,7 @@ describe('MPRR transport docs alignment', () => {
       'TEST-UNIT-009',
       'TEST-UNIT-010',
       'TEST-UNIT-011',
+      'TEST-UNIT-012',
       'TEST-INTEG-001',
       'TEST-INTEG-002'
     ]) {
@@ -105,5 +106,6 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('startReviewCaptureWindowsHostStopwatchSurfaceScript.test.ts');
     expect(testPlan).toContain('runReviewCaptureWindowsHostStopwatchBenchmark.test.ts');
     expect(testPlan).toContain('reviewCaptureTransportSealResilienceDotnet.test.ts');
+    expect(testPlan).toContain('reviewCaptureTransportRolloverDotnet.test.ts');
   });
 });

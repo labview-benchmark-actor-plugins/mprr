@@ -848,6 +848,12 @@ public static class TransportManifestValidator
 
         if (fixtureManifest.SegmentExpectations.Length > 0)
         {
+            if (fixtureManifest.ExpectedRolloverBoundaryPresent && fixtureManifest.ExpectedSegmentCount < 2)
+            {
+                errors.Add(
+                    "Manifest expectedRolloverBoundaryPresent is true, but expectedSegmentCount is less than 2.");
+            }
+
             ValidateSegmentExpectationSet(readResult, fixtureManifest, errors);
             return new TransportManifestValidationResult
             {

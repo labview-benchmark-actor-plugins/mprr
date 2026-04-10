@@ -35,6 +35,12 @@
   fixture across the `4 GiB` TDMS rollover boundary and prove monotonic packet
   sequence and segment-relative timestamp interpretation survive the segment
   transition
+- `TEST-UNIT-012`: run `tests/unit/reviewCaptureTransportRolloverDotnet.test.ts`
+  and prove one governed forced-threshold fixture exercises the same segment
+  split logic used at the real `4 GiB` boundary, retains monotonic packet
+  sequence across two authoritative segments, resets segment-relative
+  timestamps at the retained boundary, and validates each retained segment
+  against one shared multi-segment manifest without an in-process helper
 - `TEST-INTEG-002`: run one focused governed C# transport writer-reader
   resilience fixture with one interrupted write and one non-clean segment seal
   and prove previously sealed segments remain readable while the interrupted

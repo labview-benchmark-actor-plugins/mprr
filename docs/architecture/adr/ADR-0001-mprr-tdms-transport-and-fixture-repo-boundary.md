@@ -76,8 +76,10 @@ contract:
 - interrupted-write and non-clean segment-seal fixtures now retain one
   governed multi-segment proof surface with sealed leading segments plus
   explicit non-authoritative classification for the damaged segments
-- `4 GiB` rollover fixtures remain the next governed expansion step after the
-  interrupted-write and non-clean segment-seal slice
+- the first `4 GiB` rollover proof slice uses one governed forced-threshold
+  fixture that exercises the same segment-split logic and sequence/timestamp
+  transition rules as the real `4 GiB` boundary while staying runnable on
+  finite local resources
 
 ## VM Review-Capture Runtime Rules
 
