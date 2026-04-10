@@ -1,0 +1,107 @@
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+
+import { describe, expect, it } from 'vitest';
+
+const repoRoot = path.resolve(__dirname, '..', '..');
+
+function read(relativePath: string) {
+  return fs.readFileSync(path.join(repoRoot, relativePath), 'utf8');
+}
+
+describe('MPRR transport docs alignment', () => {
+  it('keeps the repo boundary and transport proof surface aligned', () => {
+    const readme = read('README.md');
+    const adr = read('docs/architecture/adr/ADR-0001-mprr-tdms-transport-and-fixture-repo-boundary.md');
+    const srs = read('docs/requirements/srs.md');
+    const rtm = read('docs/requirements/rtm.csv');
+    const testPlan = read('docs/testing/test-plan.md');
+
+    expect(readme).toContain('Manual Procedure Record and Replay');
+    expect(readme).toContain('vi-history-suite');
+    expect(readme).toContain('E:\\VI History Suite');
+    expect(readme).toContain('E:\\VI History Suite\\vm-review-capture');
+    expect(readme).toContain('review-capture-stopwatch-surface');
+    expect(readme).toContain('review-capture-calibration-surface');
+    expect(readme).toContain('review-capture-benchmark');
+    expect(readme).toContain('docker-diagnostics');
+    expect(readme).toContain('TDMS-compatible');
+    expect(readme).toContain('C# writer');
+    expect(readme).toContain('C# reader');
+    expect(readme).toContain('VirtualBox');
+    expect(readme).toContain('review-capture start/stop');
+    expect(readme).toContain('stopwatch');
+    expect(readme).toContain('autoinstall');
+
+    expect(adr).toContain('`mprr` is the authority repo');
+    expect(adr).toContain('fixture repos');
+    expect(adr).toContain('`vi-history-suite` is the first governed fixture repo');
+    expect(adr).toContain('E:\\VI History Suite');
+    expect(adr).toContain('E:\\VI History Suite\\vm-review-capture');
+    expect(adr).toContain('E:\\VI History Suite\\review-capture-stopwatch-surface');
+    expect(adr).toContain('E:\\VI History Suite\\review-capture-calibration-surface');
+    expect(adr).toContain('E:\\VI History Suite\\review-capture-benchmark');
+    expect(adr).toContain('E:\\VI History Suite\\docker-diagnostics');
+    expect(adr).toContain('24-byte');
+    expect(adr).toContain('72-byte');
+    expect(adr).toContain('48-byte');
+    expect(adr).toContain('capture-bus.jsonl');
+    expect(adr).toContain('transport-writer-reliability-receipt.json');
+    expect(adr).toContain('setup-profile.json');
+    expect(adr).toContain('4 GiB');
+    expect(adr).toContain('VirtualBox');
+
+    for (const reqId of [
+      'MPRR-REQ-001',
+      'MPRR-REQ-002',
+      'MPRR-REQ-003',
+      'MPRR-REQ-004',
+      'MPRR-REQ-005',
+      'MPRR-REQ-006',
+      'MPRR-REQ-007',
+      'MPRR-REQ-008',
+      'MPRR-REQ-009',
+      'MPRR-REQ-010',
+      'MPRR-REQ-011',
+      'MPRR-REQ-012',
+      'MPRR-REQ-013',
+      'MPRR-REQ-014',
+      'MPRR-REQ-015',
+      'MPRR-REQ-016',
+      'MPRR-REQ-017',
+      'MPRR-REQ-018',
+      'MPRR-REQ-019',
+      'MPRR-REQ-020'
+    ]) {
+      expect(srs).toContain(reqId);
+      expect(rtm).toContain(reqId);
+    }
+
+    for (const testId of [
+      'TEST-DOC-001',
+      'TEST-UNIT-001',
+      'TEST-UNIT-002',
+      'TEST-UNIT-003',
+      'TEST-UNIT-004',
+      'TEST-UNIT-005',
+      'TEST-UNIT-006',
+      'TEST-UNIT-007',
+      'TEST-UNIT-008',
+      'TEST-UNIT-009',
+      'TEST-UNIT-010',
+      'TEST-INTEG-001',
+      'TEST-INTEG-002'
+    ]) {
+      expect(testPlan).toContain(testId);
+    }
+
+    expect(testPlan).toContain('reviewCaptureTransportWriterDotnet.test.ts');
+    expect(testPlan).toContain('reviewCaptureTransportWriterReliabilityDotnet.test.ts');
+    expect(testPlan).toContain('reviewCaptureTransportReaderDotnet.test.ts');
+    expect(testPlan).toContain('vmAttemptReviewCaptureScripts.test.ts');
+    expect(testPlan).toContain('runInstalledRuntimeVirtualBoxVmBootstrapScript.test.ts');
+    expect(testPlan).toContain('reviewCaptureEngineDotnet.test.ts');
+    expect(testPlan).toContain('startReviewCaptureWindowsHostStopwatchSurfaceScript.test.ts');
+    expect(testPlan).toContain('runReviewCaptureWindowsHostStopwatchBenchmark.test.ts');
+  });
+});

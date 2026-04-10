@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "review-capture-benchmark-suite-v1",
+  "suiteId": "suite-1fps-baseline",
+  "validationSinkId": "review-capture-validator-container-v1",
+  "runs": [
+    {
+      "manifestPath": "windows-host-1fps/run-manifest.json"
+    },
+    {
+      "manifestPath": "vm-stopwatch-1fps/run-manifest.json"
+    }
+  ]
+}

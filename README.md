@@ -1,0 +1,66 @@
+# MPRR
+
+Manual Procedure Record and Replay (`mprr`) is the authority repo for the
+governed record/replay transport, fixture-repo boundary, and lower-level
+writer/reader resilience proofs used to reproduce operator-led manual test
+procedures inside virtual machines.
+
+`mprr` is intentionally decoupled from `vi-history-suite`. The
+`vi-history-suite` repo is the first governed fixture repo consumed by `mprr`,
+not the authority implementation repo for record/replay itself.
+
+## Fixture Boundary
+
+- `mprr` owns the reusable TDMS-compatible packet transport, the C# writer and
+  reader, the fixture-manifest contract, and the resilience test surface.
+- A fixture repo contributes one real procedure-under-test lane plus its own
+  governed artifact/output root.
+- The first governed fixture repo is `vi-history-suite`.
+- The canonical output root for the `vi-history-suite` fixture is
+  `E:\VI History Suite`.
+- The canonical VM review-capture output root for the `vi-history-suite`
+  fixture is `E:\VI History Suite\vm-review-capture`.
+- The first fixture's `mprr`-owned runtime artifact families under that root
+  include `vm-review-capture`, `review-capture-stopwatch-surface`,
+  `review-capture-calibration-surface`, `review-capture-benchmark`, and
+  retained validator diagnostics under `docker-diagnostics`.
+
+## VM Runtime Ownership
+
+`mprr` also owns the host-side VM review-capture, stopwatch and calibration
+surfaces, benchmark orchestration, validator container path, and VirtualBox
+operator runtime that produced the existing retained artifacts under
+`E:\VI History Suite`. That keeps VM manipulation and attempt-scoped
+review-capture orchestration out of the `vi-history-suite` fixture repo.
+
+The migrated initial baseline now includes:
+
+- the host-side review-capture engine, calibration surface, and validator
+- the Windows host stopwatch surface and governed stopwatch benchmark runner
+- attempt-scoped review-capture start/stop entrypoints
+- setup-profile and authoritative-screenshot capture helpers
+- the containerized validation choke-point wrapper
+- the first governed VirtualBox bootstrap and Ubuntu autoinstall seed helpers
+
+## Current Baseline
+
+The initial migrated baseline carries forward the transport work already proven
+in the `vi-history-suite` tranche:
+
+- fixed-width TDMS-compatible segment, packet-header, and footer rules
+- one governed C# transport core, C# writer, and C# reader
+- writer-only packet-catalog proof from raw bytes
+- writer-only finite-resource pressure proof with backlog and overflow receipts
+- reader-only fail-closed binary fixture proof
+- VM review-capture runtime and VirtualBox bootstrap proof surfaces
+
+## Commands
+
+```bash
+dotnet build tools/review-capture-transport-writer/ReviewCaptureTransportWriter.csproj -nologo
+dotnet build tools/review-capture-transport-reader/ReviewCaptureTransportReader.csproj -nologo
+npm run test:transport
+npm run test:vm-runtime
+npm run review:capture:stopwatch:host
+npm run fixture:vihs:benchmark:windows-host-stopwatch
+```

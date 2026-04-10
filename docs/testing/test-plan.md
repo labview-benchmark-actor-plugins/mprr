@@ -1,0 +1,81 @@
+# MPRR Test Plan
+
+- `TEST-DOC-001`: run `tests/unit/mprrTransportDocs.test.ts` and confirm the
+  README, ADR-0001, SRS, RTM, and test plan remain aligned on the `mprr`
+  authority boundary, the `vi-history-suite` first-fixture designation, the
+  `E:\VI History Suite` fixture output root, the TDMS-compatible transport
+  contract, the `vm-review-capture`, `review-capture-stopwatch-surface`,
+  `review-capture-calibration-surface`, `review-capture-benchmark`, and
+  `docker-diagnostics` artifact families, and the writer/reader reliability
+  and resilience proof surface
+- `TEST-UNIT-001`: run `tests/unit/reviewCaptureTransportWriterDotnet.test.ts`
+  and prove one writer-emitted packet-catalog fixture retains the governed
+  segment header, packet record ordering, packet-kind codes, wire-class codes,
+  packet-header flags, reserved-byte zero-fill, and `capture-bus.jsonl`
+  payload-digest alignment without invoking the reader
+- `TEST-UNIT-002`: run
+  `tests/unit/reviewCaptureTransportWriterReliabilityDotnet.test.ts` and prove
+  one writer-only finite-resource pressure fixture copies one
+  `setup-profile.json`, exercises `maxRamMiB`, `targetTailFrames`,
+  `minTailFrames`, and sink spill lag, retains explicit backlog and overflow
+  evidence in `transport-writer-reliability-receipt.json`, keeps the sealed
+  TDMS segment binary-authoritative, and preserves full packet and
+  `capture-bus.jsonl` counts without silent packet loss even when run
+  authority is downgraded or poisoned
+- `TEST-UNIT-003`: run `tests/unit/reviewCaptureTransportReaderDotnet.test.ts`
+  and prove the reader decodes UTF-8 length-prefixed annotation and trigger
+  payloads from handcrafted binary fixtures, validates one shared fixture
+  manifest without one shared in-process assertion helper with the writer,
+  fails closed with explicit corruption classification on malformed packet
+  magic, malformed fixed-width short-packet payload layouts, non-zero
+  reserved keyboard fields, truncated payload bytes, and payload-digest
+  mismatches, fails closed on unknown schema majors, and classifies
+  unsupported schema minors explicitly
+- `TEST-INTEG-001`: run one focused governed C# writer-to-reader transport
+  fixture across the `4 GiB` TDMS rollover boundary and prove monotonic packet
+  sequence and segment-relative timestamp interpretation survive the segment
+  transition
+- `TEST-INTEG-002`: run one focused governed C# transport writer-reader
+  resilience fixture with one interrupted write and one non-clean segment seal
+  and prove previously sealed segments remain readable while the interrupted
+  segment is classified non-authoritative
+- `TEST-UNIT-004`: run `tests/unit/vmAttemptReviewCaptureScripts.test.ts`
+  and prove the first attempt-scoped review-capture start/stop entrypoints
+  remain `mprr`-owned, retain one durable running-session receipt, preserve
+  setup-profile and independent-witness evidence, forward the governed
+  validator image into calibration validation, and keep primary authority on
+  the frame ledger plus calibration oracle
+- `TEST-UNIT-005`: run
+  `tests/unit/runInstalledRuntimeVirtualBoxVmBootstrapScript.test.ts` and
+  prove the first governed VirtualBox bootstrap surface stays in `mprr`,
+  prefers `D:` over `E:` for the VM basefolder, resolves the pinned ISO
+  surface, and supports unattended dry-run or install without depending on
+  `VBoxManage unattended detect`
+- `TEST-UNIT-006`: run `tests/unit/runInstalledRuntimeUbuntuAutoinstallSeedScript.test.ts`
+  and `tests/unit/runInstalledRuntimeUbuntuAutoinstallSeedServerScript.test.ts`
+  and prove the Ubuntu autoinstall seed generation and local seed-server
+  helpers remain reusable engine assets in `mprr`
+- `TEST-UNIT-007`: run `tests/unit/probeReviewCaptureRuntime.test.ts`,
+  `tests/unit/captureWindowsPrimaryMonitorReferenceScreenshotScript.test.ts`,
+  and `tests/unit/captureWindowsHostSetupProfileScript.test.ts` and prove the
+  probe, authoritative-screenshot, and setup-profile helpers remain governed
+  host-side `mprr` utilities rather than fixture-repo-only wrappers
+- `TEST-UNIT-008`: run `tests/unit/startReviewCaptureWindowsHostCalibrationSurfaceScript.test.ts`
+  and `tests/unit/runReviewCaptureValidationChokePoint.test.ts` and prove the
+  calibration-surface launcher and validation choke-point wrapper remain
+  governed `mprr` entrypoints for the first fixture lane
+- `TEST-UNIT-009`: run `tests/unit/reviewCaptureEngineDotnet.test.ts`,
+  `tests/unit/reviewCaptureEngineStopFileDotnet.test.ts`,
+  `tests/unit/reviewCaptureValidatorDotnet.test.ts`,
+  `tests/unit/reviewCaptureCalibrationValidatorDotnet.test.ts`, and
+  `tests/unit/reviewCaptureValidationDockerfile.test.ts` and prove the
+  migrated review-capture engine, validator, calibration validation mode, and
+  validator container surface remain runnable in `mprr` and remain the source
+  of retained validation diagnostics for the first fixture lane
+- `TEST-UNIT-010`: run `tests/unit/startReviewCaptureWindowsHostStopwatchSurfaceScript.test.ts`
+  and `tests/unit/runReviewCaptureWindowsHostStopwatchBenchmark.test.ts` and
+  prove the governed Windows-host stopwatch surface and the
+  `windows-host-stopwatch-primary-monitor` benchmark lane remain `mprr`-owned,
+  target `E:\VI History Suite\review-capture-stopwatch-surface` and
+  `E:\VI History Suite\review-capture-benchmark`, reuse the shared validator
+  sink, and retain setup-profile evidence alongside the benchmark output
