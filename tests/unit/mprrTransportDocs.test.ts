@@ -14,6 +14,7 @@ describe('MPRR transport docs alignment', () => {
     const readme = read('README.md');
     const adr = read('docs/architecture/adr/ADR-0001-mprr-tdms-transport-and-fixture-repo-boundary.md');
     const workflowAdr = read('docs/architecture/adr/ADR-0002-agent-operated-local-validation-and-evidence-workflow.md');
+    const replayAdr = read('docs/architecture/adr/ADR-0003-reader-driven-normalized-replay-timeline-surface.md');
     const srs = read('docs/requirements/srs.md');
     const rtm = read('docs/requirements/rtm.csv');
     const testPlan = read('docs/testing/test-plan.md');
@@ -34,6 +35,9 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain('review-capture start/stop');
     expect(readme).toContain('stopwatch');
     expect(readme).toContain('autoinstall');
+    expect(readme).toContain('normalized replay timeline');
+    expect(readme).toContain('cursor-path');
+    expect(readme).toContain('frame-reference');
     expect(readme).toContain('develop');
     expect(readme).toContain('Successful local validation is the authoritative gate');
     expect(readme).toContain('Merge requests are retained evidence packets');
@@ -64,6 +68,12 @@ describe('MPRR transport docs alignment', () => {
     expect(workflowAdr).toContain('Merge requests are retained evidence packets');
     expect(workflowAdr).toContain('GitLab CI remains non-blocking');
 
+    expect(replayAdr).toContain('Reader-Driven Normalized Replay Timeline Surface');
+    expect(replayAdr).toContain('reader owns the replay-time projection boundary');
+    expect(replayAdr).toContain('stitched logical replay timeline');
+    expect(replayAdr).toContain('cursor-path, click, keyboard-path');
+    expect(replayAdr).toContain('fails closed');
+
     for (const reqId of [
       'MPRR-REQ-001',
       'MPRR-REQ-002',
@@ -88,7 +98,10 @@ describe('MPRR transport docs alignment', () => {
       'MPRR-REQ-021',
       'MPRR-REQ-022',
       'MPRR-REQ-023',
-      'MPRR-REQ-024'
+      'MPRR-REQ-024',
+      'MPRR-REQ-025',
+      'MPRR-REQ-026',
+      'MPRR-REQ-027'
     ]) {
       expect(srs).toContain(reqId);
       expect(rtm).toContain(reqId);
@@ -109,6 +122,7 @@ describe('MPRR transport docs alignment', () => {
       'TEST-UNIT-011',
       'TEST-UNIT-012',
       'TEST-UNIT-013',
+      'TEST-UNIT-014',
       'TEST-INTEG-001',
       'TEST-INTEG-002'
     ]) {
@@ -126,8 +140,11 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('reviewCaptureTransportSealResilienceDotnet.test.ts');
     expect(testPlan).toContain('reviewCaptureTransportRolloverDotnet.test.ts');
     expect(testPlan).toContain('reviewCaptureTransportWriterSoakDotnet.test.ts');
+    expect(testPlan).toContain('reviewCaptureTransportReplayTimelineDotnet.test.ts');
     expect(testPlan).toContain('ADR-0002');
+    expect(testPlan).toContain('ADR-0003');
     expect(testPlan).toContain('merge requests as');
-    expect(testPlan).toContain('GitLab CI as a non-blocking remote signal');
+    expect(testPlan).toContain('GitLab CI as a');
+    expect(testPlan).toContain('non-blocking remote signal');
   });
 });

@@ -59,6 +59,8 @@ in the `vi-history-suite` tranche:
 - reader-only fail-closed binary fixture proof
 - multi-segment interrupted-write and non-clean-seal resilience proof
 - forced-threshold rollover proof for the governed `4 GiB` split logic
+- reader-driven normalized replay timeline projection with replay-oriented
+  cursor-path, click, keyboard, label, trigger, and frame-reference views
 - VM review-capture runtime and VirtualBox bootstrap proof surfaces
 
 ## Agent-Operated Workflow
@@ -79,6 +81,7 @@ in the `vi-history-suite` tranche:
 ```bash
 dotnet build tools/review-capture-transport-writer/ReviewCaptureTransportWriter.csproj -nologo
 dotnet build tools/review-capture-transport-reader/ReviewCaptureTransportReader.csproj -nologo
+dotnet run --project tools/review-capture-transport-reader/ReviewCaptureTransportReader.csproj -- --fixture-manifest <path> --replay-plan --json
 npm run test:transport
 npm run test:vm-runtime
 npm run review:capture:stopwatch:host
