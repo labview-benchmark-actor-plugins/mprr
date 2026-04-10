@@ -6,8 +6,8 @@
   `E:\VI History Suite` fixture output root, the TDMS-compatible transport
   contract, the `vm-review-capture`, `review-capture-stopwatch-surface`,
   `review-capture-calibration-surface`, `review-capture-benchmark`, and
-  `docker-diagnostics` artifact families, and the writer/reader reliability
-  and resilience proof surface
+  `docker-diagnostics` artifact families, the frozen governed `1.0` replay
+  contract, and the writer/reader reliability and resilience proof surface
 - `TEST-UNIT-001`: run `tests/unit/reviewCaptureTransportWriterDotnet.test.ts`
   and prove one writer-emitted packet-catalog fixture retains the governed
   segment header, packet record ordering, packet-kind codes, wire-class codes,

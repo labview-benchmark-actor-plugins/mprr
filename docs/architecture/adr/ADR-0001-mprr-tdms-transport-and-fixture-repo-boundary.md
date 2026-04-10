@@ -54,6 +54,15 @@ contract:
 - `capture-bus.jsonl` is derived from the authoritative retained binary
   transport and loses authority on disagreement with the segment bytes
 
+## Contract Freeze
+
+- transport schema `1.0` is the frozen governed replay contract for the
+  current `mprr` lower layer
+- future schema movement requires a successor ADR plus an explicit
+  compatibility and migration plan instead of silent drift in code or tests
+- forced-threshold rollover and bounded-resource soak fixtures strengthen the
+  current `1.0` contract; they do not imply a schema revision on their own
+
 ## Writer And Reader Rules
 
 - the writer emits deterministic binary segment bytes that can be audited

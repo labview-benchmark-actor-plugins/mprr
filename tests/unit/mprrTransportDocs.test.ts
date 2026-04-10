@@ -25,6 +25,7 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain('review-capture-calibration-surface');
     expect(readme).toContain('review-capture-benchmark');
     expect(readme).toContain('docker-diagnostics');
+    expect(readme).toContain('frozen governed `1.0`');
     expect(readme).toContain('TDMS-compatible');
     expect(readme).toContain('C# writer');
     expect(readme).toContain('C# reader');
@@ -42,6 +43,7 @@ describe('MPRR transport docs alignment', () => {
     expect(adr).toContain('E:\\VI History Suite\\review-capture-calibration-surface');
     expect(adr).toContain('E:\\VI History Suite\\review-capture-benchmark');
     expect(adr).toContain('E:\\VI History Suite\\docker-diagnostics');
+    expect(adr).toContain('transport schema `1.0` is the frozen governed replay contract');
     expect(adr).toContain('24-byte');
     expect(adr).toContain('72-byte');
     expect(adr).toContain('48-byte');
@@ -71,7 +73,8 @@ describe('MPRR transport docs alignment', () => {
       'MPRR-REQ-017',
       'MPRR-REQ-018',
       'MPRR-REQ-019',
-      'MPRR-REQ-020'
+      'MPRR-REQ-020',
+      'MPRR-REQ-021'
     ]) {
       expect(srs).toContain(reqId);
       expect(rtm).toContain(reqId);

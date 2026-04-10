@@ -9,6 +9,10 @@ procedures inside virtual machines.
 `vi-history-suite` repo is the first governed fixture repo consumed by `mprr`,
 not the authority implementation repo for record/replay itself.
 
+The current TDMS-compatible transport schema remains the frozen governed `1.0`
+replay contract. Future schema changes require a successor ADR plus an explicit
+compatibility and migration plan before the frozen contract can move.
+
 ## Fixture Boundary
 
 - `mprr` owns the reusable TDMS-compatible packet transport, the C# writer and
