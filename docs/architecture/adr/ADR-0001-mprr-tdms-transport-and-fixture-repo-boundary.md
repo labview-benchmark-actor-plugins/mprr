@@ -73,6 +73,9 @@ contract:
 - the first governed finite-resource writer fixture retains one
   `transport-writer-reliability-receipt.json` receipt that references one
   copied `setup-profile.json`
+- bounded-resource soak evidence extends that receipt with pending-frame and
+  pending-byte samples, memory watermarks, and late-window slope
+  classification so steady-state behavior is retained instead of inferred
 - interrupted-write and non-clean segment-seal fixtures now retain one
   governed multi-segment proof surface with sealed leading segments plus
   explicit non-authoritative classification for the damaged segments

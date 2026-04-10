@@ -22,6 +22,11 @@
   TDMS segment binary-authoritative, and preserves full packet and
   `capture-bus.jsonl` counts without silent packet loss even when run
   authority is downgraded or poisoned
+- `TEST-UNIT-013`: run `tests/unit/reviewCaptureTransportWriterSoakDotnet.test.ts`
+  and prove one bounded-resource soak profile retains pending-frame and
+  pending-byte samples, memory watermark evidence, and a stable late-window
+  growth-slope classification in `transport-writer-reliability-receipt.json`
+  while remaining authoritative and free of backlog or overflow findings
 - `TEST-UNIT-003`: run `tests/unit/reviewCaptureTransportReaderDotnet.test.ts`
   and prove the reader decodes UTF-8 length-prefixed annotation and trigger
   payloads from handcrafted binary fixtures, validates one shared fixture

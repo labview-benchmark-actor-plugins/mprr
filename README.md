@@ -51,6 +51,7 @@ in the `vi-history-suite` tranche:
 - one governed C# transport core, C# writer, and C# reader
 - writer-only packet-catalog proof from raw bytes
 - writer-only finite-resource pressure proof with backlog and overflow receipts
+- bounded-resource soak proof with watermark and late-window memory-slope evidence
 - reader-only fail-closed binary fixture proof
 - multi-segment interrupted-write and non-clean-seal resilience proof
 - forced-threshold rollover proof for the governed `4 GiB` split logic

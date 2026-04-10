@@ -91,6 +91,13 @@ internal static class FiniteResourcePressureFixture
             EffectiveCapacityFrames = simulationTelemetry.EffectiveCapacityFrames,
             MaximumObservedPendingFrames = simulationTelemetry.MaximumObservedPendingFrames,
             MaximumObservedPendingBytes = simulationTelemetry.MaximumObservedPendingBytes,
+            PendingSamples = simulationTelemetry.PendingSamples,
+            SteadyStateWindowFrameCount = simulationTelemetry.SteadyStateWindowFrameCount,
+            SteadyStateWindowStartFrameIndex = simulationTelemetry.SteadyStateWindowStartFrameIndex,
+            SteadyStateWindowEndFrameIndex = simulationTelemetry.SteadyStateWindowEndFrameIndex,
+            LateWindowPendingFrameSlopePerFrame = simulationTelemetry.LateWindowPendingFrameSlopePerFrame,
+            LateWindowPendingByteSlopePerFrame = simulationTelemetry.LateWindowPendingByteSlopePerFrame,
+            MemoryGrowthClassification = simulationTelemetry.MemoryGrowthClassification,
             BacklogEvents = simulationTelemetry.BacklogEvents,
             OverflowEvents = simulationTelemetry.OverflowEvents,
             AverageObservedFlushLatencyMilliseconds = simulationTelemetry.AverageObservedFlushLatencyMilliseconds,
@@ -137,6 +144,14 @@ internal static class FiniteResourcePressureFixture
             EffectiveCapacityFrames = simulation.EffectiveCapacityFrames,
             MaximumObservedPendingFrames = simulation.MaximumObservedPendingFrames,
             MaximumObservedPendingBytes = simulation.MaximumObservedPendingBytes,
+            PendingSampleCount = simulation.PendingSamples.Length,
+            PendingSamples = simulation.PendingSamples,
+            SteadyStateWindowFrameCount = simulation.SteadyStateWindowFrameCount,
+            SteadyStateWindowStartFrameIndex = simulation.SteadyStateWindowStartFrameIndex,
+            SteadyStateWindowEndFrameIndex = simulation.SteadyStateWindowEndFrameIndex,
+            LateWindowPendingFrameSlopePerFrame = simulation.LateWindowPendingFrameSlopePerFrame,
+            LateWindowPendingByteSlopePerFrame = simulation.LateWindowPendingByteSlopePerFrame,
+            MemoryGrowthClassification = simulation.MemoryGrowthClassification,
             BacklogEventCount = simulation.BacklogEvents.Length,
             BacklogEvents = simulation.BacklogEvents,
             OverflowEventCount = simulation.OverflowEvents.Length,
@@ -168,6 +183,7 @@ internal static class FiniteResourcePressureFixture
         var backlogEventKeys = new HashSet<string>(StringComparer.Ordinal);
         var overflowEventKeys = new HashSet<string>(StringComparer.Ordinal);
         var pendingIntervals = new Queue<PressureFrameInterval>();
+        var pendingSamples = new List<PressurePendingSample>(frameIntervals.Count);
         long pendingBytes = 0;
         long maximumObservedPendingBytes = 0;
         var maximumObservedPendingFrames = 0;
@@ -189,6 +205,13 @@ internal static class FiniteResourcePressureFixture
 
             maximumObservedPendingFrames = Math.Max(maximumObservedPendingFrames, pendingIntervals.Count);
             maximumObservedPendingBytes = Math.Max(maximumObservedPendingBytes, pendingBytes);
+            pendingSamples.Add(new PressurePendingSample
+            {
+                FrameIndex = interval.FrameIndex,
+                ObservedAtUtc = interval.CaptureCompletedAtUtc,
+                PendingFrames = pendingIntervals.Count,
+                PendingBytes = pendingBytes
+            });
 
             if (pendingIntervals.Count > configuration.TargetTailFrames)
             {
@@ -246,6 +269,17 @@ internal static class FiniteResourcePressureFixture
             : backlogEvents.Count > 0
                 ? "diagnostic-only"
                 : "authoritative";
+        var steadyStateSamples = GetSteadyStateSamples(pendingSamples);
+        var lateWindowPendingFrameSlopePerFrame = ComputeSlope(
+            steadyStateSamples,
+            sample => sample.PendingFrames);
+        var lateWindowPendingByteSlopePerFrame = ComputeSlope(
+            steadyStateSamples,
+            sample => sample.PendingBytes);
+        var memoryGrowthClassification = ClassifyMemoryGrowth(
+            governingFrameIntervalByteCount,
+            lateWindowPendingFrameSlopePerFrame,
+            lateWindowPendingByteSlopePerFrame);
 
         return new PressureSimulationTelemetry
         {
@@ -253,6 +287,13 @@ internal static class FiniteResourcePressureFixture
             EffectiveCapacityFrames = effectiveCapacityFrames,
             MaximumObservedPendingFrames = maximumObservedPendingFrames,
             MaximumObservedPendingBytes = maximumObservedPendingBytes,
+            PendingSamples = pendingSamples.ToArray(),
+            SteadyStateWindowFrameCount = steadyStateSamples.Count,
+            SteadyStateWindowStartFrameIndex = steadyStateSamples.Count == 0 ? -1 : steadyStateSamples[0].FrameIndex,
+            SteadyStateWindowEndFrameIndex = steadyStateSamples.Count == 0 ? -1 : steadyStateSamples[^1].FrameIndex,
+            LateWindowPendingFrameSlopePerFrame = lateWindowPendingFrameSlopePerFrame,
+            LateWindowPendingByteSlopePerFrame = lateWindowPendingByteSlopePerFrame,
+            MemoryGrowthClassification = memoryGrowthClassification,
             BacklogEvents = backlogEvents.ToArray(),
             OverflowEvents = overflowEvents.ToArray(),
             AverageObservedFlushLatencyMilliseconds = frameIntervals.Count == 0
@@ -266,6 +307,53 @@ internal static class FiniteResourcePressureFixture
             TailFloorSatisfied = effectiveCapacityFrames >= configuration.MinTailFrames,
             RunAuthorityStatus = runAuthorityStatus
         };
+    }
+
+    private static IReadOnlyList<PressurePendingSample> GetSteadyStateSamples(
+        IReadOnlyList<PressurePendingSample> pendingSamples)
+    {
+        if (pendingSamples.Count == 0)
+        {
+            return [];
+        }
+
+        var steadyStateSampleCount = Math.Min(
+            pendingSamples.Count,
+            Math.Max(4, (int)Math.Ceiling(pendingSamples.Count / 3d)));
+        return pendingSamples.Skip(pendingSamples.Count - steadyStateSampleCount).ToArray();
+    }
+
+    private static double ComputeSlope(
+        IReadOnlyList<PressurePendingSample> samples,
+        Func<PressurePendingSample, double> selector)
+    {
+        if (samples.Count < 2)
+        {
+            return 0d;
+        }
+
+        return (selector(samples[^1]) - selector(samples[0])) / (samples.Count - 1);
+    }
+
+    private static string ClassifyMemoryGrowth(
+        long governingFrameIntervalByteCount,
+        double lateWindowPendingFrameSlopePerFrame,
+        double lateWindowPendingByteSlopePerFrame)
+    {
+        var stableFrameThreshold = 0.05d;
+        var stableByteThreshold = Math.Max(1d, governingFrameIntervalByteCount * 0.05d);
+        if (Math.Abs(lateWindowPendingFrameSlopePerFrame) <= stableFrameThreshold
+            && Math.Abs(lateWindowPendingByteSlopePerFrame) <= stableByteThreshold)
+        {
+            return "stable";
+        }
+
+        if (lateWindowPendingFrameSlopePerFrame > 0d || lateWindowPendingByteSlopePerFrame > 0d)
+        {
+            return "growing";
+        }
+
+        return "shrinking";
     }
 
     private static PressureSetupProfileReference PrepareSetupProfileReference(string setupProfilePath, string outputDirectory)
@@ -497,6 +585,13 @@ internal sealed record PressureFixtureSimulation
     public required int EffectiveCapacityFrames { get; init; }
     public required int MaximumObservedPendingFrames { get; init; }
     public required long MaximumObservedPendingBytes { get; init; }
+    public required PressurePendingSample[] PendingSamples { get; init; }
+    public required int SteadyStateWindowFrameCount { get; init; }
+    public required int SteadyStateWindowStartFrameIndex { get; init; }
+    public required int SteadyStateWindowEndFrameIndex { get; init; }
+    public required double LateWindowPendingFrameSlopePerFrame { get; init; }
+    public required double LateWindowPendingByteSlopePerFrame { get; init; }
+    public required string MemoryGrowthClassification { get; init; }
     public required PressureBufferEvent[] BacklogEvents { get; init; }
     public required PressureBufferEvent[] OverflowEvents { get; init; }
     public required double AverageObservedFlushLatencyMilliseconds { get; init; }
@@ -513,6 +608,13 @@ internal sealed record PressureSimulationTelemetry
     public required int EffectiveCapacityFrames { get; init; }
     public required int MaximumObservedPendingFrames { get; init; }
     public required long MaximumObservedPendingBytes { get; init; }
+    public required PressurePendingSample[] PendingSamples { get; init; }
+    public required int SteadyStateWindowFrameCount { get; init; }
+    public required int SteadyStateWindowStartFrameIndex { get; init; }
+    public required int SteadyStateWindowEndFrameIndex { get; init; }
+    public required double LateWindowPendingFrameSlopePerFrame { get; init; }
+    public required double LateWindowPendingByteSlopePerFrame { get; init; }
+    public required string MemoryGrowthClassification { get; init; }
     public required PressureBufferEvent[] BacklogEvents { get; init; }
     public required PressureBufferEvent[] OverflowEvents { get; init; }
     public required double AverageObservedFlushLatencyMilliseconds { get; init; }
@@ -537,6 +639,14 @@ internal sealed record PressureSetupProfileReference
     public string? HostPlatform { get; init; }
     public DateTimeOffset? CapturedAtUtc { get; init; }
     public required string[] ObservedDriveLetters { get; init; }
+}
+
+internal sealed record PressurePendingSample
+{
+    public required int FrameIndex { get; init; }
+    public required DateTimeOffset ObservedAtUtc { get; init; }
+    public required int PendingFrames { get; init; }
+    public required long PendingBytes { get; init; }
 }
 
 internal sealed record PressureBufferEvent
@@ -565,6 +675,14 @@ internal sealed record TransportWriterReliabilityReceipt
     public required int EffectiveCapacityFrames { get; init; }
     public required int MaximumObservedPendingFrames { get; init; }
     public required long MaximumObservedPendingBytes { get; init; }
+    public required int PendingSampleCount { get; init; }
+    public required PressurePendingSample[] PendingSamples { get; init; }
+    public required int SteadyStateWindowFrameCount { get; init; }
+    public required int SteadyStateWindowStartFrameIndex { get; init; }
+    public required int SteadyStateWindowEndFrameIndex { get; init; }
+    public required double LateWindowPendingFrameSlopePerFrame { get; init; }
+    public required double LateWindowPendingByteSlopePerFrame { get; init; }
+    public required string MemoryGrowthClassification { get; init; }
     public required int BacklogEventCount { get; init; }
     public required PressureBufferEvent[] BacklogEvents { get; init; }
     public required int OverflowEventCount { get; init; }
