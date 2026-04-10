@@ -1,13 +1,15 @@
 # MPRR Test Plan
 
 - `TEST-DOC-001`: run `tests/unit/mprrTransportDocs.test.ts` and confirm the
-  README, ADR-0001, SRS, RTM, and test plan remain aligned on the `mprr`
-  authority boundary, the `vi-history-suite` first-fixture designation, the
-  `E:\VI History Suite` fixture output root, the TDMS-compatible transport
+  README, ADR-0001, ADR-0002, SRS, RTM, and test plan remain aligned on the
+  `mprr` authority boundary, the `vi-history-suite` first-fixture designation,
+  the `E:\VI History Suite` fixture output root, the TDMS-compatible transport
   contract, the `vm-review-capture`, `review-capture-stopwatch-surface`,
   `review-capture-calibration-surface`, `review-capture-benchmark`, and
   `docker-diagnostics` artifact families, the frozen governed `1.0` replay
-  contract, and the writer/reader reliability and resilience proof surface
+  contract, the agent-operated local-validation workflow, merge requests as
+  retained evidence packets, and GitLab CI as a non-blocking remote signal for
+  normal progress
 - `TEST-UNIT-001`: run `tests/unit/reviewCaptureTransportWriterDotnet.test.ts`
   and prove one writer-emitted packet-catalog fixture retains the governed
   segment header, packet record ordering, packet-kind codes, wire-class codes,

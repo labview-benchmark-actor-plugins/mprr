@@ -61,6 +61,19 @@ in the `vi-history-suite` tranche:
 - forced-threshold rollover proof for the governed `4 GiB` split logic
 - VM review-capture runtime and VirtualBox bootstrap proof surfaces
 
+## Agent-Operated Workflow
+
+- `develop` is the forward-progress integration trunk for normal `mprr` work.
+- Successful local validation is the authoritative gate for branching from and
+  landing onto `develop`.
+- Merge requests are retained evidence packets for future sessions. Each one
+  captures the slice objective, the exact local validation commands that
+  passed, the affected requirements, ADR, and test-plan rows, any residual
+  risks, and the next intended gate.
+- GitLab CI is non-blocking for normal agent-operated progress. It remains
+  asynchronous audit or publication evidence unless a human explicitly asks for
+  a remote-side gate.
+
 ## Commands
 
 ```bash
