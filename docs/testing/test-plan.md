@@ -1,15 +1,16 @@
 # MPRR Test Plan
 
 - `TEST-DOC-001`: run `tests/unit/mprrTransportDocs.test.ts` and confirm the
-  README, ADR-0001, ADR-0002, SRS, RTM, and test plan remain aligned on the
-  `mprr` authority boundary, the `vi-history-suite` first-fixture designation,
-  the `E:\VI History Suite` fixture output root, the TDMS-compatible transport
-  contract, the `vm-review-capture`, `review-capture-stopwatch-surface`,
-  `review-capture-calibration-surface`, `review-capture-benchmark`, and
-  `docker-diagnostics` artifact families, the frozen governed `1.0` replay
-  contract, the agent-operated local-validation workflow, merge requests as
-  retained evidence packets, and GitLab CI as a non-blocking remote signal for
-  normal progress
+  README, ADR-0001, ADR-0002, ADR-0003, SRS, RTM, and test plan remain
+  aligned on the `mprr` authority boundary, the `vi-history-suite`
+  first-fixture designation, the `E:\VI History Suite` fixture output root,
+  the TDMS-compatible transport contract, the `vm-review-capture`,
+  `review-capture-stopwatch-surface`, `review-capture-calibration-surface`,
+  `review-capture-benchmark`, and `docker-diagnostics` artifact families, the
+  frozen governed `1.0` replay contract, the agent-operated local-validation
+  workflow, merge requests as retained evidence packets, GitLab CI as a
+  non-blocking remote signal for normal progress, and the reader-driven
+  normalized replay timeline surface
 - `TEST-UNIT-001`: run `tests/unit/reviewCaptureTransportWriterDotnet.test.ts`
   and prove one writer-emitted packet-catalog fixture retains the governed
   segment header, packet record ordering, packet-kind codes, wire-class codes,
@@ -29,6 +30,16 @@
   pending-byte samples, memory watermark evidence, and a stable late-window
   growth-slope classification in `transport-writer-reliability-receipt.json`
   while remaining authoritative and free of backlog or overflow findings
+- `TEST-UNIT-014`: run
+  `tests/unit/reviewCaptureTransportReplayTimelineDotnet.test.ts` and prove
+  the governed C# reader can project one deterministic normalized replay plan
+  from one single authoritative segment or one manifest-defined authoritative
+  rollover fixture, preserve packet sequence plus segment-relative timing and
+  retained segment lineage while exposing one stitched logical replay
+  timeline, derive replay-oriented cursor-path, click, keyboard-path,
+  operator-annotation, governed-trigger, ungoverned-trigger, and frame-
+  reference views from retained binary packets, and fail closed when a
+  manifest-driven replay plan reaches a damaged segment
 - `TEST-UNIT-003`: run `tests/unit/reviewCaptureTransportReaderDotnet.test.ts`
   and prove the reader decodes UTF-8 length-prefixed annotation and trigger
   payloads from handcrafted binary fixtures, validates one shared fixture

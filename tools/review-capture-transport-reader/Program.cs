@@ -11,24 +11,60 @@ if (options.HelpRequested)
 
 try
 {
-    var segmentPath = options.SegmentPath
-        ?? throw new InvalidOperationException("Segment path is required.");
     var reader = new TransportSegmentReader();
-    var readResult = reader.ReadSegment(segmentPath);
-
-    TransportManifestValidationResult? manifestValidation = null;
+    TransportFixtureManifest? fixtureManifest = null;
     if (!string.IsNullOrWhiteSpace(options.FixtureManifestPath))
     {
-        var manifest = JsonSerializer.Deserialize<TransportFixtureManifest>(
+        fixtureManifest = JsonSerializer.Deserialize<TransportFixtureManifest>(
             File.ReadAllText(options.FixtureManifestPath!),
             JsonOptions.Value)
             ?? throw new InvalidOperationException($"Fixture manifest {options.FixtureManifestPath} could not be parsed.");
-        manifestValidation = TransportManifestValidator.Validate(readResult, manifest);
-        if (!manifestValidation.Passed)
+    }
+
+    if (options.ReplayPlan)
+    {
+        var replayInputs = ReplayPlanInputLoader.Load(reader, options, fixtureManifest);
+        var manifestValidation = ManifestValidationSummary.ValidateAll(replayInputs, fixtureManifest);
+        if (manifestValidation is not null && !manifestValidation.Passed)
         {
             throw new TransportValidationException(
                 "fixture-manifest-mismatch",
                 string.Join(Environment.NewLine, manifestValidation.Errors));
+        }
+
+        var replayPlan = TransportReplayPlanProjector.Project(replayInputs);
+        var replaySummary = new
+        {
+            fixtureManifestValidation = manifestValidation,
+            replayPlan
+        };
+
+        if (options.Json)
+        {
+            Console.WriteLine(JsonSerializer.Serialize(replaySummary, JsonOptions.Value));
+        }
+        else
+        {
+            Console.WriteLine(
+                $"Projected {replayPlan.PacketCount} packet(s) across {replayPlan.SegmentCount} segment(s) into one normalized replay timeline.");
+        }
+
+        return;
+    }
+
+    var segmentPath = options.SegmentPath
+        ?? throw new InvalidOperationException("Segment path is required.");
+    var readResult = reader.ReadSegment(segmentPath);
+
+    TransportManifestValidationResult? singleSegmentManifestValidation = null;
+    if (fixtureManifest is not null)
+    {
+        singleSegmentManifestValidation = TransportManifestValidator.Validate(readResult, fixtureManifest);
+        if (!singleSegmentManifestValidation.Passed)
+        {
+            throw new TransportValidationException(
+                "fixture-manifest-mismatch",
+                string.Join(Environment.NewLine, singleSegmentManifestValidation.Errors));
         }
     }
 
@@ -72,7 +108,7 @@ try
                 payloadSha256 = Convert.ToHexString(packet.PayloadSha256).ToLowerInvariant(),
                 decodedText = packet.DecodedTextPayload
             }),
-        fixtureManifestValidation = manifestValidation
+        fixtureManifestValidation = singleSegmentManifestValidation
     };
 
     if (options.Json)
@@ -89,11 +125,12 @@ catch (Exception error)
 {
     if (error is TransportValidationException transportValidationError)
     {
-        if (options.Json && !string.IsNullOrWhiteSpace(options.SegmentPath))
+        if (options.Json && (!string.IsNullOrWhiteSpace(options.SegmentPath) || !string.IsNullOrWhiteSpace(options.FixtureManifestPath)))
         {
             var failureSummary = new
             {
                 segmentPath = options.SegmentPath,
+                fixtureManifestPath = options.FixtureManifestPath,
                 authoritativeOutcome = "non-authoritative",
                 corruptionClass = transportValidationError.CorruptionClass
             };
@@ -114,6 +151,7 @@ internal sealed record CliOptions
 {
     public bool HelpRequested { get; init; }
     public bool Json { get; init; }
+    public bool ReplayPlan { get; init; }
     public string? SegmentPath { get; init; }
     public string? FixtureManifestPath { get; init; }
 
@@ -121,11 +159,13 @@ internal sealed record CliOptions
     {
         return string.Join(
             Environment.NewLine,
-            "Usage: dotnet ReviewCaptureTransportReader.dll --segment <path> [--fixture-manifest <path>] [--json] [--help]",
+            "Usage: dotnet ReviewCaptureTransportReader.dll [--segment <path>] [--fixture-manifest <path>] [--replay-plan] [--json] [--help]",
             "",
-            "Read one governed transport segment, validate the retained binary envelope, and decode text-bearing annotation or trigger payloads.",
+            "Read one governed transport segment, validate the retained binary envelope, decode retained payloads, and optionally project one normalized replay timeline.",
             "",
-            "The current reader surface accepts only transport schema 1.0, enforces the governed fixed-width packet layouts, and fails closed on unknown major or minor versions.");
+            "The current reader surface accepts only transport schema 1.0, enforces the governed fixed-width packet layouts, and fails closed on unknown major or minor versions.",
+            "",
+            "When --replay-plan is supplied, the reader projects one deterministic replay timeline from either --segment or the segmentPaths retained by --fixture-manifest.");
     }
 
     public static CliOptions Parse(string[] args)
@@ -156,6 +196,9 @@ internal sealed record CliOptions
                 case "--json":
                     parsed = parsed with { Json = true };
                     break;
+                case "--replay-plan":
+                    parsed = parsed with { ReplayPlan = true };
+                    break;
                 case "--segment":
                     parsed = parsed with { SegmentPath = RequireValue("--segment") };
                     break;
@@ -169,6 +212,17 @@ internal sealed record CliOptions
 
         if (parsed.HelpRequested)
         {
+            return parsed;
+        }
+
+        if (parsed.ReplayPlan)
+        {
+            if (string.IsNullOrWhiteSpace(parsed.SegmentPath) && string.IsNullOrWhiteSpace(parsed.FixtureManifestPath))
+            {
+                throw new ArgumentException(
+                    $"Replay-plan projection requires --segment or --fixture-manifest.{Environment.NewLine}{Environment.NewLine}{GetUsage()}");
+            }
+
             return parsed;
         }
 
@@ -189,4 +243,70 @@ internal static class JsonOptions
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         WriteIndented = true
     };
+}
+
+internal static class ReplayPlanInputLoader
+{
+    public static TransportSegmentReadResult[] Load(
+        TransportSegmentReader reader,
+        CliOptions options,
+        TransportFixtureManifest? fixtureManifest)
+    {
+        if (fixtureManifest is not null && fixtureManifest.SegmentPaths.Length > 0)
+        {
+            var fixtureManifestDirectory = Path.GetDirectoryName(options.FixtureManifestPath!)
+                ?? Directory.GetCurrentDirectory();
+            return fixtureManifest.SegmentPaths
+                .Select(segmentPath => ResolveManifestSegmentPath(fixtureManifestDirectory, segmentPath))
+                .Select(reader.ReadSegment)
+                .ToArray();
+        }
+
+        if (!string.IsNullOrWhiteSpace(options.SegmentPath))
+        {
+            return [reader.ReadSegment(options.SegmentPath)];
+        }
+
+        throw new InvalidOperationException("Replay-plan projection requires at least one retained segment.");
+    }
+
+    private static string ResolveManifestSegmentPath(string fixtureManifestDirectory, string segmentPath)
+    {
+        var combinedPath = Path.IsPathRooted(segmentPath)
+            ? segmentPath
+            : Path.Combine(fixtureManifestDirectory, segmentPath);
+        return Path.GetFullPath(combinedPath);
+    }
+}
+
+internal sealed record ManifestValidationSummary
+{
+    public bool Passed { get; init; }
+    public string[] Errors { get; init; } = Array.Empty<string>();
+
+    public static ManifestValidationSummary? ValidateAll(
+        IReadOnlyList<TransportSegmentReadResult> replayInputs,
+        TransportFixtureManifest? fixtureManifest)
+    {
+        if (fixtureManifest is null)
+        {
+            return null;
+        }
+
+        var errors = new List<string>();
+        foreach (var replayInput in replayInputs)
+        {
+            var validation = TransportManifestValidator.Validate(replayInput, fixtureManifest);
+            if (!validation.Passed)
+            {
+                errors.AddRange(validation.Errors);
+            }
+        }
+
+        return new ManifestValidationSummary
+        {
+            Passed = errors.Count == 0,
+            Errors = errors.Distinct(StringComparer.Ordinal).ToArray()
+        };
+    }
 }
