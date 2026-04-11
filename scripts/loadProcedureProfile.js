@@ -12,6 +12,12 @@ const defaultViHistorySuiteWindowsHostReplayProcedureProfilePath = path.join(
   'vi-history-suite',
   'windows-host-primary-monitor-replay.procedure-profile.json'
 );
+const defaultViHistorySuiteVmAttemptReviewCaptureProcedureProfilePath = path.join(
+  repoRoot,
+  'procedures',
+  'vi-history-suite',
+  'vm-attempt-review-capture.procedure-profile.json'
+);
 
 function requireNonEmptyString(value, label) {
   if (typeof value !== 'string' || value.trim().length === 0) {
@@ -37,8 +43,8 @@ function requireInteger(value, label, minimum = 0) {
   return value;
 }
 
-function resolveRepoRelativePath(candidate, profilePath) {
-  const raw = requireNonEmptyString(candidate, 'fixtureProfilePath');
+function resolveRepoRelativePath(candidate, label) {
+  const raw = requireNonEmptyString(candidate, label);
   if (path.isAbsolute(raw)) {
     return path.resolve(raw);
   }
@@ -62,6 +68,51 @@ function normalizeAcceptedReplaySources(values) {
   return [...new Set(normalized)];
 }
 
+function normalizeSupportedPhases(values) {
+  if (!Array.isArray(values) || values.length === 0) {
+    throw new Error('Procedure profile requires supportedPhases to list at least one procedure phase.');
+  }
+
+  const supportedPhases = new Set(['start', 'stop']);
+  const normalized = values.map((value) => requireNonEmptyString(value, 'supportedPhases[]'));
+  for (const value of normalized) {
+    if (!supportedPhases.has(value)) {
+      throw new Error(`Unsupported procedure phase: ${value}.`);
+    }
+  }
+
+  return [...new Set(normalized)];
+}
+
+function normalizeReplayProfile(base, payload) {
+  const defaults = payload.defaults ?? {};
+
+  return {
+    ...base,
+    acceptedReplaySources: normalizeAcceptedReplaySources(payload.acceptedReplaySources),
+    defaults: {
+      mode: requireNonEmptyString(defaults.mode, 'defaults.mode'),
+      countdownSeconds: requireInteger(defaults.countdownSeconds, 'defaults.countdownSeconds', 3),
+      vmProfileId: requireNonEmptyString(defaults.vmProfileId, 'defaults.vmProfileId'),
+      vmName: requireNonEmptyString(defaults.vmName, 'defaults.vmName')
+    }
+  };
+}
+
+function normalizeVmCaptureProfile(base, payload) {
+  const defaults = payload.defaults ?? {};
+
+  return {
+    ...base,
+    supportedPhases: normalizeSupportedPhases(payload.supportedPhases),
+    defaults: {
+      targetFps: requireInteger(defaults.targetFps, 'defaults.targetFps', 1),
+      stopReason: requireNonEmptyString(defaults.stopReason, 'defaults.stopReason'),
+      stopWaitMs: requireInteger(defaults.stopWaitMs, 'defaults.stopWaitMs', 0)
+    }
+  };
+}
+
 function normalizeProcedureProfile(payload, profilePath, deps = {}) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     throw new Error('Procedure profile root must be one JSON object.');
@@ -73,7 +124,7 @@ function normalizeProcedureProfile(payload, profilePath, deps = {}) {
     );
   }
 
-  const fixtureProfilePath = resolveRepoRelativePath(payload.fixtureProfilePath, profilePath);
+  const fixtureProfilePath = resolveRepoRelativePath(payload.fixtureProfilePath, 'fixtureProfilePath');
   const loadFixtureProfileImpl = deps.loadFixtureProfileImpl ?? loadFixtureProfile;
   const fixtureProfile = loadFixtureProfileImpl(fixtureProfilePath, deps);
   const fixtureId = requireNonEmptyString(payload.fixtureId, 'fixtureId');
@@ -83,10 +134,8 @@ function normalizeProcedureProfile(payload, profilePath, deps = {}) {
     );
   }
 
-  const defaults = payload.defaults ?? {};
   const operatorWorkflow = payload.operatorWorkflow ?? {};
-
-  return {
+  const base = {
     profilePath,
     schemaVersion: payload.schemaVersion,
     procedureId: requireNonEmptyString(payload.procedureId, 'procedureId'),
@@ -96,14 +145,9 @@ function normalizeProcedureProfile(payload, profilePath, deps = {}) {
     fixtureId,
     fixtureProfilePath,
     fixture: summarizeFixtureProfile(fixtureProfile),
+    fixtureArtifactRoots: fixtureProfile.artifactRoots,
+    fixtureMonitorPolicy: fixtureProfile.monitorPolicy,
     attemptIdPrefix: requireNonEmptyString(payload.attemptIdPrefix, 'attemptIdPrefix'),
-    acceptedReplaySources: normalizeAcceptedReplaySources(payload.acceptedReplaySources),
-    defaults: {
-      mode: requireNonEmptyString(defaults.mode, 'defaults.mode'),
-      countdownSeconds: requireInteger(defaults.countdownSeconds, 'defaults.countdownSeconds', 3),
-      vmProfileId: requireNonEmptyString(defaults.vmProfileId, 'defaults.vmProfileId'),
-      vmName: requireNonEmptyString(defaults.vmName, 'defaults.vmName')
-    },
     operatorWorkflow: {
       canonicalLiveTarget: requireNonEmptyString(
         operatorWorkflow.canonicalLiveTarget,
@@ -119,6 +163,15 @@ function normalizeProcedureProfile(payload, profilePath, deps = {}) {
       )
     }
   };
+
+  switch (base.procedureKind) {
+    case 'windows-host-primary-monitor-replay-attempt':
+      return normalizeReplayProfile(base, payload);
+    case 'vm-attempt-review-capture':
+      return normalizeVmCaptureProfile(base, payload);
+    default:
+      throw new Error(`Unsupported procedure kind in profile: ${base.procedureKind}.`);
+  }
 }
 
 function loadProcedureProfile(
@@ -159,6 +212,7 @@ function summarizeProcedureProfile(profile) {
 
 module.exports = {
   defaultViHistorySuiteWindowsHostReplayProcedureProfilePath,
+  defaultViHistorySuiteVmAttemptReviewCaptureProcedureProfilePath,
   loadProcedureProfile,
   summarizeProcedureProfile
 };

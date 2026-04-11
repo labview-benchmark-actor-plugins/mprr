@@ -1,7 +1,7 @@
 # MPRR Test Plan
 
 - `TEST-DOC-001`: run `tests/unit/mprrTransportDocs.test.ts` and confirm the
-  README, ADR-0001, ADR-0002, ADR-0003, ADR-0010, ADR-0011, SRS, RTM, and
+  README, ADR-0001, ADR-0002, ADR-0003, ADR-0010, ADR-0011, ADR-0012, SRS, RTM, and
   test plan remain aligned on the `mprr` authority boundary, the `vi-history-suite`
   first-fixture designation, the `E:\VI History Suite` fixture output root,
   the TDMS-compatible transport contract, the `vm-review-capture`,
@@ -13,7 +13,8 @@
   non-blocking remote signal for normal progress, the reader-driven
   normalized replay timeline surface, the machine-readable
   `vi-history-suite` fixture profile binding, the machine-readable
-  `vi-history-suite` procedure-lane profile, and the Windows host
+  `vi-history-suite` replay procedure-lane profile, the machine-readable
+  `vi-history-suite` VM-capture procedure-lane profile, and the Windows host
   primary-monitor actuation safety-gate boundary plus the attempt-scoped
   Windows-host replay runner
 - `TEST-UNIT-001`: run `tests/unit/reviewCaptureTransportWriterDotnet.test.ts`
@@ -131,6 +132,18 @@
   omitted, delegates to the governed Windows-host replay attempt surface
   through the retained fixture profile boundary, retains one procedure-lane receipt,
   and fails closed on unsupported procedure kinds or replay sources
+- `TEST-UNIT-023`: run `tests/unit/loadProcedureProfileScript.test.ts` and
+  `tests/unit/runVmCaptureProcedureLaneScript.test.ts` and prove the first
+  `vi-history-suite` VM-attempt review-capture procedure profile retains
+  supported `start`/`stop` phases, attempt-id prefix, target FPS, stop
+  defaults, and operator workflow expectations, while the dedicated
+  VM-capture procedure runner derives one attempt id and one session receipt
+  path when omitted for `start`, delegates to the governed start/stop
+  review-capture attempt surfaces through the retained fixture profile
+  boundary, retains phase-specific procedure-lane receipts with
+  calibration-oracle plus independent-witness authority facts, and fails
+  closed on unsupported procedure kinds, unsupported phases, or `stop`
+  without one retained session receipt
 - `TEST-UNIT-003`: run `tests/unit/reviewCaptureTransportReaderDotnet.test.ts`
   and prove the reader decodes UTF-8 length-prefixed annotation and trigger
   payloads from handcrafted binary fixtures, validates one shared fixture

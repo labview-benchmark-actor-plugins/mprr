@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const {
   defaultViHistorySuiteWindowsHostReplayProcedureProfilePath,
+  defaultViHistorySuiteVmAttemptReviewCaptureProcedureProfilePath,
   loadProcedureProfile,
   summarizeProcedureProfile
 } = require('../../scripts/loadProcedureProfile.js');
@@ -46,6 +47,32 @@ describe('loadProcedureProfile helper', () => {
       fixtureId: 'vi-history-suite',
       fixtureProfilePath: expect.stringContaining('fixtures/vi-history-suite.fixture-profile.json'),
       attemptIdPrefix: 'vihs-host-replay',
+      canonicalLiveTarget: 'windows-primary-laptop-screen',
+      operatorObservationSurface: 'secondary-monitor',
+      requiresSecondaryMonitorForObservation: true
+    });
+  });
+
+  it('loads the governed vi-history-suite VM-capture procedure profile', () => {
+    const profile = loadProcedureProfile(
+      defaultViHistorySuiteVmAttemptReviewCaptureProcedureProfilePath
+    );
+
+    expect(profile.profilePath).toBe(
+      defaultViHistorySuiteVmAttemptReviewCaptureProcedureProfilePath
+    );
+    expect(profile.procedureId).toBe('vi-history-suite.vm-attempt-review-capture');
+    expect(profile.procedureKind).toBe('vm-attempt-review-capture');
+    expect(profile.fixtureId).toBe('vi-history-suite');
+    expect(profile.fixtureProfilePath).toContain('fixtures/vi-history-suite.fixture-profile.json');
+    expect(profile.attemptIdPrefix).toBe('vihs-vm-capture');
+    expect(profile.supportedPhases).toEqual(['start', 'stop']);
+    expect(profile.defaults).toEqual({
+      targetFps: 18,
+      stopReason: 'attempt-sealed',
+      stopWaitMs: 300000
+    });
+    expect(profile.operatorWorkflow).toEqual({
       canonicalLiveTarget: 'windows-primary-laptop-screen',
       operatorObservationSurface: 'secondary-monitor',
       requiresSecondaryMonitorForObservation: true

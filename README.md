@@ -29,6 +29,9 @@ compatibility and migration plan before the frozen contract can move.
 - The first replay procedure lane now also has one retained machine-readable
   procedure profile at
   `procedures/vi-history-suite/windows-host-primary-monitor-replay.procedure-profile.json`.
+- The first VM-capture procedure lane now also has one retained machine-readable
+  procedure profile at
+  `procedures/vi-history-suite/vm-attempt-review-capture.procedure-profile.json`.
 - The first fixture's `mprr`-owned runtime artifact families under that root
   include `vm-review-capture`, `review-capture-stopwatch-surface`,
   `review-capture-calibration-surface`, `review-capture-benchmark`, and
@@ -96,6 +99,11 @@ in the `vi-history-suite` tranche:
 - one machine-readable `vi-history-suite` Windows-host replay procedure profile
   plus one top-level procedure-lane runner so the first real replay lane no
   longer depends on remembered flag bundles
+- one machine-readable `vi-history-suite` VM-attempt review-capture procedure
+  profile plus one dedicated VM-capture procedure runner so the real
+  `E:\VI History Suite\vm-review-capture\attempts` start/stop lane no longer
+  depends on remembered start/stop flag bundles and keeps calibration-oracle
+  plus independent-witness evidence under one governed procedure boundary
 - VM review-capture runtime and VirtualBox bootstrap proof surfaces
 
 The current Windows-host replay script and artifact names keep the
@@ -123,6 +131,16 @@ through
 `procedures/vi-history-suite/windows-host-primary-monitor-replay.procedure-profile.json`,
 loaded by `scripts/loadProcedureProfile.js` and executed by
 `scripts/runProcedureLane.js`.
+
+The first real `vi-history-suite` VM-capture procedure lane is now also bound
+through
+`procedures/vi-history-suite/vm-attempt-review-capture.procedure-profile.json`,
+loaded by `scripts/loadProcedureProfile.js` and executed by
+`scripts/runVmCaptureProcedureLane.js`. That lane wraps the governed
+`startVmAttemptReviewCapture` and `stopVmAttemptReviewCapture` surfaces so the
+retained capture attempts and session receipts under `E:\VI History Suite\vm-review-capture`
+stay machine-readable and keep calibration-oracle preflight plus
+independent-witness authority in the same procedure lineage.
 
 ## Agent-Operated Workflow
 
@@ -155,6 +173,8 @@ node scripts/runWindowsHostPrimaryMonitorReplayActuator.js --plan-receipt <path>
 node scripts/runWindowsHostPrimaryMonitorReplayAttempt.js --attempt-id <id> --fixture-manifest <path> --mode dry-run --json
 node scripts/runWindowsHostPrimaryMonitorReplayAttempt.js --attempt-id <id> --fixture-manifest <path> --source-monitor-bounds-json '{"x":0,"y":0,"width":1280,"height":800}' --target-monitor-index 1 --mode dry-run --json
 npm run fixture:vihs:procedure:windows-host-replay -- --fixture-manifest <path> --mode dry-run --json
+npm run fixture:vihs:procedure:vm-capture -- --phase start --attempt-id <id> --json
+npm run fixture:vihs:procedure:vm-capture -- --phase stop --session-receipt-path <path> --json
 npm run test:transport
 npm run test:vm-runtime
 npm run review:capture:stopwatch:host
