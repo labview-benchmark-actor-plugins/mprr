@@ -35,6 +35,11 @@ zero-lineage guest-ready entrypoint.
 - the combined lane shall start from zero, run the governed kickoff lane,
   continue into the governed preparation helper, and retain one combined
   ready-from-zero receipt under the governed guest-ready root
+- when the combined lane completes or poisons after kickoff launched the seed
+  server, review-capture, or operator-event-recorder support surfaces, it
+  shall terminate those supporting runtime surfaces and retain that cleanup
+  evidence in the combined receipt instead of leaving orphaned kickoff
+  processes behind
 - the standalone preparation helper at
   `scripts/runVirtualBoxVmGuestPreparationProcedureLane.js` shall require one
   authoritative kickoff receipt for the same VM profile and governed VM name
@@ -57,4 +62,7 @@ follow-on command.
 The repo still keeps useful sub-surfaces for diagnostic proof and focused unit
 testing. Kickoff, preparation, and readiness each remain independently
 verifiable, but the public live control plane now enforces the zero-lineage
-sequence instead of expecting the agent to remember it correctly.
+sequence instead of expecting the agent to remember it correctly. It also owns
+the supporting-runtime cleanup boundary, so a poisoned combined run no longer
+leaves the kickoff seed server, review-capture engine, or operator-event
+recorder detached from the retained receipt lineage.

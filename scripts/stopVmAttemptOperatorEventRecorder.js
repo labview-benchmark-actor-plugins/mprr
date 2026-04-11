@@ -7,6 +7,13 @@ const { spawnSync } = require('node:child_process');
 const {
   buildOperatorEventRecorderPaths
 } = require('./startVmAttemptOperatorEventRecorder.js');
+const {
+  pushLiveProgressEvent,
+  setCurrentPhase,
+  setOperatorAction,
+  updateVmLiveProgressState,
+  upsertStage
+} = require('./vmLiveProgressState.js');
 
 const repoRoot = path.resolve(path.dirname(fs.realpathSync.native(__filename)), '..');
 const transportRecorderProjectPath = path.join(
@@ -121,7 +128,16 @@ function readJsonIfExists(filePath) {
     return null;
   }
 
-  return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  return JSON.parse(fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, ''));
+}
+
+function readJsonRequired(filePath, description) {
+  const value = readJsonIfExists(filePath);
+  if (!value) {
+    throw new Error(`${description} is missing at ${filePath}.`);
+  }
+
+  return value;
 }
 
 function getProcessState(processId, deps = {}) {
@@ -247,10 +263,63 @@ function packageOperatorEventTransport(session, captureSession, captureFinal, de
   return JSON.parse(String(result.stdout ?? '').trim());
 }
 
+function updateOperatorRecorderProgressState(
+  progressStatePath,
+  session,
+  status,
+  detail,
+  deps = {},
+  eventMessage = null
+) {
+  if (!progressStatePath) {
+    return null;
+  }
+
+  return updateVmLiveProgressState(
+    progressStatePath,
+    (state) => {
+      state.summary = `Operator-event transport sealing: ${detail}`;
+      setCurrentPhase(state, {
+        id: 'operator-event-recorder-stop',
+        label: 'Operator-event transport sealing',
+        status,
+        detail,
+        progressPercent: status === 'completed' ? 100 : 0
+      });
+      setOperatorAction(
+        state,
+        'wait',
+        'Wait while the detached operator-event recorder seals and packages TDMS transport evidence.'
+      );
+      upsertStage(state, 'operator-event-recorder-stop', {
+        label: 'Operator-event transport sealing',
+        status,
+        detail,
+        progressPercent: status === 'completed' ? 100 : 0
+      });
+      if (eventMessage) {
+        pushLiveProgressEvent(state, eventMessage, status === 'failed' ? 'error' : 'info');
+      }
+      return state;
+    },
+    {
+      initialState: {
+        attemptId: session.attemptId,
+        laneId: 'operator-event-recorder-stop',
+        procedureLabel: 'Operator-event recorder stop',
+        outputDirectory: session.outputDirectory,
+        operatorMessage:
+          'Wait while the detached operator-event recorder seals retained input evidence.'
+      }
+    },
+    deps
+  );
+}
+
 function stopVmAttemptOperatorEventRecorder(options, deps = {}) {
-  const session = JSON.parse(fs.readFileSync(options.sessionReceiptPath, 'utf8'));
+  const session = readJsonRequired(options.sessionReceiptPath, 'Operator-event recorder session receipt');
   if (session.finalReceiptPath && fs.existsSync(session.finalReceiptPath)) {
-    return JSON.parse(fs.readFileSync(session.finalReceiptPath, 'utf8'));
+    return readJsonRequired(session.finalReceiptPath, 'Operator-event recorder final receipt');
   }
 
   const captureSessionReceiptPath =
@@ -268,6 +337,15 @@ function stopVmAttemptOperatorEventRecorder(options, deps = {}) {
     requestedAt: new Date().toISOString(),
     reason: options.reason
   });
+  const progressStatePath = options.progressStatePath ?? session.liveProgressStatePath ?? null;
+  updateOperatorRecorderProgressState(
+    progressStatePath,
+    session,
+    'running',
+    'Stop requested and waiting for the detached recorder process to exit.',
+    deps,
+    'Operator-event recorder stop requested.'
+  );
 
   const isProcessRunningImpl = deps.isProcessRunningImpl ?? isProcessRunning;
   const getProcessStateImpl = deps.getProcessStateImpl ?? getProcessState;
@@ -285,8 +363,8 @@ function stopVmAttemptOperatorEventRecorder(options, deps = {}) {
   }
 
   const rawSummary = readJsonIfExists(session.summaryPath);
-  const captureSession = JSON.parse(fs.readFileSync(captureSessionReceiptPath, 'utf8'));
-  const captureFinal = JSON.parse(fs.readFileSync(captureFinalReceiptPath, 'utf8'));
+  const captureSession = readJsonRequired(captureSessionReceiptPath, 'Capture session receipt');
+  const captureFinal = readJsonRequired(captureFinalReceiptPath, 'Capture final receipt');
   let transportSummary = null;
   let packagingError = null;
 
@@ -348,6 +426,16 @@ function stopVmAttemptOperatorEventRecorder(options, deps = {}) {
   };
 
   writeJson(session.finalReceiptPath, finalReceipt);
+  updateOperatorRecorderProgressState(
+    progressStatePath,
+    session,
+    authorityStatus === 'authoritative' ? 'completed' : 'failed',
+    authorityStatus === 'authoritative'
+      ? `Transport sealed with ${transportSummary?.packetCount ?? 0} packets.`
+      : `Recorder stop remained ${authorityStatus}.`,
+    deps,
+    `Operator-event recorder finalized with ${authorityStatus} authority.`
+  );
   return finalReceipt;
 }
 

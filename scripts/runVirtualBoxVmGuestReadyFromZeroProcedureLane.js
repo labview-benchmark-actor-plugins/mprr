@@ -14,6 +14,18 @@ const {
 const {
   runVirtualBoxVmGuestPreparationProcedureLane
 } = require('./runVirtualBoxVmGuestPreparationProcedureLane.js');
+const { stopVmAttemptReviewCapture } = require('./stopVmAttemptReviewCapture.js');
+const {
+  stopVmAttemptOperatorEventRecorder
+} = require('./stopVmAttemptOperatorEventRecorder.js');
+const {
+  buildInitialVmLiveProgressState,
+  pushLiveProgressEvent,
+  setCurrentPhase,
+  setOperatorAction,
+  updateVmLiveProgressState,
+  upsertStage
+} = require('./vmLiveProgressState.js');
 
 const receiptFileName = 'virtualbox-vm-guest-ready-from-zero-receipt.json';
 
@@ -189,7 +201,8 @@ function summarizeKickoffReceipt(receipt) {
     vmProfileId: receipt.vmProfileId ?? null,
     vmName: receipt.vmName ?? null,
     outputDirectory: receipt.outputDirectory ?? null,
-    kickoffDirectory: receipt.kickoffDirectory ?? null
+    kickoffDirectory: receipt.kickoffDirectory ?? null,
+    operatorEventRecorder: receipt.operatorEventRecorder ?? null
   };
 }
 
@@ -206,6 +219,158 @@ function summarizePreparationReceipt(receipt) {
     vmName: receipt.vmName ?? null,
     outputDirectory: receipt.outputDirectory ?? null,
     guestReadyReceipt: receipt.guestReadyReceipt ?? null
+  };
+}
+
+function terminateProcess(processId, deps = {}) {
+  if (!processId || typeof processId !== 'number') {
+    return {
+      attempted: false,
+      status: 'skipped',
+      reason: 'process-id-missing'
+    };
+  }
+
+  const killImpl = deps.killImpl ?? process.kill;
+  try {
+    killImpl(processId, 'SIGTERM');
+    return {
+      attempted: true,
+      status: 'terminated',
+      reason: 'sigterm-requested',
+      processId
+    };
+  } catch (error) {
+    return {
+      attempted: true,
+      status: 'error',
+      reason: error instanceof Error ? error.message : String(error),
+      processId
+    };
+  }
+}
+
+function cleanupKickoffSupportingRuntime(kickoffReceipt, reason, deps = {}) {
+  const stopVmAttemptReviewCaptureImpl =
+    deps.stopVmAttemptReviewCaptureImpl ?? stopVmAttemptReviewCapture;
+  const stopVmAttemptOperatorEventRecorderImpl =
+    deps.stopVmAttemptOperatorEventRecorderImpl ?? stopVmAttemptOperatorEventRecorder;
+  const progressOutput = deps.progressOutput ?? null;
+  const progressStatePath = kickoffReceipt?.progressSurface?.statePath ?? null;
+  if (progressStatePath) {
+    updateVmLiveProgressState(
+      progressStatePath,
+      (state) => {
+        state.summary = 'Sealing kickoff support runtime after the guest-ready control plane finished.';
+        setCurrentPhase(state, {
+          id: 'cleanup',
+          label: 'Cleanup',
+          status: 'running',
+          detail: 'Stopping review capture, sealing operator-event transport, and terminating the seed server.',
+          progressPercent: 92
+        });
+        upsertStage(state, 'cleanup', {
+          label: 'Cleanup',
+          status: 'running',
+          detail: 'Stopping review capture, sealing operator-event transport, and terminating the seed server.',
+          progressPercent: 92
+        });
+        setOperatorAction(
+          state,
+          'wait',
+          'Wait while the supporting kickoff runtime seals retained evidence and terminates cleanly.'
+        );
+        pushLiveProgressEvent(state, `Supporting kickoff runtime cleanup started: ${reason}`);
+        return state;
+      },
+      {
+        initialState: buildInitialVmLiveProgressState({
+          attemptId: kickoffReceipt?.attemptId ?? null,
+          laneId: 'virtualbox-vm-guest-ready-from-zero',
+          procedureLabel: 'VirtualBox VM guest ready from zero',
+          windowTitle: `MPRR Live Progress · ${kickoffReceipt?.attemptId ?? 'guest-ready'}`,
+          outputDirectory: kickoffReceipt?.outputDirectory ?? process.cwd()
+        })
+      },
+      deps
+    );
+  }
+  const reviewCaptureStop = kickoffReceipt?.reviewCapture?.sessionReceiptPath
+    ? (() => {
+        try {
+          return stopVmAttemptReviewCaptureImpl(
+            {
+              sessionReceiptPath: kickoffReceipt.reviewCapture.sessionReceiptPath,
+              reason,
+              waitMs: 300000,
+              progressOutput,
+              progressStatePath
+            },
+            deps
+          );
+        } catch (error) {
+          return {
+            attempted: true,
+            status: 'error',
+            reason: error instanceof Error ? error.message : String(error)
+          };
+        }
+      })()
+    : {
+        attempted: false,
+        status: 'skipped',
+        reason: 'review-capture-not-started'
+      };
+  const operatorEventRecorderStop = kickoffReceipt?.operatorEventRecorder?.sessionReceiptPath
+    ? (() => {
+        const captureFinalReceiptPath =
+          kickoffReceipt?.reviewCapture?.finalReceiptPath ??
+          (reviewCaptureStop?.outputDirectory
+            ? path.join(reviewCaptureStop.outputDirectory, 'review-capture-final.json')
+            : null);
+        if (!captureFinalReceiptPath || !fs.existsSync(captureFinalReceiptPath)) {
+          return {
+            attempted: false,
+            status: 'skipped',
+            reason: 'review-capture-final-receipt-unavailable'
+          };
+        }
+        try {
+          return stopVmAttemptOperatorEventRecorderImpl(
+            {
+              sessionReceiptPath: kickoffReceipt.operatorEventRecorder.sessionReceiptPath,
+              captureSessionReceiptPath: kickoffReceipt.reviewCapture?.sessionReceiptPath ?? null,
+              captureFinalReceiptPath,
+              reason,
+              waitMs: 300000,
+              progressStatePath
+            },
+            deps
+          );
+        } catch (error) {
+          return {
+            attempted: true,
+            status: 'error',
+            reason: error instanceof Error ? error.message : String(error)
+          };
+        }
+      })()
+    : {
+        attempted: false,
+        status: 'skipped',
+        reason: 'operator-event-recorder-not-started'
+      };
+
+  return {
+    seedServerTermination: kickoffReceipt?.autoinstallSeed?.serverPid
+      ? terminateProcess(kickoffReceipt.autoinstallSeed.serverPid, deps)
+      : {
+          attempted: false,
+          status: 'skipped',
+          reason: 'seed-server-not-started'
+        },
+    reviewCaptureStop,
+    operatorEventRecorderStop
   };
 }
 
@@ -238,11 +403,13 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
     kickoff: null,
     preparation: null,
     guestReadyReceipt: null,
+    supportingRuntimeCleanup: null,
     nonAuthoritativeReasons: []
   };
 
+  let kickoffReceipt = null;
   try {
-    const kickoffReceipt = await runKickoffImpl(
+    kickoffReceipt = await runKickoffImpl(
       {
         procedureProfilePath: options.procedureProfile.zeroLineageReady.kickoffProcedureProfilePath,
         attemptId: options.attemptId,
@@ -277,6 +444,50 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
         `preparation-not-authoritative: ${(preparationReceipt.nonAuthoritativeReasons ?? []).join('; ') || 'unknown'}`
       );
     }
+    receipt.supportingRuntimeCleanup = cleanupKickoffSupportingRuntime(
+      kickoffReceipt,
+      'guest-ready-from-zero-complete',
+      deps
+    );
+    if (kickoffReceipt?.progressSurface?.statePath) {
+      updateVmLiveProgressState(
+        kickoffReceipt.progressSurface.statePath,
+        (state) => {
+          state.overallStatus = 'ready';
+          state.summary = 'Zero-lineage guest-ready control plane completed and the supporting kickoff runtime sealed cleanly.';
+          setCurrentPhase(state, {
+            id: 'guest-ready-complete',
+            label: 'Guest-ready complete',
+            status: 'completed',
+            detail: 'Zero-lineage guest-ready control plane completed successfully.',
+            progressPercent: 100
+          });
+          upsertStage(state, 'cleanup', {
+            label: 'Cleanup',
+            status: 'completed',
+            detail: 'Supporting kickoff runtime sealed cleanly.',
+            progressPercent: 100
+          });
+          setOperatorAction(
+            state,
+            'complete',
+            'Zero-lineage guest-ready proof is complete. The explicit VirtualBox VM guest capture lane can begin.'
+          );
+          pushLiveProgressEvent(state, 'Zero-lineage guest-ready control plane completed.');
+          return state;
+        },
+        {
+          initialState: buildInitialVmLiveProgressState({
+            attemptId: options.attemptId,
+            laneId: 'virtualbox-vm-guest-ready-from-zero',
+            procedureLabel: options.procedureProfile.procedureLabel,
+            windowTitle: `MPRR Live Progress · ${options.attemptId}`,
+            outputDirectory: options.outputDirectory
+          })
+        },
+        deps
+      );
+    }
 
     receipt.authorityStatus = 'authoritative';
     receipt.readyStatus = 'ready';
@@ -284,24 +495,78 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
     writeJson(options.files.receiptPath, receipt, deps);
     return receipt;
   } catch (error) {
+    if (kickoffReceipt?.authorityStatus === 'authoritative') {
+      receipt.supportingRuntimeCleanup = cleanupKickoffSupportingRuntime(
+        kickoffReceipt,
+        'guest-ready-from-zero-failed',
+        deps
+      );
+    }
     receipt.authorityStatus = 'non-authoritative';
     receipt.readyStatus = 'poisoned';
     receipt.nonAuthoritativeReasons.push(error instanceof Error ? error.message : String(error));
+    if (kickoffReceipt?.progressSurface?.statePath) {
+      const reason = error instanceof Error ? error.message : String(error);
+      updateVmLiveProgressState(
+        kickoffReceipt.progressSurface.statePath,
+        (state) => {
+          state.overallStatus = 'poisoned';
+          state.summary = `Zero-lineage guest-ready control plane poisoned: ${reason}`;
+          setCurrentPhase(state, {
+            id: 'guest-ready-failed',
+            label: 'Guest-ready failed',
+            status: 'failed',
+            detail: reason,
+            progressPercent: 100
+          });
+          upsertStage(state, 'cleanup', {
+            label: 'Cleanup',
+            status: receipt.supportingRuntimeCleanup ? 'completed' : 'pending',
+            detail: receipt.supportingRuntimeCleanup
+              ? 'Supporting kickoff runtime cleanup finished.'
+              : 'Cleanup was not needed because kickoff never became authoritative.',
+            progressPercent: receipt.supportingRuntimeCleanup ? 100 : 0
+          });
+          setOperatorAction(
+            state,
+            'blocked',
+            'The zero-lineage guest-ready control plane poisoned. Start a fresh attempt instead of reusing this lineage.'
+          );
+          pushLiveProgressEvent(state, `Zero-lineage guest-ready control plane poisoned: ${reason}`, 'error');
+          return state;
+        },
+        {
+          initialState: buildInitialVmLiveProgressState({
+            attemptId: options.attemptId,
+            laneId: 'virtualbox-vm-guest-ready-from-zero',
+            procedureLabel: options.procedureProfile.procedureLabel,
+            windowTitle: `MPRR Live Progress · ${options.attemptId}`,
+            outputDirectory: options.outputDirectory
+          })
+        },
+        deps
+      );
+    }
     receipt.completedAt = (deps.now ?? new Date()).toISOString();
     writeJson(options.files.receiptPath, receipt, deps);
     return receipt;
   }
 }
 
-async function main(argv = process.argv.slice(2)) {
+async function main(argv = process.argv.slice(2), deps = {}) {
   const parsed = parseArgs(argv);
+  const stdout = deps.stdout ?? process.stdout;
+  const stderr = deps.stderr ?? process.stderr;
   if (parsed.helpRequested) {
-    process.stdout.write(`${usage()}\n`);
+    stdout.write(`${usage()}\n`);
     return;
   }
 
-  const receipt = await runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsed);
-  process.stdout.write(`${JSON.stringify(receipt, null, 2)}\n`);
+  const receipt = await runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsed, {
+    ...deps,
+    progressOutput: deps.progressOutput ?? stderr
+  });
+  stdout.write(`${JSON.stringify(receipt, null, 2)}\n`);
 }
 
 if (require.main === module) {

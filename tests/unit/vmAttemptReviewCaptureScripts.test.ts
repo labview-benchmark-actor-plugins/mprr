@@ -733,4 +733,106 @@ describe('VM attempt review capture scripts', () => {
     expect(result.engineShutdownObservedDStateAfterGrace).toBe(true);
     expect(result.engineStopFailure).toBeNull();
   });
+
+  it('emits operator-visible wait-budget progress while seal and video post-processing are pending', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vihs-vm-attempt-review-stop-progress-'));
+    const outputDirectory = path.join(tempRoot, 'output');
+    fs.mkdirSync(outputDirectory, { recursive: true });
+    const stdoutLogPath = path.join(outputDirectory, 'review-capture-engine.stdout.log');
+    const stderrLogPath = path.join(outputDirectory, 'review-capture-engine.stderr.log');
+    const stopFilePath = path.join(outputDirectory, 'stop.json');
+    const finalReceiptPath = path.join(outputDirectory, 'review-capture-final.json');
+    const sessionReceiptPath = path.join(tempRoot, 'review-capture-session.json');
+    const manifestPath = path.join(outputDirectory, 'run-manifest.json');
+    const attemptSummaryPath = path.join(outputDirectory, 'attempt-summary.json');
+
+    fs.writeFileSync(manifestPath, `${JSON.stringify({ frames: [] }, null, 2)}\n`, 'utf8');
+    fs.writeFileSync(
+      stdoutLogPath,
+      `${JSON.stringify(
+        {
+          outputDirectory,
+          manifestPath,
+          frameCount: 1,
+          firstFramePath: 'frames/frame-000000.png',
+          lastRelativeMilliseconds: 0,
+          stagingMode: 'ram-spool',
+          authorityStatus: 'authoritative',
+          authoritativeFrameCount: 1,
+          nonAuthoritativeFrameCount: 0,
+          diagnosticOnlyFrameCount: 0,
+          bufferTelemetry: {
+            stagingMode: 'ram-spool'
+          },
+          videoPath: path.join(outputDirectory, 'review-capture.mp4'),
+          captureMode: 'until-stop-file'
+        },
+        null,
+        2
+      )}\n`,
+      'utf8'
+    );
+    fs.writeFileSync(stderrLogPath, '', 'utf8');
+    fs.writeFileSync(
+      attemptSummaryPath,
+      `${JSON.stringify({ authorityStatus: 'authoritative' }, null, 2)}\n`,
+      'utf8'
+    );
+    fs.writeFileSync(
+      sessionReceiptPath,
+      `${JSON.stringify(
+        {
+          schemaVersion: 'review-capture-attempt-session-v1',
+          attemptId: 'attempt-progress',
+          status: 'running',
+          processId: 765432,
+          outputDirectory,
+          stopFilePath,
+          stdoutLogPath,
+          stderrLogPath,
+          manifestPath,
+          expectedAttemptSummaryPath: attemptSummaryPath,
+          expectedVideoPath: path.join(outputDirectory, 'review-capture.mp4'),
+          finalReceiptPath,
+          calibrationOraclePreflight: {
+            schemaVersion: 'review-capture-calibration-preflight-v1',
+            authorityStatus: 'authoritative'
+          }
+        },
+        null,
+        2
+      )}\n`,
+      'utf8'
+    );
+
+    const writes: string[] = [];
+    const progressOutput = {
+      write(chunk: string) {
+        writes.push(chunk);
+      }
+    };
+    let nowValue = 0;
+    const runningStates = [true, true, false, false];
+    const result = stopVmAttemptReviewCapture({
+      sessionReceiptPath,
+      reason: 'attempt-completed',
+      waitMs: 3000,
+      progressOutput,
+      progressIntervalMs: 1000,
+      nowMsImpl: () => nowValue,
+      sleepImpl: (milliseconds: number) => {
+        nowValue += milliseconds;
+      },
+      isProcessRunningImpl: () => runningStates.shift() ?? false,
+      getProcessStateImpl: () => 'S',
+      probeRuntimeImpl: () => ({
+        linuxFfmpeg: { path: '/usr/bin/ffmpeg', source: 'test' },
+        windowsFfmpeg: { path: 'C:\\ffmpeg\\ffmpeg.exe', source: 'test' }
+      })
+    });
+
+    expect(result.finalStatus).toBe('sealed');
+    expect(writes.some((entry) => entry.includes('[review-capture-stop-progress]'))).toBe(true);
+    expect(writes.some((entry) => entry.includes('eta<='))).toBe(true);
+  });
 });

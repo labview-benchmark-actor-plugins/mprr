@@ -10,7 +10,7 @@
   "defaults": {
     "vmProfileId": "ubuntu-24.04-lts-desktop-amd64",
     "vmName": "vi-history-suite-ubuntu-24.04.4",
-    "waitTimeoutMs": 1800000,
+    "waitTimeoutMs": 7200000,
     "pollIntervalMs": 15000,
     "installTimeoutMs": 1800000
   },

@@ -155,7 +155,7 @@ describe('loadProcedureProfile helper', () => {
     expect(profile.defaults).toEqual({
       vmProfileId: 'ubuntu-24.04-lts-desktop-amd64',
       vmName: 'vi-history-suite-ubuntu-24.04.4',
-      waitTimeoutMs: 1800000,
+      waitTimeoutMs: 7200000,
       pollIntervalMs: 15000,
       installTimeoutMs: 1800000
     });
@@ -194,7 +194,7 @@ describe('loadProcedureProfile helper', () => {
       guestHost: '10.0.2.2',
       guestPasswordFile:
         '/mnt/c/Users/sveld/.codex/.sandbox-secrets/vihs-linux-vm-rebuild-password.txt',
-      waitTimeoutMs: 1800000,
+      waitTimeoutMs: 7200000,
       pollIntervalMs: 15000,
       installTimeoutMs: 1800000
     });

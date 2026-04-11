@@ -385,7 +385,8 @@ function runVirtualBoxVmGuestCaptureProcedureLane(parsed, deps = {}) {
     {
       sessionReceiptPath: options.sessionReceiptPath,
       reason: options.reason,
-      waitMs: options.waitMs
+      waitMs: options.waitMs,
+      progressOutput: deps.progressOutput ?? null
     },
     deps
   );
@@ -493,14 +494,18 @@ function renderResult(receipt, json) {
   ].join('\n');
 }
 
-function main(argv = process.argv.slice(2)) {
+function main(argv = process.argv.slice(2), deps = {}) {
   const parsed = parseArgs(argv);
+  const stderr = deps.stderr ?? process.stderr;
   if (parsed.helpRequested) {
     process.stdout.write(`${usage()}\n`);
     return;
   }
 
-  const receipt = runVirtualBoxVmGuestCaptureProcedureLane(parsed);
+  const receipt = runVirtualBoxVmGuestCaptureProcedureLane(parsed, {
+    ...deps,
+    progressOutput: deps.progressOutput ?? stderr
+  });
   process.stdout.write(`${renderResult(receipt, parsed.json)}\n`);
 }
 

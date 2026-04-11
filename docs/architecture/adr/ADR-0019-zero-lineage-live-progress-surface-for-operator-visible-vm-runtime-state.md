@@ -1,0 +1,64 @@
+# ADR-0019: Zero-Lineage Live Progress Surface For Operator-Visible VM Runtime State
+
+## Status
+
+Accepted
+
+## Context
+
+The zero-lineage VirtualBox VM guest kickoff, preparation, and ready-from-zero
+control plane already retains machine-readable receipts, but the operator still
+has to reverse-engineer live state from logs, JSON files, or detached process
+lists. That creates unnecessary friction precisely during the phases where the
+operator needs to know whether to wait, continue the Ubuntu install, or expect
+cleanup and retry.
+
+The repo already governs:
+
+- the laptop screen as the canonical live VM interaction target
+- the secondary monitor as the expected operator observation surface for Task
+  Manager and agent instructions
+- operator-visible wait-budget text during review-capture sealing
+
+What is missing is one governed live progress surface that reuses the retained
+attempt lineage instead of inventing an ad hoc second control plane.
+
+## Decision
+
+`mprr` now provides one attempt-scoped Windows-host C# live progress surface
+for the zero-lineage VirtualBox VM guest lanes.
+
+The progress surface:
+
+- is launched by the zero-lineage kickoff lane and prefers the secondary
+  monitor when one is available, falling back to the primary monitor only when
+  no secondary monitor exists
+- reads one retained attempt-scoped JSON state file under the governed attempt
+  output root instead of polling detached processes directly
+- is updated by the zero-lineage kickoff runner, the guest preparation helper,
+  the ready-from-zero control plane cleanup, the review-capture stop path, and
+  the operator-event recorder stop path
+- publishes retained phase, stage, operator-action, and wait-budget facts
+  without changing the retained final receipt schemas
+
+The governed shared state file is `vm-live-progress-state.json`, and the
+surface session receipt is retained under the attempt-scoped
+`live-progress-surface` directory.
+
+## Consequences
+
+Positive:
+
+- the operator can see whether kickoff, preparation, or cleanup is actually
+  progressing without reading logs manually
+- the agent gets one clearer handoff boundary for when operator action is
+  required
+- the wait-budget progress from review-capture sealing is now visible in the
+  same operator surface as the rest of the zero-lineage VM runtime
+
+Negative:
+
+- the zero-lineage kickoff path now depends on one additional governed Windows
+  surface
+- docs and tests must keep the live progress state contract aligned with the
+  zero-lineage lanes

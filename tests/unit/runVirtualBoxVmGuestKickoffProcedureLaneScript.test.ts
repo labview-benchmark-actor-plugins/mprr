@@ -177,11 +177,33 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
             }
           }
         }),
+        startVmAttemptLiveProgressSurfaceImpl: () => ({
+          processId: 1111,
+          sessionReceiptPath: path.join(
+            tempRoot,
+            'live-progress-surface',
+            'vm-live-progress-surface-session.json'
+          ),
+          statePath: path.join(tempRoot, 'vihs-vm-guest-kickoff-smoke', 'vm-live-progress-state.json'),
+          windowTitle: 'MPRR Live Progress · vihs-vm-guest-kickoff-smoke',
+          targetMonitorPolicy: 'secondary-monitor-then-primary'
+        }),
         startVmAttemptReviewCaptureImpl: () => ({
           sessionReceiptPath: path.join(tempRoot, 'kickoff', 'review-capture-session.json'),
           outputDirectory: path.join(tempRoot, 'vihs-vm-guest-kickoff-smoke', 'full-attempt'),
           expectedVideoPath: path.join(tempRoot, 'vihs-vm-guest-kickoff-smoke', 'full-attempt', 'review-capture.mp4'),
-          targetFps: 12
+          targetFps: 12,
+          attemptId: 'vihs-vm-guest-kickoff-smoke',
+          primaryMonitorBounds: { x: 0, y: 0, width: 1280, height: 800 },
+          finalReceiptPath: path.join(tempRoot, 'vihs-vm-guest-kickoff-smoke', 'full-attempt', 'review-capture-final.json')
+        }),
+        startVmAttemptOperatorEventRecorderImpl: () => ({
+          sessionReceiptPath: path.join(tempRoot, 'kickoff', 'operator-event-recorder-session.json'),
+          finalReceiptPath: path.join(tempRoot, 'vihs-vm-guest-kickoff-smoke', 'full-attempt', 'operator-event-recorder', 'operator-event-recorder-final.json'),
+          transportOutputDirectory: path.join(tempRoot, 'vihs-vm-guest-kickoff-smoke', 'full-attempt', 'operator-event-transport'),
+          expectedTransportReceiptPath: path.join(tempRoot, 'vihs-vm-guest-kickoff-smoke', 'full-attempt', 'operator-event-transport', 'operator-event-transport-receipt.json'),
+          expectedFixtureManifestPath: path.join(tempRoot, 'vihs-vm-guest-kickoff-smoke', 'full-attempt', 'operator-event-transport', 'fixture-manifest.json'),
+          expectedCaptureBusPath: path.join(tempRoot, 'vihs-vm-guest-kickoff-smoke', 'full-attempt', 'operator-event-transport', 'capture-bus.jsonl')
         }),
         resolveVBoxManageCommandImpl: () => 'VBoxManage.exe',
         resolveVirtualBoxVmCommandImpl: () => 'VirtualBoxVM.exe',
@@ -252,16 +274,226 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
     expect(receipt.authorityStatus).toBe('authoritative');
     expect(receipt.kickoffStatus).toBe('launched');
     expect(receipt.autoinstallSeed.serverPid).toBe(2222);
+    expect(receipt.progressSurface.processId).toBe(1111);
     expect(receipt.reviewCapture.sessionReceiptPath).toContain('review-capture-session.json');
+    expect(receipt.operatorEventRecorder.sessionReceiptPath).toContain('operator-event-recorder-session.json');
+    expect(receipt.proofBoundaries['operator-event-recorder-started'].outcome).toBe('succeeded');
     expect(receipt.proofBoundaries['grub-post-route-outcome-classified'].outcome).toBe('success');
     expect(fs.existsSync(receipt.files.receiptPath)).toBe(true);
   });
 
+  it('tolerates one transient missing-window capture while waiting for the real vm review surface', async () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-kickoff-transient-'));
+    const capturePrimaryMonitorScreenshotImpl = vi.fn(() => {
+      const callCount = capturePrimaryMonitorScreenshotImpl.mock.calls.length;
+      if (callCount === 2) {
+        throw new Error(
+          'host-capture-primary-monitor-screenshot failed: VirtualBoxVM window not found for vi-history-suite-ubuntu-24.04.4'
+        );
+      }
+      return buildCaptureSurface();
+    });
+    const spawnSyncImpl = vi.fn((command: string, args: string[]) => {
+      if (args[0] === 'showvminfo') {
+        return { status: 1, stdout: '', stderr: 'VBOX_E_OBJECT_NOT_FOUND' };
+      }
+      return { status: 0, stdout: '', stderr: '' };
+    });
+
+    const receipt = await runVirtualBoxVmGuestKickoffProcedureLane(
+      {
+        procedureProfilePath: '/tmp/vihs-vm-guest-kickoff-procedure-profile.json',
+        attemptId: 'vihs-vm-guest-kickoff-transient',
+        outputRoot: tempRoot
+      },
+      {
+        now: new Date('2026-04-11T05:12:00.000Z'),
+        loadProcedureProfileImpl: () => buildKickoffProfile(),
+        runBootstrapImpl: async () => ({
+          result: {
+            basefolder: 'D:\\VirtualBox VMs',
+            vmPaths: {
+              vmDirectory: 'D:\\VirtualBox VMs\\vi-history-suite-ubuntu-24.04.4',
+              diskPath: 'D:\\VirtualBox VMs\\vi-history-suite-ubuntu-24.04.4\\disk.vdi'
+            },
+            isoSurface: {
+              expectedWindowsPath: 'D:\\ubuntu-24.04.4-desktop-amd64.iso'
+            },
+            finalVmInfo: {
+              VMState: 'poweroff'
+            }
+          }
+        }),
+        generateAutoinstallSeedImpl: () => ({
+          receipt: {
+            files: {
+              receiptPath: path.join(tempRoot, 'seed', 'seed-receipt.json')
+            },
+            guestSeedUrl: 'http://10.0.2.2:3080/vihs-vm-guest-kickoff-transient-seed/',
+            kernelAppend:
+              'autoinstall ds=nocloud-net;s=http://10.0.2.2:3080/vihs-vm-guest-kickoff-transient-seed/'
+          }
+        }),
+        startDetachedAutoinstallSeedServerImpl: async () => ({
+          pid: 2323,
+          serverReceiptPath: path.join(tempRoot, 'kickoff', 'seed-server-receipt.json'),
+          localVerificationPath: path.join(tempRoot, 'kickoff', 'delivery-verification.json'),
+          serverReceipt: {
+            port: 3080,
+            guestSeedUrl: 'http://10.0.2.2:3080/vihs-vm-guest-kickoff-transient-seed/',
+            kernelAppend:
+              'autoinstall ds=nocloud-net;s=http://10.0.2.2:3080/vihs-vm-guest-kickoff-transient-seed/'
+          },
+          verificationReceipt: {
+            probes: {
+              healthz: {
+                statusCode: 200
+              }
+            }
+          }
+        }),
+        startVmAttemptLiveProgressSurfaceImpl: () => ({
+          processId: 1212,
+          sessionReceiptPath: path.join(
+            tempRoot,
+            'live-progress-surface',
+            'vm-live-progress-surface-session.json'
+          ),
+          statePath: path.join(tempRoot, 'vihs-vm-guest-kickoff-transient', 'vm-live-progress-state.json'),
+          windowTitle: 'MPRR Live Progress · vihs-vm-guest-kickoff-transient',
+          targetMonitorPolicy: 'secondary-monitor-then-primary'
+        }),
+        startVmAttemptReviewCaptureImpl: () => ({
+          sessionReceiptPath: path.join(tempRoot, 'kickoff', 'review-capture-session.json'),
+          outputDirectory: path.join(tempRoot, 'vihs-vm-guest-kickoff-transient', 'full-attempt'),
+          expectedVideoPath: path.join(
+            tempRoot,
+            'vihs-vm-guest-kickoff-transient',
+            'full-attempt',
+            'review-capture.mp4'
+          ),
+          targetFps: 12,
+          attemptId: 'vihs-vm-guest-kickoff-transient',
+          primaryMonitorBounds: { x: 0, y: 0, width: 1280, height: 800 },
+          finalReceiptPath: path.join(tempRoot, 'vihs-vm-guest-kickoff-transient', 'full-attempt', 'review-capture-final.json')
+        }),
+        startVmAttemptOperatorEventRecorderImpl: () => ({
+          sessionReceiptPath: path.join(tempRoot, 'kickoff', 'operator-event-recorder-session.json'),
+          finalReceiptPath: path.join(tempRoot, 'vihs-vm-guest-kickoff-transient', 'full-attempt', 'operator-event-recorder', 'operator-event-recorder-final.json'),
+          transportOutputDirectory: path.join(tempRoot, 'vihs-vm-guest-kickoff-transient', 'full-attempt', 'operator-event-transport'),
+          expectedTransportReceiptPath: path.join(tempRoot, 'vihs-vm-guest-kickoff-transient', 'full-attempt', 'operator-event-transport', 'operator-event-transport-receipt.json'),
+          expectedFixtureManifestPath: path.join(tempRoot, 'vihs-vm-guest-kickoff-transient', 'full-attempt', 'operator-event-transport', 'fixture-manifest.json'),
+          expectedCaptureBusPath: path.join(tempRoot, 'vihs-vm-guest-kickoff-transient', 'full-attempt', 'operator-event-transport', 'capture-bus.jsonl')
+        }),
+        resolveVBoxManageCommandImpl: () => 'VBoxManage.exe',
+        resolveVirtualBoxVmCommandImpl: () => 'VirtualBoxVM.exe',
+        launchVmFrontendImpl: () => ({
+          status: 0,
+          pid: 3333,
+          detached: true
+        }),
+        readHostWindowInfoImpl: (() => {
+          let count = 0;
+          return () => {
+            count += 1;
+            if (count === 1) {
+              return { Found: false, TitleLike: 'vi-history-suite-ubuntu-24.04.4' };
+            }
+            return buildWindowInfo();
+          };
+        })(),
+        capturePrimaryMonitorScreenshotImpl,
+        readWindowsImageOcrImpl: (imagePath: string) => {
+          const fileName = path.basename(imagePath);
+          if (fileName === 'host-primary-monitor-proof.png') {
+            return {
+              text: 'Starting virtual machine (2/2)',
+              width: 1280,
+              height: 800,
+              lines: []
+            };
+          }
+          if (fileName === 'host-review-surface-ready.png') {
+            return {
+              text: 'GNU GRUB Try or Install Ubuntu',
+              width: 1280,
+              height: 800,
+              lines: []
+            };
+          }
+          if (fileName === 'grub-console-ready.png') {
+            return {
+              text:
+                'GNU GRUB version 2.12 Minimal BASH-like line editing is supported. For the first word, TAB lists possible command completions.',
+              width: 1280,
+              height: 800,
+              lines: []
+            };
+          }
+          if (fileName === 'grub-linux-command-rendered.png') {
+            return {
+              text:
+                'grub > I inux / casper,vvml i nuz auto install ds=nocloud—net:s=http://1@.@.2.2:3@8@.vvi -kickoff-transient-seed/ quiet splash',
+              width: 1280,
+              height: 800,
+              lines: []
+            };
+          }
+          if (fileName === 'grub-post-route-outcome.png') {
+            return {
+              text: 'Loading Linux ...',
+              width: 1280,
+              height: 800,
+              lines: []
+            };
+          }
+          return {
+            text: '',
+            width: 1280,
+            height: 800,
+            lines: []
+          };
+        },
+        spawnSyncImpl,
+        sleepImpl: () => {}
+      }
+    );
+
+    expect(receipt.authorityStatus).toBe('authoritative');
+    expect(receipt.kickoffStatus).toBe('launched');
+    expect(receipt.operatorEventRecorder.sessionReceiptPath).toContain('operator-event-recorder-session.json');
+    expect(receipt.proofBoundaries['host-review-surface-ready-classified'].outcome).toBe('success');
+    expect(receipt.nonAuthoritativeReasons).toHaveLength(0);
+  });
+
   it('retains one non-authoritative poisoned receipt and destroys the VM lineage when kickoff fails after capture started', async () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-kickoff-fail-'));
-    const stopVmAttemptReviewCaptureImpl = vi.fn(() => ({
+    const captureFinalReceiptPath = path.join(
+      tempRoot,
+      'vihs-vm-guest-kickoff-fail',
+      'full-attempt',
+      'review-capture-final.json'
+    );
+    const stopVmAttemptReviewCaptureImpl = vi.fn(() => {
+      fs.mkdirSync(path.dirname(captureFinalReceiptPath), { recursive: true });
+      fs.writeFileSync(
+        captureFinalReceiptPath,
+        JSON.stringify({
+          authorityStatus: 'non-authoritative',
+          finalStatus: 'sealed',
+          frameCount: 10
+        }),
+        'utf8'
+      );
+      return {
+        authorityStatus: 'non-authoritative',
+        finalStatus: 'sealed',
+        outputDirectory: path.join(tempRoot, 'vihs-vm-guest-kickoff-fail', 'full-attempt')
+      };
+    });
+    const stopVmAttemptOperatorEventRecorderImpl = vi.fn(() => ({
       authorityStatus: 'non-authoritative',
-      finalStatus: 'sealed'
+      status: 'non-authoritative'
     }));
     const killImpl = vi.fn();
     const spawnSyncImpl = vi.fn((command: string, args: string[]) => {
@@ -330,13 +562,36 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
             }
           }
         }),
+        startVmAttemptLiveProgressSurfaceImpl: () => ({
+          processId: 1313,
+          sessionReceiptPath: path.join(
+            tempRoot,
+            'live-progress-surface',
+            'vm-live-progress-surface-session.json'
+          ),
+          statePath: path.join(tempRoot, 'vihs-vm-guest-kickoff-fail', 'vm-live-progress-state.json'),
+          windowTitle: 'MPRR Live Progress · vihs-vm-guest-kickoff-fail',
+          targetMonitorPolicy: 'secondary-monitor-then-primary'
+        }),
         startVmAttemptReviewCaptureImpl: () => ({
           sessionReceiptPath: path.join(tempRoot, 'kickoff', 'review-capture-session.json'),
           outputDirectory: path.join(tempRoot, 'vihs-vm-guest-kickoff-fail', 'full-attempt'),
           expectedVideoPath: path.join(tempRoot, 'vihs-vm-guest-kickoff-fail', 'full-attempt', 'review-capture.mp4'),
-          targetFps: 12
+          targetFps: 12,
+          attemptId: 'vihs-vm-guest-kickoff-fail',
+          primaryMonitorBounds: { x: 0, y: 0, width: 1280, height: 800 },
+          finalReceiptPath: captureFinalReceiptPath
+        }),
+        startVmAttemptOperatorEventRecorderImpl: () => ({
+          sessionReceiptPath: path.join(tempRoot, 'kickoff', 'operator-event-recorder-session.json'),
+          finalReceiptPath: path.join(tempRoot, 'vihs-vm-guest-kickoff-fail', 'full-attempt', 'operator-event-recorder', 'operator-event-recorder-final.json'),
+          transportOutputDirectory: path.join(tempRoot, 'vihs-vm-guest-kickoff-fail', 'full-attempt', 'operator-event-transport'),
+          expectedTransportReceiptPath: path.join(tempRoot, 'vihs-vm-guest-kickoff-fail', 'full-attempt', 'operator-event-transport', 'operator-event-transport-receipt.json'),
+          expectedFixtureManifestPath: path.join(tempRoot, 'vihs-vm-guest-kickoff-fail', 'full-attempt', 'operator-event-transport', 'fixture-manifest.json'),
+          expectedCaptureBusPath: path.join(tempRoot, 'vihs-vm-guest-kickoff-fail', 'full-attempt', 'operator-event-transport', 'capture-bus.jsonl')
         }),
         stopVmAttemptReviewCaptureImpl,
+        stopVmAttemptOperatorEventRecorderImpl,
         resolveVBoxManageCommandImpl: () => 'VBoxManage.exe',
         resolveVirtualBoxVmCommandImpl: () => 'VirtualBoxVM.exe',
         readHostWindowInfoImpl: () => ({
@@ -357,6 +612,7 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
     expect(receipt.kickoffStatus).toBe('poisoned');
     expect(receipt.nonAuthoritativeReasons[0]).toContain('frontend launch failed');
     expect(stopVmAttemptReviewCaptureImpl).toHaveBeenCalledTimes(1);
+    expect(stopVmAttemptOperatorEventRecorderImpl).toHaveBeenCalledTimes(1);
     expect(killImpl).toHaveBeenCalledWith(4444, 'SIGTERM');
     expect(receipt.cleanup.destroyVmLineage.status).toBe('destroyed');
     expect(fs.existsSync(receipt.files.receiptPath)).toBe(true);

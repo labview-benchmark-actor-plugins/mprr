@@ -205,6 +205,9 @@ function startVmAttemptOperatorEventRecorder(options, deps = {}) {
     status: 'running',
     processId: child.pid,
     outputDirectory: path.resolve(options.outputDirectory),
+    liveProgressStatePath: options.liveProgressStatePath
+      ? path.resolve(options.liveProgressStatePath)
+      : null,
     captureSessionReceiptPath: path.resolve(options.captureSessionReceiptPath),
     sourceMonitorBounds,
     pollIntervalMs: options.pollIntervalMs ?? defaultPollIntervalMs,

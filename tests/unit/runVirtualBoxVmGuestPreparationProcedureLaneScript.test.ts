@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const {
+  buildGuestBasePreparationBootstrapScript,
   buildGuestPreparationScript,
   parseArgs,
   receiptFileName,
@@ -35,7 +36,7 @@ function buildGuestPreparationProfile(
     defaults: {
       vmProfileId: 'ubuntu-24.04-lts-desktop-amd64',
       vmName: 'vi-history-suite-ubuntu-24.04.4',
-      waitTimeoutMs: 1800000,
+      waitTimeoutMs: 7200000,
       pollIntervalMs: 15000,
       installTimeoutMs: 1800000
     },
@@ -95,7 +96,7 @@ describe('runVirtualBoxVmGuestPreparationProcedureLane script', () => {
       '/tmp/vm-review-capture/guest-preparation-attempts/vi-history-suite-ubuntu-24.04.4-20260411-054000z'
     );
     expect(options.vmName).toBe('vi-history-suite-ubuntu-24.04.4');
-    expect(options.waitTimeoutMs).toBe(1800000);
+    expect(options.waitTimeoutMs).toBe(7200000);
     expect(options.pollIntervalMs).toBe(15000);
     expect(options.installTimeoutMs).toBe(1800000);
     expect(options.kickoffReceiptPath).toBe('/tmp/virtualbox-vm-guest-kickoff-receipt.json');
@@ -119,6 +120,20 @@ describe('runVirtualBoxVmGuestPreparationProcedureLane script', () => {
     expect(script).toContain('grep -F "$extension_id"');
   });
 
+  it('builds the guest base bootstrap script around the governed VBox installer and base-ready markers', () => {
+    const script = buildGuestBasePreparationBootstrapScript(
+      '/home/vihs/.mprr-vm-guest-preparation/vihs-password.txt'
+    );
+
+    expect(script).toContain('/opt/vihs-autoinstall/VBoxLinuxAdditions.run');
+    expect(script).toContain('/usr/local/sbin/vihs-install-vboxadd.sh');
+    expect(script).toContain('/usr/local/sbin/vihs-prepare-base.sh');
+    expect(script).toContain('apt-get install -y build-essential dkms');
+    expect(script).toContain('apt-get remove -y virtualbox-guest-utils virtualbox-guest-x11 virtualbox-guest-dkms');
+    expect(script).toContain('printf "yes\\n" | "$installer" --nox11');
+    expect(script).toContain('__MPRR_GUEST_BASE_BOOTSTRAPPED__=yes');
+  });
+
   it('retains one authoritative preparation receipt when the guest becomes ready and the extension is provisioned', () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-preparation-'));
     const guestPasswordFile = path.join(tempRoot, 'vihs-password.txt');
@@ -140,7 +155,40 @@ describe('runVirtualBoxVmGuestPreparationProcedureLane script', () => {
         };
       }
 
+      if (args[0] === 'guestcontrol' && args[2] === 'mkdir') {
+        return {
+          status: 0,
+          stdout: '',
+          stderr: ''
+        };
+      }
+
+      if (args[0] === 'guestcontrol' && args[2] === 'copyto') {
+        return {
+          status: 0,
+          stdout: '',
+          stderr: ''
+        };
+      }
+
       if (args[0] === 'guestcontrol' && args[2] === 'run') {
+        const script = args[args.length - 1] ?? '';
+        if (String(script).includes('__MPRR_GUEST_BASE_BOOTSTRAPPED__=yes')) {
+          return {
+            status: 0,
+            stdout: '__MPRR_GUEST_BASE_BOOTSTRAPPED__=yes\n',
+            stderr: ''
+          };
+        }
+
+        if (String(script).includes('__MPRR_GUEST_PREPARED__=yes')) {
+          return {
+            status: 0,
+            stdout: '__MPRR_GUEST_PREPARED__=yes\n',
+            stderr: ''
+          };
+        }
+
         guestProbeCount += 1;
         if (guestProbeCount === 1) {
           return {
@@ -154,6 +202,19 @@ describe('runVirtualBoxVmGuestPreparationProcedureLane script', () => {
           return {
             status: 0,
             stdout: [
+              '__MPRR_BASE_READY__=no',
+              '__MPRR_VBOXADD__=no',
+              '__MPRR_CODE__=no',
+              '__MPRR_EXTENSION_DIR__='
+            ].join('\n'),
+            stderr: ''
+          };
+        }
+
+        if (guestProbeCount === 3) {
+          return {
+            status: 0,
+            stdout: [
               '__MPRR_BASE_READY__=yes',
               '__MPRR_VBOXADD__=yes',
               '__MPRR_CODE__=no',
@@ -162,12 +223,6 @@ describe('runVirtualBoxVmGuestPreparationProcedureLane script', () => {
             stderr: ''
           };
         }
-
-        return {
-          status: 0,
-          stdout: '__MPRR_GUEST_PREPARED__=yes\n',
-          stderr: ''
-        };
       }
 
       return {
@@ -212,7 +267,22 @@ describe('runVirtualBoxVmGuestPreparationProcedureLane script', () => {
     expect(receipt.packageSource.marketplaceItemName).toBe('svelderrainruiz.vi-history-suite');
     expect(receipt.kickoff.attemptId).toBe('vihs-vm-guest-kickoff-smoke');
     expect(receipt.guestReadyReceipt.authorityStatus).toBe('authoritative');
-    expect(receipt.pollAttempts).toHaveLength(2);
+    expect(receipt.pollAttempts).toHaveLength(3);
+    expect(receipt.baseBootstrapResult.status).toBe(0);
+    expect(fs.existsSync(path.join(receipt.outputDirectory, 'guest-preparation-bootstrap.stdout.log'))).toBe(
+      true
+    );
+    expect(runVBoxManageImpl).toHaveBeenCalledWith(
+      'VBoxManage.exe',
+      expect.arrayContaining([
+        'guestcontrol',
+        'vi-history-suite-ubuntu-24.04.4',
+        'copyto',
+        expect.stringContaining('vihs-password.txt'),
+        '/home/vihs/.mprr-vm-guest-preparation/vihs-password.txt'
+      ]),
+      expect.anything()
+    );
     expect(fs.existsSync(path.join(receipt.outputDirectory, receiptFileName))).toBe(true);
   });
 
@@ -266,6 +336,109 @@ describe('runVirtualBoxVmGuestPreparationProcedureLane script', () => {
     expect(receipt.authorityStatus).toBe('non-authoritative');
     expect(receipt.preparationStatus).toBe('poisoned');
     expect(receipt.cleanup.destroyResult.status).toBe('destroyed');
+  });
+
+  it('detaches the ISO and relaunches from disk when installer restart powers the VM off during the wait window', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-preparation-restart-'));
+    const guestPasswordFile = path.join(tempRoot, 'vihs-password.txt');
+    fs.writeFileSync(guestPasswordFile, 'secret\n', 'utf8');
+
+    let showVmInfoCount = 0;
+    let guestProbeCount = 0;
+    const runVBoxManageImpl = vi.fn((_command: string, args: string[]) => {
+      if (args[0] === 'showvminfo') {
+        showVmInfoCount += 1;
+        if (showVmInfoCount <= 2 || showVmInfoCount >= 4) {
+          return {
+            status: 0,
+            stdout: 'name="vi-history-suite-ubuntu-24.04.4"\nVMState="running"\n',
+            stderr: ''
+          };
+        }
+        return {
+          status: 0,
+          stdout: 'name="vi-history-suite-ubuntu-24.04.4"\nVMState="poweroff"\n',
+          stderr: ''
+        };
+      }
+      if (args[0] === 'storageattach') {
+        return { status: 0, stdout: '', stderr: '' };
+      }
+      if (args[0] === 'guestcontrol' && args[2] === 'run') {
+        guestProbeCount += 1;
+        if (guestProbeCount === 1) {
+          return {
+            status: 1,
+            stdout: '',
+            stderr: 'The guest execution service is not ready (yet)'
+          };
+        }
+        return {
+          status: 0,
+          stdout: [
+            '__MPRR_BASE_READY__=yes',
+            '__MPRR_VBOXADD__=yes',
+            '__MPRR_CODE__=yes',
+            '__MPRR_EXTENSION_DIR__=/home/vihs/.vscode/extensions/svelderrainruiz.vi-history-suite'
+          ].join('\n'),
+          stderr: ''
+        };
+      }
+      return {
+        status: 0,
+        stdout: '',
+        stderr: ''
+      };
+    });
+
+    const receipt = runVirtualBoxVmGuestPreparationProcedureLane(
+      {
+        procedureProfilePath: '/tmp/vihs-vm-guest-preparation-procedure-profile.json',
+        outputRoot: tempRoot,
+        guestPasswordFile,
+        kickoffReceiptPath: '/tmp/virtualbox-vm-guest-kickoff-receipt.json'
+      },
+      {
+        now: new Date('2026-04-11T05:57:00.000Z'),
+        loadProcedureProfileImpl: () => buildGuestPreparationProfile(),
+        loadKickoffReceiptImpl: () => buildKickoffReceipt(),
+        resolveVBoxManageCommandImpl: () => 'VBoxManage.exe',
+        resolveVirtualBoxVmCommandImpl: () => 'VirtualBoxVM.exe',
+        launchVmFrontendImpl: () => ({
+          status: 0,
+          pid: 7777,
+          detached: true
+        }),
+        moveWindowToPrimaryImpl: () => ({
+          Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox'
+        }),
+        translateAnyPathToWindowsImpl: (value: string) => value.replace(/\//g, '\\'),
+        runVBoxManageImpl,
+        runVirtualBoxVmGuestReadyProbeImpl: () => ({
+          files: {
+            receiptPath: path.join(tempRoot, 'guest-ready', 'virtualbox-vm-guest-ready-receipt.json')
+          },
+          authorityStatus: 'authoritative',
+          vmProfileId: 'ubuntu-24.04-lts-desktop-amd64',
+          vmName: 'vi-history-suite-ubuntu-24.04.4',
+          guestPlatformId: 'virtualbox-ubuntu-24.04.4-desktop',
+          installedExtensionId: 'svelderrainruiz.vi-history-suite',
+          capturedAt: '2026-04-11T06:00:00.000Z'
+        }),
+        sleepImpl: () => {}
+      }
+    );
+
+    expect(receipt.authorityStatus).toBe('authoritative');
+    expect(receipt.restartRecoveryActions).toHaveLength(1);
+    expect(receipt.restartRecoveryActions[0].action).toBe(
+      'detach-iso-and-relaunch-after-installer-restart'
+    );
+    expect(runVBoxManageImpl).toHaveBeenCalledWith(
+      'VBoxManage.exe',
+      expect.arrayContaining(['storageattach', 'vi-history-suite-ubuntu-24.04.4', '--medium', 'none']),
+      expect.anything()
+    );
   });
 
   it('fails closed and destroys the running lineage when kickoff evidence is missing or drifted', () => {

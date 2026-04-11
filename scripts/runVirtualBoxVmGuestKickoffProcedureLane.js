@@ -25,6 +25,24 @@ const {
 const { startVmAttemptReviewCapture } = require('./startVmAttemptReviewCapture.js');
 const { stopVmAttemptReviewCapture } = require('./stopVmAttemptReviewCapture.js');
 const {
+  startVmAttemptOperatorEventRecorder
+} = require('./startVmAttemptOperatorEventRecorder.js');
+const {
+  stopVmAttemptOperatorEventRecorder
+} = require('./stopVmAttemptOperatorEventRecorder.js');
+const {
+  buildInitialVmLiveProgressState,
+  buildVmLiveProgressPaths,
+  pushLiveProgressEvent,
+  setCurrentPhase,
+  setOperatorAction,
+  updateVmLiveProgressState,
+  upsertStage
+} = require('./vmLiveProgressState.js');
+const {
+  startVmAttemptLiveProgressSurface
+} = require('./startVmAttemptLiveProgressSurface.js');
+const {
   capturePrimaryMonitorScreenshot,
   launchVmFrontend,
   moveWindowToPrimary,
@@ -162,6 +180,11 @@ function writeText(filePath, value, deps = {}) {
   const writeFileSyncImpl = deps.writeFileSyncImpl ?? fs.writeFileSync;
   mkdirSyncImpl(path.dirname(filePath), { recursive: true });
   writeFileSyncImpl(filePath, String(value ?? ''), 'utf8');
+}
+
+function readJson(filePath, deps = {}) {
+  const readFileSyncImpl = deps.readFileSyncImpl ?? fs.readFileSync;
+  return JSON.parse(String(readFileSyncImpl(filePath, 'utf8')));
 }
 
 function sleepMs(milliseconds) {
@@ -634,34 +657,61 @@ function waitForPrimaryMonitorClassification(outputDirectory, vmName, options, d
   throw error;
 }
 
+function isTransientHostReviewSurfaceCaptureError(error) {
+  const message = String(error instanceof Error ? error.message : error ?? '');
+  return (
+    message.includes('host-capture-primary-monitor-screenshot failed: VirtualBoxVM window not found') ||
+    message.includes('host-capture-primary-monitor-screenshot failed: VirtualBoxVM window is not on the primary monitor')
+  );
+}
+
 function waitForHostReviewSurfaceReady(outputDirectory, vmName, initialWindowInfo, timeoutMs, deps = {}) {
   const sleepImpl = deps.sleepImpl ?? sleepMs;
   const deadline = Date.now() + timeoutMs;
   let lastObservation = null;
   let lastWindowInfo = initialWindowInfo ?? null;
+  const transientCaptureErrors = [];
   while (Date.now() <= deadline) {
     const hostWindowInfo = readHostWindowInfo(vmName, deps);
     if (hostWindowInfo?.Found) {
       lastWindowInfo = hostWindowInfo;
     }
-    lastObservation = captureAndClassifyPrimaryMonitor(
-      outputDirectory,
-      vmName,
-      'host-review-surface-ready.png',
-      'host-review-surface-ready.json',
-      (ocr) => classifyHostReviewSurfaceReady(lastWindowInfo ?? hostWindowInfo, ocr),
-      deps
-    );
-    if (lastObservation.classification.outcome === 'success') {
-      return lastObservation;
+    try {
+      lastObservation = captureAndClassifyPrimaryMonitor(
+        outputDirectory,
+        vmName,
+        'host-review-surface-ready.png',
+        'host-review-surface-ready.json',
+        (ocr) => classifyHostReviewSurfaceReady(lastWindowInfo ?? hostWindowInfo, ocr),
+        deps
+      );
+      if (lastObservation.classification.outcome === 'success') {
+        return {
+          ...lastObservation,
+          transientCaptureErrors
+        };
+      }
+    } catch (error) {
+      if (!isTransientHostReviewSurfaceCaptureError(error)) {
+        throw error;
+      }
+      transientCaptureErrors.push({
+        observedAt: new Date().toISOString(),
+        reason: String(error instanceof Error ? error.message : error ?? ''),
+        lastWindowInfo
+      });
     }
     sleepImpl(defaultPollIntervalMs);
   }
 
+  const lastTransientCaptureError =
+    transientCaptureErrors.length > 0 ? transientCaptureErrors[transientCaptureErrors.length - 1] : null;
   const error = new Error(
-    `Host-visible real VM review-surface ready proof did not reach success within ${timeoutMs} ms. Last artifact: ${lastObservation?.artifactPath ?? 'unavailable'}. Last summary: ${lastObservation?.classification?.summary ?? 'unknown'}.`
+    `Host-visible real VM review-surface ready proof did not reach success within ${timeoutMs} ms. Last artifact: ${lastObservation?.artifactPath ?? 'unavailable'}. Last summary: ${lastObservation?.classification?.summary ?? 'unknown'}.${lastTransientCaptureError ? ` Last transient capture error: ${lastTransientCaptureError.reason}.` : ''}`
   );
   error.lastObservation = lastObservation;
+  error.lastTransientCaptureError = lastTransientCaptureError;
+  error.transientCaptureErrors = transientCaptureErrors;
   throw error;
 }
 
@@ -881,6 +931,33 @@ function summarizeProcedureFailure(error) {
   return error instanceof Error ? error.message : String(error);
 }
 
+function updateKickoffLiveProgress(options, updater, deps = {}, eventMessage = null, level = 'info') {
+  return updateVmLiveProgressState(
+    options.files.progressStatePath,
+    (state) => {
+      const nextState = updater(state) ?? state;
+      if (eventMessage) {
+        pushLiveProgressEvent(nextState, eventMessage, level);
+      }
+      return nextState;
+    },
+    {
+      initialState: buildInitialVmLiveProgressState({
+        attemptId: options.attemptId,
+        laneId: 'virtualbox-vm-guest-kickoff',
+        procedureLabel: options.procedureProfile.procedureLabel,
+        windowTitle: `MPRR Live Progress · ${options.attemptId}`,
+        outputDirectory: options.attemptOutputDirectory,
+        statePath: options.files.progressStatePath,
+        surfaceSessionReceiptPath: options.files.progressSurfaceSessionPath,
+        operatorMessage:
+          'Wait while the fresh VM kickoff starts the governed capture and VM launch surfaces.'
+      })
+    },
+    deps
+  );
+}
+
 function resolveEffectiveOptions(parsed, deps = {}) {
   const now = deps.now ?? new Date();
   const loadProcedureProfileImpl = deps.loadProcedureProfileImpl ?? loadProcedureProfile;
@@ -906,6 +983,7 @@ function resolveEffectiveOptions(parsed, deps = {}) {
     parsed.outputRoot ?? procedureProfile.fixtureArtifactRoots.vmGuestKickoffAttemptRoot;
   const attemptOutputDirectory = path.join(outputRoot, attemptId);
   const kickoffDirectory = path.join(attemptOutputDirectory, 'kickoff');
+  const liveProgressPaths = buildVmLiveProgressPaths(attemptOutputDirectory);
   return {
     helpRequested: parsed.helpRequested,
     json: parsed.json,
@@ -928,7 +1006,9 @@ function resolveEffectiveOptions(parsed, deps = {}) {
       receiptPath: path.join(kickoffDirectory, receiptFileName),
       reviewCaptureSessionPath: path.join(kickoffDirectory, 'review-capture-session.json'),
       hostWindowTransitionPath: path.join(kickoffDirectory, 'host-window-transition.json'),
-      hostWindowNormalizedPath: path.join(kickoffDirectory, 'host-window-normalized.json')
+      hostWindowNormalizedPath: path.join(kickoffDirectory, 'host-window-normalized.json'),
+      progressStatePath: liveProgressPaths.statePath,
+      progressSurfaceSessionPath: liveProgressPaths.surfaceSessionReceiptPath
     }
   };
 }
@@ -952,6 +1032,12 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
     deps.startVmAttemptReviewCaptureImpl ?? startVmAttemptReviewCapture;
   const stopVmAttemptReviewCaptureImpl =
     deps.stopVmAttemptReviewCaptureImpl ?? stopVmAttemptReviewCapture;
+  const startVmAttemptOperatorEventRecorderImpl =
+    deps.startVmAttemptOperatorEventRecorderImpl ?? startVmAttemptOperatorEventRecorder;
+  const stopVmAttemptOperatorEventRecorderImpl =
+    deps.stopVmAttemptOperatorEventRecorderImpl ?? stopVmAttemptOperatorEventRecorder;
+  const startVmAttemptLiveProgressSurfaceImpl =
+    deps.startVmAttemptLiveProgressSurfaceImpl ?? startVmAttemptLiveProgressSurface;
   const resolveVBoxManageCommandImpl =
     deps.resolveVBoxManageCommandImpl ?? resolveVBoxManageCommand;
   const resolveVirtualBoxVmCommandImpl =
@@ -982,12 +1068,15 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
     targetFps: options.targetFps,
     outputDirectory: options.attemptOutputDirectory,
     kickoffDirectory: options.kickoffDirectory,
+    progressSurface: null,
     proofBoundaries,
     nonAuthoritativeReasons: [],
     cleanup: null
   };
 
   let reviewCaptureSession = null;
+  let operatorEventRecorderSession = null;
+  let progressSurfaceSession = null;
   let seedServerSession = null;
   let vboxManageCommand = null;
   let currentVmState = null;
@@ -996,7 +1085,84 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
     proofBoundaries[id] = value;
   }
 
+  updateKickoffLiveProgress(
+    options,
+    (state) => {
+      state.summary = 'Starting zero-lineage VirtualBox VM kickoff.';
+      state.overallStatus = 'running';
+      setCurrentPhase(state, {
+        id: 'kickoff',
+        label: 'Kickoff',
+        status: 'running',
+        detail: 'Creating the fresh VM shell and starting the governed supporting runtime.',
+        progressPercent: 5
+      });
+      setOperatorAction(
+        state,
+        'wait',
+        'Wait while the fresh VM kickoff starts the governed capture, recorder, and VM launch surfaces.'
+      );
+      upsertStage(state, 'progress-surface', {
+        label: 'Live progress surface',
+        status: 'running',
+        detail: 'Launching operator-visible progress surface.',
+        progressPercent: 10
+      });
+      upsertStage(state, 'kickoff', {
+        label: 'Kickoff',
+        status: 'running',
+        detail: 'Fresh attempt directory created and kickoff runtime is starting.',
+        progressPercent: 5
+      });
+      upsertStage(state, 'preparation', {
+        label: 'Preparation',
+        status: 'pending',
+        detail: 'Waiting for authoritative kickoff handoff.'
+      });
+      upsertStage(state, 'guest-ready', {
+        label: 'Guest-ready proof',
+        status: 'pending',
+        detail: 'Waiting for preparation handoff.'
+      });
+      return state;
+    },
+    deps,
+    'Kickoff attempt initialized.'
+  );
+
   try {
+    progressSurfaceSession = startVmAttemptLiveProgressSurfaceImpl(
+      {
+        attemptId: options.attemptId,
+        statePath: options.files.progressStatePath,
+        sessionReceiptPath: options.files.progressSurfaceSessionPath,
+        windowTitle: `MPRR Live Progress · ${options.attemptId}`
+      },
+      deps
+    );
+    receipt.progressSurface = progressSurfaceSession;
+    retainBoundary('live-progress-surface-started', {
+      outcome: 'succeeded',
+      sessionReceiptPath: progressSurfaceSession.sessionReceiptPath,
+      statePath: progressSurfaceSession.statePath,
+      processId: progressSurfaceSession.processId
+    });
+    updateKickoffLiveProgress(
+      options,
+      (state) => {
+        state.progressSurface = progressSurfaceSession;
+        upsertStage(state, 'progress-surface', {
+          label: 'Live progress surface',
+          status: 'completed',
+          detail: `Launched operator-visible progress surface pid=${progressSurfaceSession.processId}.`,
+          progressPercent: 100
+        });
+        return state;
+      },
+      deps,
+      'Live progress surface launched.'
+    );
+
     vboxManageCommand = resolveVBoxManageCommandImpl(deps);
     if (!vboxManageCommand) {
       throw new Error('VBoxManage is unavailable on this host.');
@@ -1050,6 +1216,20 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
       diskPath: bootstrapResult?.result?.vmPaths?.diskPath ?? null,
       isoPath: bootstrapResult?.result?.isoSurface?.expectedWindowsPath ?? null
     });
+    updateKickoffLiveProgress(
+      options,
+      (state) => {
+        upsertStage(state, 'kickoff', {
+          label: 'Kickoff',
+          status: 'running',
+          detail: 'Fresh VM shell created. Preparing autoinstall seed delivery and capture surfaces.',
+          progressPercent: 15
+        });
+        return state;
+      },
+      deps,
+      'Fresh VM shell created.'
+    );
 
     const seedId = `${sanitizePathSegment(options.attemptId)}-seed`;
     const seedResult = generateAutoinstallSeedImpl(
@@ -1082,6 +1262,20 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
       guestSeedUrl: seedResult.receipt.guestSeedUrl,
       kernelAppend: seedResult.receipt.kernelAppend
     });
+    updateKickoffLiveProgress(
+      options,
+      (state) => {
+        upsertStage(state, 'kickoff', {
+          label: 'Kickoff',
+          status: 'running',
+          detail: 'Autoinstall seed prepared. Starting governed seed server.',
+          progressPercent: 20
+        });
+        return state;
+      },
+      deps,
+      'Autoinstall seed prepared.'
+    );
 
     seedServerSession = await startDetachedAutoinstallSeedServerImpl(
       {
@@ -1102,13 +1296,34 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
       healthzStatusCode:
         seedServerSession.verificationReceipt?.probes?.healthz?.statusCode ?? null
     });
+    updateKickoffLiveProgress(
+      options,
+      (state) => {
+        upsertStage(state, 'seed-server', {
+          label: 'Autoinstall seed server',
+          status: 'completed',
+          detail: `Seed server is healthy on port ${seedServerSession.serverReceipt.port}.`,
+          progressPercent: 100
+        });
+        upsertStage(state, 'kickoff', {
+          label: 'Kickoff',
+          status: 'running',
+          detail: 'Seed server is healthy. Starting review capture and operator-event recorder.',
+          progressPercent: 28
+        });
+        return state;
+      },
+      deps,
+      'Autoinstall seed server is healthy.'
+    );
 
     reviewCaptureSession = startVmAttemptReviewCaptureImpl(
       {
         attemptId: options.attemptId,
         sessionReceiptPath: options.files.reviewCaptureSessionPath,
         outputRoot: options.outputRoot,
-        targetFps: options.targetFps
+        targetFps: options.targetFps,
+        liveProgressStatePath: options.files.progressStatePath
       },
       deps
     );
@@ -1119,6 +1334,70 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
       expectedVideoPath: reviewCaptureSession.expectedVideoPath,
       targetFps: reviewCaptureSession.targetFps
     });
+    updateKickoffLiveProgress(
+      options,
+      (state) => {
+        upsertStage(state, 'review-capture', {
+          label: 'Review capture',
+          status: 'completed',
+          detail: `Review capture engine running at ${reviewCaptureSession.targetFps} fps.`,
+          progressPercent: 100
+        });
+        return state;
+      },
+      deps,
+      'Review capture engine started.'
+    );
+    operatorEventRecorderSession = startVmAttemptOperatorEventRecorderImpl(
+      {
+        attemptId: reviewCaptureSession.attemptId,
+        outputDirectory: reviewCaptureSession.outputDirectory,
+        captureSessionReceiptPath: reviewCaptureSession.sessionReceiptPath,
+        sourceMonitorBoundsJson: JSON.stringify(reviewCaptureSession.primaryMonitorBounds ?? {}),
+        liveProgressStatePath: options.files.progressStatePath
+      },
+      deps
+    );
+    const linkedCaptureSessionReceipt = {
+      ...(fs.existsSync(options.files.reviewCaptureSessionPath)
+        ? readJson(options.files.reviewCaptureSessionPath, deps)
+        : reviewCaptureSession),
+      operatorEventRecorder: {
+        sessionReceiptPath: operatorEventRecorderSession.sessionReceiptPath,
+        finalReceiptPath: operatorEventRecorderSession.finalReceiptPath,
+        transportOutputDirectory: operatorEventRecorderSession.transportOutputDirectory,
+        expectedTransportReceiptPath: operatorEventRecorderSession.expectedTransportReceiptPath,
+        expectedFixtureManifestPath: operatorEventRecorderSession.expectedFixtureManifestPath,
+        expectedCaptureBusPath: operatorEventRecorderSession.expectedCaptureBusPath
+      }
+    };
+    writeJson(options.files.reviewCaptureSessionPath, linkedCaptureSessionReceipt, deps);
+    retainBoundary('operator-event-recorder-started', {
+      outcome: 'succeeded',
+      sessionReceiptPath: operatorEventRecorderSession.sessionReceiptPath,
+      transportOutputDirectory: operatorEventRecorderSession.transportOutputDirectory,
+      expectedTransportReceiptPath: operatorEventRecorderSession.expectedTransportReceiptPath
+    });
+    updateKickoffLiveProgress(
+      options,
+      (state) => {
+        upsertStage(state, 'operator-event-recorder', {
+          label: 'Operator-event recorder',
+          status: 'completed',
+          detail: `Detached recorder running with pid=${operatorEventRecorderSession.processId}.`,
+          progressPercent: 100
+        });
+        upsertStage(state, 'kickoff', {
+          label: 'Kickoff',
+          status: 'running',
+          detail: 'Capture runtime is up. Launching the VM frontend on the laptop screen.',
+          progressPercent: 38
+        });
+        return state;
+      },
+      deps,
+      'Operator-event recorder started.'
+    );
 
     const virtualBoxVmCommand = resolveVirtualBoxVmCommandImpl(deps);
     if (!virtualBoxVmCommand) {
@@ -1150,6 +1429,20 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
       launchStartedAt: launchStartedAt.toISOString(),
       frontendLaunch
     });
+    updateKickoffLiveProgress(
+      options,
+      (state) => {
+        upsertStage(state, 'vm-frontend', {
+          label: 'VM frontend',
+          status: 'running',
+          detail: 'VirtualBox frontend launched fullscreen on the canonical laptop screen.',
+          progressPercent: 45
+        });
+        return state;
+      },
+      deps,
+      'VirtualBox frontend launched.'
+    );
 
     const hostWindowTransition = waitForHostWindowTransition(
       options.vmName,
@@ -1163,6 +1456,20 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
       outcome: 'succeeded',
       hostWindowTransitionPath: options.files.hostWindowTransitionPath
     });
+    updateKickoffLiveProgress(
+      options,
+      (state) => {
+        upsertStage(state, 'vm-frontend', {
+          label: 'VM frontend',
+          status: 'running',
+          detail: 'Host window transition retained. Validating fullscreen primary-monitor visibility.',
+          progressPercent: 55
+        });
+        return state;
+      },
+      deps,
+      'Host window transition retained.'
+    );
 
     const launchedOffPrimary = hostWindowTransition?.after?.ScreenPrimary === false;
     let normalizedWindow = null;
@@ -1246,6 +1553,26 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
       classificationPath: hostReviewSurfaceReady.artifactPath,
       authorityFailureReasons: hostReviewSurfaceReady.classification.authorityFailureReasons
     });
+    updateKickoffLiveProgress(
+      options,
+      (state) => {
+        upsertStage(state, 'vm-frontend', {
+          label: 'VM frontend',
+          status: 'completed',
+          detail: 'Host-visible GRUB review surface is authoritative on the primary monitor.',
+          progressPercent: 100
+        });
+        upsertStage(state, 'kickoff', {
+          label: 'Kickoff',
+          status: 'running',
+          detail: 'Routing the GRUB autoinstall command sequence.',
+          progressPercent: 68
+        });
+        return state;
+      },
+      deps,
+      'Host-visible GRUB review surface became authoritative.'
+    );
 
     sleepImpl(defaultInitialMenuWaitMs);
     const grubPlan = buildGrubCommandPlan(seedServerSession.serverReceipt.guestSeedUrl);
@@ -1351,6 +1678,20 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
       grubConsoleReadyPath: grubConsoleReady.artifactPath,
       grubLinuxCommandRenderedPath: grubLinuxCommandRendered.artifactPath
     });
+    updateKickoffLiveProgress(
+      options,
+      (state) => {
+        upsertStage(state, 'grub-route', {
+          label: 'GRUB route',
+          status: 'running',
+          detail: 'GRUB command sequence submitted. Waiting for post-route outcome proof.',
+          progressPercent: 85
+        });
+        return state;
+      },
+      deps,
+      'GRUB command sequence submitted.'
+    );
 
     let postRouteOutcomeObservation = null;
     try {
@@ -1383,13 +1724,57 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
         `Retained post-route GRUB outcome proof still shows one GRUB prompt or GRUB error line at ${postRouteOutcomeObservation.artifactPath}.`
       );
     }
+    updateKickoffLiveProgress(
+      options,
+      (state) => {
+        upsertStage(state, 'grub-route', {
+          label: 'GRUB route',
+          status: 'completed',
+          detail: 'GRUB route proof succeeded. Kickoff is ready for the operator-driven install window.',
+          progressPercent: 100
+        });
+        upsertStage(state, 'kickoff', {
+          label: 'Kickoff',
+          status: 'completed',
+          detail: 'Kickoff completed. Continue the governed Ubuntu install in the VM on the laptop screen.',
+          progressPercent: 100
+        });
+        state.summary = 'Kickoff completed and the manual Ubuntu install window is active.';
+        setCurrentPhase(state, {
+          id: 'kickoff-complete',
+          label: 'Kickoff complete',
+          status: 'completed',
+          detail: 'The VM is launched and the manual Ubuntu install can proceed on the laptop screen.',
+          progressPercent: 100
+        });
+        setOperatorAction(
+          state,
+          'attention',
+          'Use the VM on the laptop screen to continue the governed Ubuntu install. Keep Task Manager and agent instructions on the secondary monitor.'
+        );
+        return state;
+      },
+      deps,
+      'Kickoff completed and the operator install window is active.'
+    );
 
     receipt.authorityStatus = 'authoritative';
     receipt.kickoffStatus = 'launched';
     receipt.reviewCapture = {
       sessionReceiptPath: reviewCaptureSession.sessionReceiptPath,
       outputDirectory: reviewCaptureSession.outputDirectory,
-      expectedVideoPath: reviewCaptureSession.expectedVideoPath
+      expectedVideoPath: reviewCaptureSession.expectedVideoPath,
+      liveProgressStatePath: reviewCaptureSession.liveProgressStatePath ?? options.files.progressStatePath
+    };
+    receipt.operatorEventRecorder = {
+      sessionReceiptPath: operatorEventRecorderSession.sessionReceiptPath,
+      finalReceiptPath: operatorEventRecorderSession.finalReceiptPath,
+      transportOutputDirectory: operatorEventRecorderSession.transportOutputDirectory,
+      expectedTransportReceiptPath: operatorEventRecorderSession.expectedTransportReceiptPath,
+      expectedFixtureManifestPath: operatorEventRecorderSession.expectedFixtureManifestPath,
+      expectedCaptureBusPath: operatorEventRecorderSession.expectedCaptureBusPath,
+      liveProgressStatePath:
+        operatorEventRecorderSession.liveProgressStatePath ?? options.files.progressStatePath
     };
     receipt.autoinstallSeed = {
       seedReceiptPath: seedResult.receipt.files.receiptPath,
@@ -1426,34 +1811,139 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
         status: 'skipped',
         reason: 'seed-server-not-started'
       },
-      reviewCaptureStop: reviewCaptureSession?.sessionReceiptPath
-        ? (() => {
-            try {
-              return stopVmAttemptReviewCaptureImpl(
-                {
-                  sessionReceiptPath: reviewCaptureSession.sessionReceiptPath,
-                  reason: 'kickoff-failed',
-                  waitMs: 30000
-                },
-                deps
-              );
-            } catch (stopError) {
-              return {
-                attempted: true,
-                status: 'error',
-                reason: summarizeProcedureFailure(stopError)
-              };
-            }
-          })()
-        : {
-            attempted: false,
-            status: 'skipped',
-            reason: 'review-capture-not-started'
-          },
+      reviewCaptureStop: null,
+      operatorEventRecorderStop: null,
       destroyVmLineage: destroyVmLineage(options.vmName, vboxManageCommand, refreshedVmState, deps)
     };
+    cleanup.reviewCaptureStop = reviewCaptureSession?.sessionReceiptPath
+      ? (() => {
+          updateKickoffLiveProgress(
+            options,
+            (state) => {
+              upsertStage(state, 'cleanup', {
+                label: 'Cleanup',
+                status: 'running',
+                detail: 'Kickoff failed. Stopping review capture and sealing retained evidence.',
+                progressPercent: 15
+              });
+              state.summary = 'Kickoff failed. Stopping review capture and cleaning up the poisoned lineage.';
+              setCurrentPhase(state, {
+                id: 'kickoff-cleanup',
+                label: 'Cleanup',
+                status: 'running',
+                detail: 'Stopping review capture after kickoff failure.',
+                progressPercent: 15
+              });
+              setOperatorAction(
+                state,
+                'wait',
+                'Wait while the poisoned kickoff attempt is sealed and the failed VM lineage is destroyed.'
+              );
+              return state;
+            },
+            deps,
+            'Kickoff failed. Review capture cleanup started.',
+            'error'
+          );
+          try {
+            return stopVmAttemptReviewCaptureImpl(
+              {
+                sessionReceiptPath: reviewCaptureSession.sessionReceiptPath,
+                reason: 'kickoff-failed',
+                waitMs: 30000,
+                progressStatePath: options.files.progressStatePath
+              },
+              deps
+            );
+          } catch (stopError) {
+            return {
+              attempted: true,
+              status: 'error',
+              reason: summarizeProcedureFailure(stopError)
+            };
+          }
+        })()
+      : {
+          attempted: false,
+          status: 'skipped',
+          reason: 'review-capture-not-started'
+        };
+    cleanup.operatorEventRecorderStop = operatorEventRecorderSession?.sessionReceiptPath
+      ? (() => {
+          const captureFinalReceiptPath =
+            reviewCaptureSession?.finalReceiptPath ??
+            (cleanup.reviewCaptureStop?.outputDirectory
+              ? path.join(cleanup.reviewCaptureStop.outputDirectory, 'review-capture-final.json')
+              : null);
+          if (!captureFinalReceiptPath || !fs.existsSync(captureFinalReceiptPath)) {
+            return {
+              attempted: false,
+              status: 'skipped',
+              reason: 'review-capture-final-receipt-unavailable'
+            };
+          }
+          try {
+            return stopVmAttemptOperatorEventRecorderImpl(
+              {
+                sessionReceiptPath: operatorEventRecorderSession.sessionReceiptPath,
+                captureSessionReceiptPath: reviewCaptureSession?.sessionReceiptPath ?? null,
+                captureFinalReceiptPath,
+                reason: 'kickoff-failed',
+                waitMs: 30000,
+                progressStatePath: options.files.progressStatePath
+              },
+              deps
+            );
+          } catch (stopError) {
+            return {
+              attempted: true,
+              status: 'error',
+              reason: summarizeProcedureFailure(stopError)
+            };
+          }
+        })()
+      : {
+          attempted: false,
+          status: 'skipped',
+          reason: 'operator-event-recorder-not-started'
+        };
     receipt.cleanup = cleanup;
     receipt.completedAt = (deps.now ?? new Date()).toISOString();
+    updateKickoffLiveProgress(
+      options,
+      (state) => {
+        upsertStage(state, 'cleanup', {
+          label: 'Cleanup',
+          status: 'completed',
+          detail: `Cleanup finished with VM lineage status ${cleanup.destroyVmLineage?.status ?? 'unknown'}.`,
+          progressPercent: 100
+        });
+        upsertStage(state, 'kickoff', {
+          label: 'Kickoff',
+          status: 'failed',
+          detail: nonAuthoritativeReason,
+          progressPercent: 100
+        });
+        state.overallStatus = 'poisoned';
+        state.summary = `Kickoff failed: ${nonAuthoritativeReason}`;
+        setCurrentPhase(state, {
+          id: 'kickoff-failed',
+          label: 'Kickoff failed',
+          status: 'failed',
+          detail: nonAuthoritativeReason,
+          progressPercent: 100
+        });
+        setOperatorAction(
+          state,
+          'blocked',
+          'The kickoff attempt poisoned and its VM lineage was destroyed. Start a fresh zero-lineage attempt instead of reusing this lineage.'
+        );
+        return state;
+      },
+      deps,
+      `Kickoff poisoned: ${nonAuthoritativeReason}`,
+      'error'
+    );
     writeJson(options.files.receiptPath, receipt, deps);
     return receipt;
   }

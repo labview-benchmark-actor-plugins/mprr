@@ -13,6 +13,14 @@ const {
 } = require('./verifyReviewCaptureIndependentWitness.js');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { buildEngineSummary, parseEngineSummary } = require('./reviewCaptureEngineSummary.js');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const {
+  pushLiveProgressEvent,
+  setCurrentPhase,
+  setOperatorAction,
+  updateVmLiveProgressState,
+  upsertStage
+} = require('./vmLiveProgressState.js');
 
 function getUsage() {
   return [
@@ -123,6 +131,113 @@ function isProcessRunning(processId, deps = {}) {
 
 function sleepMs(milliseconds) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
+}
+
+function buildWaitBudgetBar(elapsedMs, totalMs, width = 20) {
+  const safeTotalMs = Math.max(1, Number.isFinite(totalMs) ? totalMs : 1);
+  const ratio = Math.min(1, Math.max(0, elapsedMs / safeTotalMs));
+  const filled = Math.round(ratio * width);
+  return `[${'#'.repeat(filled)}${'-'.repeat(Math.max(0, width - filled))}]`;
+}
+
+function deriveStopProgressStage(session, deps = {}) {
+  const existsSyncImpl = deps.existsSyncImpl ?? fs.existsSync;
+  const expectedVideoPath =
+    session.expectedVideoPath ?? path.join(session.outputDirectory, 'review-capture.mp4');
+  const expectedAttemptSummaryPath =
+    session.expectedAttemptSummaryPath ?? path.join(session.outputDirectory, 'attempt-summary.json');
+
+  if (expectedVideoPath && existsSyncImpl(expectedVideoPath)) {
+    return 'video-materialized-awaiting-engine-exit';
+  }
+
+  if (expectedAttemptSummaryPath && existsSyncImpl(expectedAttemptSummaryPath)) {
+    return 'awaiting-video-post-processing';
+  }
+
+  if (session.manifestPath && existsSyncImpl(session.manifestPath)) {
+    return 'awaiting-attempt-summary';
+  }
+
+  return 'awaiting-engine-exit';
+}
+
+function writeStopProgress(progressOutput, session, elapsedMs, waitMs, processState, deps = {}) {
+  if (!progressOutput || typeof progressOutput.write !== 'function') {
+    return;
+  }
+
+  const stage = deriveStopProgressStage(session, deps);
+  const safeElapsedMs = Math.max(0, elapsedMs);
+  const safeWaitMs = Math.max(0, waitMs);
+  const remainingMs = Math.max(0, safeWaitMs - safeElapsedMs);
+  const etaSeconds = Math.ceil(remainingMs / 1000);
+  const bar = buildWaitBudgetBar(safeElapsedMs, Math.max(1, safeWaitMs));
+  progressOutput.write(
+    `[review-capture-stop-progress] ${bar} attempt=${session.attemptId} elapsed=${(safeElapsedMs / 1000).toFixed(1)}s eta<=${etaSeconds}s stage=${stage}${processState ? ` processState=${processState}` : ''}\n`
+  );
+}
+
+function updateReviewCaptureStopProgressState(
+  progressStatePath,
+  session,
+  elapsedMs,
+  waitMs,
+  processState,
+  status,
+  deps = {},
+  eventMessage = null
+) {
+  if (!progressStatePath) {
+    return null;
+  }
+
+  const safeElapsedMs = Math.max(0, elapsedMs);
+  const safeWaitMs = Math.max(1, waitMs);
+  const progressPercent = Math.max(
+    0,
+    Math.min(100, Math.round((safeElapsedMs / safeWaitMs) * 100))
+  );
+  const detail = `${deriveStopProgressStage(session, deps)}${processState ? ` (${processState})` : ''}`;
+  return updateVmLiveProgressState(
+    progressStatePath,
+    (state) => {
+      state.summary = `Review capture sealing: ${detail}`;
+      setCurrentPhase(state, {
+        id: 'review-capture-stop',
+        label: 'Review-capture sealing',
+        status,
+        detail,
+        progressPercent
+      });
+      setOperatorAction(
+        state,
+        'wait',
+        'Wait while review capture drains frames, materializes the derived video, and seals the final receipt.'
+      );
+      upsertStage(state, 'review-capture-stop', {
+        label: 'Review-capture sealing',
+        status,
+        detail,
+        progressPercent
+      });
+      if (eventMessage) {
+        pushLiveProgressEvent(state, eventMessage, status === 'failed' ? 'error' : 'info');
+      }
+      return state;
+    },
+    {
+      initialState: {
+        attemptId: session.attemptId,
+        laneId: 'review-capture-stop',
+        procedureLabel: 'Review capture stop',
+        outputDirectory: session.outputDirectory,
+        operatorMessage:
+          'Wait while review capture seals retained evidence for the current attempt.'
+      }
+    },
+    deps
+  );
 }
 
 function buildWitnessComparisonOrPending(verifyImpl, witness, candidateFramePaths, ffmpegPath, options, reason) {
@@ -240,6 +355,13 @@ function stopVmAttemptReviewCapture(options) {
 
   const isProcessRunningImpl = options.isProcessRunningImpl ?? isProcessRunning;
   const getProcessStateImpl = options.getProcessStateImpl ?? getProcessState;
+  const sleepImpl = options.sleepImpl ?? sleepMs;
+  const nowMsImpl = options.nowMsImpl ?? Date.now;
+  const progressOutput = options.progressOutput ?? null;
+  const progressStatePath = options.progressStatePath ?? session.liveProgressStatePath ?? null;
+  const progressIntervalMs = Number.isFinite(options.progressIntervalMs)
+    ? Math.max(250, options.progressIntervalMs)
+    : 1000;
   const processWasRunningAtStopRequest = isProcessRunningImpl(session.processId, options);
   const stuckProcessGraceMs = Number.isFinite(options.stuckProcessGraceMs)
     ? Math.max(0, options.stuckProcessGraceMs)
@@ -258,21 +380,54 @@ function stopVmAttemptReviewCapture(options) {
   };
   writeJson(session.stopFilePath, stopSignal);
 
-  const deadline = Date.now() + options.waitMs;
+  const stopRequestedAtMs = nowMsImpl();
+  const deadline = stopRequestedAtMs + options.waitMs;
   let engineShutdownStatus = 'clean';
   let engineShutdownProcessState = getProcessStateImpl(session.processId, options);
   let engineShutdownObservedDState = false;
   let engineShutdownObservedDStateAfterGrace = false;
-  const stopRequestedAtMs = Date.now();
-  while (isProcessRunningImpl(session.processId, options) && Date.now() <= deadline) {
+  let nextProgressAtMs = stopRequestedAtMs;
+  updateReviewCaptureStopProgressState(
+    progressStatePath,
+    session,
+    0,
+    options.waitMs,
+    engineShutdownProcessState,
+    'running',
+    options,
+    'Review capture stop requested.'
+  );
+  while (isProcessRunningImpl(session.processId, options) && nowMsImpl() <= deadline) {
     engineShutdownProcessState = getProcessStateImpl(session.processId, options);
+    const currentMs = nowMsImpl();
+    const elapsedMs = currentMs - stopRequestedAtMs;
+    if (progressOutput && currentMs >= nextProgressAtMs) {
+      writeStopProgress(
+        progressOutput,
+        session,
+        elapsedMs,
+        options.waitMs,
+        engineShutdownProcessState,
+        options
+      );
+      nextProgressAtMs = currentMs + progressIntervalMs;
+    }
+    updateReviewCaptureStopProgressState(
+      progressStatePath,
+      session,
+      elapsedMs,
+      options.waitMs,
+      engineShutdownProcessState,
+      'running',
+      options
+    );
     if (engineShutdownProcessState === 'D') {
       engineShutdownObservedDState = true;
-      if (Date.now() - stopRequestedAtMs >= stuckProcessGraceMs) {
+      if (currentMs - stopRequestedAtMs >= stuckProcessGraceMs) {
         engineShutdownObservedDStateAfterGrace = true;
       }
     }
-    sleepMs(250);
+    sleepImpl(250);
   }
 
   const processStillRunning = isProcessRunningImpl(session.processId, options);
@@ -280,6 +435,25 @@ function stopVmAttemptReviewCapture(options) {
     engineShutdownStatus = engineShutdownObservedDStateAfterGrace ? 'stuck-d-state' : 'stop-timeout';
     engineShutdownProcessState = getProcessStateImpl(session.processId, options);
   }
+  if (progressOutput) {
+    writeStopProgress(
+      progressOutput,
+      session,
+      nowMsImpl() - stopRequestedAtMs,
+      options.waitMs,
+      processStillRunning ? engineShutdownProcessState : null,
+      options
+    );
+  }
+  updateReviewCaptureStopProgressState(
+    progressStatePath,
+    session,
+    Math.min(options.waitMs, nowMsImpl() - stopRequestedAtMs),
+    options.waitMs,
+    processStillRunning ? engineShutdownProcessState : null,
+    engineShutdownStatus === 'clean' ? 'completed' : 'failed',
+    options
+  );
 
   const { engineSummary, engineSummarySource } = buildEngineSummary({
     stdoutLogPath: session.stdoutLogPath,
@@ -397,19 +571,36 @@ function stopVmAttemptReviewCapture(options) {
     ...(finalSessionState.poisonReason ? { poisonReason: finalSessionState.poisonReason } : {}),
     finalReceiptPath: session.finalReceiptPath
   });
+  updateReviewCaptureStopProgressState(
+    progressStatePath,
+    session,
+    options.waitMs,
+    options.waitMs,
+    processStillRunning ? engineShutdownProcessState : null,
+    finalReceipt.authorityStatus === 'authoritative' ? 'completed' : 'failed',
+    options,
+    `Review capture stop finalized with ${finalReceipt.authorityStatus} authority and ${finalReceipt.finalStatus} status.`
+  );
   return finalReceipt;
 }
 
 function main(argv = process.argv.slice(2), deps = {}) {
   const parsed = parseArgs(argv);
   const stdout = deps.stdout ?? process.stdout;
+  const stderr = deps.stderr ?? process.stderr;
 
   if (parsed.helpRequested) {
     stdout.write(`${getUsage()}\n`);
     return;
   }
 
-  const result = stopVmAttemptReviewCapture(parsed, deps);
+  const result = stopVmAttemptReviewCapture(
+    {
+      ...parsed,
+      progressOutput: parsed.json ? stderr : stdout
+    },
+    deps
+  );
   if (parsed.json) {
     stdout.write(`${JSON.stringify(result, null, 2)}\n`);
     return;

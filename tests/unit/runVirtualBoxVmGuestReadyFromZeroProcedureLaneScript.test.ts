@@ -37,7 +37,7 @@ function buildReadyFromZeroProfile(
       seedPort: 3080,
       guestHost: '10.0.2.2',
       guestPasswordFile: '/tmp/vihs-password.txt',
-      waitTimeoutMs: 1800000,
+      waitTimeoutMs: 7200000,
       pollIntervalMs: 15000,
       installTimeoutMs: 1800000
     },
@@ -75,7 +75,7 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
     );
     expect(options.targetFps).toBe(12);
     expect(options.seedPort).toBe(3080);
-    expect(options.waitTimeoutMs).toBe(1800000);
+    expect(options.waitTimeoutMs).toBe(7200000);
   });
 
   it('retains one authoritative combined receipt when kickoff and preparation both succeed', async () => {
@@ -156,5 +156,79 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
     expect(receipt.readyStatus).toBe('poisoned');
     expect(receipt.nonAuthoritativeReasons[0]).toContain('kickoff-not-authoritative');
     expect(prepImpl).not.toHaveBeenCalled();
+  });
+
+  it('cleans up kickoff seed and review-capture runtime when preparation poisons after authoritative kickoff', async () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-ready-from-zero-cleanup-'));
+    const captureFinalReceiptPath = path.join(
+      tempRoot,
+      'kickoff-output',
+      'review-capture-final.json'
+    );
+    fs.mkdirSync(path.dirname(captureFinalReceiptPath), { recursive: true });
+    fs.writeFileSync(
+      captureFinalReceiptPath,
+      JSON.stringify({ authorityStatus: 'authoritative', finalStatus: 'sealed', frameCount: 100 }),
+      'utf8'
+    );
+    const stopVmAttemptReviewCaptureImpl = vi.fn(() => ({
+      authorityStatus: 'authoritative',
+      finalStatus: 'sealed',
+      outputDirectory: path.join(tempRoot, 'kickoff-output')
+    }));
+    const stopVmAttemptOperatorEventRecorderImpl = vi.fn(() => ({
+      authorityStatus: 'authoritative',
+      status: 'sealed'
+    }));
+    const killImpl = vi.fn();
+
+    const receipt = await runVirtualBoxVmGuestReadyFromZeroProcedureLane(
+      {
+        procedureProfilePath: '/tmp/vihs-vm-guest-ready-from-zero-procedure-profile.json',
+        outputRoot: tempRoot,
+        attemptId: 'vihs-vm-guest-ready-from-zero-cleanup'
+      },
+      {
+        now: new Date('2026-04-11T06:09:00.000Z'),
+        loadProcedureProfileImpl: () => buildReadyFromZeroProfile(),
+        runVirtualBoxVmGuestKickoffProcedureLaneImpl: vi.fn(async () => ({
+          files: { receiptPath: path.join(tempRoot, 'kickoff', 'kickoff-receipt.json') },
+          authorityStatus: 'authoritative',
+          kickoffStatus: 'launched',
+          attemptId: 'vihs-vm-guest-ready-from-zero-cleanup',
+          vmProfileId: 'ubuntu-24.04-lts-desktop-amd64',
+          vmName: 'vi-history-suite-ubuntu-24.04.4',
+          outputDirectory: path.join(tempRoot, 'kickoff-output'),
+          kickoffDirectory: path.join(tempRoot, 'kickoff'),
+          reviewCapture: {
+            sessionReceiptPath: path.join(tempRoot, 'kickoff', 'review-capture-session.json'),
+            finalReceiptPath: captureFinalReceiptPath
+          },
+          operatorEventRecorder: {
+            sessionReceiptPath: path.join(tempRoot, 'kickoff', 'operator-event-recorder-session.json')
+          },
+          autoinstallSeed: {
+            serverPid: 4444
+          }
+        })),
+        runVirtualBoxVmGuestPreparationProcedureLaneImpl: vi.fn(() => ({
+          files: { receiptPath: path.join(tempRoot, 'prep', 'prep-receipt.json') },
+          authorityStatus: 'non-authoritative',
+          preparationStatus: 'poisoned',
+          nonAuthoritativeReasons: ['guestcontrol-not-ready-before-timeout']
+        })),
+        stopVmAttemptReviewCaptureImpl,
+        stopVmAttemptOperatorEventRecorderImpl,
+        killImpl
+      }
+    );
+
+    expect(receipt.authorityStatus).toBe('non-authoritative');
+    expect(receipt.readyStatus).toBe('poisoned');
+    expect(receipt.supportingRuntimeCleanup?.reviewCaptureStop?.finalStatus).toBe('sealed');
+    expect(receipt.supportingRuntimeCleanup?.operatorEventRecorderStop?.status).toBe('sealed');
+    expect(stopVmAttemptReviewCaptureImpl).toHaveBeenCalledTimes(1);
+    expect(stopVmAttemptOperatorEventRecorderImpl).toHaveBeenCalledTimes(1);
+    expect(killImpl).toHaveBeenCalledWith(4444, 'SIGTERM');
   });
 });

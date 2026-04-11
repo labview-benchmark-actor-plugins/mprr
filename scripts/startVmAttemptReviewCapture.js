@@ -661,6 +661,9 @@ function startVmAttemptReviewCapture(options, deps = {}) {
     surfaceId: defaultSurfaceId,
     validationSinkId: defaultValidationSinkId,
     outputDirectory,
+    liveProgressStatePath: options.liveProgressStatePath
+      ? path.resolve(options.liveProgressStatePath)
+      : null,
     stopFilePath,
     stdoutLogPath,
     stderrLogPath,

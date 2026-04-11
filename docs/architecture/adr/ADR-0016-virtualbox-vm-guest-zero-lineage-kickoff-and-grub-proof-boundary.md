@@ -38,27 +38,32 @@ proof, and destroys poisoned lineages automatically.
   the governed name before bootstrap, then create one fresh governed VirtualBox
   shell before continuing
 - kickoff shall start governed autoinstall seed delivery and host-visible
-  review capture before the VirtualBox GUI launch so the GRUB terminal remains
-  inside the retained evidence stream
+  review capture plus one companion operator-event recorder before the
+  VirtualBox GUI launch so the GRUB terminal remains inside the retained
+  evidence stream and the same zero-lineage attempt can package replay-ready
+  operator input transport without a later blind spot
 - kickoff shall retain machine-readable proof boundaries for:
-  review-capture start, frontend launch return, host-window detection,
-  fullscreen primary-monitor proof, host review-surface transition, host
-  review-surface ready classification, GRUB console-ready classification, GRUB
-  rendered linux-command classification, and GRUB post-route outcome
+  review-capture start, operator-event-recorder start, frontend launch return,
+  host-window detection, fullscreen primary-monitor proof, host review-surface
+  transition, host review-surface ready classification, GRUB console-ready
+  classification, GRUB rendered linux-command classification, and GRUB
+  post-route outcome
 - kickoff shall submit the governed GRUB route for the autoinstall seed URL
   instead of depending on remembered manual typing
 - when kickoff becomes non-authoritative after seed delivery or review capture
   starts, the runner shall retain the poisoned kickoff receipt first, stop the
-  supporting review-capture session when possible, terminate the seed-server
-  lineage, and destroy the VM lineage instead of leaving it available for
-  repair-in-place reuse
+  supporting review-capture session when possible, stop the companion
+  operator-event recorder when the retained review-capture final receipt is
+  available, terminate the seed-server lineage, and destroy the VM lineage
+  instead of leaving it available for repair-in-place reuse
 
 ## Consequences
 
 The repo no longer has to choose between an ad hoc fresh-VM workflow and one
 readiness probe against whatever VM happens to exist. The guest lane now has an
-owned first step that starts from zero, retains the GRUB proof boundary, and
-keeps failed VM lineage out of later sessions.
+owned first step that starts from zero, retains the GRUB proof boundary, starts
+the companion operator-event recorder under the same attempt root, and keeps
+failed VM lineage out of later sessions.
 
 The readiness probe also becomes cleaner. `scripts/runVirtualBoxVmGuestReadyProbe.js`
 is now a downstream gate that checks whether a fresh kickoff eventually reached
