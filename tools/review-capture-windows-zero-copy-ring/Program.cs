@@ -401,6 +401,13 @@ internal static class WindowsZeroCopyShortRingProof
         WriteJson(persistedRangeIndexPath, persistedRangeIndex);
         var recoveryClassification = BuildRecoveryClassification(state, persistenceJournalPath, blockJournalPath);
         WriteJson(recoveryClassificationPath, recoveryClassification);
+        var dualPacketBridge = BuildDualPacketBridgeArtifacts(
+            options,
+            metadata,
+            ledger,
+            blockDurationTicks,
+            options.OutputDirectory,
+            EventWindowResolvedBlockIds(state));
 
         var blockVariationPercentObserved = state.ComputeBoundaryVariationPercent(blockDurationTicks);
         var blockClockSummary = state.BuildBlockClockSummary(
@@ -415,6 +422,7 @@ internal static class WindowsZeroCopyShortRingProof
             && ring.ProducerWaitCount > 0
             && blockVariationPercentObserved <= 5.0
             && string.Equals(recoveryClassification.AuthoritativeOutcome, "authoritative", StringComparison.Ordinal)
+            && string.Equals(dualPacketBridge.AuthoritativeOutcome, "authoritative", StringComparison.Ordinal)
             && scenarioSatisfied
                 ? "authoritative"
                 : "non-authoritative";
@@ -433,6 +441,7 @@ internal static class WindowsZeroCopyShortRingProof
             sourceShortPacketPath,
             receiptPath,
             recoveryClassification,
+            dualPacketBridge,
             blockVariationPercentObserved,
             GovernedDefaultBlockDurationMilliseconds,
             authoritativeOutcome);
@@ -812,6 +821,603 @@ internal static class WindowsZeroCopyShortRingProof
             Artifacts = artifacts
         };
     }
+
+    private static long[] EventWindowResolvedBlockIds(ProofState state)
+    {
+        var resolved = state.EventWindows
+            .SelectMany(window => window.ResolvedBlockIds)
+            .Distinct()
+            .OrderBy(id => id)
+            .ToArray();
+        return resolved.Length > 0 ? resolved : new[] { 0L, 1L };
+    }
+
+    private static WindowsZeroCopyDualPacketBridgeReceipt BuildDualPacketBridgeArtifacts(
+        CliOptions options,
+        SelfTestSurfaceMetadata metadata,
+        SelfTestGroundTruthLedger ledger,
+        long blockDurationTicks,
+        string outputDirectory,
+        long[] resolvedBlockIds)
+    {
+        var persistedBlockIds = resolvedBlockIds.Length > 0 ? resolvedBlockIds : new[] { 0L, 1L };
+        var frames = BuildBridgeFrames(blockDurationTicks, persistedBlockIds, metadata.SurfaceId);
+        var shortSpecs = BuildBridgeShortPacketSpecs(options.AttemptId, metadata.SurfaceId, frames);
+        var longSpecs = BuildBridgeLongPacketSpecs(frames);
+        var writer = new DualPacketStreamWriter();
+        var shortPacketPath = Path.Combine(outputDirectory, "short.tdms");
+        var longPacketPath = Path.Combine(outputDirectory, "long.tdms");
+        var shortWrite = writer.WritePackets(shortPacketPath, DualPacketStreamId.ShortPacket, shortSpecs.ToArray());
+        var longWrite = writer.WritePackets(longPacketPath, DualPacketStreamId.LongPacket, longSpecs.ToArray());
+        var shortSourceBytes = File.ReadAllBytes(shortPacketPath);
+        var longSourceBytes = File.ReadAllBytes(longPacketPath);
+        var shortBuffers = BuildBridgePacketBuffers(shortSpecs, shortWrite, shortSourceBytes);
+        var longBuffers = BuildBridgePacketBuffers(longSpecs, longWrite, longSourceBytes);
+
+        using var shortRing = WindowsPlaceholderMappedRing.Create(options.ConfiguredCapacityBytes);
+        using var longRing = WindowsPlaceholderMappedRing.Create(options.ConfiguredCapacityBytes);
+        var bridgeRoot = Path.Combine(outputDirectory, "dual-packet-bridge");
+        var shortStreamResult = PersistBridgeStreamBlocks(
+            "short-packet",
+            bridgeRoot,
+            shortRing,
+            shortBuffers,
+            shortSourceBytes,
+            blockDurationTicks,
+            persistedBlockIds);
+        var longStreamResult = PersistBridgeStreamBlocks(
+            "long-packet",
+            bridgeRoot,
+            longRing,
+            longBuffers,
+            longSourceBytes,
+            blockDurationTicks,
+            persistedBlockIds);
+
+        var reader = new DualPacketStreamReader();
+        var shortRead = reader.ReadPackets(shortPacketPath);
+        var longRead = reader.ReadPackets(longPacketPath);
+        var runId = $"{options.AttemptId}-windows-zero-copy-bridge";
+        var timingAuthorityId = "mprr-windows-zero-copy-bridge-block-clock";
+        var triggerSessionId = $"{runId}-current-plus-next";
+
+        var manifest = BuildBridgeManifest(runId, options.AttemptId, timingAuthorityId, triggerSessionId, shortRead, longRead);
+        var manifestPath = Path.Combine(outputDirectory, "dual-packet-manifest.json");
+        WriteJson(manifestPath, manifest);
+
+        var correlationReceipt = BuildBridgeCorrelationReceipt(
+            runId,
+            options.AttemptId,
+            timingAuthorityId,
+            triggerSessionId,
+            shortRead,
+            longRead,
+            frames);
+        var correlationReceiptPath = Path.Combine(outputDirectory, "dual-packet-correlation-receipt.json");
+        WriteJson(correlationReceiptPath, correlationReceipt);
+
+        var analysisSummary = BuildBridgeShortPacketAnalysisSummary(shortRead, frames);
+        var analysisSummaryPath = Path.Combine(outputDirectory, "short-packet-analysis-summary.json");
+        WriteJson(analysisSummaryPath, analysisSummary);
+
+        var sharedBlockDescriptors = persistedBlockIds
+            .Select(blockId =>
+            {
+                var shortBlock = shortStreamResult.BlockSummaries.FirstOrDefault(entry => entry.BlockId == blockId);
+                var longBlock = longStreamResult.BlockSummaries.FirstOrDefault(entry => entry.BlockId == blockId);
+                return new WindowsZeroCopyDualPacketSharedBlockDescriptor
+                {
+                    BlockId = blockId,
+                    StartTick64 = blockId * blockDurationTicks,
+                    EndTick64 = (blockId + 1) * blockDurationTicks,
+                    ShortPacketRelativeBlockPath = shortBlock?.RelativeBlockPath,
+                    LongPacketRelativeBlockPath = longBlock?.RelativeBlockPath,
+                    ShortPacketPayloadBytes = shortBlock?.PayloadBytes ?? 0,
+                    LongPacketPayloadBytes = longBlock?.PayloadBytes ?? 0,
+                    PersistedAcrossBothStreams = shortBlock is not null && longBlock is not null
+                };
+            })
+            .ToArray();
+
+        var authoritativeOutcome =
+            shortRing.VerifyAliasing()
+            && longRing.VerifyAliasing()
+            && shortRead.Packets.Length > 0
+            && longRead.Packets.Length == frames.Length
+            && sharedBlockDescriptors.Length == persistedBlockIds.Length
+            && sharedBlockDescriptors.All(entry => entry.PersistedAcrossBothStreams)
+            && correlationReceipt.FrameCorrelations.All(entry => string.Equals(entry.CorrelationOutcome, "authoritative", StringComparison.Ordinal))
+                ? "authoritative"
+                : "non-authoritative";
+
+        var receipt = new WindowsZeroCopyDualPacketBridgeReceipt
+        {
+            SchemaVersion = "mprr-windows-zero-copy-dual-packet-bridge-v1",
+            AttemptId = options.AttemptId,
+            RunId = runId,
+            OutputDirectory = outputDirectory,
+            SharedBlockClock = true,
+            AuthoritativeOutcome = authoritativeOutcome,
+            PacketSchemaId = DualPacketTransportSchema.Current.ToString(),
+            ShortPacketPath = Path.GetRelativePath(outputDirectory, shortPacketPath).Replace('\\', '/'),
+            LongPacketPath = Path.GetRelativePath(outputDirectory, longPacketPath).Replace('\\', '/'),
+            ManifestPath = Path.GetRelativePath(outputDirectory, manifestPath).Replace('\\', '/'),
+            CorrelationReceiptPath = Path.GetRelativePath(outputDirectory, correlationReceiptPath).Replace('\\', '/'),
+            ShortPacketAnalysisSummaryPath = Path.GetRelativePath(outputDirectory, analysisSummaryPath).Replace('\\', '/'),
+            SharedBlockDescriptors = sharedBlockDescriptors,
+            ShortStreamSummary = BuildBridgeStreamSummary(shortRead, shortStreamResult),
+            LongStreamSummary = BuildBridgeStreamSummary(longRead, longStreamResult)
+        };
+        var receiptPath = Path.Combine(outputDirectory, "dual-packet-bridge-receipt.json");
+        WriteJson(receiptPath, receipt);
+        return receipt with
+        {
+            BridgeReceiptPath = Path.GetRelativePath(outputDirectory, receiptPath).Replace('\\', '/')
+        };
+    }
+
+    private static BridgeFrame[] BuildBridgeFrames(long blockDurationTicks, long[] resolvedBlockIds, string surfaceId)
+    {
+        var uniqueBlockIds = resolvedBlockIds.Distinct().OrderBy(id => id).Take(2).ToArray();
+        if (uniqueBlockIds.Length < 2)
+        {
+            uniqueBlockIds = new[] { 0L, 1L };
+        }
+
+        var frames = new List<BridgeFrame>(4);
+        ulong frameId = 1;
+        ulong payloadDescriptorId = 5_000;
+        foreach (var blockId in uniqueBlockIds)
+        {
+            var baseTick = checked((ulong)(blockId * blockDurationTicks));
+            var offsetA = checked((ulong)Math.Max(1L, blockDurationTicks / 4));
+            var offsetB = checked((ulong)Math.Max(2L, blockDurationTicks / 2));
+            frames.Add(new BridgeFrame
+            {
+                BlockId = blockId,
+                FrameId = frameId++,
+                PayloadDescriptorId = payloadDescriptorId++,
+                TimingTicks64 = baseTick + offsetA,
+                AnnotationText = $"{surfaceId}-block-{blockId}-frame-a",
+                EventCode = 0,
+                FramePayload = BuildBridgeFramePayload(surfaceId, blockId, "frame-a")
+            });
+            frames.Add(new BridgeFrame
+            {
+                BlockId = blockId,
+                FrameId = frameId++,
+                PayloadDescriptorId = payloadDescriptorId++,
+                TimingTicks64 = baseTick + offsetB,
+                AnnotationText = $"{surfaceId}-block-{blockId}-frame-b",
+                TriggerText = $"bridge-trigger-block-{blockId}",
+                TriggerKeyCode = 112 + checked((int)blockId),
+                CursorX = checked(200 + ((int)blockId * 40)),
+                CursorY = checked(160 + ((int)blockId * 20)),
+                IncludeClick = true,
+                EventCode = 1 + checked((uint)blockId),
+                FramePayload = BuildBridgeFramePayload(surfaceId, blockId, "frame-b")
+            });
+        }
+
+        return frames.ToArray();
+    }
+
+    private static byte[] BuildBridgeFramePayload(string surfaceId, long blockId, string suffix)
+    {
+        var text = $"{surfaceId}|block={blockId}|{suffix}";
+        return Encoding.UTF8.GetBytes(text.PadRight(256, '#'));
+    }
+
+    private static BridgePacketBuffer[] BuildBridgePacketBuffers(
+        IReadOnlyList<DualPacketSpec> specs,
+        DualPacketStreamWriteResult writeResult,
+        byte[] sourceBytes)
+        => specs.Select((spec, index) =>
+        {
+            var packetRecord = writeResult.Packets[index];
+            var packetStart = checked((int)packetRecord.PacketByteOffset);
+            var packetLength = checked((int)packetRecord.PacketSpanBytes);
+            return new BridgePacketBuffer
+            {
+                StreamId = spec.StreamId,
+                PacketKind = spec.PacketKind,
+                WriterLocalSequence = spec.WriterLocalSequence,
+                TimingTicks64 = spec.TimingTicks64,
+                FrameId = spec.FrameId,
+                PayloadDescriptorId = spec.PayloadDescriptorId,
+                PacketBytes = sourceBytes.AsSpan(packetStart, packetLength).ToArray()
+            };
+        }).ToArray();
+
+    private static IReadOnlyList<DualPacketSpec> BuildBridgeShortPacketSpecs(
+        string attemptId,
+        string surfaceId,
+        IReadOnlyList<BridgeFrame> frames)
+    {
+        var packets = new List<DualPacketSpec>();
+        ulong sequence = 1;
+        uint recordId = 1;
+        packets.Add(new DualPacketSpec
+        {
+            StreamId = DualPacketStreamId.ShortPacket,
+            PacketKind = DualPacketKind.GovernedTrigger,
+            Flags = DualPacketFlags.FrameBound,
+            WriterLocalSequence = sequence++,
+            TimingTicks64 = 0,
+            FrameId = 0,
+            PayloadDescriptorId = 0,
+            Payload = DualPacketPayloadCodec.EncodeTextPayload(recordId++, 900, 0, $"{attemptId}-bridge-start")
+        });
+
+        foreach (var frame in frames)
+        {
+            packets.Add(new DualPacketSpec
+            {
+                StreamId = DualPacketStreamId.ShortPacket,
+                PacketKind = DualPacketKind.FrameStart,
+                Flags = DualPacketFlags.FrameBound | DualPacketFlags.GovernedPayloadReference,
+                WriterLocalSequence = sequence++,
+                TimingTicks64 = frame.TimingTicks64,
+                FrameId = frame.FrameId,
+                PayloadDescriptorId = frame.PayloadDescriptorId,
+                Payload = DualPacketPayloadCodec.EncodeFrameStartPayload(160, 90, 0x52474241, 4)
+            });
+            packets.Add(new DualPacketSpec
+            {
+                StreamId = DualPacketStreamId.ShortPacket,
+                PacketKind = DualPacketKind.OperatorAnnotation,
+                Flags = DualPacketFlags.FrameBound,
+                WriterLocalSequence = sequence++,
+                TimingTicks64 = frame.TimingTicks64 + 1,
+                FrameId = frame.FrameId,
+                PayloadDescriptorId = frame.PayloadDescriptorId,
+                Payload = DualPacketPayloadCodec.EncodeTextPayload(
+                    recordId++,
+                    901,
+                    frame.FrameId,
+                    frame.AnnotationText)
+            });
+            if (frame.IncludeClick)
+            {
+                packets.Add(new DualPacketSpec
+                {
+                    StreamId = DualPacketStreamId.ShortPacket,
+                    PacketKind = DualPacketKind.CursorSample,
+                    Flags = DualPacketFlags.FrameBound,
+                    WriterLocalSequence = sequence++,
+                    TimingTicks64 = frame.TimingTicks64 + 2,
+                    FrameId = frame.FrameId,
+                    PayloadDescriptorId = frame.PayloadDescriptorId,
+                    Payload = TransportPayloadCodec.EncodeCursorSamplePayload(
+                        frame.CursorX,
+                        frame.CursorY,
+                        frame.CursorX,
+                        frame.CursorY,
+                        1)
+                });
+                packets.Add(new DualPacketSpec
+                {
+                    StreamId = DualPacketStreamId.ShortPacket,
+                    PacketKind = DualPacketKind.Click,
+                    Flags = DualPacketFlags.FrameBound,
+                    WriterLocalSequence = sequence++,
+                    TimingTicks64 = frame.TimingTicks64 + 3,
+                    FrameId = frame.FrameId,
+                    PayloadDescriptorId = frame.PayloadDescriptorId,
+                    Payload = TransportPayloadCodec.EncodeClickPayload(
+                        frame.CursorX,
+                        frame.CursorY,
+                        frame.CursorX,
+                        frame.CursorY,
+                        1,
+                        1,
+                        0,
+                        1)
+                });
+            }
+
+            if (frame.TriggerText is not null)
+            {
+                packets.Add(new DualPacketSpec
+                {
+                    StreamId = DualPacketStreamId.ShortPacket,
+                    PacketKind = DualPacketKind.Keyboard,
+                    Flags = DualPacketFlags.FrameBound,
+                    WriterLocalSequence = sequence++,
+                    TimingTicks64 = frame.TimingTicks64 + 4,
+                    FrameId = frame.FrameId,
+                    PayloadDescriptorId = frame.PayloadDescriptorId,
+                    Payload = TransportPayloadCodec.EncodeKeyboardPayload(
+                        1,
+                        1,
+                        0,
+                        (uint)frame.TriggerKeyCode,
+                        0)
+                });
+                packets.Add(new DualPacketSpec
+                {
+                    StreamId = DualPacketStreamId.ShortPacket,
+                    PacketKind = DualPacketKind.UngovernedTrigger,
+                    Flags = DualPacketFlags.FrameBound,
+                    WriterLocalSequence = sequence++,
+                    TimingTicks64 = frame.TimingTicks64 + 5,
+                    FrameId = frame.FrameId,
+                    PayloadDescriptorId = frame.PayloadDescriptorId,
+                    Payload = DualPacketPayloadCodec.EncodeTextPayload(
+                        recordId++,
+                        902,
+                        frame.FrameId,
+                        frame.TriggerText)
+                });
+            }
+
+            packets.Add(new DualPacketSpec
+            {
+                StreamId = DualPacketStreamId.ShortPacket,
+                PacketKind = DualPacketKind.FrameEnd,
+                Flags = DualPacketFlags.FrameBound,
+                WriterLocalSequence = sequence++,
+                TimingTicks64 = frame.TimingTicks64 + 6,
+                FrameId = frame.FrameId,
+                PayloadDescriptorId = frame.PayloadDescriptorId,
+                Payload = DualPacketPayloadCodec.EncodeFrameEndPayload(
+                    frame.IncludeClick ? 3u : 2u,
+                    1,
+                    frame.TriggerText is null ? (ushort)0 : (ushort)1,
+                    checked((uint)(frame.TimingTicks64 / 10_000UL)),
+                    frame.EventCode)
+            });
+        }
+
+        var finalTick = frames[^1].TimingTicks64 + 8;
+        packets.Add(new DualPacketSpec
+        {
+            StreamId = DualPacketStreamId.ShortPacket,
+            PacketKind = DualPacketKind.GovernedTrigger,
+            Flags = DualPacketFlags.FrameBound,
+            WriterLocalSequence = sequence++,
+            TimingTicks64 = finalTick,
+            FrameId = 0,
+            PayloadDescriptorId = 0,
+            Payload = DualPacketPayloadCodec.EncodeTextPayload(recordId++, 903, 0, $"{surfaceId}-bridge-stop")
+        });
+
+        return packets;
+    }
+
+    private static IReadOnlyList<DualPacketSpec> BuildBridgeLongPacketSpecs(IReadOnlyList<BridgeFrame> frames)
+        => frames.Select((frame, index) => new DualPacketSpec
+        {
+            StreamId = DualPacketStreamId.LongPacket,
+            PacketKind = DualPacketKind.FramePayload,
+            Flags = DualPacketFlags.FrameBound | DualPacketFlags.GovernedPayloadReference,
+            WriterLocalSequence = checked((ulong)(index + 1)),
+            TimingTicks64 = frame.TimingTicks64 + 2,
+            FrameId = frame.FrameId,
+            PayloadDescriptorId = frame.PayloadDescriptorId,
+            Payload = frame.FramePayload
+        }).ToArray();
+
+    private static BridgeStreamPersistResult PersistBridgeStreamBlocks(
+        string streamId,
+        string bridgeRoot,
+        WindowsPlaceholderMappedRing ring,
+        BridgePacketBuffer[] packetBuffers,
+        byte[] sourceBytes,
+        long blockDurationTicks,
+        long[] persistedBlockIds)
+    {
+        var blockDirectory = Path.Combine(bridgeRoot, streamId, "blocks");
+        var spans = new Dictionary<long, BridgeBlockRuntime>();
+        foreach (var packet in packetBuffers)
+        {
+            var write = ring.Write(packet.PacketBytes);
+            var blockId = checked((long)(packet.TimingTicks64 / (ulong)blockDurationTicks));
+            if (!spans.TryGetValue(blockId, out var runtime))
+            {
+                runtime = new BridgeBlockRuntime
+                {
+                    BlockId = blockId,
+                    StartTick64 = blockId * blockDurationTicks,
+                    EndTick64 = (blockId + 1) * blockDurationTicks,
+                    StartOffset = write.AbsoluteStartOffset,
+                    EndOffset = write.AbsoluteEndOffset
+                };
+                spans.Add(blockId, runtime);
+            }
+            else
+            {
+                runtime.EndOffset = write.AbsoluteEndOffset;
+            }
+
+            runtime.FrameIds.Add(packet.FrameId);
+        }
+
+        var blockSummaries = new List<BridgeStreamBlockSummary>();
+        foreach (var blockId in persistedBlockIds.OrderBy(id => id))
+        {
+            if (!spans.TryGetValue(blockId, out var runtime))
+            {
+                continue;
+            }
+
+            var payloadLength = checked((int)(runtime.EndOffset - runtime.StartOffset));
+            var payloadBytes = ring.CopyAbsoluteRange(runtime.StartOffset, payloadLength);
+            var expectedBytes = sourceBytes.AsSpan(checked((int)runtime.StartOffset), payloadLength).ToArray();
+            var payloadVerified = payloadBytes.AsSpan().SequenceEqual(expectedBytes);
+            var suffix = string.Equals(streamId, "short-packet", StringComparison.Ordinal) ? "short" : "long";
+            var fileName = $"block-{runtime.BlockId:D6}-{runtime.StartTick64:D20}-{suffix}.bin";
+            var finalPath = Path.Combine(blockDirectory, fileName);
+            var partialPath = Path.Combine(blockDirectory, $"{fileName}.partial");
+            WriteBlockArtifact(partialPath, runtime.BlockId, runtime.StartTick64, runtime.EndTick64, runtime.StartOffset, payloadBytes, true);
+            if (File.Exists(finalPath))
+            {
+                File.Delete(finalPath);
+            }
+
+            File.Move(partialPath, finalPath);
+            blockSummaries.Add(new BridgeStreamBlockSummary
+            {
+                BlockId = runtime.BlockId,
+                RelativeBlockPath = Path.GetRelativePath(Path.GetDirectoryName(bridgeRoot)!, finalPath).Replace('\\', '/'),
+                PayloadBytes = payloadBytes.Length,
+                PayloadVerifiedAgainstSource = payloadVerified,
+                StartTick64 = runtime.StartTick64,
+                EndTick64 = runtime.EndTick64
+            });
+            ring.AdvanceTail(runtime.EndOffset);
+        }
+
+        return new BridgeStreamPersistResult
+        {
+            BlockSummaries = blockSummaries.ToArray()
+        };
+    }
+
+    private static WindowsZeroCopyDualPacketStreamSummary BuildBridgeStreamSummary(
+        DualPacketStreamReadResult readResult,
+        BridgeStreamPersistResult persistResult)
+        => new()
+        {
+            StreamId = DualPacketNames.GetStreamName(readResult.StreamId),
+            RelativePath = readResult.StreamId == DualPacketStreamId.ShortPacket ? "short.tdms" : "long.tdms",
+            PacketCount = readResult.Packets.Length,
+            FirstWriterLocalSequence = readResult.Packets[0].WriterLocalSequence,
+            LastWriterLocalSequence = readResult.Packets[^1].WriterLocalSequence,
+            FirstTimingTicks64 = readResult.Packets[0].TimingTicks64,
+            LastTimingTicks64 = readResult.Packets[^1].TimingTicks64,
+            PacketKindsRetained = readResult.Packets
+                .Select(entry => DualPacketNames.GetPacketKindName(entry.PacketKind))
+                .Distinct(StringComparer.Ordinal)
+                .ToArray(),
+            BlockArtifactPaths = persistResult.BlockSummaries.Select(entry => entry.RelativeBlockPath).ToArray()
+        };
+
+    private static WindowsZeroCopyDualPacketManifest BuildBridgeManifest(
+        string runId,
+        string attemptId,
+        string timingAuthorityId,
+        string triggerSessionId,
+        DualPacketStreamReadResult shortRead,
+        DualPacketStreamReadResult longRead)
+        => new()
+        {
+            SchemaVersion = "mprr-dual-packet-manifest-v1",
+            RunId = runId,
+            AttemptId = attemptId,
+            TransportSchemaId = "mprr-windows-zero-copy-dual-packet-bridge-v1",
+            PacketSchemaId = DualPacketTransportSchema.Current.ToString(),
+            TimingAuthorityId = timingAuthorityId,
+            TriggerSessionId = triggerSessionId,
+            PrimaryAnalysisSurface = "short-packet",
+            StreamArtifacts = new[]
+            {
+                BuildBridgeManifestArtifact(shortRead, "short.tdms", "primary-analysis-surface"),
+                BuildBridgeManifestArtifact(longRead, "long.tdms", "payload-surface")
+            }
+        };
+
+    private static WindowsZeroCopyDualPacketStreamArtifact BuildBridgeManifestArtifact(
+        DualPacketStreamReadResult readResult,
+        string relativePath,
+        string role)
+        => new()
+        {
+            StreamId = DualPacketNames.GetStreamName(readResult.StreamId),
+            RelativePath = relativePath,
+            Role = role,
+            PacketSchemaId = readResult.SchemaVersion.ToString(),
+            WireClass = DualPacketNames.GetStreamName(readResult.StreamId),
+            AuthoritativeOutcome = "authoritative",
+            PacketCount = readResult.Packets.Length,
+            FirstWriterLocalSequence = readResult.Packets[0].WriterLocalSequence,
+            LastWriterLocalSequence = readResult.Packets[^1].WriterLocalSequence,
+            FirstTimingTicks64 = readResult.Packets[0].TimingTicks64,
+            LastTimingTicks64 = readResult.Packets[^1].TimingTicks64,
+            PacketKindsRetained = readResult.Packets
+                .Select(entry => DualPacketNames.GetPacketKindName(entry.PacketKind))
+                .Distinct(StringComparer.Ordinal)
+                .ToArray(),
+            FrameRangeStart = readResult.Packets
+                .Where(entry => entry.FrameId != 0)
+                .Select(entry => entry.FrameId)
+                .DefaultIfEmpty(0UL)
+                .Min(),
+            FrameRangeEnd = readResult.Packets
+                .Where(entry => entry.FrameId != 0)
+                .Select(entry => entry.FrameId)
+                .DefaultIfEmpty(0UL)
+                .Max()
+        };
+
+    private static WindowsZeroCopyDualPacketCorrelationReceipt BuildBridgeCorrelationReceipt(
+        string runId,
+        string attemptId,
+        string timingAuthorityId,
+        string triggerSessionId,
+        DualPacketStreamReadResult shortRead,
+        DualPacketStreamReadResult longRead,
+        IReadOnlyList<BridgeFrame> frames)
+    {
+        var shortStart = shortRead.Packets.First().TimingTicks64;
+        var longStart = longRead.Packets.First().TimingTicks64;
+        return new WindowsZeroCopyDualPacketCorrelationReceipt
+        {
+            SchemaVersion = "mprr-dual-packet-correlation-receipt-v1",
+            RunId = runId,
+            AttemptId = attemptId,
+            TimingAuthorityId = timingAuthorityId,
+            TriggerSessionId = triggerSessionId,
+            TriggerIssuedTick = 0,
+            ShortWriterAcknowledgedTick = shortStart,
+            LongWriterAcknowledgedTick = longStart,
+            ShortWriterStartObservedTick = shortStart,
+            LongWriterStartObservedTick = longStart,
+            StartSkewTicks = (long)longStart - (long)shortStart,
+            FrameCorrelations = frames.Select(frame =>
+            {
+                var shortFrameStart = shortRead.Packets.First(entry => entry.PacketKind == DualPacketKind.FrameStart && entry.FrameId == frame.FrameId);
+                var shortFrameEnd = shortRead.Packets.First(entry => entry.PacketKind == DualPacketKind.FrameEnd && entry.FrameId == frame.FrameId);
+                var longPayloads = longRead.Packets.Where(entry => entry.FrameId == frame.FrameId).ToArray();
+                return new WindowsZeroCopyDualPacketFrameCorrelation
+                {
+                    FrameId = frame.FrameId,
+                    PayloadDescriptorId = frame.PayloadDescriptorId,
+                    ShortFrameStartPacketSequence = shortFrameStart.WriterLocalSequence,
+                    LongPayloadPacketSequences = longPayloads.Select(entry => entry.WriterLocalSequence).ToArray(),
+                    ShortFrameEndPacketSequence = shortFrameEnd.WriterLocalSequence,
+                    CorrelationOutcome = longPayloads.Length > 0 ? "authoritative" : "failed",
+                    DriftClass = longPayloads.Length > 0 ? "none" : "missing-long-payload"
+                };
+            }).ToArray()
+        };
+    }
+
+    private static WindowsZeroCopyDualPacketAnalysisSummary BuildBridgeShortPacketAnalysisSummary(
+        DualPacketStreamReadResult shortRead,
+        IReadOnlyList<BridgeFrame> frames)
+        => new()
+        {
+            SchemaVersion = "mprr-dual-packet-short-analysis-summary-v1",
+            AnalysisSource = "short-packet",
+            PacketCount = shortRead.Packets.Length,
+            FrameCount = frames.Count,
+            CountsByPacketKind = shortRead.Packets
+                .GroupBy(entry => DualPacketNames.GetPacketKindName(entry.PacketKind), StringComparer.Ordinal)
+                .OrderBy(group => group.Key, StringComparer.Ordinal)
+                .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal),
+            Timeline = shortRead.Packets.Select(entry => new WindowsZeroCopyDualPacketTimelineEntry
+            {
+                WriterLocalSequence = entry.WriterLocalSequence,
+                PacketKind = DualPacketNames.GetPacketKindName(entry.PacketKind),
+                FrameId = entry.FrameId,
+                TimingTicks64 = entry.TimingTicks64,
+                PayloadDescriptorId = entry.PayloadDescriptorId,
+                Text = entry.PacketKind is DualPacketKind.OperatorAnnotation or DualPacketKind.UngovernedTrigger or DualPacketKind.GovernedTrigger
+                    ? DualPacketPayloadCodec.DecodeTextPayload(entry.Payload).Text
+                    : null
+            }).ToArray()
+        };
 
     private static T[] ReadJsonl<T>(string filePath)
         => File.ReadLines(filePath)
@@ -1277,6 +1883,7 @@ internal sealed class ProofState
         string sourceShortPacketPath,
         string receiptPath,
         WindowsZeroCopyRecoveryClassification recoveryClassification,
+        WindowsZeroCopyDualPacketBridgeReceipt dualPacketBridge,
         double blockBoundaryVariationPercent,
         int governingDefaultBlockDurationMilliseconds,
         string authoritativeOutcome)
@@ -1336,6 +1943,19 @@ internal sealed class ProofState
                 OrphanedArtifactCount = recoveryClassification.OrphanedArtifactCount,
                 MissingCommittedArtifactCount = recoveryClassification.MissingCommittedArtifactPaths.Length
             },
+            DualPacketBridgeSummary = new WindowsZeroCopyDualPacketBridgeSummary
+            {
+                AuthoritativeOutcome = dualPacketBridge.AuthoritativeOutcome,
+                SharedBlockClock = dualPacketBridge.SharedBlockClock,
+                ManifestPath = dualPacketBridge.ManifestPath,
+                CorrelationReceiptPath = dualPacketBridge.CorrelationReceiptPath,
+                ShortPacketPath = dualPacketBridge.ShortPacketPath,
+                LongPacketPath = dualPacketBridge.LongPacketPath,
+                SharedPersistedBlockIds = dualPacketBridge.SharedBlockDescriptors
+                    .Where(entry => entry.PersistedAcrossBothStreams)
+                    .Select(entry => entry.BlockId)
+                    .ToArray()
+            },
             BlockSummaries = Blocks
                 .OrderBy(block => block.BlockId)
                 .Select(block => new WindowsZeroCopyBlockSummary
@@ -1394,6 +2014,19 @@ internal sealed class ProofState
                     IncompleteArtifactCount = recoveryClassification.IncompleteArtifactCount,
                     OrphanedArtifactCount = recoveryClassification.OrphanedArtifactCount,
                     MissingCommittedArtifactCount = recoveryClassification.MissingCommittedArtifactPaths.Length
+                },
+                DualPacketBridgeSummary = new WindowsZeroCopyDualPacketBridgeSummary
+                {
+                    AuthoritativeOutcome = dualPacketBridge.AuthoritativeOutcome,
+                    SharedBlockClock = dualPacketBridge.SharedBlockClock,
+                    ManifestPath = dualPacketBridge.ManifestPath,
+                    CorrelationReceiptPath = dualPacketBridge.CorrelationReceiptPath,
+                    ShortPacketPath = dualPacketBridge.ShortPacketPath,
+                    LongPacketPath = dualPacketBridge.LongPacketPath,
+                    SharedPersistedBlockIds = dualPacketBridge.SharedBlockDescriptors
+                        .Where(entry => entry.PersistedAcrossBothStreams)
+                        .Select(entry => entry.BlockId)
+                        .ToArray()
                 },
                 BlockArtifactPaths = persistedBlocks.Select(block => block.RelativeBlockPath!).ToArray()
             }
@@ -2166,6 +2799,7 @@ internal sealed record WindowsZeroCopyShortRingReceipt
     public string SourceShortPacketPath { get; init; } = string.Empty;
     public string ReceiptPath { get; init; } = string.Empty;
     public WindowsZeroCopyRecoveryClassificationSummary RecoveryClassificationSummary { get; init; } = new();
+    public WindowsZeroCopyDualPacketBridgeSummary DualPacketBridgeSummary { get; init; } = new();
     public WindowsZeroCopyBlockSummary[] BlockSummaries { get; init; } = Array.Empty<WindowsZeroCopyBlockSummary>();
     public WindowsZeroCopyEventWindowSummary[] EventWindowSummaries { get; init; } = Array.Empty<WindowsZeroCopyEventWindowSummary>();
     public string[] BlockArtifactPaths { get; init; } = Array.Empty<string>();
@@ -2196,6 +2830,7 @@ internal sealed record WindowsZeroCopyShortRingConsoleSummary
     public string RecoveryClassificationPath { get; init; } = string.Empty;
     public string SourceShortPacketPath { get; init; } = string.Empty;
     public WindowsZeroCopyRecoveryClassificationSummary RecoveryClassificationSummary { get; init; } = new();
+    public WindowsZeroCopyDualPacketBridgeSummary DualPacketBridgeSummary { get; init; } = new();
     public string[] BlockArtifactPaths { get; init; } = Array.Empty<string>();
 }
 
@@ -2206,6 +2841,17 @@ internal sealed record WindowsZeroCopyRecoveryClassificationSummary
     public int IncompleteArtifactCount { get; init; }
     public int OrphanedArtifactCount { get; init; }
     public int MissingCommittedArtifactCount { get; init; }
+}
+
+internal sealed record WindowsZeroCopyDualPacketBridgeSummary
+{
+    public string AuthoritativeOutcome { get; init; } = string.Empty;
+    public bool SharedBlockClock { get; init; }
+    public string ManifestPath { get; init; } = string.Empty;
+    public string CorrelationReceiptPath { get; init; } = string.Empty;
+    public string ShortPacketPath { get; init; } = string.Empty;
+    public string LongPacketPath { get; init; } = string.Empty;
+    public long[] SharedPersistedBlockIds { get; init; } = Array.Empty<long>();
 }
 
 internal sealed record WindowsZeroCopyBlockClockSummary
@@ -2387,6 +3033,181 @@ internal sealed class BlockArtifactInspection
     public bool CompletionMarkerValid { get; set; }
     public uint PayloadCrc32C { get; set; }
     public bool PayloadCrc32CValid { get; set; }
+}
+
+internal sealed record BridgeFrame
+{
+    public long BlockId { get; init; }
+    public ulong FrameId { get; init; }
+    public ulong PayloadDescriptorId { get; init; }
+    public ulong TimingTicks64 { get; init; }
+    public string AnnotationText { get; init; } = string.Empty;
+    public string? TriggerText { get; init; }
+    public int TriggerKeyCode { get; init; }
+    public int CursorX { get; init; }
+    public int CursorY { get; init; }
+    public bool IncludeClick { get; init; }
+    public uint EventCode { get; init; }
+    public byte[] FramePayload { get; init; } = Array.Empty<byte>();
+}
+
+internal sealed record BridgePacketBuffer
+{
+    public DualPacketStreamId StreamId { get; init; }
+    public DualPacketKind PacketKind { get; init; }
+    public ulong WriterLocalSequence { get; init; }
+    public ulong TimingTicks64 { get; init; }
+    public ulong FrameId { get; init; }
+    public ulong PayloadDescriptorId { get; init; }
+    public byte[] PacketBytes { get; init; } = Array.Empty<byte>();
+}
+
+internal sealed class BridgeBlockRuntime
+{
+    public long BlockId { get; init; }
+    public long StartTick64 { get; init; }
+    public long EndTick64 { get; init; }
+    public long StartOffset { get; init; }
+    public long EndOffset { get; set; }
+    public HashSet<ulong> FrameIds { get; } = new();
+}
+
+internal sealed record BridgeStreamPersistResult
+{
+    public BridgeStreamBlockSummary[] BlockSummaries { get; init; } = Array.Empty<BridgeStreamBlockSummary>();
+}
+
+internal sealed record BridgeStreamBlockSummary
+{
+    public long BlockId { get; init; }
+    public string RelativeBlockPath { get; init; } = string.Empty;
+    public int PayloadBytes { get; init; }
+    public bool PayloadVerifiedAgainstSource { get; init; }
+    public long StartTick64 { get; init; }
+    public long EndTick64 { get; init; }
+}
+
+internal sealed record WindowsZeroCopyDualPacketBridgeReceipt
+{
+    public string SchemaVersion { get; init; } = string.Empty;
+    public string AttemptId { get; init; } = string.Empty;
+    public string RunId { get; init; } = string.Empty;
+    public string OutputDirectory { get; init; } = string.Empty;
+    public bool SharedBlockClock { get; init; }
+    public string AuthoritativeOutcome { get; init; } = string.Empty;
+    public string PacketSchemaId { get; init; } = string.Empty;
+    public string ShortPacketPath { get; init; } = string.Empty;
+    public string LongPacketPath { get; init; } = string.Empty;
+    public string ManifestPath { get; init; } = string.Empty;
+    public string CorrelationReceiptPath { get; init; } = string.Empty;
+    public string ShortPacketAnalysisSummaryPath { get; init; } = string.Empty;
+    public string BridgeReceiptPath { get; init; } = string.Empty;
+    public WindowsZeroCopyDualPacketSharedBlockDescriptor[] SharedBlockDescriptors { get; init; } = Array.Empty<WindowsZeroCopyDualPacketSharedBlockDescriptor>();
+    public WindowsZeroCopyDualPacketStreamSummary ShortStreamSummary { get; init; } = new();
+    public WindowsZeroCopyDualPacketStreamSummary LongStreamSummary { get; init; } = new();
+}
+
+internal sealed record WindowsZeroCopyDualPacketSharedBlockDescriptor
+{
+    public long BlockId { get; init; }
+    public long StartTick64 { get; init; }
+    public long EndTick64 { get; init; }
+    public string? ShortPacketRelativeBlockPath { get; init; }
+    public string? LongPacketRelativeBlockPath { get; init; }
+    public int ShortPacketPayloadBytes { get; init; }
+    public int LongPacketPayloadBytes { get; init; }
+    public bool PersistedAcrossBothStreams { get; init; }
+}
+
+internal sealed record WindowsZeroCopyDualPacketStreamSummary
+{
+    public string StreamId { get; init; } = string.Empty;
+    public string RelativePath { get; init; } = string.Empty;
+    public int PacketCount { get; init; }
+    public ulong FirstWriterLocalSequence { get; init; }
+    public ulong LastWriterLocalSequence { get; init; }
+    public ulong FirstTimingTicks64 { get; init; }
+    public ulong LastTimingTicks64 { get; init; }
+    public string[] PacketKindsRetained { get; init; } = Array.Empty<string>();
+    public string[] BlockArtifactPaths { get; init; } = Array.Empty<string>();
+}
+
+internal sealed record WindowsZeroCopyDualPacketManifest
+{
+    public string SchemaVersion { get; init; } = string.Empty;
+    public string RunId { get; init; } = string.Empty;
+    public string AttemptId { get; init; } = string.Empty;
+    public string TransportSchemaId { get; init; } = string.Empty;
+    public string PacketSchemaId { get; init; } = string.Empty;
+    public string TimingAuthorityId { get; init; } = string.Empty;
+    public string TriggerSessionId { get; init; } = string.Empty;
+    public string PrimaryAnalysisSurface { get; init; } = string.Empty;
+    public WindowsZeroCopyDualPacketStreamArtifact[] StreamArtifacts { get; init; } = Array.Empty<WindowsZeroCopyDualPacketStreamArtifact>();
+}
+
+internal sealed record WindowsZeroCopyDualPacketStreamArtifact
+{
+    public string StreamId { get; init; } = string.Empty;
+    public string RelativePath { get; init; } = string.Empty;
+    public string Role { get; init; } = string.Empty;
+    public string PacketSchemaId { get; init; } = string.Empty;
+    public string WireClass { get; init; } = string.Empty;
+    public string AuthoritativeOutcome { get; init; } = string.Empty;
+    public int PacketCount { get; init; }
+    public ulong FirstWriterLocalSequence { get; init; }
+    public ulong LastWriterLocalSequence { get; init; }
+    public ulong FirstTimingTicks64 { get; init; }
+    public ulong LastTimingTicks64 { get; init; }
+    public string[] PacketKindsRetained { get; init; } = Array.Empty<string>();
+    public ulong FrameRangeStart { get; init; }
+    public ulong FrameRangeEnd { get; init; }
+}
+
+internal sealed record WindowsZeroCopyDualPacketCorrelationReceipt
+{
+    public string SchemaVersion { get; init; } = string.Empty;
+    public string RunId { get; init; } = string.Empty;
+    public string AttemptId { get; init; } = string.Empty;
+    public string TimingAuthorityId { get; init; } = string.Empty;
+    public string TriggerSessionId { get; init; } = string.Empty;
+    public ulong TriggerIssuedTick { get; init; }
+    public ulong ShortWriterAcknowledgedTick { get; init; }
+    public ulong LongWriterAcknowledgedTick { get; init; }
+    public ulong ShortWriterStartObservedTick { get; init; }
+    public ulong LongWriterStartObservedTick { get; init; }
+    public long StartSkewTicks { get; init; }
+    public WindowsZeroCopyDualPacketFrameCorrelation[] FrameCorrelations { get; init; } = Array.Empty<WindowsZeroCopyDualPacketFrameCorrelation>();
+}
+
+internal sealed record WindowsZeroCopyDualPacketFrameCorrelation
+{
+    public ulong FrameId { get; init; }
+    public ulong PayloadDescriptorId { get; init; }
+    public ulong ShortFrameStartPacketSequence { get; init; }
+    public ulong[] LongPayloadPacketSequences { get; init; } = Array.Empty<ulong>();
+    public ulong ShortFrameEndPacketSequence { get; init; }
+    public string CorrelationOutcome { get; init; } = string.Empty;
+    public string DriftClass { get; init; } = string.Empty;
+}
+
+internal sealed record WindowsZeroCopyDualPacketAnalysisSummary
+{
+    public string SchemaVersion { get; init; } = string.Empty;
+    public string AnalysisSource { get; init; } = string.Empty;
+    public int PacketCount { get; init; }
+    public int FrameCount { get; init; }
+    public Dictionary<string, int> CountsByPacketKind { get; init; } = new(StringComparer.Ordinal);
+    public WindowsZeroCopyDualPacketTimelineEntry[] Timeline { get; init; } = Array.Empty<WindowsZeroCopyDualPacketTimelineEntry>();
+}
+
+internal sealed record WindowsZeroCopyDualPacketTimelineEntry
+{
+    public ulong WriterLocalSequence { get; init; }
+    public string PacketKind { get; init; } = string.Empty;
+    public ulong FrameId { get; init; }
+    public ulong TimingTicks64 { get; init; }
+    public ulong PayloadDescriptorId { get; init; }
+    public string? Text { get; init; }
 }
 
 internal static class JsonOptions

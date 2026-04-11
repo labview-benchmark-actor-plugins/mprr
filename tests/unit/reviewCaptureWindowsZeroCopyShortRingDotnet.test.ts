@@ -124,7 +124,16 @@ describe('ReviewCaptureWindowsZeroCopyRing dotnet project', () => {
       PersistenceJournalPath: 'control/persistence-journal.jsonl',
       PersistedRangeIndexPath: 'control/persisted-range-index.json',
       RecoveryClassificationPath: 'control/recovery-classification.json',
-      SourceShortPacketPath: 'short-packet/source-short.tdms'
+      SourceShortPacketPath: 'short-packet/source-short.tdms',
+      DualPacketBridgeSummary: {
+        AuthoritativeOutcome: 'authoritative',
+        SharedBlockClock: true,
+        ManifestPath: 'dual-packet-manifest.json',
+        CorrelationReceiptPath: 'dual-packet-correlation-receipt.json',
+        ShortPacketPath: 'short.tdms',
+        LongPacketPath: 'long.tdms',
+        SharedPersistedBlockIds: [0, 1]
+      }
     });
     expect(summary.BlockArtifactPaths).toEqual([
       'short-packet/blocks/block-000000-00000000000000000000-short.bin',
@@ -244,6 +253,15 @@ describe('ReviewCaptureWindowsZeroCopyRing dotnet project', () => {
         IncompleteArtifactCount: 0,
         OrphanedArtifactCount: 0,
         MissingCommittedArtifactCount: 0
+      },
+      DualPacketBridgeSummary: {
+        AuthoritativeOutcome: 'authoritative',
+        SharedBlockClock: true,
+        ManifestPath: 'dual-packet-manifest.json',
+        CorrelationReceiptPath: 'dual-packet-correlation-receipt.json',
+        ShortPacketPath: 'short.tdms',
+        LongPacketPath: 'long.tdms',
+        SharedPersistedBlockIds: [0, 1]
       }
     });
     expect(receipt.BlockArtifactPaths).toEqual([

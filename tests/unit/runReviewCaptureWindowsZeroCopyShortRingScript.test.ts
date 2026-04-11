@@ -73,6 +73,7 @@ const script = require(scriptPath) as {
     recoveryClassificationPath: string;
     sourceShortPacketPath: string;
     recoveryClassificationSummary: Record<string, unknown> | null;
+    dualPacketBridgeSummary: Record<string, unknown> | null;
     blockArtifactPaths: string[];
   };
   parseArgs: (argv: string[]) => {
@@ -200,6 +201,15 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
           OrphanedArtifactCount: 0,
           MissingCommittedArtifactCount: 0
         },
+        DualPacketBridgeSummary: {
+          AuthoritativeOutcome: 'authoritative',
+          SharedBlockClock: true,
+          ManifestPath: 'dual-packet-manifest.json',
+          CorrelationReceiptPath: 'dual-packet-correlation-receipt.json',
+          ShortPacketPath: 'short.tdms',
+          LongPacketPath: 'long.tdms',
+          SharedPersistedBlockIds: [2, 3]
+        },
         BlockArtifactPaths: ['short-packet/blocks/block-000001.bin']
       })
     ).toEqual({
@@ -230,6 +240,15 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
         IncompleteArtifactCount: 0,
         OrphanedArtifactCount: 0,
         MissingCommittedArtifactCount: 0
+      },
+      dualPacketBridgeSummary: {
+        AuthoritativeOutcome: 'authoritative',
+        SharedBlockClock: true,
+        ManifestPath: 'dual-packet-manifest.json',
+        CorrelationReceiptPath: 'dual-packet-correlation-receipt.json',
+        ShortPacketPath: 'short.tdms',
+        LongPacketPath: 'long.tdms',
+        SharedPersistedBlockIds: [2, 3]
       },
       blockArtifactPaths: ['short-packet/blocks/block-000001.bin']
     });
@@ -286,6 +305,15 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
           OrphanedArtifactCount: 0,
           MissingCommittedArtifactCount: 0
         },
+        dualPacketBridgeSummary: {
+          AuthoritativeOutcome: 'authoritative',
+          SharedBlockClock: true,
+          ManifestPath: 'dual-packet-manifest.json',
+          CorrelationReceiptPath: 'dual-packet-correlation-receipt.json',
+          ShortPacketPath: 'short.tdms',
+          LongPacketPath: 'long.tdms',
+          SharedPersistedBlockIds: [2, 3]
+        },
         blockArtifactPaths: [
           'short-packet/blocks/block-000000-00000000000000000000-short.bin',
           'short-packet/blocks/block-000001-00000000000001200000-short.bin'
@@ -324,6 +352,15 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
         IncompleteArtifactCount: 0,
         OrphanedArtifactCount: 0,
         MissingCommittedArtifactCount: 0
+      },
+      dualPacketBridgeSummary: {
+        AuthoritativeOutcome: 'authoritative',
+        SharedBlockClock: true,
+        ManifestPath: 'dual-packet-manifest.json',
+        CorrelationReceiptPath: 'dual-packet-correlation-receipt.json',
+        ShortPacketPath: 'short.tdms',
+        LongPacketPath: 'long.tdms',
+        SharedPersistedBlockIds: [2, 3]
       },
       blockArtifactPaths: [
         'short-packet/blocks/block-000000-00000000000000000000-short.bin',

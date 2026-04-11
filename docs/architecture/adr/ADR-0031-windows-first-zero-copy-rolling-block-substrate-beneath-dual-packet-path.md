@@ -253,3 +253,18 @@ complete, incomplete, and orphaned block files from the staged `.partial`
 write boundary plus the `CRC32C` footer completion marker. The focused proof
 for that slice lives in `tests/unit/reviewCaptureWindowsZeroCopyShortRingDotnet.test.ts`
 and `tests/unit/reviewCaptureWindowsZeroCopyPersistenceJournal.test.ts`.
+The fifth roadmap slice keeps the same proof executable and now bridges the
+retained short-ring and long-ring block spans back into the current governed
+dual-packet artifact family. `tools/review-capture-windows-zero-copy-ring/Program.cs`
+now emits `short.tdms`, `long.tdms`, `dual-packet-manifest.json`,
+`dual-packet-correlation-receipt.json`, `short-packet-analysis-summary.json`,
+and `dual-packet-bridge-receipt.json`, while retaining shared block bridge
+artifacts beneath `dual-packet-bridge/short-packet/blocks/` and
+`dual-packet-bridge/long-packet/blocks/`. The focused proof for that slice
+lives in `tests/unit/reviewCaptureWindowsZeroCopyDualPacketBridge.test.ts`
+and proves one shared block clock across both bridge streams without mutating
+the frozen transport schema `1.0` or the current dual-packet artifact
+contracts. `MPRR-REQ-113` remains open after this slice because the later
+replay-index/export branch still has to prove one authoritative link from the
+action-log and persisted-range-index surfaces into the exported dual-packet
+artifacts.
