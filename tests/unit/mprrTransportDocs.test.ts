@@ -84,6 +84,10 @@ describe('MPRR transport docs alignment', () => {
       'docs/architecture/adr/ADR-0019-zero-lineage-live-progress-surface-for-operator-visible-vm-runtime-state.md'
     );
     const normalizedVmLiveProgressAdr = normalizeWhitespace(vmLiveProgressAdr);
+    const selfTestAdr = read(
+      'docs/architecture/adr/ADR-0020-mprr-owned-self-test-fiducial-stopwatch-and-ground-truth-ledger.md'
+    );
+    const normalizedSelfTestAdr = normalizeWhitespace(selfTestAdr);
     const windowsHostCaptureProcedureProfile = read(
       'procedures/vi-history-suite/windows-host-review-capture.procedure-profile.json'
     );
@@ -108,6 +112,10 @@ describe('MPRR transport docs alignment', () => {
       'docs/architecture/roadmaps/zero-lineage-watchdog-supervision-roadmap.md'
     );
     const normalizedWatchdogRoadmap = normalizeWhitespace(watchdogRoadmap);
+    const selfTestRoadmap = read(
+      'docs/architecture/roadmaps/mprr-self-test-surface-roadmap.md'
+    );
+    const normalizedSelfTestRoadmap = normalizeWhitespace(selfTestRoadmap);
 
     expect(readme).toContain('Manual Procedure Record and Replay');
     expect(readme).toContain('vi-history-suite');
@@ -118,6 +126,12 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain('vm-live-progress-state.json');
     expect(readme).toContain('watchdog supervision');
     expect(readme).toContain('zero-lineage-watchdog-supervision-roadmap.md');
+    expect(readme).toContain('mprr-self-test-surface-roadmap.md');
+    expect(normalizedReadme).toContain('repo-owned self-test surface');
+    expect(readme).toContain('fiducial');
+    expect(readme).toContain('ground-truth ledger');
+    expect(readme).toContain('TDMS short-packet timing slots');
+    expect(readme).toContain('jitter');
     expect(readme).toContain('poisonedAttemptClassification');
     expect(readme).toContain('startedAt');
     expect(readme).toContain('lastAdvancedAt');
@@ -406,6 +420,14 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedVmLiveProgressAdr).toContain('restart');
     expect(normalizedVmLiveProgressAdr).toContain('blocked');
     expect(normalizedVmLiveProgressAdr).toContain('poisonedAttemptClassification');
+    expect(selfTestAdr).toContain('MPRR-Owned Self-Test Fiducial, Stopwatch, And Ground-Truth Ledger');
+    expect(normalizedSelfTestAdr).toContain('repo-owned self-test capability');
+    expect(normalizedSelfTestAdr).toContain('fiducial and stopwatch screen');
+    expect(normalizedSelfTestAdr).toContain('ground-truth ledger');
+    expect(normalizedSelfTestAdr).toContain('TDMS short-packet timing slots');
+    expect(normalizedSelfTestAdr).toContain('jitter and skew');
+    expect(normalizedSelfTestAdr).toContain('fail closed');
+    expect(normalizedSelfTestAdr).toContain('vi-history-suite fixture lane');
     expect(watchdogRoadmap).toContain('Zero-Lineage Watchdog Supervision Roadmap');
     expect(normalizedWatchdogRoadmap).toContain('feature/zero-lineage-watchdog-supervisor');
     expect(normalizedWatchdogRoadmap).toContain('feature/live-progress-liveness-contract');
@@ -414,6 +436,16 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedWatchdogRoadmap).toContain('TEST-UNIT-034');
     expect(normalizedWatchdogRoadmap).toContain('MPRR-REQ-073');
     expect(normalizedWatchdogRoadmap).toContain('MPRR-REQ-077');
+    expect(selfTestRoadmap).toContain('MPRR Self-Test Surface Roadmap');
+    expect(normalizedSelfTestRoadmap).toContain('feature/mprr-self-test-surface');
+    expect(normalizedSelfTestRoadmap).toContain('feature/mprr-self-test-ground-truth-ledger');
+    expect(normalizedSelfTestRoadmap).toContain('feature/mprr-self-test-transport-conformance');
+    expect(normalizedSelfTestRoadmap).toContain('feature/mprr-self-test-stress-profiles');
+    expect(normalizedSelfTestRoadmap).toContain('feature/mprr-self-test-fail-closed-gate');
+    expect(normalizedSelfTestRoadmap).toContain('feature/mprr-self-test-vihs-fixture-gate');
+    expect(normalizedSelfTestRoadmap).toContain('MPRR-REQ-078');
+    expect(normalizedSelfTestRoadmap).toContain('MPRR-REQ-082');
+    expect(normalizedSelfTestRoadmap).toContain('MPRR-REQ-083');
 
     expect(fixtureProfile).toContain('"fixtureId": "vi-history-suite"');
     expect(fixtureProfile).toContain('"windowsArtifactRoot": "E:\\\\VI History Suite"');
@@ -580,7 +612,13 @@ describe('MPRR transport docs alignment', () => {
       'MPRR-REQ-074',
       'MPRR-REQ-075',
       'MPRR-REQ-076',
-      'MPRR-REQ-077'
+      'MPRR-REQ-077',
+      'MPRR-REQ-078',
+      'MPRR-REQ-079',
+      'MPRR-REQ-080',
+      'MPRR-REQ-081',
+      'MPRR-REQ-082',
+      'MPRR-REQ-083'
     ]) {
       expect(srs).toContain(reqId);
       expect(rtm).toContain(reqId);
@@ -628,6 +666,12 @@ describe('MPRR transport docs alignment', () => {
       'TEST-UNIT-036',
       'TEST-UNIT-037',
       'TEST-UNIT-038',
+      'TEST-UNIT-039',
+      'TEST-UNIT-040',
+      'TEST-UNIT-041',
+      'TEST-UNIT-042',
+      'TEST-UNIT-043',
+      'TEST-UNIT-044',
       'TEST-INTEG-001',
       'TEST-INTEG-002'
     ]) {
@@ -665,6 +709,11 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('runVirtualBoxVmGuestReadyProbeScript.test.ts');
     expect(testPlan).toContain('vmAttemptOperatorEventRecorderScripts.test.ts');
     expect(testPlan).toContain('reviewCaptureTransportOperatorEventRecorderDotnet.test.ts');
+    expect(testPlan).toContain('fiducial');
+    expect(testPlan).toContain('ground-truth ledger');
+    expect(testPlan).toContain('short-packet timing slots');
+    expect(testPlan).toContain('jitter and skew metrics');
+    expect(normalizedTestPlan).toContain('fail-closed gate proof');
     expect(testPlan).toContain('ADR-0002');
     expect(testPlan).toContain('ADR-0003');
     expect(testPlan).toContain('ADR-0010');
@@ -677,6 +726,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('ADR-0017');
     expect(testPlan).toContain('ADR-0018');
     expect(testPlan).toContain('ADR-0019');
+    expect(testPlan).toContain('ADR-0020');
     expect(testPlan).toContain('machine-readable');
     expect(testPlan).toContain('fixture profile');
     expect(testPlan).toContain('fixture-profile lineage');

@@ -13,6 +13,15 @@ The current TDMS-compatible transport schema remains the frozen governed `1.0`
 replay contract. Future schema changes require a successor ADR plus an explicit
 compatibility and migration plan before the frozen contract can move.
 
+`mprr` will also own a repo-native self-test surface for lower-layer transport
+iteration. That self-test direction moves the fiducial, stopwatch, controlled
+targets, and ground-truth ledger out of the `vi-history-suite` fixture lane so
+writer and reader improvements can be characterized against one faster,
+controlled `mprr`-owned surface before spending operator time on long fixture
+procedures. That lower-layer self-test is also intended to become one
+fail-closed gate before downstream live fixture work is treated as the next
+defect-discovery surface.
+
 ## Fixture Boundary
 
 - `mprr` owns the reusable TDMS-compatible packet transport, the C# writer and
@@ -296,6 +305,36 @@ summary post-processing so the operator is not left guessing whether the lane
 is still draining. The retained implementation roadmap for the proactive
 zero-lineage supervision slice now lives at
 `docs/architecture/roadmaps/zero-lineage-watchdog-supervision-roadmap.md`.
+
+## Repo-Owned Self-Test Direction
+
+`mprr` is now also the planned authority boundary for one repo-owned self-test
+surface that is not specific to `vi-history-suite`. The self-test direction
+keeps the real `vi-history-suite` fixture lane as the downstream real-procedure
+gate, but it adds one faster lower-layer proof surface for continuous
+writer/reader iteration. That proof surface is also planned as one fail-closed
+lower-layer gate so missing or non-authoritative self-test evidence blocks
+promotion into long downstream fixture work.
+
+The planned self-test capability includes:
+
+- one `mprr`-owned fiducial and stopwatch screen with controlled click targets,
+  labels, and triggers
+- one machine-readable ground-truth ledger for rendered timing and event facts
+- one conformance harness that compares the ground-truth ledger, image-derived
+  stopwatch timing, TDMS short-packet timing slots, and reader projection while
+  retaining jitter and skew metrics
+- one short-run plus burst/soak/pressure profile set so lower-layer
+  optimization can happen without waiting on long operator-driven Ubuntu or
+  fixture procedures
+- one fail-closed lower-layer gate that blocks downstream live fixture
+  promotion when the governed self-test evidence is missing, stale, or
+  non-authoritative
+
+That planned work is governed by
+`docs/architecture/adr/ADR-0020-mprr-owned-self-test-fiducial-stopwatch-and-ground-truth-ledger.md`
+and the feature-branch roadmap at
+`docs/architecture/roadmaps/mprr-self-test-surface-roadmap.md`.
 
 ## Agent-Operated Workflow
 

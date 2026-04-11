@@ -2,7 +2,8 @@
 
 - `TEST-DOC-001`: run `tests/unit/mprrTransportDocs.test.ts` and confirm the
   README, ADR-0001, ADR-0002, ADR-0003, ADR-0010, ADR-0011, ADR-0012,
-  ADR-0013, ADR-0014, ADR-0015, ADR-0016, ADR-0017, ADR-0018, ADR-0019, SRS, RTM, and
+  ADR-0013, ADR-0014, ADR-0015, ADR-0016, ADR-0017, ADR-0018, ADR-0019,
+  ADR-0020, SRS, RTM, and
   test plan remain aligned on the `mprr` authority boundary, the `vi-history-suite`
   first-fixture designation, the `E:\VI History Suite` fixture output root,
   the TDMS-compatible transport contract, the `vm-review-capture`,
@@ -290,6 +291,29 @@
   watchdog heartbeat or supervisory receipt is retained outside the controlled
   kickoff or preparation runner so future sessions can distinguish slow
   subordinate work from control-plane silence, deadlock, or watchdog failure
+- `TEST-UNIT-039`: run the planned `mprr` self-test surface proof and prove one
+  repo-owned fiducial and stopwatch screen plus controlled click targets,
+  labels, and triggers are retained under `mprr` authority instead of being
+  borrowed from the `vi-history-suite` fixture lane
+- `TEST-UNIT-040`: run the planned `mprr` self-test ground-truth ledger proof
+  and prove the rendered self-test schedule retains one machine-readable timing
+  and event ledger that does not depend on image extraction alone
+- `TEST-UNIT-041`: run the planned `mprr` self-test transport conformance proof
+  and prove the harness compares the retained ground-truth ledger,
+  image-derived stopwatch timing, TDMS short-packet timing slots, and reader
+  projection while retaining jitter and skew metrics
+- `TEST-UNIT-042`: run the planned `mprr` self-test stress-profile proof and
+  prove short-run, burst, soak, and resource-pressure profiles can exercise the
+  writer and reader stack without requiring long operator-driven Ubuntu or
+  fixture procedures
+- `TEST-UNIT-043`: run the planned `mprr` self-test fail-closed gate proof and
+  prove missing, stale, or non-authoritative self-test evidence blocks
+  downstream live fixture or operator-heavy procedure promotion instead of
+  letting the `vi-history-suite` fixture lane absorb first-discovery drift
+- `TEST-UNIT-044`: run the planned `mprr` self-test fixture-gate proof and
+  prove the repo-owned self-test surface remains the lower-layer proving gate
+  while the real `vi-history-suite` fixture lane stays the downstream
+  real-procedure gate
 - `TEST-UNIT-003`: run `tests/unit/reviewCaptureTransportReaderDotnet.test.ts`
   and prove the reader decodes UTF-8 length-prefixed annotation and trigger
   payloads from handcrafted binary fixtures, validates one shared fixture
