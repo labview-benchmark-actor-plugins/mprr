@@ -1,0 +1,1265 @@
+Windows 11 zero-copy ring buffer blueprint
+Executive summary
+A high-performance “zero-copy” ring buffer on Windows 11 is most effectively built on a pagefile-backed
+section (a file mapping created with CreateFileMapping(INVALID_HANDLE_VALUE, ...) ) that is
+mapped into one or more processes using memory-mapped views ( MapViewOfFile /
+MapViewOfFile3 ). This design allows producers to write payload bytes directly into shared virtual
+memory and consumers to read those same bytes directly, avoiding intermediate kernel buffers and extra
+user-space copies (beyond the initial write into the shared region). Pagefile-backed mappings require
+specifying a nonzero size and start with zero-initialized pages. 1
+
+
+For “wrap-free” access (treating the ring as a linear array even when records cross the end), Windows 11
+provides an officially documented, robust technique: reserve a contiguous placeholder region with
+ VirtualAlloc2(MEM_RESERVE|MEM_RESERVE_PLACEHOLDER) , split it with
+VirtualFree(MEM_RELEASE|MEM_PRESERVE_PLACEHOLDER) , then map the same section twice
+contiguously using MapViewOfFile3(..., MEM_REPLACE_PLACEHOLDER, ...) . Microsoft’s
+VirtualAlloc2 documentation includes a worked “Scenario 1” circular-buffer example that is directly
+usable as the foundation for an agent blueprint.   2
+
+
+
+
+Synchronization should be selected based on deployment topology:
+
+
+     • Intra-process (threads): Use WaitOnAddress with WakeByAddressSingle/All for a low-
+       ceremony “wait on a value” pattern; Windows explicitly notes this avoids a Sleep -based spin loop
+       and is simpler than creating event objects, but the wait is allowed to return spuriously and must be
+       wrapped in a re-check loop. WaitOnAddress also requires that the wake comes from a thread in
+       the same process. 3
+     • Inter-process: Because wake-by-address is process-scoped, use named kernel synchronization
+       objects such as events ( CreateEvent ) or semaphores ( CreateSemaphore ) plus
+        WaitForSingleObject . Names share a namespace across several object types; collisions produce
+        ERROR_INVALID_HANDLE , so naming conventions matter.         4
+
+
+
+For queue variants, keep separate implementations for correctness and performance:
+
+
+     • SPSC (single-producer/single-consumer): simplest; best latency and throughput under low
+       contention; easiest to make zero-copy with variable-sized records.
+     • MPSC (multi-producer/single-consumer): feasible for variable-sized records using a two-phase
+       “reserve then publish” head (reservation via CAS, publication in ticket order).
+     • MPMC (multi-producer/multi-consumer): strongly recommend fixed-size slots and the Vyukov-
+       style bounded MPMC algorithm (per-slot sequence numbers), which is widely used and documented
+       by Vyukov; it avoids many pitfalls of variable-sized MPMC streams. 5
+
+
+
+
+                                                       1
+Security and deployment on Windows 11 require deliberate choices around namespaces and privileges:
+
+
+     • Creating a named object in the global namespace ( "Global\\..." ) from non-session-0 requires
+       SeCreateGlobalPrivilege; the privilege check applies to creation, not opening. 6
+     • Using large pages for pagefile-backed sections requires SEC_LARGE_PAGES and
+       SeLockMemoryPrivilege enabled in the caller’s token. 7
+     • Use DACLs via SECURITY_ATTRIBUTES.lpSecurityDescriptor (often created from SDDL
+       strings) to constrain FILE_MAP_READ/WRITE access to the mapping.         8
+
+
+
+
+Assumptions and scope
+This report covers Windows 11–specific design details and Win32 APIs only. Linux/POSIX mechanisms are
+intentionally excluded.
+
+
+Unspecified details (left open-ended by request) and how they affect design:
+
+
+     • Throughput/latency targets: Not given. Therefore, the blueprint provides multiple modes (spin-
+       only, spin-then-park, kernel waits) rather than prescribing a single strategy.
+     • Message sizes/format: Not given. Both variable-sized record and fixed-slot layouts are included;
+       variable-sized works best for SPSC/MPSC, while MPMC is safest with fixed slots (Vyukov). 9
+     • Thread vs process topology: Not given. The blueprint treats intra-process and inter-process as
+       separate synchronization regimes because Windows “wait on address” wakeups are limited to
+       threads within the same process. 10
+     • Runtime/language: Assumes C/C++ access to Windows APIs and atomic operations. If using C++
+       atomics in shared memory, restrict to types that are lock-free on the target platform to avoid hidden
+       process-local locks (practical engineering constraint; not a Windows API guarantee).
+
+
+Memory mapping and double-mapping blueprint
+
+Core shared-memory object on Windows 11
+
+A Windows shared-memory region is typically a file mapping object (“section”) created by
+ CreateFileMapping . When hFile == INVALID_HANDLE_VALUE , the mapping is backed by the
+system paging file, and the caller must specify the maximum size.    11
+
+
+
+
+Key Windows constraints and cautions for agent design:
+
+
+     • Names and namespace collisions: File mapping names share a namespace with events,
+       semaphores, mutexes, waitable timers, and jobs; using a name already used by another object type
+       causes failure and GetLastError()==ERROR_INVALID_HANDLE . 12
+     • Store offsets, not pointers: Microsoft explicitly warns not to store raw pointers inside a mapped file;
+       store offsets from the mapping base so each process can map at a different address. 13
+     • Coherency: For local mappings, views backed by the same file mapping are coherent across
+       processes; remote file-backed mappings have an exception and are not kept coherent. Pagefile-
+       backed shared memory avoids the remote-file coherency caveat. 14
+
+
+
+
+                                                     2
+Alignment and granularity constraints
+
+Two granularities matter:
+
+
+      • Page size: the unit of commitment/protection.
+      • Allocation granularity ( SYSTEM_INFO.dwAllocationGranularity ): the alignment required for
+       certain mapping offsets and base addresses; the MapViewOfFile docs require the file offset to be
+       a multiple of allocation granularity and explicitly direct using GetSystemInfo to obtain it.   15
+
+
+
+For the placeholder double-mapping technique, Microsoft’s sample explicitly checks that bufferSize %
+dwAllocationGranularity == 0 before proceeding.               16
+
+
+
+
+MapViewOfFile3 adds further constraints:
+
+
+      • BaseAddress is rounded down to a 64 KiB boundary, and Offset must be 64 KiB aligned (or
+       large-page aligned) unless MEM_REPLACE_PLACEHOLDER is used.         17
+
+      • ViewSize must always be a multiple of the page size.       17
+
+      • When MEM_REPLACE_PLACEHOLDER is used, BaseAddress and ViewSize must exactly match
+       the placeholder region you reserved, and the usual 64 KiB alignment requirements on Offset /
+        BaseAddress do not apply in the same way.        18
+
+
+
+Step-by-step: double-mapped ring buffer with placeholders
+
+This procedure is directly aligned with Microsoft’s VirtualAlloc2 “Scenario 1” circular-buffer example.
+ 19
+
+
+
+
+Mermaid flowchart for initialization:
+
+
+
+  flowchart TD
+    A[GetSystemInfo -> dwAllocationGranularity] --> B{bufferSize % granularity ==
+  0?}
+    B -- No --> B1[Choose different bufferSize or fall back to wrap-logic]
+    B -- Yes --> C[VirtualAlloc2: reserve 2*bufferSize placeholder, PAGE_NOACCESS]
+    C --> D[VirtualFree: split placeholder at bufferSize using MEM_RELEASE|
+  MEM_PRESERVE_PLACEHOLDER]
+    D --> E[CreateFileMapping: pagefile-backed section, PAGE_READWRITE,
+  size=bufferSize]
+    E --> F[MapViewOfFile3: map section into placeholder1 using
+  MEM_REPLACE_PLACEHOLDER]
+    F --> G[MapViewOfFile3: map same section into placeholder2 adjacent]
+    G --> H[Initialize ring header + atomics in separate control block]
+    H --> I[Ready: base points to linear 2*bufferSize VA aliasing same bytes]
+
+
+
+
+                                                     3
+Win32 API calls and critical parameters
+
+
+  Step           API                                                     Key parameters for ring-buffer use   Failure/notes
+
+  Query                                                                  Read                                 Used to satisfy
+                  GetSystemInfo(&si)
+  granularity                                                             si.dwAllocationGranularity          constraints.    20
+
+
+                  VirtualAlloc2(proc=null, Base=null,
+  Reserve        Size=2*buf, AllocationType=MEM_RESERVE|                  MEM_RESERVE_PLACEHOLDER
+                                                                                                              Returns base o
+  placeholder    MEM_RESERVE_PLACEHOLDER,                                requires PAGE_NOACCESS per
+                                                                                                              Sample uses th
+  region         PageProtection=PAGE_NOACCESS,                           docs
+                 ExtendedParameters=null, Count=0)
+
+                  VirtualFree(addr, dwSize=buf,                          This is the documented way to        VirtualFree
+  Split
+                 dwFreeType=MEM_RELEASE|                                 split a placeholder into two         MEM_PRESERV
+  placeholder
+                 MEM_PRESERVE_PLACEHOLDER)                               placeholders                         semantics.     22
+
+
+                                                                                                              If name exists
+  Create          CreateFileMapping(INVALID_HANDLE_VALUE,                Pagefile-backed, requires nonzero    GetLastErro
+  section        sa, PAGE_READWRITE, 0, buf, name)                       size; name optional                  Global name m
+                                                                                                               SeCreateGlo
+
+                  MapViewOfFile3(section, Process=?,
+                 BaseAddress=placeholder1, Offset=0,
+  Map first      ViewSize=buf,                                           Must exactly match placeholder       MEM_REPLACE
+  view           AllocationType=MEM_REPLACE_PLACEHOLDER,                 region                               ViewSize pa
+                 PageProtection=PAGE_READWRITE, Ext=null,
+                 Count=0)
+
+  Map
+  second         same call with BaseAddress=placeholder2                 second view aliases first            Enables wrap-fr
+  view
+
+                                                                                                              CreateFileM
+                  UnmapViewOfFile , CloseHandle ,
+  Cleanup                                                                release views and handles            fully closed unt
+                  VirtualFree(... MEM_RELEASE ...)
+                                                                                                              handles closed.
+
+Note on MapViewOfFile3 “Process” parameter: The API signature takes a process handle, but
+Microsoft’s VirtualAlloc2 circular-buffer example passes nullptr for this parameter when mapping
+into the current process. Keep your agent aligned with the official example unless you have a specific need
+to map into another process. 25
+
+
+Single-mapped alternative: wrap logic with MapViewOfFile
+
+If you don’t need wrap-free linear access:
+
+
+     • Use CreateFileMapping(INVALID_HANDLE_VALUE, ...) .
+     • Use MapViewOfFile(hMap, FILE_MAP_READ|FILE_MAP_WRITE, offsetHigh=0,
+         offsetLow=0, bytes=...) .
+
+
+
+
+                                                     4
+MapViewOfFile documents dwDesiredAccess flags including FILE_MAP_READ and
+FILE_MAP_WRITE , and states writing to a read-only view results in an access violation.       26
+
+
+
+
+This approach is simpler and uses older APIs, but it forces explicit wrap handling in your ring logic.
+
+
+C/C++ code sketch: placeholder double-map creation
+
+This is a condensed, agent-friendly sketch derived from Microsoft’s published scenario (error handling
+simplified for readability).   19
+
+
+
+
+  #include <windows.h>
+  #include <stdexcept>
+
+  struct DoubleMappedRegion {
+     void* base = nullptr;              // first view
+     void* mirror = nullptr;            // base + capacity (aliases base)
+     size_t capacity = 0;
+     HANDLE section = nullptr;          // file mapping handle
+  };
+
+  static void throw_last(const char* msg) {
+    DWORD e = GetLastError();
+    throw std::runtime_error(std::string(msg) + " GetLastError=" +
+  std::to_string(e));
+  }
+
+  DoubleMappedRegion CreateDoubleMappedRingData(size_t capacityBytes) {
+    SYSTEM_INFO si{};
+    GetSystemInfo(&si);
+
+    if (capacityBytes == 0 || (capacityBytes % si.dwAllocationGranularity) != 0) {
+      throw std::runtime_error("capacity must be nonzero and multiple of
+  dwAllocationGranularity");
+    }
+
+     // 1) Reserve 2*capacity as placeholders
+     void* placeholder1 = VirtualAlloc2(
+         nullptr, nullptr, 2 * capacityBytes,
+         MEM_RESERVE | MEM_RESERVE_PLACEHOLDER,
+         PAGE_NOACCESS, nullptr, 0);
+     if (!placeholder1) throw_last("VirtualAlloc2 placeholder failed");
+
+    // 2) Split placeholder into two placeholders at capacity
+    if (!VirtualFree(placeholder1, capacityBytes, MEM_RELEASE |
+  MEM_PRESERVE_PLACEHOLDER)) {
+      VirtualFree(placeholder1, 0, MEM_RELEASE);
+
+
+
+
+                                                       5
+        throw_last("VirtualFree split placeholder failed");
+      }
+      void* placeholder2 = static_cast<char*>(placeholder1) + capacityBytes;
+
+      // 3) Create pagefile-backed section
+      HANDLE section = CreateFileMappingW(
+          INVALID_HANDLE_VALUE, nullptr,
+          PAGE_READWRITE,
+          0, static_cast<DWORD>(capacityBytes),
+          nullptr);
+      if (!section) throw_last("CreateFileMapping failed");
+
+      // 4) Map into each placeholder using MEM_REPLACE_PLACEHOLDER
+      void* view1 = MapViewOfFile3(
+          section, nullptr, placeholder1,
+          0, capacityBytes,
+          MEM_REPLACE_PLACEHOLDER,
+          PAGE_READWRITE,
+          nullptr, 0);
+      if (!view1) throw_last("MapViewOfFile3 view1 failed");
+
+      void* view2 = MapViewOfFile3(
+          section, nullptr, placeholder2,
+          0, capacityBytes,
+          MEM_REPLACE_PLACEHOLDER,
+          PAGE_READWRITE,
+          nullptr, 0);
+      if (!view2) throw_last("MapViewOfFile3 view2 failed");
+
+      return DoubleMappedRegion{
+         .base = view1,
+         .mirror = view2, // equals base + capacityBytes
+         .capacity = capacityBytes,
+         .section = section
+      };
+  }
+
+
+
+Synchronization blueprint
+
+Why synchronization strategy must be topology-aware
+
+Windows provides two distinct families of waiting primitives relevant here:
+
+
+      • Waiting on memory values ( WaitOnAddress + WakeByAddressSingle/All ) — intra-process
+       only.   3
+
+
+
+
+                                                      6
+         • Waiting on kernel objects ( WaitForSingleObject on events/semaphores/mutexes) — works
+          across processes, with name and security considerations.   27
+
+
+
+A robust agent blueprint should implement both and choose at runtime based on deployment.
+
+
+Intra-process: WaitOnAddress + WakeByAddress
+
+Key semantics from Microsoft:
+
+
+         • If *Address differs from *CompareAddress , WaitOnAddress returns immediately; otherwise
+          it blocks until another thread in the same process calls WakeByAddressSingle /
+           WakeByAddressAll or timeout occurs.         3
+
+         • AddressSize must be 1, 2, 4, or 8.   28
+
+         • Wait can return early for other reasons; callers must re-check the condition in a loop. 28
+         • Microsoft states it is more efficient than a Sleep loop and simpler than events because you avoid
+          creating and coordinating an event object.       29
+
+
+
+Agent pattern: “spin-then-park (WaitOnAddress)”
+
+
+     1. Spin briefly on an atomic condition (for low latency when the producer is about to publish).
+     2. If still blocked, capture the undesired value and call WaitOnAddress .
+     3. Always re-check after return.
+
+Pseudocode:
+
+
+
+  function wait_until_not_equal(addr, undesired):
+    for i in 1..SPIN_ITERS:
+      if load(addr) != undesired: return
+      cpu_relax()
+    while load(addr) == undesired:
+      WaitOnAddress(addr, &undesired, sizeof(undesired), INFINITE)
+
+
+This follows Microsoft’s own example loop structure and its warning about allowed early returns.       28
+
+
+
+
+Inter-process: events and semaphores
+
+Events ( CreateEvent )
+
+CreateEvent supports manual-reset and auto-reset modes; manual-reset stays signaled until explicitly
+reset.    30
+
+
+
+
+Use events when you want a “state signal” such as:
+
+
+         • data_available_event set when transitioning empty → non-empty.
+         • space_available_event set when transitioning full → not-full.
+
+
+
+
+                                                                7
+Semaphores ( CreateSemaphore )
+
+Semaphores maintain an internal count; WaitForSingleObject decrements the semaphore count when
+it succeeds.   31
+
+
+
+
+Use semaphores when you want to represent quantities, e.g.:
+
+
+     • Available slots (fixed-slot queues)
+     • Available bytes/chunks (coarser-grained than per-byte)
+
+CreateSemaphore also documents that a name collision with objects of other types causes failure
+because these objects share the same namespace.    32
+
+
+
+
+Waiting ( WaitForSingleObject )
+
+WaitForSingleObject enters a wait state if the object is nonsignaled and returns WAIT_TIMEOUT on
+timeout or WAIT_FAILED on failure (then call GetLastError ).       33
+
+
+
+
+Recommended primitives table
+
+  Scenario          Recommended primitive         Why                              Key limitations
+
+                                                  Avoids explicit kernel-object
+                                                  creation; Microsoft calls it
+  Threads in        WaitOnAddress +               more efficient than Sleep        Only threads within
+  one process,      WakeByAddressSingle/          loops and simpler than events;   the same process
+  low latency       All                           supports 1/2/4/8-byte waits;     can be woken. 10
+                                                  must re-check due to early
+                                                  returns. 29
+
+                                                                                   Must avoid lost
+                                                                                   wakeups (pair with
+  Processes                                                                        atomic state).
+                    CreateEvent +                 Standard cross-process signal;
+  (cross-                                                                          Names share
+                    WaitForSingleObject           straightforward. 34
+  process)                                                                         namespace;
+                                                                                   collisions possible.
+                                                                                    35
+
+
+                                                                                   Names share
+  Fixed-slot                                                                       namespace; security
+                                                  Semaphore count models
+  MPMC              CreateSemaphore +                                              descriptor handling
+                                                  available slots; wait
+  across            WaitForSingleObject                                            differs when
+                                                  decrements count. 36
+  processes                                                                        opening existing
+                                                                                   semaphores. 37
+
+
+
+
+                                                    8
+  Scenario        Recommended primitive          Why                               Key limitations
+
+                                                                                   Higher overhead/
+                                                                                   latency; kernel
+  Simplicity /    Mutex + condition-style                                          transitions; risk of
+                                                 Easiest reasoning, debugging
+  fallback        protocol                                                         priority inversion
+                                                                                   (depending on
+                                                                                   primitive).
+
+
+SPSC, MPSC, and MPMC designs with code sketches
+
+Shared header and memory layout
+
+A durable agent blueprint should place a small versioned control header adjacent to the data region, but
+not in the mirrored half of a double-mapped region (to avoid confusing “two headers” that alias
+unexpectedly).
+
+
+Example layout (control block + double-mapped data):
+
+
+
+  [ControlMapping] (single mapping)
+    +0x0000 Header (magic, version, capacity, flags)
+    +0x0040 head (atomic<uint64_t>)   // published write position (bytes)
+    +0x0080 tail (atomic<uint64_t>)   // published read position (bytes)
+    +0x00C0 wait words / stats counters (optional)
+
+  [DataMapping] (double mapping, size=2*capacity VA, aliases same capacity bytes)
+    base ................. base+capacity-1     // first view
+    base+capacity ........ base+2*capacity-1   // second view (aliases first)
+
+
+Alignment/padding rule of thumb: Put head and tail on different cache lines to avoid false sharing;
+Drepper’s memory-performance discussion and common HPC practice highlight how false sharing can
+severely degrade performance and why padding frequently fixes it. 38
+
+
+Cache line size is discoverable programmatically via
+ GetLogicalProcessorInformationEx(RelationCache) and the CACHE_DESCRIPTOR.LineSize
+field.   39
+
+
+
+
+SPSC (zero-copy, variable-sized records)
+
+Record format
+
+A compact variable record header:
+
+
+
+  struct RecordHdr {
+    uint32_t len;          // payload length
+
+
+
+
+                                                    9
+       uint16_t type;
+       uint16_t flags;     // e.g., WRAP/PADDING
+  };
+
+
+Alignment: round each record size up to 8 or 16 bytes and ensure the data base is aligned accordingly
+(agent chooses policy).
+
+
+SPSC pseudocode
+
+
+  ProducerWrite(payload):
+    need = align(sizeof(RecordHdr) + payload.len)
+    loop:
+      h = head.load(relaxed)
+      t = tail.load(acquire)
+      if (h - t) + need <= capacity:
+         break
+      wait_for_space(tail or t) // spin-then-park
+
+    p = data_base + (h & (capacity-1))             // contiguous if double-mapped
+    write RecordHdr and payload at p
+    head.store(h + need, release)
+    notify_not_empty()
+
+  ConsumerRead():
+    loop:
+      t = tail.load(relaxed)
+      h = head.load(acquire)
+      if t != h: break
+      wait_for_data(head or h)
+
+    p = data_base + (t & (capacity-1))
+    read hdr, then payload
+    tail.store(t + align(sizeof(hdr)+hdr.len), release)
+    notify_space()
+
+
+Windows-specific waiting choices
+
+       • Intra-process: wait_for_data uses WaitOnAddress(&head, &h, 8, timeout) ; on data
+        publish, producer calls WakeByAddressSingle(&head) or WakeByAddressAll(&head) .
+         Remember spurious/early returns and the same-process restriction. 3
+       • Inter-process: notify_not_empty() signals an event/semaphore; wait uses
+         WaitForSingleObject .     40
+
+
+
+
+                                                    10
+Minimal C++ sketch for intra-process wait
+
+
+  static void wait_head_change(std::atomic<uint64_t>& head, uint64_t observed) {
+    // WaitOnAddress requires a plain address; on MSVC, std::atomic is usually
+  compatible
+    // for lock-free types, but treat as implementation-sensitive.
+    while (head.load(std::memory_order_acquire) == observed) {
+      uint64_t undesired = observed;
+      WaitOnAddress((volatile VOID*)&head, &undesired, sizeof(undesired),
+  INFINITE);
+      observed = head.load(std::memory_order_relaxed);
+    }
+  }
+
+
+This pattern matches Microsoft’s requirement to re-check after return.   28
+
+
+
+
+MPSC (variable-sized stream with two-phase head)
+
+MPMC variable-sized ring buffers are significantly harder because both producers and consumers must
+coordinate ordering; for Windows 11 agents, a practical compromise is:
+
+
+     • SPSC: variable-sized stream
+     • MPSC: variable-sized stream with ordered publish
+     • MPMC: fixed-size slots (Vyukov)
+
+MPSC control variables
+
+     • head_reserve : atomic<uint64_t> — space reservation
+     • head_publish : atomic<uint64_t> — published contiguous head visible to consumer
+     • tail : atomic<uint64_t>
+
+Idea: producers reserve disjoint ranges, write data, then publish in reservation order (ticketed commit). This
+prevents consumer from seeing a head value for data that isn’t written yet.
+
+
+MPSC pseudocode
+
+
+  ProducerReserveAndWrite(payload):
+    need = align(sizeof(hdr)+len)
+
+    // Reserve
+    loop:
+      hr = head_reserve.load(relaxed)
+      t = tail.load(acquire)
+      if (hr - t) + need > capacity:
+         wait_for_space(...)
+         continue
+
+
+
+
+                                                     11
+        if CAS(head_reserve, hr, hr+need, acq_rel):
+           my_start = hr
+           my_end   = hr+need
+           break
+
+
+    // Write bytes (double-mapped makes wrap-free)
+    p = base + (my_start & mask)
+    write hdr + payload at p
+
+
+    // Publish in order: wait until it's your turn
+    while head_publish.load(acquire) != my_start:
+        spin_then_park_on(head_publish, my_start)
+    head_publish.store(my_end, release)
+    notify_not_empty()
+
+
+Consumer uses head_publish (not head_reserve ) as its “available data” marker.
+
+
+Windows-specific park: spin_then_park_on can use
+WaitOnAddress(&head_publish, &my_start, 8, timeout) within a process.                28
+
+
+
+
+MPMC fixed-slot (Vyukov-style bounded queue)
+
+For true MPMC, use fixed-size slots and per-slot sequence numbers (Vyukov). Vyukov’s original description
+emphasizes an array-based bounded MPMC queue using atomic RMW and per-slot sequencing; it is widely
+implemented and well studied in practice. 5
+
+
+Data layout
+
+
+  template<class T>
+  struct alignas(64) Cell {
+     std::atomic<size_t> seq;
+     T data;
+     // Optional padding to reduce false sharing between adjacent cells
+  };
+
+  struct alignas(64) VyukovMPMC {
+    size_t capacity;          // power of two
+    size_t mask;
+    Cell<T>* cells;
+
+       alignas(64) std::atomic<size_t> enqueue_pos;
+       alignas(64) std::atomic<size_t> dequeue_pos;
+
+       // Optional: Wait words/events for parking
+  };
+
+
+
+
+                                                    12
+Padding rationale: false sharing (multiple cores repeatedly writing different fields on the same cache line)
+can cause disproportionate cache-coherency traffic; padding frequently mitigates it. 41
+
+
+Vyukov MPMC pseudocode (try_enqueue / try_dequeue)
+
+
+  try_enqueue(item):
+    pos = enqueue_pos.load(relaxed)
+    loop:
+      cell = cells[pos & mask]
+      seq = cell.seq.load(acquire)
+      dif = seq - pos
+      if dif == 0:
+         if CAS(enqueue_pos, pos, pos+1, relaxed):                   // claim
+             cell.data = item                                        // write payload
+             cell.seq.store(pos+1, release)                          // publish
+             return true
+      else if dif < 0:
+         return false // full
+      else:
+         pos = enqueue_pos.load(relaxed)                             // retry
+
+  try_dequeue(out):
+    pos = dequeue_pos.load(relaxed)
+    loop:
+      cell = cells[pos & mask]
+      seq = cell.seq.load(acquire)
+      dif = seq - (pos+1)
+      if dif == 0:
+         if CAS(dequeue_pos, pos, pos+1, relaxed):
+             out = cell.data
+             cell.seq.store(pos + capacity, release) // free slot
+             return true
+      else if dif < 0:
+         return false // empty
+      else:
+         pos = dequeue_pos.load(relaxed)
+
+
+Zero-copy adaptation (reserve/commit)
+
+To make this “zero-copy” (producer writes directly into slot memory):
+
+
+     • reserve_enqueue() claims a slot and returns T* ptr plus pos .
+     • Producer writes into *ptr .
+     • commit_enqueue(pos) performs cell.seq.store(pos+1, release) to publish.
+
+This preserves the sequencing protocol (consumer cannot read until sequence is updated).
+
+
+
+
+                                                      13
+Sequence diagrams for data flow and synchronization
+
+SPSC producer/consumer with spin-then-park
+
+
+  sequenceDiagram
+    participant P as Producer
+    participant C as Consumer
+    participant RB as Shared Ring (control+data)
+
+    P->>RB: load tail (acquire)
+    P->>RB: check free space
+    alt Not enough space
+      P->>P: spin a bit
+      note over P: Intra-process: WaitOnAddress(tail)<br/>Inter-process:
+  WaitForSingleObject(space_event)
+    end
+    P->>RB: write hdr+payload into mapped bytes
+    P->>RB: store head (release)
+    P->>C: notify not-empty (WakeByAddress* / SetEvent / ReleaseSemaphore)
+
+    C->>RB: load head (acquire)
+    alt Empty
+      C->>C: spin a bit
+      note over C: Intra-process: WaitOnAddress(head)<br/>Inter-process:
+  WaitForSingleObject(data_event)
+    end
+    C->>RB: read hdr+payload from mapped bytes
+    C->>RB: store tail (release)
+    C->>P: notify space (WakeByAddress* / SetEvent / ReleaseSemaphore)
+
+
+Initialization (double mapping)
+
+
+  sequenceDiagram
+    participant A as Agent
+    participant OS as Windows VM + MM
+    A->>OS: GetSystemInfo() -> dwAllocationGranularity
+    A->>OS: VirtualAlloc2(MEM_RESERVE|MEM_RESERVE_PLACEHOLDER, 2*B, PAGE_NOACCESS)
+    A->>OS: VirtualFree(addr, B, MEM_RELEASE|MEM_PRESERVE_PLACEHOLDER)
+    A->>OS: CreateFileMapping(INVALID_HANDLE_VALUE, PAGE_READWRITE, size=B)
+    A->>OS: MapViewOfFile3(section, Base=addr, MEM_REPLACE_PLACEHOLDER, size=B)
+    A->>OS: MapViewOfFile3(section, Base=addr+B, MEM_REPLACE_PLACEHOLDER, size=B)
+    OS-->>A: base points to 2*B contiguous VA aliasing same bytes
+
+
+
+
+                                             14
+NUMA, cache coherence, and memory residency
+
+NUMA placement options
+
+Windows offers both “classic” and “extended parameter” ways to influence NUMA placement:
+
+
+      • VirtualAllocExNuma lets you specify a preferred NUMA node; physical pages are allocated on
+       demand, and if the preferred node runs out, the memory manager can allocate from other nodes.
+        42
+
+      • VirtualAlloc2 and MapViewOfFile3 support extended parameters where
+        MemExtendedParameterNumaNode can specify a preferred node; if no NUMA node is given,
+       Microsoft documents “first-touch”-like behavior: preferred node is determined based on the ideal
+       processor of the thread that first accesses the memory. 23
+
+Practical inference for an agent: If you do not specify MemExtendedParameterNumaNode , you should
+“first touch” the ring pages from the thread(s) you want to own the memory locality (pin to target node
+cores, then touch one byte per page) to align with the documented “ideal processor of first access” behavior.
+ 23
+
+
+
+
+Cache coherence and memory-mapped coherence
+
+Windows notes that mapped views backed by the same mapping are coherent within and across processes
+(with a remote-file exception). For shared-memory ring buffers, prefer pagefile-backed mappings to
+sidestep remote coherency caveats.    14
+
+
+
+
+Cache line size, padding, and false sharing
+
+      • Cache line size is available in CACHE_DESCRIPTOR.LineSize (bytes).      43
+
+      • Obtain cache descriptors by calling GetLogicalProcessorInformationEx with
+        RelationCache .     44
+
+      • False sharing is a common performance hazard in concurrent queues; data layout/padding
+        strategies are a first-line mitigation. Drepper’s memory-performance paper is a widely cited resource
+        describing such cache and coherency effects and why data layout matters for multicore
+        performance. 38
+
+Agent rules:
+
+
+      • Place head , tail , enqueue_pos , dequeue_pos on separate cache lines.
+      • Consider padding per-slot metadata ( seq ) so that unrelated writers don’t constantly invalidate
+        each other’s cache lines.
+      • Prefer power-of-two capacity for masks (fast modulo) and stable slot mapping.
+
+
+
+
+                                                     15
+Memory residency: VirtualLock and large pages
+
+VirtualLock
+
+VirtualLock can pin committed pages in RAM, preventing paging-out, but Windows intentionally keeps
+the maximum lockable pages small and warns that locking pages can degrade system performance; pages
+remain in physical memory until unlocked or process terminates. 45
+
+
+Use VirtualLock only if you have a proven p99 latency problem attributable to page faults, and measure
+system-level impacts.
+
+
+Large pages for pagefile-backed sections
+
+For pagefile-backed mappings, CreateFileMapping supports SEC_LARGE_PAGES , but:
+
+
+     • Mapping size must be a multiple of GetLargePageMinimum() .
+     • SEC_LARGE_PAGES requires SeLockMemoryPrivilege enabled in the caller’s token.
+     • SEC_LARGE_PAGES also requires SEC_COMMIT .           7
+
+
+
+This can reduce TLB pressure, but it increases operational complexity (privilege management,
+fragmentation constraints). Large-page guidance is documented in Microsoft’s “Large-Page Support”.   46
+
+
+
+
+Security, permissions, error handling, testing, and deployment
+
+Namespaces, privileges, and access control
+
+Object namespaces: Global vs Local
+
+Windows uses per-session namespaces plus a global namespace for named kernel objects including file
+mappings. Client processes can explicitly use "Global\\" or "Local\\" . Creating a global file-mapping
+object from a session other than session zero requires SeCreateGlobalPrivilege, and the privilege check
+applies to creation, not opening. 47
+
+
+Deployment recommendation:
+
+
+     • Prefer Local\\MyApp.Ring.<id> unless you explicitly need cross-session visibility.
+     • Use Global\\... only for service-to-user-session IPC and ensure the service account has
+       SeCreateGlobalPrivilege.   48
+
+
+
+File mapping access rights (FILE_MAP_*)
+
+Windows documents specific access rights for file-mapping objects ( FILE_MAP_READ , FILE_MAP_WRITE ,
+FILE_MAP_EXECUTE , etc.). File-mapping objects do not support SYNCHRONIZE, meaning you cannot
+wait on a file mapping handle itself; use separate synchronization objects.   49
+
+
+
+
+                                                     16
+DACLs and SDDL workflow
+
+CreateFileMapping accepts SECURITY_ATTRIBUTES , where lpSecurityDescriptor can provide a
+security descriptor; if NULL, default ACLs come from the creator’s primary/impersonation token.       50
+
+
+
+
+To build custom DACLs:
+
+
+     • Use SDDL strings and ConvertStringSecurityDescriptorToSecurityDescriptor (SDDL is
+       Microsoft’s string format for descriptors). 51
+     • Microsoft’s “Creating a DACL” example demonstrates populating
+       SECURITY_ATTRIBUTES.lpSecurityDescriptor and freeing it with LocalFree .                  52
+
+
+
+Practical policy: grant FILE_MAP_READ to consumers and FILE_MAP_WRITE only to producers, using
+separate mappings or roles if needed.
+
+
+Privilege enabling at runtime
+
+If you need to enable privileges (e.g., for large pages), AdjustTokenPrivileges can only enable/disable
+privileges already present in the token; it cannot add new privileges.   53
+
+
+
+
+Error handling patterns and “SIG-like” failure modes
+
+Windows memory mapping failures tend to cluster into:
+
+
+     • API call failures with GetLastError (e.g., mapping creation/attachment) — handle by checking
+       return values and capturing GetLastError . CreateFileMapping documents
+        ERROR_ALREADY_EXISTS for existing objects.         54
+
+     • Access violations (like a POSIX SIGSEGV analogue) due to invalid memory access:
+     • Writing to a FILE_MAP_READ view results in an access violation. 13
+     • Reading/writing to reserved or freed pages results in an access violation. 55
+     • In-page errors ( EXCEPTION_IN_PAGE_ERROR ) for file-backed mappings when the backing store
+       faults; Microsoft suggests structured exception handling around reads/writes to mapped views of a
+       file other than the pagefile. 56
+
+Mitigation blueprint
+
+     • Validate headers before use (magic/version/capacity sanity).
+     • Prefer pagefile-backed mappings for IPC rings (reduces disk I/O in-page issues).
+     • For file-backed mappings, follow Microsoft’s guidance and protect accesses with SEH where
+       appropriate. 57
+     • Crash safety: if a peer dies mid-write, detect via monotonic counters, timeouts, and “stalled”
+       detection flags.
+
+
+
+
+                                                      17
+Testing and benchmarking plan for Windows 11
+
+Correctness tests
+
+Focus on invariants:
+
+
+     • No overwrite of unread data ( head - tail <= capacity ).
+     • Monotonic progression of positions (64-bit counters).
+     • For double-mapping: base[0] equals base[capacity] alias check (as in Microsoft’s sample
+       “wraps as expected”). 58
+     • Wait logic correctness: loops must re-check after WaitOnAddress due to allowed early returns.
+        28
+
+     • Inter-process naming collisions: verify ERROR_INVALID_HANDLE if name is taken by another object
+       type and that your naming avoids it.   59
+
+
+
+Microbenchmarks
+
+     • Use QueryPerformanceCounter for high-resolution time interval measurement; Microsoft
+       describes it as a high-resolution (<1µs) timestamp. 60
+     • Benchmark dimensions:
+     • Message sizes (small/medium/large)
+     • Producer/consumer counts (SPSC, MPSC, MPMC)
+     • Contention (same core, same socket, cross-socket)
+     • Sync style (spin-only vs spin-then-park vs event/semaphore)
+
+System-level tracing (ETW)
+
+Windows provides ETW as an “efficient kernel-level tracing facility,” and it can be enabled/disabled
+dynamically, making it practical even in production-like trials. 61
+
+
+Recommended workflow:
+
+
+     • Capture traces with Windows Performance Recorder (WPR) (ETW-based). 62
+     • Analyze in Windows Performance Analyzer (WPA) (consumes ETW traces from WPR/xperf). 63
+     • Instrument your ring with TraceLogging or user ETW events (agent can emit events on stalls, drops,
+       wakeups) and correlate with kernel events like context switches (ETW has deep kernel integration for
+       such events). 64
+
+Deployment recommendations
+
+Versioned headers and compatibility
+
+Add a header with:
+
+
+     • magic (constant)
+     • version (layout version)
+     • capacity + mask
+     • flags: double_mapped , slot_mode , endianness , etc.
+
+
+
+                                                      18
+      • feature bits: has_events , has_semaphore , has_stats
+
+If a process attaches and sees incompatible version/size, it should fail fast.
+
+
+Naming conventions and isolation
+
+      • Use unique names, because event/semaphore/mutex/file mapping objects share the same
+        namespace and name collisions produce ERROR_INVALID_HANDLE . 65
+      • Consider private namespaces if you need stronger isolation; Windows supports private namespaces
+       for synchronization objects.     66
+
+
+
+Fallback strategies
+
+Implement a capability ladder:
+
+
+     1. Prefer placeholder double-map (fastest wrap handling, simplest record parsing).
+     2. If placeholder mapping fails, fall back to single mapping with wrap logic.
+     3. If lock-free path fails due to unexpected atomic limitations or extreme contention, fall back to mutex-
+        based queue (separate implementation) for correctness-first operation.
+
+Observability counters
+
+In control header, include counters such as:
+
+
+      • writes_attempted , writes_committed , writes_blocked
+      • reads_attempted , reads_committed
+      • wake_calls , wait_calls , timeouts
+      • max_occupancy_bytes and/or max_occupancy_slots
+      • drops_full (for bounded fail-fast designs like Vyukov’s queue)           9
+
+
+
+Trade-offs, limitations, and alternatives
+
+  Choice                     Benefits                       Costs / limitations        When to pick
+
+                             Wrap-free linear access;       Requires buffer size/      Variable-sized
+  Double-map
+                             official ring-buffer           alignment constraints;     records, high
+  (VirtualAlloc2 +
+                             example; simplifies            uses newer APIs; more      throughput,
+  MapViewOfFile3
+                             variable record handling.      complex setup/             frequent wrap
+  placeholders)
+                              23                            cleanup.   19              conditions
+
+  Single-map + wrap          Simpler mapping; older         More complex record        When simplicity >
+  logic                      APIs                           parsing and edge cases     peak performance
+
+                             Best perf in low
+                             contention; avoids lock        Harder to prove; subtle    SPSC/MPSC hot
+  Lock-free (atomics)        convoying; aligns with         memory ordering and        paths, bounded
+                             seminal non-blocking           false sharing              MPMC
+                             queue motivations. 67
+
+
+
+
+                                                       19
+     Choice                               Benefits                       Costs / limitations       When to pick
+
+                                                                         Higher overhead;          Debug builds,
+     Mutex-based fallback                 Easiest correctness            kernel scheduling         “safety mode,” low-
+                                                                         effects                   rate workloads
+
+                                                                                                   Most IPC streams
+                                                                         Only 1 producer, 1
+     SPSC                                 Simplest and fastest                                     where topology can
+                                                                         consumer
+                                                                                                   be constrained
+
+                                          Supports multiple              Publish step serializes   Many-producer
+     MPSC (two-phase                      producers with one             producers; can become     logging/telemetry
+     publish)                             consumer; variable-size        bottleneck under heavy    into single
+                                          feasible                       producer contention       aggregator
+
+                                          Proven practical bounded       Bounded; fails or         General-purpose
+     MPMC (Vyukov                         MPMC; per-slot sequence        blocks on full/empty;     MPMC with
+     bounded slots)                       numbers; fits fixed-slot       fixed slot size (or       predictable message
+                                          zero-copy. 9                   requires indirection)     size
+
+Important Windows-specific limitation: WaitOnAddress / WakeByAddress* wakeups are restricted to
+threads in the same process, so inter-process “futex-like” patterns must use kernel synchronization objects
+(events/semaphores/mutexes) or restructure into a single broker process. 10
+
+
+
+ 1     6    7    8    11   12   24   50    54   CreateFileMappingA function (winbase.h) - Win32 apps | Microsoft Learn
+https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-createfilemappinga
+
+ 2     16   19   21   23   25   58   VirtualAlloc2 function (memoryapi.h) - Win32 apps | Microsoft Learn
+https://learn.microsoft.com/en-us/windows/win32/api/memoryapi/nf-memoryapi-virtualalloc2
+
+ 3     28   29   WaitOnAddress function (synchapi.h) - Win32 apps | Microsoft Learn
+https://learn.microsoft.com/en-us/windows/win32/api/synchapi/nf-synchapi-waitonaddress
+
+ 4     30   34   CreateEventA function (synchapi.h) - Win32 apps | Microsoft Learn
+https://learn.microsoft.com/en-us/windows/win32/api/synchapi/nf-synchapi-createeventa?utm_source=chatgpt.com
+
+ 5     9    1024cores - Bounded MPMC queue - Google Sites
+https://sites.google.com/site/1024cores/home/lock-free-algorithms/queues/bounded-mpmc-queue?utm_source=chatgpt.com
+
+10    WakeByAddressSingle function (synchapi.h) - Win32 apps | Microsoft Learn
+https://learn.microsoft.com/en-us/windows/win32/api/synchapi/nf-synchapi-wakebyaddresssingle
+
+13     14   15   26   56   57   MapViewOfFile function (memoryapi.h) - Win32 apps | Microsoft Learn
+https://learn.microsoft.com/en-us/windows/win32/api/memoryapi/nf-memoryapi-mapviewoffile
+
+17     18   MapViewOfFile3 function (memoryapi.h) - Win32 apps | Microsoft Learn
+https://learn.microsoft.com/en-us/windows/win32/api/memoryapi/nf-memoryapi-mapviewoffile3
+
+20    GetSystemInfo function (sysinfoapi.h) - Win32 apps
+https://learn.microsoft.com/en-us/windows/win32/api/sysinfoapi/nf-sysinfoapi-getsysteminfo?utm_source=chatgpt.com
+
+
+
+
+                                                                    20
+22   55   VirtualFree function (memoryapi.h) - Win32 apps | Microsoft Learn
+https://learn.microsoft.com/en-us/windows/win32/api/memoryapi/nf-memoryapi-virtualfree
+
+27   33   40   WaitForSingleObject function (synchapi.h) - Win32 apps
+https://learn.microsoft.com/en-us/windows/win32/api/synchapi/nf-synchapi-waitforsingleobject?utm_source=chatgpt.com
+
+31   32   37   CreateSemaphoreA function (winbase.h) - Win32 apps
+https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-createsemaphorea?utm_source=chatgpt.com
+
+35   59   65   Object Names - Win32 apps | Microsoft Learn
+https://learn.microsoft.com/en-us/windows/win32/sync/object-names
+
+36   sdk-api/sdk-api-src/content/synchapi/nf-synchapi-waitforsingleobject.md ...
+https://github.com/MicrosoftDocs/sdk-api/blob/docs/sdk-api-src/content/synchapi/nf-synchapi-waitforsingleobject.md?
+utm_source=chatgpt.com
+
+38   41   What Every Programmer Should Know About Memory - uni-bremen.de
+https://cgvr.cs.uni-bremen.de/teaching/mpar_literatur/
+What%20Every%20Programmer%20Should%20Know%20About%20Memory%20-%20Ulrich%20Drepper%2C%202007.pdf?
+utm_source=chatgpt.com
+
+39   44   GetLogicalProcessorInformationEx function (sysinfoapi.h) - Win32 apps | Microsoft Learn
+https://learn.microsoft.com/en-us/windows/win32/api/sysinfoapi/nf-sysinfoapi-getlogicalprocessorinformationex
+
+42   VirtualAllocExNuma function (memoryapi.h) - Win32 apps
+https://learn.microsoft.com/en-us/windows/win32/api/memoryapi/nf-memoryapi-virtualallocexnuma?utm_source=chatgpt.com
+
+43   CACHE_DESCRIPTOR (winnt.h) - Win32 apps | Microsoft Learn
+https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-cache_descriptor
+
+45   VirtualLock function (memoryapi.h) - Win32 apps | Microsoft Learn
+https://learn.microsoft.com/en-us/windows/win32/api/memoryapi/nf-memoryapi-virtuallock?utm_source=chatgpt.com
+
+46   Large-Page Support - Win32 apps | Microsoft Learn
+https://learn.microsoft.com/en-us/windows/win32/memory/large-page-support?utm_source=chatgpt.com
+
+47   48   Kernel object namespaces - Win32 apps | Microsoft Learn
+https://learn.microsoft.com/en-us/windows/win32/termserv/kernel-object-namespaces
+
+49   File Mapping Security and Access Rights - Win32 apps | Microsoft Learn
+https://learn.microsoft.com/en-us/windows/win32/memory/file-mapping-security-and-access-rights
+
+51   Security Descriptor Definition Language - Win32 apps | Microsoft Learn
+https://learn.microsoft.com/en-us/windows/win32/secauthz/security-descriptor-definition-language?utm_source=chatgpt.com
+
+52   Creating a DACL - Win32 apps | Microsoft Learn
+https://learn.microsoft.com/en-us/windows/win32/secbp/creating-a-dacl?utm_source=chatgpt.com
+
+53   AdjustTokenPrivileges function (securitybaseapi.h) - Win32 apps
+https://learn.microsoft.com/en-us/windows/win32/api/securitybaseapi/nf-securitybaseapi-adjusttokenprivileges?
+utm_source=chatgpt.com
+
+60   QueryPerformanceCounter function - Win32 apps | Microsoft Learn
+https://learn.microsoft.com/en-us/windows/win32/api/profileapi/nf-profileapi-queryperformancecounter?
+utm_source=chatgpt.com
+
+
+
+
+                                                             21
+61   About Event Tracing - Win32 apps | Microsoft Learn
+https://learn.microsoft.com/en-us/windows/win32/etw/about-event-tracing?utm_source=chatgpt.com
+
+62   Windows Performance Recorder | Microsoft Learn
+https://learn.microsoft.com/en-us/windows-hardware/test/wpt/windows-performance-recorder?utm_source=chatgpt.com
+
+63   Windows Performance Analyzer | Microsoft Learn
+https://learn.microsoft.com/en-us/windows-hardware/test/wpt/windows-performance-analyzer?utm_source=chatgpt.com
+
+64   windows-dev-docs/hub/apps/trace-processing/overview.md at docs ...
+https://github.com/MicrosoftDocs/windows-dev-docs/blob/docs/hub/apps/trace-processing/overview.md?
+utm_source=chatgpt.com
+
+66   Object Namespaces - Win32 apps | Microsoft Learn
+https://learn.microsoft.com/en-us/windows/win32/sync/object-namespaces?utm_source=chatgpt.com
+
+67   Simple, Fast, and Practical Non-Blocking and Blocking Concurrent Queue ...
+https://www.cs.rochester.edu/~scott/papers/1996_PODC_queues.pdf?utm_source=chatgpt.com
+
+
+
+
+                                                          22
+

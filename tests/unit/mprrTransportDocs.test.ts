@@ -128,6 +128,10 @@ describe('MPRR transport docs alignment', () => {
     const normalizedDualPacketFailClosedGateAdr = normalizeWhitespace(
       dualPacketFailClosedGateAdr
     );
+    const windowsZeroCopyAdr = read(
+      'docs/architecture/adr/ADR-0031-windows-first-zero-copy-rolling-block-substrate-beneath-dual-packet-path.md'
+    );
+    const normalizedWindowsZeroCopyAdr = normalizeWhitespace(windowsZeroCopyAdr);
     const windowsHostCaptureProcedureProfile = read(
       'procedures/vi-history-suite/windows-host-review-capture.procedure-profile.json'
     );
@@ -160,6 +164,46 @@ describe('MPRR transport docs alignment', () => {
       'docs/architecture/roadmaps/mprr-dual-packet-stream-self-test-roadmap.md'
     );
     const normalizedDualStreamRoadmap = normalizeWhitespace(dualStreamRoadmap);
+    const windowsZeroCopyRoadmap = read(
+      'docs/architecture/roadmaps/mprr-windows-zero-copy-ring-buffer-roadmap.md'
+    );
+    const normalizedWindowsZeroCopyRoadmap = normalizeWhitespace(windowsZeroCopyRoadmap);
+    const windowsZeroCopyResearchIndex = read(
+      'docs/research/windows/zero-copy-ring-buffer/README.md'
+    );
+    const normalizedWindowsZeroCopyResearchIndex = normalizeWhitespace(
+      windowsZeroCopyResearchIndex
+    );
+    const windowsZeroCopyResearchManifest = read(
+      'docs/research/windows/zero-copy-ring-buffer/research-manifest.json'
+    );
+    const normalizedWindowsZeroCopyResearchManifest = normalizeWhitespace(
+      windowsZeroCopyResearchManifest
+    );
+    const windowsZeroCopyPageTopicIndex = read(
+      'docs/research/windows/zero-copy-ring-buffer/page-topic-index.md'
+    );
+    const normalizedWindowsZeroCopyPageTopicIndex = normalizeWhitespace(
+      windowsZeroCopyPageTopicIndex
+    );
+    const windowsZeroCopyConceptCrosswalk = read(
+      'docs/research/windows/zero-copy-ring-buffer/mprr-concept-crosswalk.md'
+    );
+    const normalizedWindowsZeroCopyConceptCrosswalk = normalizeWhitespace(
+      windowsZeroCopyConceptCrosswalk
+    );
+    const windowsZeroCopyDesignRiskMatrix = read(
+      'docs/research/windows/zero-copy-ring-buffer/design-risk-and-migration-matrix.md'
+    );
+    const normalizedWindowsZeroCopyDesignRiskMatrix = normalizeWhitespace(
+      windowsZeroCopyDesignRiskMatrix
+    );
+    const windowsZeroCopyFutureSessionWorkflow = read(
+      'docs/research/windows/zero-copy-ring-buffer/future-session-research-workflow.md'
+    );
+    const normalizedWindowsZeroCopyFutureSessionWorkflow = normalizeWhitespace(
+      windowsZeroCopyFutureSessionWorkflow
+    );
 
     expect(readme).toContain('Manual Procedure Record and Replay');
     expect(readme).toContain('vi-history-suite');
@@ -189,8 +233,20 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain(
       'ADR-0030-dual-packet-fail-closed-gate-and-fixture-enforcement.md'
     );
+    expect(readme).toContain(
+      'ADR-0031-windows-first-zero-copy-rolling-block-substrate-beneath-dual-packet-path.md'
+    );
+    expect(readme).toContain('mprr-windows-zero-copy-ring-buffer-roadmap.md');
+    expect(readme).toContain('docs/research/windows/zero-copy-ring-buffer/');
+    expect(normalizedReadme).toContain('machine-readable provenance manifest');
+    expect(normalizedReadme).toContain('page-topic and diagram index');
+    expect(normalizedReadme).toContain('concept crosswalk');
+    expect(normalizedReadme).toContain('design-risk and migration matrix');
+    expect(normalizedReadme).toContain('future-session workflow note');
     expect(normalizedReadme).toContain('repo-owned self-test surface');
     expect(normalizedReadme).toContain('dual-packet-stream TDMS architecture');
+    expect(normalizedReadme).toContain('Windows-first zero-copy ring-buffer phase');
+    expect(normalizedReadme).toContain('bounded-memory rolling-block substrate');
     expect(readme).toContain('short-packet TDMS stream');
     expect(readme).toContain('long-packet TDMS stream');
     expect(readme).toContain('timing authority');
@@ -229,6 +285,11 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain('review-capture-benchmark');
     expect(readme).toContain('docker-diagnostics');
     expect(readme).toContain('frozen governed `1.0`');
+    expect(readme).toContain('CreateFileMapping(INVALID_HANDLE_VALUE, ...)');
+    expect(readme).toContain('VirtualAlloc2');
+    expect(readme).toContain('MapViewOfFile3');
+    expect(readme).toContain('CRC32C');
+    expect(readme).toContain('45-second');
     expect(readme).toContain('TDMS-compatible');
     expect(readme).toContain('C# writer');
     expect(readme).toContain('C# reader');
@@ -710,6 +771,146 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedDualStreamRoadmap).toContain('target-monitor start control');
     expect(normalizedDualStreamRoadmap).toContain('off-target stop control');
     expect(normalizedDualStreamRoadmap).toContain('packet-structure ADR');
+    expect(windowsZeroCopyRoadmap).toContain('MPRR Windows Zero-Copy Ring Buffer Roadmap');
+    expect(normalizedWindowsZeroCopyRoadmap).toContain('MPRR-REQ-104');
+    expect(normalizedWindowsZeroCopyRoadmap).toContain('MPRR-REQ-114');
+    expect(normalizedWindowsZeroCopyRoadmap).toContain('feature/windows-zero-copy-short-ring-core');
+    expect(normalizedWindowsZeroCopyRoadmap).toContain(
+      'feature/windows-zero-copy-block-clock-and-descriptors'
+    );
+    expect(normalizedWindowsZeroCopyRoadmap).toContain(
+      'feature/windows-zero-copy-event-window-intents'
+    );
+    expect(normalizedWindowsZeroCopyRoadmap).toContain(
+      'feature/windows-zero-copy-persistence-journal'
+    );
+    expect(normalizedWindowsZeroCopyRoadmap).toContain(
+      'feature/windows-zero-copy-long-ring-and-dual-packet-bridge'
+    );
+    expect(normalizedWindowsZeroCopyRoadmap).toContain(
+      'feature/windows-zero-copy-replay-index-and-export'
+    );
+    expect(normalizedWindowsZeroCopyRoadmap).toContain(
+      'feature/windows-zero-copy-pressure-and-gate'
+    );
+    expect(normalizedWindowsZeroCopyRoadmap).toContain('CreateFileMapping');
+    expect(normalizedWindowsZeroCopyRoadmap).toContain('VirtualAlloc2');
+    expect(normalizedWindowsZeroCopyRoadmap).toContain('MapViewOfFile3');
+    expect(normalizedWindowsZeroCopyRoadmap).toContain('WaitOnAddress');
+    expect(normalizedWindowsZeroCopyRoadmap).toContain('ring-buffer-config.json');
+    expect(normalizedWindowsZeroCopyRoadmap).toContain('block-journal.jsonl');
+    expect(normalizedWindowsZeroCopyRoadmap).toContain('event-window-journal.jsonl');
+    expect(normalizedWindowsZeroCopyRoadmap).toContain('persisted-range-index.json');
+    expect(normalizedWindowsZeroCopyRoadmap).toContain('action-log.jsonl');
+    expect(normalizedWindowsZeroCopyRoadmap).toContain('Recommended First Slice');
+    expect(normalizedWindowsZeroCopyRoadmap).toContain('three logical time blocks');
+    expect(normalizedWindowsZeroCopyRoadmap).toContain('short-packet continuity');
+    expect(normalizedWindowsZeroCopyRoadmap).toContain('CRC32C');
+    expect(normalizedWindowsZeroCopyRoadmap).toContain('transport schema `1.0`');
+    expect(normalizedWindowsZeroCopyAdr).toContain('Status Proposed');
+    expect(normalizedWindowsZeroCopyAdr).toContain('CreateFileMapping(INVALID_HANDLE_VALUE');
+    expect(normalizedWindowsZeroCopyAdr).toContain('VirtualAlloc2');
+    expect(normalizedWindowsZeroCopyAdr).toContain('MapViewOfFile3');
+    expect(normalizedWindowsZeroCopyAdr).toContain('WaitOnAddress');
+    expect(normalizedWindowsZeroCopyAdr).toContain('SPSC');
+    expect(normalizedWindowsZeroCopyAdr).toContain('45 seconds');
+    expect(normalizedWindowsZeroCopyAdr).toContain('1 percent');
+    expect(normalizedWindowsZeroCopyAdr).toContain('5 percent');
+    expect(normalizedWindowsZeroCopyAdr).toContain('current logical block');
+    expect(normalizedWindowsZeroCopyAdr).toContain('next chronological logical block');
+    expect(normalizedWindowsZeroCopyAdr).toContain('CRC32C');
+    expect(normalizedWindowsZeroCopyAdr).toContain('transport schema `1.0`');
+    expect(normalizedWindowsZeroCopyResearchIndex).toContain(
+      'Windows Zero-Copy Ring Buffer Research Index'
+    );
+    expect(normalizedWindowsZeroCopyResearchIndex).toContain('pdftotext');
+    expect(normalizedWindowsZeroCopyResearchIndex).toContain('pdfinfo');
+    expect(normalizedWindowsZeroCopyResearchIndex).toContain('rg');
+    expect(normalizedWindowsZeroCopyResearchIndex).toContain(
+      'Windows 11 zero-copy ring buffer blueprint.pdf'
+    );
+    expect(normalizedWindowsZeroCopyResearchIndex).toContain(
+      'Windows 11 zero-copy ring buffer implementation blueprint.pdf'
+    );
+    expect(normalizedWindowsZeroCopyResearchIndex).toContain('VirtualAlloc2|MapViewOfFile3');
+    expect(normalizedWindowsZeroCopyResearchIndex).toContain('Research Governance Package');
+    expect(normalizedWindowsZeroCopyResearchIndex).toContain('research-manifest.json');
+    expect(normalizedWindowsZeroCopyResearchIndex).toContain('page-topic-index.md');
+    expect(normalizedWindowsZeroCopyResearchIndex).toContain('mprr-concept-crosswalk.md');
+    expect(normalizedWindowsZeroCopyResearchIndex).toContain(
+      'design-risk-and-migration-matrix.md'
+    );
+    expect(normalizedWindowsZeroCopyResearchIndex).toContain(
+      'future-session-research-workflow.md'
+    );
+    expect(normalizedWindowsZeroCopyResearchManifest).toContain(
+      '"researchPackageId": "windows-zero-copy-ring-buffer"'
+    );
+    expect(normalizedWindowsZeroCopyResearchManifest).toContain(
+      '"authorityRole": "authoritative"'
+    );
+    expect(normalizedWindowsZeroCopyResearchManifest).toContain(
+      '"authorityRole": "search aid only"'
+    );
+    expect(normalizedWindowsZeroCopyResearchManifest).toContain(
+      '9629571e18c1c6fc26280dc59b72c8eec93e2d8faf4fccffe75d4568b0f578a3'
+    );
+    expect(normalizedWindowsZeroCopyResearchManifest).toContain(
+      'f393a8e89ee0ce6824c6c169a6a5674dc8958005335aace16679d28c9a7281a9'
+    );
+    expect(normalizedWindowsZeroCopyResearchManifest).toContain('"pageCount": 22');
+    expect(normalizedWindowsZeroCopyResearchManifest).toContain(
+      '"installedPackage": "poppler-utils"'
+    );
+    expect(normalizedWindowsZeroCopyPageTopicIndex).toContain(
+      'Windows Zero-Copy Ring Buffer Page-Topic And Diagram Index'
+    );
+    expect(normalizedWindowsZeroCopyPageTopicIndex).toContain('Diagram-Priority Pages');
+    expect(normalizedWindowsZeroCopyPageTopicIndex).toContain('Page `14`. Type: sequence diagrams.');
+    expect(normalizedWindowsZeroCopyPageTopicIndex).toContain(
+      'Page `19`. Type: checklist. Topic: local verification checklist'
+    );
+    expect(normalizedWindowsZeroCopyConceptCrosswalk).toContain(
+      'MPRR Concept Crosswalk For Windows Zero-Copy Ring Buffer Research'
+    );
+    expect(normalizedWindowsZeroCopyConceptCrosswalk).toContain('ADR-0021');
+    expect(normalizedWindowsZeroCopyConceptCrosswalk).toContain('ADR-0030');
+    expect(normalizedWindowsZeroCopyConceptCrosswalk).toContain('ADR-0031');
+    expect(normalizedWindowsZeroCopyConceptCrosswalk).toContain('DualPacketTransport.cs');
+    expect(normalizedWindowsZeroCopyConceptCrosswalk).toContain(
+      'runReviewCaptureSelfTestDualPacketLiveCapture.js'
+    );
+    expect(normalizedWindowsZeroCopyConceptCrosswalk).toContain(
+      'recordWindowsHostOperatorEvents.ps1'
+    );
+    expect(normalizedWindowsZeroCopyDesignRiskMatrix).toContain(
+      'Design Risk And Migration Matrix'
+    );
+    expect(normalizedWindowsZeroCopyDesignRiskMatrix).toContain('direct-fit');
+    expect(normalizedWindowsZeroCopyDesignRiskMatrix).toContain(
+      'direct-fit-with-new-substrate-artifacts'
+    );
+    expect(normalizedWindowsZeroCopyDesignRiskMatrix).toContain(
+      'conflict-until-successor-adr'
+    );
+    expect(normalizedWindowsZeroCopyDesignRiskMatrix).toContain(
+      'transport schema `1.0`'
+    );
+    expect(normalizedWindowsZeroCopyDesignRiskMatrix).toContain('MPSC');
+    expect(normalizedWindowsZeroCopyDesignRiskMatrix).toContain('MPMC');
+    expect(normalizedWindowsZeroCopyFutureSessionWorkflow).toContain(
+      'Future-Session Research Workflow For Windows Zero-Copy Ring Buffer Work'
+    );
+    expect(normalizedWindowsZeroCopyFutureSessionWorkflow).toContain('Authority Order');
+    expect(normalizedWindowsZeroCopyFutureSessionWorkflow).toContain(
+      'research-manifest.json'
+    );
+    expect(normalizedWindowsZeroCopyFutureSessionWorkflow).toContain(
+      'Fail-Closed Rules'
+    );
+    expect(normalizedWindowsZeroCopyFutureSessionWorkflow).toContain(
+      'command -v pdftoppm'
+    );
 
     expect(fixtureProfile).toContain('"fixtureId": "vi-history-suite"');
     expect(fixtureProfile).toContain('"windowsArtifactRoot": "E:\\\\VI History Suite"');
@@ -927,13 +1128,28 @@ describe('MPRR transport docs alignment', () => {
       'MPRR-REQ-100',
       'MPRR-REQ-101',
       'MPRR-REQ-102',
-      'MPRR-REQ-103'
+      'MPRR-REQ-103',
+      'MPRR-REQ-104',
+      'MPRR-REQ-105',
+      'MPRR-REQ-106',
+      'MPRR-REQ-107',
+      'MPRR-REQ-108',
+      'MPRR-REQ-109',
+      'MPRR-REQ-110',
+      'MPRR-REQ-111',
+      'MPRR-REQ-112',
+      'MPRR-REQ-113',
+      'MPRR-REQ-114'
     ]) {
       expect(srs).toContain(reqId);
       expect(rtm).toContain(reqId);
     }
     expect(normalizeWhitespace(srs)).toContain('replay-compatible keyboard transitions only');
     expect(normalizeWhitespace(srs)).toContain('combined lane authority outcome');
+    expect(normalizeWhitespace(srs)).toContain('Windows-first zero-copy rolling-block feature');
+    expect(normalizeWhitespace(srs)).toContain('three logical time blocks');
+    expect(normalizeWhitespace(srs)).toContain('`CRC32C`-protected block completion');
+    expect(normalizeWhitespace(srs)).toContain('persisted-range index');
 
     for (const testId of [
       'TEST-DOC-001',
@@ -1000,6 +1216,17 @@ describe('MPRR transport docs alignment', () => {
       'TEST-UNIT-061',
       'TEST-UNIT-062',
       'TEST-UNIT-063',
+      'TEST-UNIT-064',
+      'TEST-UNIT-065',
+      'TEST-UNIT-066',
+      'TEST-UNIT-067',
+      'TEST-UNIT-068',
+      'TEST-UNIT-069',
+      'TEST-UNIT-070',
+      'TEST-UNIT-071',
+      'TEST-UNIT-072',
+      'TEST-UNIT-073',
+      'TEST-UNIT-074',
       'TEST-INTEG-001',
       'TEST-INTEG-002'
     ]) {
@@ -1014,6 +1241,18 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('runReviewCaptureDualPacketOperatorControlContractScript.test.ts');
     expect(testPlan).toContain('runReviewCaptureDualPacketPostSealConsolidationScript.test.ts');
     expect(testPlan).toContain('runReviewCaptureDualPacketFailClosedGateScript.test.ts');
+    expect(testPlan).toContain('reviewCaptureWindowsZeroCopyRingContract.test.ts');
+    expect(testPlan).toContain('reviewCaptureWindowsZeroCopyTopology.test.ts');
+    expect(testPlan).toContain('reviewCaptureWindowsZeroCopyBlockLifecycle.test.ts');
+    expect(testPlan).toContain('reviewCaptureWindowsZeroCopyPinAndWarmup.test.ts');
+    expect(testPlan).toContain('reviewCaptureWindowsZeroCopyOverlap.test.ts');
+    expect(testPlan).toContain('reviewCaptureWindowsZeroCopyEventWindowClassifier.test.ts');
+    expect(testPlan).toContain('reviewCaptureWindowsZeroCopyCapacityAndPressure.test.ts');
+    expect(testPlan).toContain('reviewCaptureWindowsZeroCopyPersistenceJournal.test.ts');
+    expect(testPlan).toContain('reviewCaptureWindowsZeroCopyCrashRecovery.test.ts');
+    expect(testPlan).toContain('reviewCaptureWindowsZeroCopyArtifactIndex.test.ts');
+    expect(testPlan).toContain('reviewCaptureWindowsZeroCopyDualPacketBridge.test.ts');
+    expect(testPlan).toContain('reviewCaptureWindowsZeroCopyMigrationBoundary.test.ts');
     expect(testPlan).toContain('reviewCaptureTransportWriterReliabilityDotnet.test.ts');
     expect(testPlan).toContain('reviewCaptureTransportReaderDotnet.test.ts');
     expect(testPlan).toContain('vmAttemptReviewCaptureScripts.test.ts');
@@ -1057,6 +1296,12 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedTestPlan).toContain('timing-authority process');
     expect(normalizedTestPlan).toContain('ready-for-trigger');
     expect(normalizedTestPlan).toContain('consolidated TDMS artifact');
+    expect(normalizedTestPlan).toContain('Windows-first zero-copy design');
+    expect(normalizedTestPlan).toContain('CreateFileMapping');
+    expect(normalizedTestPlan).toContain('three logical `45-second` time blocks');
+    expect(normalizedTestPlan).toContain('`CRC32C`-protected block completion');
+    expect(normalizedTestPlan).toContain('event-window journal');
+    expect(normalizedTestPlan).toContain('persisted-range index');
     expect(normalizedTestPlan).toContain('five-second countdown');
     expect(normalizedTestPlan).toContain('emergency abort');
     expect(testPlan).toContain('separate packet-structure ADR');
@@ -1086,6 +1331,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('ADR-0027');
     expect(testPlan).toContain('ADR-0029');
     expect(testPlan).toContain('ADR-0030');
+    expect(testPlan).toContain('ADR-0031');
     expect(testPlan).toContain('machine-readable');
     expect(testPlan).toContain('fixture profile');
     expect(testPlan).toContain('fixture-profile lineage');

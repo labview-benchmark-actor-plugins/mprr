@@ -524,3 +524,68 @@
   target `E:\VI History Suite\review-capture-stopwatch-surface` and
   `E:\VI History Suite\review-capture-benchmark`, reuse the shared validator
   sink, and retain setup-profile evidence alongside the benchmark output
+- `TEST-UNIT-064`: run
+  `tests/unit/reviewCaptureWindowsZeroCopyRingContract.test.ts` and prove the
+  Windows-first zero-copy design stays beneath the current dual-packet live-
+  capture and export path, uses pagefile-backed `CreateFileMapping(
+  INVALID_HANDLE_VALUE, ...)` sections plus the Windows 11 placeholder mapping
+  pattern, and does not invent one parallel capture architecture
+- `TEST-UNIT-065`: run
+  `tests/unit/reviewCaptureWindowsZeroCopyTopology.test.ts` and prove the
+  first slice uses one intra-process `SPSC` path per retained packet stream,
+  keeps `WaitOnAddress` / `WakeByAddress*` inside one process, and does not
+  require `MPSC`, `MPMC`, or inter-process shared-memory consumers
+- `TEST-UNIT-066`: run
+  `tests/unit/reviewCaptureWindowsZeroCopyBlockLifecycle.test.ts` and prove
+  three logical `45-second` time blocks are tracked over continuous per-stream
+  byte rings with one `1 percent` normal-load boundary-variation target and
+  one `5 percent` non-authoritative threshold
+- `TEST-UNIT-067`: run
+  `tests/unit/reviewCaptureWindowsZeroCopyPinAndWarmup.test.ts` and prove any
+  governed operator or automation event pins the current logical block,
+  reserves the next chronological block for mandatory persistence, and keeps
+  that warm-up rule valid before all three logical blocks exist
+- `TEST-UNIT-068`: run
+  `tests/unit/reviewCaptureWindowsZeroCopyOverlap.test.ts` and prove
+  overlapping event windows keep separate trigger identity and replay metadata
+  while sharing one persisted block-range set when they resolve to the same
+  current-plus-next block pair
+- `TEST-UNIT-069`: run
+  `tests/unit/reviewCaptureWindowsZeroCopyEventWindowClassifier.test.ts` and
+  prove the governed event model classifies `sustained-mouse-down`,
+  `sustained-mouse-drag`, and `sustained-mouse-drag-with-keystrokes` using the
+  retained `50 millisecond` debounce, `100 millisecond` hold threshold,
+  `6-pixel` drag threshold, `75 millisecond` quiet window, and keyboard-
+  association rules
+- `TEST-UNIT-070`: run
+  `tests/unit/reviewCaptureWindowsZeroCopyCapacityAndPressure.test.ts` and
+  prove startup admission control rejects insufficient configured ring
+  capacity, runtime pressure preserves short-packet continuity before
+  long-packet payload completeness, and pinned short-packet bytes are never
+  silently overwritten
+- `TEST-UNIT-071`: run
+  `tests/unit/reviewCaptureWindowsZeroCopyPersistenceJournal.test.ts` and
+  `tests/unit/reviewCaptureWindowsZeroCopyCrashRecovery.test.ts` and prove the
+  background persistence path uses staged partial artifacts, completion
+  markers, and `CRC32C`-protected block completion so recovery can classify
+  complete, incomplete, and orphaned block artifacts
+- `TEST-UNIT-072`: run
+  `tests/unit/reviewCaptureWindowsZeroCopyArtifactIndex.test.ts` and prove the
+  on-disk persistence model retains per-stream block artifacts, one block
+  journal, one event-window journal, one replay-oriented action log, and one
+  persisted-range index that maps governed events back to persisted block
+  spans
+- `TEST-UNIT-073`: run
+  `tests/unit/reviewCaptureWindowsZeroCopyDualPacketBridge.test.ts` and prove
+  the ring-buffer substrate can export the current governed short-packet and
+  long-packet artifacts plus their identity or timing metadata without
+  rewriting the current dual-packet artifact contract
+- `TEST-UNIT-074`: run
+  `tests/unit/reviewCaptureWindowsZeroCopyMigrationBoundary.test.ts` and prove
+  the first slice remains beneath the current dual-packet export path and does
+  not treat the frozen governed transport schema `1.0` or the current
+  dual-packet artifact contracts as implicitly reopened
+
+The Windows-first rolling-block verification package is anchored to
+`ADR-0031` and the roadmap at
+`docs/architecture/roadmaps/mprr-windows-zero-copy-ring-buffer-roadmap.md`.

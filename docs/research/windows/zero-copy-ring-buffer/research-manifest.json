@@ -1,0 +1,111 @@
+{
+  "researchPackageId": "windows-zero-copy-ring-buffer",
+  "copiedOn": "2026-04-11",
+  "researchRoot": "docs/research/windows/zero-copy-ring-buffer",
+  "authorityRules": [
+    {
+      "artifactType": "pdf",
+      "authorityRole": "authoritative",
+      "useFor": [
+        "layout-dependent claims",
+        "diagram-dependent claims",
+        "callout sequencing",
+        "Windows API ordering guidance"
+      ]
+    },
+    {
+      "artifactType": "rendered-page-image",
+      "authorityRole": "layout-preserving visual companion",
+      "useFor": [
+        "quick page review",
+        "diagram inspection",
+        "page composition checks"
+      ]
+    },
+    {
+      "artifactType": "extracted-text",
+      "authorityRole": "search aid only",
+      "useFor": [
+        "ripgrep discovery",
+        "term lookup",
+        "page-snippet triage"
+      ]
+    }
+  ],
+  "tooling": {
+    "installedPackage": "poppler-utils",
+    "verifiedCommands": [
+      "command -v pdftotext",
+      "command -v pdfinfo",
+      "command -v pdftoppm",
+      "command -v rg"
+    ]
+  },
+  "sources": [
+    {
+      "id": "windows-11-zero-copy-ring-buffer-blueprint",
+      "title": "Windows 11 zero-copy ring buffer blueprint",
+      "copiedFrom": "C:\\Users\\sveld\\Downloads\\Windows 11 zero-copy ring buffer blueprint.pdf",
+      "repoRelativePdf": "docs/research/windows/zero-copy-ring-buffer/Windows 11 zero-copy ring buffer blueprint.pdf",
+      "sha256": "9629571e18c1c6fc26280dc59b72c8eec93e2d8faf4fccffe75d4568b0f578a3",
+      "bytes": 148557,
+      "pages": 22,
+      "pageSize": "612 x 792 pts (letter)",
+      "pdfVersion": "1.7",
+      "searchCompanion": {
+        "repoRelativeText": "docs/research/windows/zero-copy-ring-buffer/Windows 11 zero-copy ring buffer blueprint.txt",
+        "sha256": "0e5809f6befbb3733e034f6746b3d3ba8341cbc94567003db4a43423c30323ec",
+        "bytes": 50110,
+        "generationCommand": "pdftotext -layout"
+      },
+      "pdfInfoCompanion": {
+        "repoRelativeInfo": "docs/research/windows/zero-copy-ring-buffer/Windows 11 zero-copy ring buffer blueprint.pdfinfo.txt",
+        "sha256": "69958d91167fec4e0ffd71eb4cdaff6d422e7d241d03e994c810c5c29724420b",
+        "bytes": 469,
+        "generationCommand": "pdfinfo"
+      },
+      "renderedPages": {
+        "repoRelativeDir": "docs/research/windows/zero-copy-ring-buffer/windows-11-zero-copy-ring-buffer-blueprint-pages",
+        "pageCount": 22,
+        "filePattern": "page-01.png .. page-22.png",
+        "generationCommand": "pdftoppm -png -r 144"
+      }
+    },
+    {
+      "id": "windows-11-zero-copy-ring-buffer-implementation-blueprint",
+      "title": "Windows 11 zero-copy ring buffer implementation blueprint",
+      "copiedFrom": "C:\\Users\\sveld\\Downloads\\Windows 11 zero-copy ring buffer implementation blueprint.pdf",
+      "repoRelativePdf": "docs/research/windows/zero-copy-ring-buffer/Windows 11 zero-copy ring buffer implementation blueprint.pdf",
+      "sha256": "f393a8e89ee0ce6824c6c169a6a5674dc8958005335aace16679d28c9a7281a9",
+      "bytes": 178520,
+      "pages": 22,
+      "pageSize": "612 x 792 pts (letter)",
+      "pdfVersion": "1.7",
+      "searchCompanion": {
+        "repoRelativeText": "docs/research/windows/zero-copy-ring-buffer/Windows 11 zero-copy ring buffer implementation blueprint.txt",
+        "sha256": "d0b3c52af1e7cf1627f3c69bcf5fc140bbc68d05a78372c4d07bcb04ffe430bf",
+        "bytes": 55869,
+        "generationCommand": "pdftotext -layout"
+      },
+      "pdfInfoCompanion": {
+        "repoRelativeInfo": "docs/research/windows/zero-copy-ring-buffer/Windows 11 zero-copy ring buffer implementation blueprint.pdfinfo.txt",
+        "sha256": "c6af9ce545761987e7a7b7a5ef6ab23202f9cb1e6180623309d2e22c29a03eb8",
+        "bytes": 484,
+        "generationCommand": "pdfinfo"
+      },
+      "renderedPages": {
+        "repoRelativeDir": "docs/research/windows/zero-copy-ring-buffer/windows-11-zero-copy-ring-buffer-implementation-blueprint-pages",
+        "pageCount": 22,
+        "filePattern": "page-01.png .. page-22.png",
+        "generationCommand": "pdftoppm -png -r 144"
+      }
+    }
+  ],
+  "supportingDocs": [
+    "docs/research/windows/zero-copy-ring-buffer/README.md",
+    "docs/research/windows/zero-copy-ring-buffer/page-topic-index.md",
+    "docs/research/windows/zero-copy-ring-buffer/mprr-concept-crosswalk.md",
+    "docs/research/windows/zero-copy-ring-buffer/design-risk-and-migration-matrix.md",
+    "docs/research/windows/zero-copy-ring-buffer/future-session-research-workflow.md"
+  ]
+}
