@@ -60,17 +60,35 @@ function buildGuestPreparationProfile(
   };
 }
 
+function buildKickoffReceipt(overrides: Record<string, unknown> = {}) {
+  return {
+    schemaVersion: 'virtualbox-vm-guest-kickoff-procedure-lane-v1',
+    authorityStatus: 'authoritative',
+    kickoffStatus: 'launched',
+    attemptId: 'vihs-vm-guest-kickoff-smoke',
+    vmProfileId: 'ubuntu-24.04-lts-desktop-amd64',
+    vmName: 'vi-history-suite-ubuntu-24.04.4',
+    files: {
+      receiptPath: '/tmp/virtualbox-vm-guest-kickoff-receipt.json'
+    },
+    ...overrides
+  };
+}
+
 describe('runVirtualBoxVmGuestPreparationProcedureLane script', () => {
   it('parses the explicit guest preparation arguments and resolves the governed defaults', () => {
     const parsed = parseArgs([
       '--procedure-profile',
       '/tmp/vihs-vm-guest-preparation-procedure-profile.json',
+      '--kickoff-receipt-path',
+      '/tmp/virtualbox-vm-guest-kickoff-receipt.json',
       '--json'
     ]);
 
     const options = resolveEffectiveOptions(parsed, {
       now: new Date('2026-04-11T05:40:00.000Z'),
-      loadProcedureProfileImpl: () => buildGuestPreparationProfile()
+      loadProcedureProfileImpl: () => buildGuestPreparationProfile(),
+      loadKickoffReceiptImpl: () => buildKickoffReceipt()
     });
 
     expect(options.outputDirectory).toBe(
@@ -80,6 +98,8 @@ describe('runVirtualBoxVmGuestPreparationProcedureLane script', () => {
     expect(options.waitTimeoutMs).toBe(1800000);
     expect(options.pollIntervalMs).toBe(15000);
     expect(options.installTimeoutMs).toBe(1800000);
+    expect(options.kickoffReceiptPath).toBe('/tmp/virtualbox-vm-guest-kickoff-receipt.json');
+    expect(options.kickoffReceipt.attemptId).toBe('vihs-vm-guest-kickoff-smoke');
     expect(options.marketplaceItemName).toBe('svelderrainruiz.vi-history-suite');
     expect(options.marketplaceUrl).toBe(
       'https://marketplace.visualstudio.com/items?itemName=svelderrainruiz.vi-history-suite'
@@ -161,11 +181,13 @@ describe('runVirtualBoxVmGuestPreparationProcedureLane script', () => {
       {
         procedureProfilePath: '/tmp/vihs-vm-guest-preparation-procedure-profile.json',
         outputRoot: tempRoot,
-        guestPasswordFile
+        guestPasswordFile,
+        kickoffReceiptPath: '/tmp/virtualbox-vm-guest-kickoff-receipt.json'
       },
       {
         now: new Date('2026-04-11T05:45:00.000Z'),
         loadProcedureProfileImpl: () => buildGuestPreparationProfile(),
+        loadKickoffReceiptImpl: () => buildKickoffReceipt(),
         resolveVBoxManageCommandImpl: () => 'VBoxManage.exe',
         translateAnyPathToWindowsImpl: (value: string) => value.replace(/\//g, '\\'),
         runVBoxManageImpl,
@@ -188,6 +210,7 @@ describe('runVirtualBoxVmGuestPreparationProcedureLane script', () => {
     expect(receipt.preparationStatus).toBe('prepared');
     expect(receipt.packageSource.installSource).toBe('marketplace');
     expect(receipt.packageSource.marketplaceItemName).toBe('svelderrainruiz.vi-history-suite');
+    expect(receipt.kickoff.attemptId).toBe('vihs-vm-guest-kickoff-smoke');
     expect(receipt.guestReadyReceipt.authorityStatus).toBe('authoritative');
     expect(receipt.pollAttempts).toHaveLength(2);
     expect(fs.existsSync(path.join(receipt.outputDirectory, receiptFileName))).toBe(true);
@@ -225,12 +248,14 @@ describe('runVirtualBoxVmGuestPreparationProcedureLane script', () => {
         procedureProfilePath: '/tmp/vihs-vm-guest-preparation-procedure-profile.json',
         outputRoot: tempRoot,
         guestPasswordFile,
+        kickoffReceiptPath: '/tmp/virtualbox-vm-guest-kickoff-receipt.json',
         waitTimeoutMs: 1,
         pollIntervalMs: 1
       },
       {
         now: new Date('2026-04-11T05:55:00.000Z'),
         loadProcedureProfileImpl: () => buildGuestPreparationProfile(),
+        loadKickoffReceiptImpl: () => buildKickoffReceipt(),
         resolveVBoxManageCommandImpl: () => 'VBoxManage.exe',
         translateAnyPathToWindowsImpl: (value: string) => value.replace(/\//g, '\\'),
         runVBoxManageImpl,
@@ -240,6 +265,49 @@ describe('runVirtualBoxVmGuestPreparationProcedureLane script', () => {
 
     expect(receipt.authorityStatus).toBe('non-authoritative');
     expect(receipt.preparationStatus).toBe('poisoned');
+    expect(receipt.cleanup.destroyResult.status).toBe('destroyed');
+  });
+
+  it('fails closed and destroys the running lineage when kickoff evidence is missing or drifted', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-preparation-kickoff-'));
+    const guestPasswordFile = path.join(tempRoot, 'vihs-password.txt');
+    fs.writeFileSync(guestPasswordFile, 'secret\n', 'utf8');
+
+    const runVBoxManageImpl = vi.fn((_command: string, args: string[]) => {
+      if (args[0] === 'showvminfo') {
+        return {
+          status: 0,
+          stdout: 'name="vi-history-suite-ubuntu-24.04.4"\nVMState="running"\n',
+          stderr: ''
+        };
+      }
+      return {
+        status: 0,
+        stdout: '',
+        stderr: ''
+      };
+    });
+
+    const receipt = runVirtualBoxVmGuestPreparationProcedureLane(
+      {
+        procedureProfilePath: '/tmp/vihs-vm-guest-preparation-procedure-profile.json',
+        outputRoot: tempRoot,
+        guestPasswordFile,
+        kickoffReceiptPath: '/tmp/virtualbox-vm-guest-kickoff-receipt.json'
+      },
+      {
+        now: new Date('2026-04-11T05:57:00.000Z'),
+        loadProcedureProfileImpl: () => buildGuestPreparationProfile(),
+        loadKickoffReceiptImpl: () => buildKickoffReceipt({ authorityStatus: 'non-authoritative' }),
+        resolveVBoxManageCommandImpl: () => 'VBoxManage.exe',
+        translateAnyPathToWindowsImpl: (value: string) => value.replace(/\//g, '\\'),
+        runVBoxManageImpl,
+        sleepImpl: () => {}
+      }
+    );
+
+    expect(receipt.authorityStatus).toBe('non-authoritative');
+    expect(receipt.nonAuthoritativeReasons[0]).toContain('kickoff-receipt-not-authoritative');
     expect(receipt.cleanup.destroyResult.status).toBe('destroyed');
   });
 });

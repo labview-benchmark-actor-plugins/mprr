@@ -6,6 +6,7 @@ const {
   defaultViHistorySuiteWindowsHostReviewCaptureProcedureProfilePath,
   defaultViHistorySuiteVirtualBoxVmGuestKickoffProcedureProfilePath,
   defaultViHistorySuiteVirtualBoxVmGuestPreparationProcedureProfilePath,
+  defaultViHistorySuiteVirtualBoxVmGuestReadyFromZeroProcedureProfilePath,
   defaultViHistorySuiteVirtualBoxVmGuestReviewCaptureProcedureProfilePath,
   loadProcedureProfile,
   summarizeProcedureProfile
@@ -170,6 +171,40 @@ describe('loadProcedureProfile helper', () => {
       readyProcedureProfilePath:
         '/mnt/c/home/sveld/code/standards/mprr/procedures/vi-history-suite/virtualbox-vm-guest-review-capture.procedure-profile.json',
       codeInstallChannel: 'snap-classic'
+    });
+  });
+
+  it('loads the explicit vi-history-suite VirtualBox VM guest ready-from-zero procedure profile', () => {
+    const profile = loadProcedureProfile(
+      defaultViHistorySuiteVirtualBoxVmGuestReadyFromZeroProcedureProfilePath
+    );
+
+    expect(profile.profilePath).toBe(
+      defaultViHistorySuiteVirtualBoxVmGuestReadyFromZeroProcedureProfilePath
+    );
+    expect(profile.procedureId).toBe('vi-history-suite.virtualbox-vm-guest-ready-from-zero');
+    expect(profile.procedureKind).toBe('virtualbox-vm-guest-ready-from-zero');
+    expect(profile.fixtureId).toBe('vi-history-suite');
+    expect(profile.attemptIdPrefix).toBe('vihs-vm-guest-ready-from-zero');
+    expect(profile.defaults).toEqual({
+      targetFps: 12,
+      vmProfileId: 'ubuntu-24.04-lts-desktop-amd64',
+      vmName: 'vi-history-suite-ubuntu-24.04.4',
+      seedPort: 3080,
+      guestHost: '10.0.2.2',
+      guestPasswordFile:
+        '/mnt/c/Users/sveld/.codex/.sandbox-secrets/vihs-linux-vm-rebuild-password.txt',
+      waitTimeoutMs: 1800000,
+      pollIntervalMs: 15000,
+      installTimeoutMs: 1800000
+    });
+    expect(profile.zeroLineageReady).toEqual({
+      guestPlatformId: 'virtualbox-ubuntu-24.04.4-desktop',
+      installedExtensionId: 'svelderrainruiz.vi-history-suite',
+      kickoffProcedureProfilePath:
+        '/mnt/c/home/sveld/code/standards/mprr/procedures/vi-history-suite/virtualbox-vm-guest-kickoff.procedure-profile.json',
+      preparationProcedureProfilePath:
+        '/mnt/c/home/sveld/code/standards/mprr/procedures/vi-history-suite/virtualbox-vm-guest-preparation.procedure-profile.json'
     });
   });
 });

@@ -2,7 +2,7 @@
 
 - `TEST-DOC-001`: run `tests/unit/mprrTransportDocs.test.ts` and confirm the
   README, ADR-0001, ADR-0002, ADR-0003, ADR-0010, ADR-0011, ADR-0012,
-  ADR-0013, ADR-0014, ADR-0015, ADR-0016, ADR-0017, SRS, RTM, and
+  ADR-0013, ADR-0014, ADR-0015, ADR-0016, ADR-0017, ADR-0018, SRS, RTM, and
   test plan remain aligned on the `mprr` authority boundary, the `vi-history-suite`
   first-fixture designation, the `E:\VI History Suite` fixture output root,
   the TDMS-compatible transport contract, the `vm-review-capture`,
@@ -20,7 +20,8 @@
   lane, the explicit `vi-history-suite` VirtualBox VM guest capture lane
   boundary, the dedicated VirtualBox VM guest-ready receipt probe, the
   zero-lineage VirtualBox VM guest kickoff lane and GRUB proof boundary, the
-  Marketplace-backed VirtualBox VM guest preparation lane, and
+  Marketplace-backed VirtualBox VM guest preparation lane, the public
+  zero-lineage VirtualBox VM guest ready-from-zero control plane, and
   the Windows host primary-monitor actuation safety-gate boundary plus the
   attempt-scoped Windows-host replay runner
 - `TEST-UNIT-001`: run `tests/unit/reviewCaptureTransportWriterDotnet.test.ts`
@@ -216,6 +217,14 @@
   channel, installs the published Marketplace item, hands off to the
   guest-ready probe, and destroys the VM lineage when preparation becomes
   non-authoritative
+- `TEST-UNIT-030`: run `tests/unit/loadProcedureProfileScript.test.ts`,
+  `tests/unit/runVirtualBoxVmGuestPreparationProcedureLaneScript.test.ts`, and
+  `tests/unit/runVirtualBoxVmGuestReadyFromZeroProcedureLaneScript.test.ts`
+  and prove the standalone preparation helper requires authoritative kickoff
+  evidence for the same governed VM lineage, destroys the running lineage when
+  that kickoff evidence is missing or drifted, and the public `vm-guest-ready`
+  control-plane entrypoint now runs one zero-lineage combined ready-from-zero
+  lane instead of the standalone probe
 - `TEST-UNIT-003`: run `tests/unit/reviewCaptureTransportReaderDotnet.test.ts`
   and prove the reader decodes UTF-8 length-prefixed annotation and trigger
   payloads from handcrafted binary fixtures, validates one shared fixture

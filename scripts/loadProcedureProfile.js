@@ -36,6 +36,12 @@ const defaultViHistorySuiteVirtualBoxVmGuestPreparationProcedureProfilePath = pa
   'vi-history-suite',
   'virtualbox-vm-guest-preparation.procedure-profile.json'
 );
+const defaultViHistorySuiteVirtualBoxVmGuestReadyFromZeroProcedureProfilePath = path.join(
+  repoRoot,
+  'procedures',
+  'vi-history-suite',
+  'virtualbox-vm-guest-ready-from-zero.procedure-profile.json'
+);
 
 function requireNonEmptyString(value, label) {
   if (typeof value !== 'string' || value.trim().length === 0) {
@@ -269,6 +275,47 @@ function normalizeVmGuestPreparationProfile(base, payload) {
   };
 }
 
+function normalizeVmGuestReadyFromZeroProfile(base, payload) {
+  const defaults = payload.defaults ?? {};
+  const zeroLineageReady = payload.zeroLineageReady ?? {};
+
+  return {
+    ...base,
+    defaults: {
+      targetFps: requireInteger(defaults.targetFps, 'defaults.targetFps', 1),
+      vmProfileId: requireNonEmptyString(defaults.vmProfileId, 'defaults.vmProfileId'),
+      vmName: requireNonEmptyString(defaults.vmName, 'defaults.vmName'),
+      seedPort: requireInteger(defaults.seedPort, 'defaults.seedPort', 1),
+      guestHost: requireNonEmptyString(defaults.guestHost, 'defaults.guestHost'),
+      guestPasswordFile: requireNonEmptyString(
+        defaults.guestPasswordFile,
+        'defaults.guestPasswordFile'
+      ),
+      waitTimeoutMs: requireInteger(defaults.waitTimeoutMs, 'defaults.waitTimeoutMs', 1),
+      pollIntervalMs: requireInteger(defaults.pollIntervalMs, 'defaults.pollIntervalMs', 1),
+      installTimeoutMs: requireInteger(defaults.installTimeoutMs, 'defaults.installTimeoutMs', 1)
+    },
+    zeroLineageReady: {
+      guestPlatformId: requireNonEmptyString(
+        zeroLineageReady.guestPlatformId,
+        'zeroLineageReady.guestPlatformId'
+      ),
+      installedExtensionId: requireNonEmptyString(
+        zeroLineageReady.installedExtensionId,
+        'zeroLineageReady.installedExtensionId'
+      ),
+      kickoffProcedureProfilePath: resolveRepoRelativePath(
+        zeroLineageReady.kickoffProcedureProfilePath,
+        'zeroLineageReady.kickoffProcedureProfilePath'
+      ),
+      preparationProcedureProfilePath: resolveRepoRelativePath(
+        zeroLineageReady.preparationProcedureProfilePath,
+        'zeroLineageReady.preparationProcedureProfilePath'
+      )
+    }
+  };
+}
+
 function normalizeProcedureProfile(payload, profilePath, deps = {}) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     throw new Error('Procedure profile root must be one JSON object.');
@@ -331,6 +378,8 @@ function normalizeProcedureProfile(payload, profilePath, deps = {}) {
       return normalizeVmGuestKickoffProfile(base, payload);
     case 'virtualbox-vm-guest-preparation':
       return normalizeVmGuestPreparationProfile(base, payload);
+    case 'virtualbox-vm-guest-ready-from-zero':
+      return normalizeVmGuestReadyFromZeroProfile(base, payload);
     default:
       throw new Error(`Unsupported procedure kind in profile: ${base.procedureKind}.`);
   }
@@ -377,6 +426,7 @@ module.exports = {
   defaultViHistorySuiteWindowsHostReviewCaptureProcedureProfilePath,
   defaultViHistorySuiteVirtualBoxVmGuestKickoffProcedureProfilePath,
   defaultViHistorySuiteVirtualBoxVmGuestPreparationProcedureProfilePath,
+  defaultViHistorySuiteVirtualBoxVmGuestReadyFromZeroProcedureProfilePath,
   defaultViHistorySuiteVirtualBoxVmGuestReviewCaptureProcedureProfilePath,
   loadProcedureProfile,
   summarizeProcedureProfile

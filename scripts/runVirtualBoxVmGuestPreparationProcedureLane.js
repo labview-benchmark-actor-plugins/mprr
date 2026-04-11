@@ -25,13 +25,14 @@ const receiptFileName = 'virtualbox-vm-guest-preparation-receipt.json';
 const defaultWaitTimeoutMs = 1800000;
 const defaultPollIntervalMs = 15000;
 const defaultInstallTimeoutMs = 1800000;
+const kickoffReceiptSchemaVersion = 'virtualbox-vm-guest-kickoff-procedure-lane-v1';
 
 function usage() {
   return [
     'Usage:',
-    '  node scripts/runVirtualBoxVmGuestPreparationProcedureLane.js --procedure-profile <path> [--output-root <path>] [--guest-password-file <path>] [--marketplace-item-name <item>] [--wait-timeout-ms <integer>] [--poll-interval-ms <integer>] [--install-timeout-ms <integer>] [--json]',
+    '  node scripts/runVirtualBoxVmGuestPreparationProcedureLane.js --procedure-profile <path> --kickoff-receipt-path <path> [--output-root <path>] [--guest-password-file <path>] [--marketplace-item-name <item>] [--wait-timeout-ms <integer>] [--poll-interval-ms <integer>] [--install-timeout-ms <integer>] [--json]',
     '',
-    'Wait for guest control and base readiness in the governed VirtualBox Ubuntu guest, install VS Code and the published vi-history-suite Marketplace extension, then retain one authoritative guest-ready handoff receipt or destroy the poisoned VM lineage on failure.'
+    'Wait for guest control and base readiness in the governed VirtualBox Ubuntu guest, starting only from one authoritative kickoff receipt for the same governed lineage, install VS Code and the published vi-history-suite Marketplace extension, then retain one authoritative guest-ready handoff receipt or destroy the poisoned VM lineage on failure.'
   ].join('\n');
 }
 
@@ -72,6 +73,7 @@ function parseArgs(argv) {
     helpRequested: false,
     json: false,
     procedureProfilePath: null,
+    kickoffReceiptPath: null,
     outputRoot: null,
     guestPasswordFile: null,
     marketplaceItemName: null,
@@ -92,6 +94,10 @@ function parseArgs(argv) {
     }
     if (argument === '--procedure-profile') {
       parsed.procedureProfilePath = path.resolve(requireValue(argument, argv[++index]));
+      continue;
+    }
+    if (argument === '--kickoff-receipt-path') {
+      parsed.kickoffReceiptPath = path.resolve(requireValue(argument, argv[++index]));
       continue;
     }
     if (argument === '--output-root') {
@@ -123,6 +129,10 @@ function parseArgs(argv) {
 
   if (!parsed.helpRequested && !parsed.procedureProfilePath) {
     throw new Error(`VirtualBox VM guest preparation lane requires --procedure-profile.\n\n${usage()}`);
+  }
+
+  if (!parsed.helpRequested && !parsed.kickoffReceiptPath) {
+    throw new Error(`VirtualBox VM guest preparation lane requires --kickoff-receipt-path.\n\n${usage()}`);
   }
 
   return parsed;
@@ -242,6 +252,38 @@ function checkStatus(condition) {
   return condition ? 'passed' : 'failed';
 }
 
+function loadKickoffReceipt(receiptPath, deps = {}) {
+  const readFileSyncImpl = deps.readFileSyncImpl ?? fs.readFileSync;
+  let payload;
+  try {
+    payload = JSON.parse(String(readFileSyncImpl(receiptPath, 'utf8')));
+  } catch (error) {
+    throw new Error(
+      `Kickoff receipt could not be loaded from ${receiptPath}: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+
+  return payload;
+}
+
+function summarizeKickoffReceipt(receipt) {
+  if (!receipt) {
+    return null;
+  }
+
+  return {
+    receiptPath: receipt.files?.receiptPath ?? null,
+    schemaVersion: receipt.schemaVersion ?? null,
+    authorityStatus: receipt.authorityStatus ?? null,
+    kickoffStatus: receipt.kickoffStatus ?? null,
+    attemptId: receipt.attemptId ?? null,
+    vmProfileId: receipt.vmProfileId ?? null,
+    vmName: receipt.vmName ?? null,
+    outputDirectory: receipt.outputDirectory ?? null,
+    kickoffDirectory: receipt.kickoffDirectory ?? null
+  };
+}
+
 function summarizeGuestReadyReceipt(receipt) {
   return {
     guestReadyReceiptPath: receipt.files?.receiptPath ?? null,
@@ -291,6 +333,7 @@ function destroyVmLineage(vmName, vmState, vboxManageCommand, runVBoxManageImpl,
 function resolveEffectiveOptions(parsed, deps = {}) {
   const now = deps.now ?? new Date();
   const loadProcedureProfileImpl = deps.loadProcedureProfileImpl ?? loadProcedureProfile;
+  const loadKickoffReceiptImpl = deps.loadKickoffReceiptImpl ?? loadKickoffReceipt;
   const procedureProfile = loadProcedureProfileImpl(
     parsed.procedureProfilePath ?? defaultViHistorySuiteVirtualBoxVmGuestPreparationProcedureProfilePath,
     deps
@@ -306,6 +349,9 @@ function resolveEffectiveOptions(parsed, deps = {}) {
     throw new Error(`Unsupported governed VM profile id for guest preparation: ${vmProfileId}.`);
   }
 
+  const kickoffReceiptPath = path.resolve(parsed.kickoffReceiptPath);
+  const kickoffReceipt = loadKickoffReceiptImpl(kickoffReceiptPath, deps);
+
   const outputRoot =
     parsed.outputRoot ?? procedureProfile.fixtureArtifactRoots.vmGuestPreparationAttemptRoot;
   const outputDirectory = path.join(
@@ -318,6 +364,8 @@ function resolveEffectiveOptions(parsed, deps = {}) {
     json: parsed.json,
     now,
     procedureProfilePath: procedureProfile.profilePath,
+    kickoffReceiptPath,
+    kickoffReceipt,
     procedureProfile,
     vmProfileId,
     governedProfile,
@@ -363,10 +411,15 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
   const expected = options.procedureProfile.guestPreparation;
   const pollAttempts = [];
   const nonAuthoritativeReasons = [];
+  const kickoffSummary = summarizeKickoffReceipt(options.kickoffReceipt);
   const checks = {
     guestPasswordFile: {
       status: checkStatus(existsSyncImpl(options.guestPasswordFilePath)),
       guestPasswordFilePath: options.guestPasswordFilePath
+    },
+    kickoffReceipt: {
+      status: 'failed',
+      kickoffReceiptPath: options.kickoffReceiptPath
     },
     marketplaceSource: {
       status: 'passed',
@@ -377,6 +430,33 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
 
   if (checks.guestPasswordFile.status !== 'passed') {
     nonAuthoritativeReasons.push(`guest-password-file-missing: ${options.guestPasswordFilePath}`);
+  }
+  if (options.kickoffReceipt?.schemaVersion !== kickoffReceiptSchemaVersion) {
+    nonAuthoritativeReasons.push(
+      `kickoff-receipt-schema-mismatch: expected ${kickoffReceiptSchemaVersion}, got ${options.kickoffReceipt?.schemaVersion ?? 'unknown'}`
+    );
+  } else if (options.kickoffReceipt?.authorityStatus !== 'authoritative') {
+    nonAuthoritativeReasons.push(
+      `kickoff-receipt-not-authoritative: ${options.kickoffReceipt?.authorityStatus ?? 'unknown'}`
+    );
+  } else if (options.kickoffReceipt?.kickoffStatus !== 'launched') {
+    nonAuthoritativeReasons.push(
+      `kickoff-receipt-not-launched: ${options.kickoffReceipt?.kickoffStatus ?? 'unknown'}`
+    );
+  } else if (options.kickoffReceipt?.vmProfileId !== expected.vmProfileId) {
+    nonAuthoritativeReasons.push(
+      `kickoff-receipt-vm-profile-mismatch: ${options.kickoffReceipt?.vmProfileId ?? 'unknown'}`
+    );
+  } else if (options.kickoffReceipt?.vmName !== options.vmName) {
+    nonAuthoritativeReasons.push(
+      `kickoff-receipt-vm-name-mismatch: ${options.kickoffReceipt?.vmName ?? 'unknown'}`
+    );
+  } else {
+    checks.kickoffReceipt = {
+      status: 'passed',
+      kickoffReceiptPath: options.kickoffReceiptPath,
+      attemptId: options.kickoffReceipt.attemptId ?? null
+    };
   }
 
   const vboxManageCommand = resolveVBoxManageCommandImpl(deps);
@@ -610,6 +690,7 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
       },
       checks,
       pollAttempts,
+      kickoff: kickoffSummary,
       preProvisionSummary: lastProbeSummary,
       guestReadyReceipt: summarizeGuestReadyReceipt(guestReadyReceipt),
       nonAuthoritativeReasons: [],
@@ -624,9 +705,20 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
     if (!destroyResult) {
       if (!vboxManageCommand) {
         destroyResult = buildSkippedDestroyResult('vboxmanage-unavailable');
-      } else if (!vmInfo) {
-        destroyResult = buildSkippedDestroyResult('vm-not-found-or-inaccessible');
       } else {
+        if (!vmInfo) {
+          const refreshedLookup = runVBoxManageImpl(
+            vboxManageCommand,
+            ['showvminfo', options.vmName, '--machinereadable'],
+            deps
+          );
+          if (refreshedLookup.status === 0) {
+            vmInfo = parseMachineReadableOutput(refreshedLookup.stdout);
+          }
+        }
+        if (!vmInfo) {
+          destroyResult = buildSkippedDestroyResult('vm-not-found-or-inaccessible');
+        } else {
         destroyResult = destroyVmLineage(
           options.vmName,
           vmInfo.VMState ?? null,
@@ -634,6 +726,7 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
           runVBoxManageImpl,
           deps
         );
+        }
       }
     }
 
@@ -673,6 +766,7 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
       },
       checks,
       pollAttempts,
+      kickoff: kickoffSummary,
       preProvisionSummary: lastProbeSummary,
       guestReadyReceipt: guestReadyReceipt ? summarizeGuestReadyReceipt(guestReadyReceipt) : null,
       nonAuthoritativeReasons,
@@ -709,6 +803,7 @@ if (require.main === module) {
 
 module.exports = {
   buildGuestPreparationScript,
+  loadKickoffReceipt,
   parseArgs,
   receiptFileName,
   resolveEffectiveOptions,

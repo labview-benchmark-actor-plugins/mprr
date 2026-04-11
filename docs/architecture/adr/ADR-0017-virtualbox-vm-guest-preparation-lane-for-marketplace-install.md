@@ -38,6 +38,8 @@ governed extension source.
   `procedures/vi-history-suite/virtualbox-vm-guest-preparation.procedure-profile.json`
 - `mprr` shall provide one dedicated preparation runner at
   `scripts/runVirtualBoxVmGuestPreparationProcedureLane.js`
+- the preparation runner shall require one authoritative kickoff receipt for
+  the same governed VM profile and VM name before it continues
 - the preparation runner shall wait for governed guest-control access plus the
   retained `/var/lib/vihs/base-ready` and `/var/lib/vihs/vboxadd-installed`
   markers before installing the guest tools
@@ -53,6 +55,9 @@ governed extension source.
   the runner shall retain the poisoned preparation receipt first and then
   destroy that VM lineage instead of leaving a half-prepared guest available
   for repair-in-place reuse
+- the public live zero-lineage entrypoint that sequences kickoff plus
+  preparation is defined later in ADR-0018; this preparation runner remains the
+  focused helper for that control plane and for isolated verification
 
 ## Consequences
 
