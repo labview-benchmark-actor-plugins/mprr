@@ -59,6 +59,15 @@
   the target VM profile, preserves ordered pointer, click, keyboard,
   annotation, trigger, and frame-reference actions with dispatch-kind counts,
   and fails closed when the synthetic proof ledger drifts after proof
+- `TEST-UNIT-017`: run
+  `tests/unit/runHostGovernedReplayControllerScript.test.ts` and prove the
+  host-governed replay controller dispatches one retained synthetic replay
+  proof into an explicit replay sink, retains one controller receipt linking
+  source proof to sink receipt, supports both the VirtualBox shared-folder
+  bridge sink and the Windows host primary-monitor planning sink, preserves
+  sink-specific replay coordinate spaces, and fails closed when the Windows
+  host sink reaches source cursor coordinates outside the governed primary-
+  monitor bounds
 - `TEST-UNIT-003`: run `tests/unit/reviewCaptureTransportReaderDotnet.test.ts`
   and prove the reader decodes UTF-8 length-prefixed annotation and trigger
   payloads from handcrafted binary fixtures, validates one shared fixture

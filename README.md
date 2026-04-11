@@ -66,6 +66,9 @@ in the `vi-history-suite` tranche:
 - VirtualBox shared-folder replay bridge that revalidates the synthetic proof
   ledger and stages one governed replay envelope plus bridge action ledger into
   the VM shared-folder boundary
+- host-governed replay controller with explicit VM and Windows-host sinks so
+  replay governance stays on the host while dispatch methods remain target-
+  specific
 - VM review-capture runtime and VirtualBox bootstrap proof surfaces
 
 ## Agent-Operated Workflow
@@ -91,6 +94,7 @@ dotnet build tools/review-capture-transport-reader/ReviewCaptureTransportReader.
 dotnet run --project tools/review-capture-transport-reader/ReviewCaptureTransportReader.csproj -- --fixture-manifest <path> --replay-plan --json
 node scripts/runSyntheticVmReplayProof.js --fixture-manifest <path> --output-dir <path> --json
 node scripts/runVirtualBoxVmReplayBridge.js --synthetic-proof-receipt <path> --json
+node scripts/runHostGovernedReplayController.js --synthetic-proof-receipt <path> --sink windows-host-primary-monitor-plan --json
 npm run test:transport
 npm run test:vm-runtime
 npm run review:capture:stopwatch:host
