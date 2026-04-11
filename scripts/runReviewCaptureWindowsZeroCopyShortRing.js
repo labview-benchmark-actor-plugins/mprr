@@ -29,9 +29,9 @@ const defaultOutputRoot = '/mnt/e/MPRR/review-capture-self-test-surface/windows-
 
 function usage() {
   return [
-    'Usage: node scripts/runReviewCaptureWindowsZeroCopyShortRing.js [--surface-metadata-path <path>] [--ground-truth-ledger-path <path>] [--output-dir <path>] [--attempt-id <id>] [--configured-capacity-bytes <n>] [--block-duration-milliseconds <n>] [--packet-count <n>] [--packet-spacing-milliseconds <n>] [--packet-payload-bytes <n>] [--json] [--help]',
+    'Usage: node scripts/runReviewCaptureWindowsZeroCopyShortRing.js [--surface-metadata-path <path>] [--ground-truth-ledger-path <path>] [--output-dir <path>] [--attempt-id <id>] [--scenario <id>] [--configured-capacity-bytes <n>] [--block-duration-milliseconds <n>] [--packet-count <n>] [--packet-spacing-milliseconds <n>] [--packet-payload-bytes <n>] [--json] [--help]',
     '',
-    'Retain one Windows-hosted short-packet zero-copy ring proof with logical block descriptors, current-plus-next pinning, and staged spool artifacts.'
+    'Retain one Windows-hosted short-packet zero-copy ring proof with governed lifecycle scenarios, logical block descriptors, current-plus-next pinning, and staged spool artifacts.'
   ].join('\n');
 }
 
@@ -43,6 +43,7 @@ function parseArgs(argv) {
     groundTruthLedgerPath: defaultGroundTruthLedgerPath,
     outputDirectory: null,
     attemptId: null,
+    scenarioId: 'warmup-current-plus-next',
     configuredCapacityBytes: 58_000,
     blockDurationMilliseconds: 120,
     packetCount: 12,
@@ -84,6 +85,10 @@ function parseArgs(argv) {
     }
     if (current === '--attempt-id') {
       parsed.attemptId = requireValue('--attempt-id');
+      continue;
+    }
+    if (current === '--scenario') {
+      parsed.scenarioId = requireValue('--scenario');
       continue;
     }
     if (current === '--configured-capacity-bytes') {
@@ -219,13 +224,18 @@ function normalizeProofSummary(rawSummary) {
     attemptId: rawSummary.AttemptId,
     authoritativeOutcome: rawSummary.AuthoritativeOutcome,
     outputDirectory: rawSummary.OutputDirectory,
+    scenarioId: rawSummary.ScenarioId,
     streamId: rawSummary.StreamId,
     topology: rawSummary.Topology,
     mappingMode: rawSummary.MappingMode,
     wrapObserved: Boolean(rawSummary.WrapObserved),
     producerWaitObserved: Boolean(rawSummary.ProducerWaitObserved),
     consumerWaitObserved: Boolean(rawSummary.ConsumerWaitObserved),
+    steadyStateReached: Boolean(rawSummary.SteadyStateReached),
+    rolloverCount: Number(rawSummary.RolloverCount ?? 0),
+    boundaryTriggerPlacementObserved: Boolean(rawSummary.BoundaryTriggerPlacementObserved),
     configPath: rawSummary.ConfigPath,
+    blockClockSummaryPath: rawSummary.BlockClockSummaryPath,
     blockJournalPath: rawSummary.BlockJournalPath,
     eventWindowJournalPath: rawSummary.EventWindowJournalPath,
     persistedRangeIndexPath: rawSummary.PersistedRangeIndexPath,
@@ -255,6 +265,8 @@ function runWindowsProof(parsed, attemptId, outputDirectory, deps = {}) {
     windowsOutputDirectory,
     '--attempt-id',
     attemptId,
+    '--scenario',
+    parsed.scenarioId,
     '--configured-capacity-bytes',
     String(parsed.configuredCapacityBytes),
     '--block-duration-milliseconds',

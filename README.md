@@ -513,6 +513,12 @@ governed event, writes background journaled block artifacts with `CRC32C`
 footers, and keeps the retained proof beneath the current dual-packet export
 contracts. Run it with
 `npm run review:capture:self-test:windows-zero-copy-short-ring`.
+The current retained lifecycle scenarios are
+`warmup-current-plus-next`, `steady-state-current-plus-next`, and
+`boundary-crossing-current-plus-next`, and each run now retains
+`control/block-clock-summary.json` alongside the receipt and journals so later
+sessions can inspect rollover count, steady-state attainment, reclaim
+eligibility, and near-boundary trigger placement directly.
 
 ## Agent-Operated Workflow
 
