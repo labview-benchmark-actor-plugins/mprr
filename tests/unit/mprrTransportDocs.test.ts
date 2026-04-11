@@ -21,6 +21,9 @@ describe('MPRR transport docs alignment', () => {
     const virtualBoxReplayBridgeAdr = read(
       'docs/architecture/adr/ADR-0005-virtualbox-shared-folder-replay-bridge-before-guest-input-adapter.md'
     );
+    const hostGovernedReplayAdr = read(
+      'docs/architecture/adr/ADR-0006-host-governed-replay-controller-and-target-sinks.md'
+    );
     const mergeRequestTemplate = read('.gitlab/merge_request_templates/Default.md');
     const srs = read('docs/requirements/srs.md');
     const rtm = read('docs/requirements/rtm.csv');
@@ -48,6 +51,8 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain('synthetic VirtualBox-target replay proof');
     expect(readme).toContain('VirtualBox shared-folder replay bridge');
     expect(readme).toContain('shared-folder boundary');
+    expect(readme).toContain('host-governed replay controller');
+    expect(readme).toContain('Windows-host');
     expect(readme).toContain('develop');
     expect(readme).toContain('Successful local validation is the authoritative gate');
     expect(readme).toContain('Merge requests are retained evidence packets');
@@ -108,6 +113,12 @@ describe('MPRR transport docs alignment', () => {
     expect(virtualBoxReplayBridgeAdr).toContain('guest-side input adapter');
     expect(virtualBoxReplayBridgeAdr).toContain('fails closed');
 
+    expect(hostGovernedReplayAdr).toContain('Host-Governed Replay Controller And Target Sinks');
+    expect(hostGovernedReplayAdr).toContain('replay governance should live on the host');
+    expect(hostGovernedReplayAdr).toContain('VirtualBox shared-folder bridge');
+    expect(hostGovernedReplayAdr).toContain('Windows host primary-monitor planning sink');
+    expect(hostGovernedReplayAdr).toContain('dry-run planning only');
+
     for (const reqId of [
       'MPRR-REQ-001',
       'MPRR-REQ-002',
@@ -143,7 +154,10 @@ describe('MPRR transport docs alignment', () => {
       'MPRR-REQ-032',
       'MPRR-REQ-033',
       'MPRR-REQ-034',
-      'MPRR-REQ-035'
+      'MPRR-REQ-035',
+      'MPRR-REQ-036',
+      'MPRR-REQ-037',
+      'MPRR-REQ-038'
     ]) {
       expect(srs).toContain(reqId);
       expect(rtm).toContain(reqId);
@@ -167,6 +181,7 @@ describe('MPRR transport docs alignment', () => {
       'TEST-UNIT-014',
       'TEST-UNIT-015',
       'TEST-UNIT-016',
+      'TEST-UNIT-017',
       'TEST-INTEG-001',
       'TEST-INTEG-002'
     ]) {
@@ -187,9 +202,11 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('reviewCaptureTransportReplayTimelineDotnet.test.ts');
     expect(testPlan).toContain('runSyntheticVmReplayProofScript.test.ts');
     expect(testPlan).toContain('runVirtualBoxVmReplayBridgeScript.test.ts');
+    expect(testPlan).toContain('runHostGovernedReplayControllerScript.test.ts');
     expect(testPlan).toContain('ADR-0002');
     expect(testPlan).toContain('ADR-0003');
     expect(testPlan).toContain('shared-folder boundary');
+    expect(testPlan).toContain('Windows host primary-monitor planning sink');
     expect(testPlan).toContain('default merge request evidence template');
     expect(testPlan).toContain('merged feature');
     expect(testPlan).toContain('VirtualBox VM profile');
