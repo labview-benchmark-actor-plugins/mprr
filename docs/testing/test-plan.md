@@ -3,7 +3,7 @@
 - `TEST-DOC-001`: run `tests/unit/mprrTransportDocs.test.ts` and confirm the
   README, ADR-0001, ADR-0002, ADR-0003, ADR-0010, ADR-0011, ADR-0012,
   ADR-0013, ADR-0014, ADR-0015, ADR-0016, ADR-0017, ADR-0018, ADR-0019,
-  ADR-0020, ADR-0021, ADR-0022, SRS, RTM, and
+  ADR-0020, ADR-0021, ADR-0022, ADR-0023, SRS, RTM, and
   test plan remain aligned on the `mprr` authority boundary, the `vi-history-suite`
   first-fixture designation, the `E:\VI History Suite` fixture output root,
   the TDMS-compatible transport contract, the `vm-review-capture`,
@@ -337,11 +337,13 @@
   the real `vi-history-suite` fixture lane stays the downstream real-procedure
   gate through enforced binding in the public replay, Windows-host capture, and
   zero-lineage VM kickoff or capture entrypoints
-- `TEST-UNIT-045`: run one dual-packet-stream contract proof and prove the next
-  self-test transport phase freezes one short-packet TDMS artifact, one
-  long-packet TDMS artifact, and one governed cross-stream correlation
-  contract that includes
-  `runId`, `streamId`, `writerLocalSequence`, `frameId`, and payload or
+- `TEST-UNIT-045`: run
+  `tests/unit/runReviewCaptureDualPacketTransportContractScript.test.ts` and
+  prove the next self-test transport phase freezes one short-packet TDMS
+  artifact `short.tdms`, one long-packet TDMS artifact `long.tdms`, one
+  governed shared manifest contract, one packet-stream responsibility table,
+  and one governed cross-stream correlation receipt shape that includes
+  `runId`, `streamId`, `writerLocalSequence`, `frameId`, and payload-
   descriptor identity facts instead of assuming one monolithic stream
 - `TEST-UNIT-046`: run one timing-authority proof and prove both live writers
   acquire the retained 64-bit packet timestamp from one independent common

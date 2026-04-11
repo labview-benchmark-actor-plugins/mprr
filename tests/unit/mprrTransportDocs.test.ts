@@ -96,6 +96,10 @@ describe('MPRR transport docs alignment', () => {
       'docs/architecture/adr/ADR-0022-dual-packet-stream-v2-packet-header-footer-structure.md'
     );
     const normalizedDualPacketStructureAdr = normalizeWhitespace(dualPacketStructureAdr);
+    const dualPacketArtifactAdr = read(
+      'docs/architecture/adr/ADR-0023-dual-packet-stream-raw-artifact-manifest-and-correlation-contract.md'
+    );
+    const normalizedDualPacketArtifactAdr = normalizeWhitespace(dualPacketArtifactAdr);
     const windowsHostCaptureProcedureProfile = read(
       'procedures/vi-history-suite/windows-host-review-capture.procedure-profile.json'
     );
@@ -140,6 +144,7 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain('zero-lineage-watchdog-supervision-roadmap.md');
     expect(readme).toContain('mprr-self-test-surface-roadmap.md');
     expect(readme).toContain('mprr-dual-packet-stream-self-test-roadmap.md');
+    expect(readme).toContain('ADR-0023-dual-packet-stream-raw-artifact-manifest-and-correlation-contract.md');
     expect(normalizedReadme).toContain('repo-owned self-test surface');
     expect(normalizedReadme).toContain('dual-packet-stream TDMS architecture');
     expect(readme).toContain('short-packet TDMS stream');
@@ -149,6 +154,7 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain('five-second');
     expect(readme).toContain('consolidation phase');
     expect(readme).toContain('emergency abort');
+    expect(readme).toContain('review:capture:self-test:dual-packet-contract');
     expect(normalizedReadme).toContain('separate packet-structure ADR');
     expect(readme).toContain('fiducial');
     expect(readme).toContain('ground-truth ledger');
@@ -480,6 +486,16 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedDualPacketStructureAdr).toContain('CRC32C');
     expect(normalizedDualPacketStructureAdr).toContain('runId`, `triggerId`, `timingAuthorityId`');
     expect(normalizedDualPacketStructureAdr).toContain('one separate packet-structure ADR');
+    expect(dualPacketArtifactAdr).toContain('Dual-Packet-Stream Raw Artifact, Manifest, And Correlation Contract');
+    expect(normalizedDualPacketArtifactAdr).toContain('short.tdms');
+    expect(normalizedDualPacketArtifactAdr).toContain('long.tdms');
+    expect(normalizedDualPacketArtifactAdr).toContain('dual-packet-manifest.json');
+    expect(normalizedDualPacketArtifactAdr).toContain('dual-packet-correlation-receipt.json');
+    expect(normalizedDualPacketArtifactAdr).toContain('packet-stream responsibilities');
+    expect(normalizedDualPacketArtifactAdr).toContain('mprr-dual-packet-manifest-contract-v1');
+    expect(normalizedDualPacketArtifactAdr).toContain(
+      'mprr-dual-packet-correlation-receipt-contract-v1'
+    );
     expect(watchdogRoadmap).toContain('Zero-Lineage Watchdog Supervision Roadmap');
     expect(normalizedWatchdogRoadmap).toContain('feature/zero-lineage-watchdog-supervisor');
     expect(normalizedWatchdogRoadmap).toContain('feature/live-progress-liveness-contract');
@@ -522,6 +538,7 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedDualStreamRoadmap).toContain(
       'Later branches shall not bypass earlier authoritative proof'
     );
+    expect(normalizedDualStreamRoadmap).toContain('packet-stream responsibility table');
     expect(normalizedDualStreamRoadmap).toContain('target-monitor start control');
     expect(normalizedDualStreamRoadmap).toContain('off-target stop control');
     expect(normalizedDualStreamRoadmap).toContain('packet-structure ADR');
@@ -803,6 +820,7 @@ describe('MPRR transport docs alignment', () => {
     }
 
     expect(testPlan).toContain('reviewCaptureTransportWriterDotnet.test.ts');
+    expect(testPlan).toContain('runReviewCaptureDualPacketTransportContractScript.test.ts');
     expect(testPlan).toContain('reviewCaptureTransportWriterReliabilityDotnet.test.ts');
     expect(testPlan).toContain('reviewCaptureTransportReaderDotnet.test.ts');
     expect(testPlan).toContain('vmAttemptReviewCaptureScripts.test.ts');
@@ -837,17 +855,17 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('runVirtualBoxVmGuestReadyProbeScript.test.ts');
     expect(testPlan).toContain('vmAttemptOperatorEventRecorderScripts.test.ts');
     expect(testPlan).toContain('reviewCaptureTransportOperatorEventRecorderDotnet.test.ts');
-    expect(testPlan).toContain('fiducial');
-    expect(testPlan).toContain('ground-truth ledger');
-    expect(testPlan).toContain('ground-truth-ledger.json');
-    expect(testPlan).toContain('short-packet timing slots');
-    expect(testPlan).toContain('jitter and skew metrics');
-    expect(testPlan).toContain('short-packet TDMS artifact');
-    expect(testPlan).toContain('timing-authority process');
-    expect(testPlan).toContain('ready-for-trigger');
-    expect(testPlan).toContain('consolidated TDMS artifact');
-    expect(testPlan).toContain('five-second countdown');
-    expect(testPlan).toContain('emergency abort');
+    expect(normalizedTestPlan).toContain('fiducial');
+    expect(normalizedTestPlan).toContain('ground-truth ledger');
+    expect(normalizedTestPlan).toContain('ground-truth-ledger.json');
+    expect(normalizedTestPlan).toContain('short-packet timing slots');
+    expect(normalizedTestPlan).toContain('jitter and skew metrics');
+    expect(normalizedTestPlan).toContain('short-packet TDMS artifact');
+    expect(normalizedTestPlan).toContain('timing-authority process');
+    expect(normalizedTestPlan).toContain('ready-for-trigger');
+    expect(normalizedTestPlan).toContain('consolidated TDMS artifact');
+    expect(normalizedTestPlan).toContain('five-second countdown');
+    expect(normalizedTestPlan).toContain('emergency abort');
     expect(testPlan).toContain('separate packet-structure ADR');
     expect(testPlan).toContain('capture-bus.jsonl');
     expect(testPlan).toContain('reader replay projection');
@@ -868,6 +886,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('ADR-0020');
     expect(testPlan).toContain('ADR-0021');
     expect(testPlan).toContain('ADR-0022');
+    expect(testPlan).toContain('ADR-0023');
     expect(testPlan).toContain('machine-readable');
     expect(testPlan).toContain('fixture profile');
     expect(testPlan).toContain('fixture-profile lineage');
