@@ -6,6 +6,12 @@ const path = require('node:path');
 const { loadProcedureProfile, summarizeProcedureProfile } = require('./loadProcedureProfile.js');
 const { startVmAttemptReviewCapture } = require('./startVmAttemptReviewCapture.js');
 const { stopVmAttemptReviewCapture } = require('./stopVmAttemptReviewCapture.js');
+const {
+  startVmAttemptOperatorEventRecorder
+} = require('./startVmAttemptOperatorEventRecorder.js');
+const {
+  stopVmAttemptOperatorEventRecorder
+} = require('./stopVmAttemptOperatorEventRecorder.js');
 
 const startProcedureReceiptFileName = 'vm-capture-procedure-lane-start.json';
 const stopProcedureReceiptFileName = 'vm-capture-procedure-lane-stop.json';
@@ -127,6 +133,23 @@ function writeJson(filePath, value, deps = {}) {
   writeFileSyncImpl(filePath, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
 }
 
+function readJson(filePath, deps = {}) {
+  const readFileSyncImpl = deps.readFileSyncImpl ?? fs.readFileSync;
+  return JSON.parse(String(readFileSyncImpl(filePath, 'utf8')));
+}
+
+function combineAuthorityStatuses(...statuses) {
+  const filtered = statuses.filter(Boolean);
+  if (filtered.includes('non-authoritative')) {
+    return 'non-authoritative';
+  }
+  if (filtered.length > 0 && filtered.every((status) => status === 'authoritative')) {
+    return 'authoritative';
+  }
+
+  return filtered.length > 0 ? 'unknown' : null;
+}
+
 function buildDefaultSessionReceiptPath(procedureProfile, attemptId) {
   return path.join(
     procedureProfile.fixtureArtifactRoots.vmReviewCaptureRoot,
@@ -194,6 +217,8 @@ function runVmCaptureProcedureLane(parsed, deps = {}) {
   if (options.phase === 'start') {
     const startVmAttemptReviewCaptureImpl =
       deps.startVmAttemptReviewCaptureImpl ?? startVmAttemptReviewCapture;
+    const startVmAttemptOperatorEventRecorderImpl =
+      deps.startVmAttemptOperatorEventRecorderImpl ?? startVmAttemptOperatorEventRecorder;
     const sessionReceipt = startVmAttemptReviewCaptureImpl(
       {
         attemptId: options.attemptId,
@@ -203,6 +228,29 @@ function runVmCaptureProcedureLane(parsed, deps = {}) {
       },
       deps
     );
+    const operatorEventRecorderReceipt = startVmAttemptOperatorEventRecorderImpl(
+      {
+        attemptId: sessionReceipt.attemptId,
+        outputDirectory: sessionReceipt.outputDirectory,
+        captureSessionReceiptPath: options.sessionReceiptPath,
+        sourceMonitorBoundsJson: JSON.stringify(sessionReceipt.primaryMonitorBounds ?? {})
+      },
+      deps
+    );
+    const linkedCaptureSessionReceipt = {
+      ...(fs.existsSync(options.sessionReceiptPath)
+        ? readJson(options.sessionReceiptPath, deps)
+        : sessionReceipt),
+      operatorEventRecorder: {
+        sessionReceiptPath: operatorEventRecorderReceipt.sessionReceiptPath,
+        finalReceiptPath: operatorEventRecorderReceipt.finalReceiptPath,
+        transportOutputDirectory: operatorEventRecorderReceipt.transportOutputDirectory,
+        expectedTransportReceiptPath: operatorEventRecorderReceipt.expectedTransportReceiptPath,
+        expectedFixtureManifestPath: operatorEventRecorderReceipt.expectedFixtureManifestPath,
+        expectedCaptureBusPath: operatorEventRecorderReceipt.expectedCaptureBusPath
+      }
+    };
+    writeJson(options.sessionReceiptPath, linkedCaptureSessionReceipt, deps);
 
     const receiptPath = path.join(sessionReceipt.outputDirectory, startProcedureReceiptFileName);
     const procedureReceipt = {
@@ -218,6 +266,7 @@ function runVmCaptureProcedureLane(parsed, deps = {}) {
         procedureProfilePath: options.procedureProfile.profilePath,
         fixtureProfilePath: options.procedureProfile.fixtureProfilePath,
         sessionReceiptPath: options.sessionReceiptPath,
+        operatorEventRecorderSessionPath: operatorEventRecorderReceipt.sessionReceiptPath,
         outputDirectory: sessionReceipt.outputDirectory,
         finalReceiptPath: sessionReceipt.finalReceiptPath
       },
@@ -233,6 +282,14 @@ function runVmCaptureProcedureLane(parsed, deps = {}) {
           sessionReceipt.calibrationOraclePreflight?.authorityStatus ?? null,
         independentWitnessStartAuthorityStatus:
           sessionReceipt.independentWitnessStartComparison?.authorityStatus ?? null
+      },
+      operatorEvents: {
+        status: operatorEventRecorderReceipt.status,
+        authorityStatus: 'unknown',
+        sessionReceiptPath: operatorEventRecorderReceipt.sessionReceiptPath,
+        outputDirectory: operatorEventRecorderReceipt.outputDirectory,
+        sourceMonitorBounds: operatorEventRecorderReceipt.sourceMonitorBounds,
+        pollIntervalMs: operatorEventRecorderReceipt.pollIntervalMs
       }
     };
 
@@ -241,6 +298,13 @@ function runVmCaptureProcedureLane(parsed, deps = {}) {
   }
 
   const stopVmAttemptReviewCaptureImpl = deps.stopVmAttemptReviewCaptureImpl ?? stopVmAttemptReviewCapture;
+  const stopVmAttemptOperatorEventRecorderImpl =
+    deps.stopVmAttemptOperatorEventRecorderImpl ?? stopVmAttemptOperatorEventRecorder;
+  const captureSessionReceipt = readJson(options.sessionReceiptPath, deps);
+  const operatorEventRecorderSessionPath =
+    captureSessionReceipt.operatorEventRecorder?.sessionReceiptPath ??
+    captureSessionReceipt.operatorEventRecorderSessionPath ??
+    null;
   const finalReceipt = stopVmAttemptReviewCaptureImpl(
     {
       sessionReceiptPath: options.sessionReceiptPath,
@@ -249,9 +313,24 @@ function runVmCaptureProcedureLane(parsed, deps = {}) {
     },
     deps
   );
-
   const finalReceiptPath = path.join(finalReceipt.outputDirectory, 'review-capture-final.json');
+  const operatorEventRecorderFinalReceipt = operatorEventRecorderSessionPath
+    ? stopVmAttemptOperatorEventRecorderImpl(
+        {
+          sessionReceiptPath: operatorEventRecorderSessionPath,
+          captureSessionReceiptPath: options.sessionReceiptPath,
+          captureFinalReceiptPath: finalReceiptPath,
+          reason: options.reason,
+          waitMs: options.waitMs
+        },
+        deps
+      )
+    : null;
   const receiptPath = path.join(finalReceipt.outputDirectory, stopProcedureReceiptFileName);
+  const authorityStatus = combineAuthorityStatuses(
+    finalReceipt.authorityStatus ?? null,
+    operatorEventRecorderFinalReceipt?.authorityStatus ?? null
+  );
   const procedureReceipt = {
     schemaVersion: 'vm-capture-procedure-lane-runner-v1',
     phase: 'stop',
@@ -265,12 +344,21 @@ function runVmCaptureProcedureLane(parsed, deps = {}) {
       procedureProfilePath: options.procedureProfile.profilePath,
       fixtureProfilePath: options.procedureProfile.fixtureProfilePath,
       sessionReceiptPath: options.sessionReceiptPath,
+      operatorEventRecorderSessionPath,
+      operatorEventRecorderFinalReceiptPath:
+        operatorEventRecorderFinalReceipt?.files?.finalReceiptPath ?? null,
       finalReceiptPath,
       outputDirectory: finalReceipt.outputDirectory,
       manifestPath: finalReceipt.manifestPath,
-      videoPath: finalReceipt.videoPath
+      videoPath: finalReceipt.videoPath,
+      operatorEventTransportReceiptPath:
+        operatorEventRecorderFinalReceipt?.files?.transportReceiptPath ?? null,
+      operatorEventTransportManifestPath:
+        operatorEventRecorderFinalReceipt?.files?.fixtureManifestPath ?? null
     },
     operatorWorkflow: options.procedureProfile.operatorWorkflow,
+    authorityStatus,
+    finalStatus: authorityStatus === 'authoritative' ? 'sealed' : 'non-authoritative',
     capture: {
       reason: options.reason,
       waitMs: options.waitMs,
@@ -284,7 +372,29 @@ function runVmCaptureProcedureLane(parsed, deps = {}) {
         finalReceipt.independentWitnessStartComparison?.authorityStatus ?? null,
       independentWitnessStopAuthorityStatus:
         finalReceipt.independentWitnessStopComparison?.authorityStatus ?? null
-    }
+    },
+    operatorEvents: operatorEventRecorderFinalReceipt
+      ? {
+          authorityStatus: operatorEventRecorderFinalReceipt.authorityStatus,
+          status: operatorEventRecorderFinalReceipt.status,
+          shutdownStatus: operatorEventRecorderFinalReceipt.shutdownStatus,
+          sourceMonitorBounds: operatorEventRecorderFinalReceipt.sourceMonitorBounds,
+          totalCapturedInputEventCount:
+            operatorEventRecorderFinalReceipt.summary?.totalCapturedInputEventCount ?? null,
+          unsupportedKeyboardEventCount:
+            operatorEventRecorderFinalReceipt.summary?.unsupportedKeyboardEventCount ?? null,
+          packetCount: operatorEventRecorderFinalReceipt.transport?.packetCount ?? null,
+          cursorSampleCount:
+            operatorEventRecorderFinalReceipt.transport?.cursorSampleCount ?? null,
+          clickCount: operatorEventRecorderFinalReceipt.transport?.clickCount ?? null,
+          keyboardCount: operatorEventRecorderFinalReceipt.transport?.keyboardCount ?? null,
+          governedTriggerCount:
+            operatorEventRecorderFinalReceipt.transport?.governedTriggerCount ?? null
+        }
+      : {
+          authorityStatus: 'unknown',
+          status: 'not-configured'
+        }
   };
 
   writeJson(receiptPath, procedureReceipt, deps);

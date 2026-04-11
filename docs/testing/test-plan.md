@@ -1,7 +1,8 @@
 # MPRR Test Plan
 
 - `TEST-DOC-001`: run `tests/unit/mprrTransportDocs.test.ts` and confirm the
-  README, ADR-0001, ADR-0002, ADR-0003, ADR-0010, ADR-0011, ADR-0012, SRS, RTM, and
+  README, ADR-0001, ADR-0002, ADR-0003, ADR-0010, ADR-0011, ADR-0012,
+  ADR-0013, SRS, RTM, and
   test plan remain aligned on the `mprr` authority boundary, the `vi-history-suite`
   first-fixture designation, the `E:\VI History Suite` fixture output root,
   the TDMS-compatible transport contract, the `vm-review-capture`,
@@ -14,8 +15,9 @@
   normalized replay timeline surface, the machine-readable
   `vi-history-suite` fixture profile binding, the machine-readable
   `vi-history-suite` replay procedure-lane profile, the machine-readable
-  `vi-history-suite` VM-capture procedure-lane profile, and the Windows host
-  primary-monitor actuation safety-gate boundary plus the attempt-scoped
+  `vi-history-suite` VM-capture procedure-lane profile, the companion
+  operator-event recorder boundary for that VM-capture lane, and the Windows
+  host primary-monitor actuation safety-gate boundary plus the attempt-scoped
   Windows-host replay runner
 - `TEST-UNIT-001`: run `tests/unit/reviewCaptureTransportWriterDotnet.test.ts`
   and prove one writer-emitted packet-catalog fixture retains the governed
@@ -141,9 +143,27 @@
   path when omitted for `start`, delegates to the governed start/stop
   review-capture attempt surfaces through the retained fixture profile
   boundary, retains phase-specific procedure-lane receipts with
-  calibration-oracle plus independent-witness authority facts, and fails
-  closed on unsupported procedure kinds, unsupported phases, or `stop`
-  without one retained session receipt
+  calibration-oracle plus independent-witness authority facts, links the
+  operator-event recorder companion into the retained capture session, retains
+  one combined lane authority outcome plus retained operator-event transport
+  paths during `stop`, and fails closed on unsupported procedure kinds,
+  unsupported phases, or `stop` without one retained session receipt
+- `TEST-UNIT-024`: run `tests/unit/vmAttemptOperatorEventRecorderScripts.test.ts`
+  and prove the first companion operator-event recorder lane retains one
+  detached running-session receipt, retains one final receipt after stop,
+  packages retained operator events only after the capture final receipt is
+  available, gates authority on clean shutdown plus supported replay-
+  compatible input only, and preserves transport lineage under the same
+  attempt root
+- `TEST-UNIT-025`: run
+  `tests/unit/reviewCaptureTransportOperatorEventRecorderDotnet.test.ts` and
+  prove the governed C# operator-event transport packager converts one raw
+  operator-event JSONL log into one TDMS-compatible segment, one
+  `capture-bus.jsonl`, one `fixture-manifest.json`, and one
+  `operator-event-transport-receipt.json`, preserves cursor, click, and
+  keyboard semantics in one replay-ready reader projection, derives frame
+  indexes from the retained capture envelope, and inserts automatic governed
+  `capture-start` plus `capture-stop` trigger packets
 - `TEST-UNIT-003`: run `tests/unit/reviewCaptureTransportReaderDotnet.test.ts`
   and prove the reader decodes UTF-8 length-prefixed annotation and trigger
   payloads from handcrafted binary fixtures, validates one shared fixture

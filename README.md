@@ -104,6 +104,11 @@ in the `vi-history-suite` tranche:
   `E:\VI History Suite\vm-review-capture\attempts` start/stop lane no longer
   depends on remembered start/stop flag bundles and keeps calibration-oracle
   plus independent-witness evidence under one governed procedure boundary
+- one attempt-scoped host operator-event recorder companion plus one governed
+  C# operator-event transport packager so the authoritative VM-capture lane
+  can retain replay-ready cursor, click, replay-compatible keyboard, and
+  automatic governed start/stop trigger transport lineage alongside the
+  authoritative screen-evidence lane
 - VM review-capture runtime and VirtualBox bootstrap proof surfaces
 
 The current Windows-host replay script and artifact names keep the
@@ -145,6 +150,17 @@ governed full-screen live-capture envelope for that first fixture lane now
 defaults to `12 fps` rather than `18 fps`, because the earlier `18 fps`
 operator attempts exceeded the bounded-resource envelope on the observed host.
 
+That VM-capture lane now also starts one companion operator-event recorder and
+seals it through one governed C# transport packager. The companion recorder
+retains pointer activity only while the cursor is on the canonical laptop
+screen, retains keyboard transitions only while the foreground window remains
+on that canonical monitor, limits the first keyboard slice to replay-
+compatible input, and packages the retained raw operator-event log into one
+TDMS-compatible `operator-event-transport` surface with automatic governed
+`capture-start` and `capture-stop` triggers plus one composite procedure-lane
+receipt. The host polling surface is implemented in
+`scripts/recordWindowsHostOperatorEvents.ps1`.
+
 ## Agent-Operated Workflow
 
 - `develop` is the forward-progress integration trunk for normal `mprr` work.
@@ -165,7 +181,9 @@ operator attempts exceeded the bounded-resource envelope on the observed host.
 ```bash
 dotnet build tools/review-capture-transport-writer/ReviewCaptureTransportWriter.csproj -nologo
 dotnet build tools/review-capture-transport-reader/ReviewCaptureTransportReader.csproj -nologo
+dotnet build tools/review-capture-transport-recorder/ReviewCaptureTransportRecorder.csproj -nologo
 dotnet run --project tools/review-capture-transport-reader/ReviewCaptureTransportReader.csproj -- --fixture-manifest <path> --replay-plan --json
+dotnet run --project tools/review-capture-transport-recorder/ReviewCaptureTransportRecorder.csproj -- --event-log-path <path> --output-dir <path> --attempt-id <id> --target-fps 12 --captured-frame-count <n> --source-monitor-bounds-json '{"x":0,"y":0,"width":1280,"height":800}'
 node scripts/runSyntheticVmReplayProof.js --fixture-manifest <path> --output-dir <path> --json
 node scripts/runVirtualBoxVmReplayBridge.js --synthetic-proof-receipt <path> --json
 node scripts/runVirtualBoxGuestReplayAdapter.js --bridge-envelope <path> --mode dry-run --json
@@ -178,6 +196,8 @@ node scripts/runWindowsHostPrimaryMonitorReplayAttempt.js --attempt-id <id> --fi
 npm run fixture:vihs:procedure:windows-host-replay -- --fixture-manifest <path> --mode dry-run --json
 npm run fixture:vihs:procedure:vm-capture -- --phase start --attempt-id <id> --json
 npm run fixture:vihs:procedure:vm-capture -- --phase stop --session-receipt-path <path> --json
+node scripts/startVmAttemptOperatorEventRecorder.js --attempt-id <id> --output-directory <path> --capture-session-receipt-path <path> --source-monitor-bounds-json '{"x":0,"y":0,"width":1280,"height":800}' --json
+node scripts/stopVmAttemptOperatorEventRecorder.js --session-receipt-path <path> --capture-final-receipt-path <path> --json
 npm run test:transport
 npm run test:vm-runtime
 npm run review:capture:stopwatch:host

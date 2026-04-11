@@ -62,7 +62,9 @@ describe('runVmCaptureProcedureLane script', () => {
   });
 
   it('retains one start-phase procedure-lane receipt by delegating to the review-capture start surface', () => {
-    const outputDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-capture-start-'));
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-capture-start-'));
+    const outputDirectory = path.join(tempRoot, 'attempt-output');
+    const sessionReceiptPath = '/tmp/vm-review-capture/sessions/vihs-vm-capture-smoke-session.json';
     const receipt = runVmCaptureProcedureLane(
       {
         procedureProfilePath: '/tmp/vihs-vm-capture-procedure-profile.json',
@@ -104,8 +106,7 @@ describe('runVmCaptureProcedureLane script', () => {
             attemptId: 'vihs-vm-capture-smoke',
             outputRoot: '/tmp/vm-review-capture/attempts',
             targetFps: 12,
-            sessionReceiptPath:
-              '/tmp/vm-review-capture/sessions/vihs-vm-capture-smoke-session.json'
+            sessionReceiptPath
           });
 
           fs.mkdirSync(outputDirectory, { recursive: true });
@@ -114,11 +115,12 @@ describe('runVmCaptureProcedureLane script', () => {
             status: 'running',
             authorityStatus: 'unknown',
             outputDirectory,
-            sessionReceiptPath: '/tmp/vm-review-capture/sessions/vihs-vm-capture-smoke-session.json',
+            sessionReceiptPath,
             finalReceiptPath: path.join(outputDirectory, 'review-capture-final.json'),
             targetFps: 12,
             surfaceId: 'windows-host-primary-monitor-virtualbox-full-attempt',
             validationSinkId: 'review-capture-attempt-primary-monitor-v1',
+            primaryMonitorBounds: { x: 0, y: 0, width: 1280, height: 800 },
             hostSetupProfile: {
               fixtureId: 'vi-history-suite'
             },
@@ -128,6 +130,26 @@ describe('runVmCaptureProcedureLane script', () => {
             independentWitnessStartComparison: {
               authorityStatus: 'pending'
             }
+          };
+        },
+        startVmAttemptOperatorEventRecorderImpl: (options: Record<string, unknown>) => {
+          expect(options).toMatchObject({
+            attemptId: 'vihs-vm-capture-smoke',
+            outputDirectory,
+            captureSessionReceiptPath: sessionReceiptPath,
+            sourceMonitorBoundsJson: '{"x":0,"y":0,"width":1280,"height":800}'
+          });
+          return {
+            status: 'running',
+            sessionReceiptPath: path.join(outputDirectory, 'operator-event-recorder-session.json'),
+            outputDirectory,
+            sourceMonitorBounds: { x: 0, y: 0, width: 1280, height: 800 },
+            pollIntervalMs: 25,
+            finalReceiptPath: path.join(outputDirectory, 'operator-event-recorder', 'operator-event-recorder-final.json'),
+            transportOutputDirectory: path.join(outputDirectory, 'operator-event-transport'),
+            expectedTransportReceiptPath: path.join(outputDirectory, 'operator-event-transport', 'operator-event-transport-receipt.json'),
+            expectedFixtureManifestPath: path.join(outputDirectory, 'operator-event-transport', 'fixture-manifest.json'),
+            expectedCaptureBusPath: path.join(outputDirectory, 'operator-event-transport', 'capture-bus.jsonl')
           };
         }
       }
@@ -146,11 +168,16 @@ describe('runVmCaptureProcedureLane script', () => {
         targetFps: 12,
         calibrationOracleAuthorityStatus: 'authoritative',
         independentWitnessStartAuthorityStatus: 'pending'
+      },
+      operatorEvents: {
+        status: 'running',
+        sessionReceiptPath: path.join(outputDirectory, 'operator-event-recorder-session.json')
       }
     });
 
-    expect(receipt.files.sessionReceiptPath).toBe(
-      '/tmp/vm-review-capture/sessions/vihs-vm-capture-smoke-session.json'
+    expect(receipt.files.sessionReceiptPath).toBe(sessionReceiptPath);
+    expect(receipt.files.operatorEventRecorderSessionPath).toBe(
+      path.join(outputDirectory, 'operator-event-recorder-session.json')
     );
     expect(receipt.files.receiptPath).toBe(
       path.join(outputDirectory, startProcedureReceiptFileName)
@@ -159,12 +186,24 @@ describe('runVmCaptureProcedureLane script', () => {
   });
 
   it('retains one stop-phase procedure-lane receipt by delegating to the review-capture stop surface', () => {
-    const outputDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-capture-stop-'));
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-capture-stop-'));
+    const outputDirectory = path.join(tempRoot, 'attempt-output');
+    const vmCaptureSessionReceiptPath = path.join(tempRoot, 'sessions', 'vihs-vm-capture-smoke-session.json');
+    fs.mkdirSync(path.dirname(vmCaptureSessionReceiptPath), { recursive: true });
+    fs.writeFileSync(
+      vmCaptureSessionReceiptPath,
+      `${JSON.stringify({
+        operatorEventRecorder: {
+          sessionReceiptPath: path.join(outputDirectory, 'operator-event-recorder-session.json')
+        }
+      })}\n`,
+      'utf8'
+    );
     const receipt = runVmCaptureProcedureLane(
       {
         procedureProfilePath: '/tmp/vihs-vm-capture-procedure-profile.json',
         phase: 'stop',
-        sessionReceiptPath: '/tmp/vm-review-capture/sessions/vihs-vm-capture-smoke-session.json'
+        sessionReceiptPath: vmCaptureSessionReceiptPath
       },
       {
         loadProcedureProfileImpl: () => ({
@@ -198,8 +237,7 @@ describe('runVmCaptureProcedureLane script', () => {
         }),
         stopVmAttemptReviewCaptureImpl: (options: Record<string, unknown>) => {
           expect(options).toMatchObject({
-            sessionReceiptPath:
-              '/tmp/vm-review-capture/sessions/vihs-vm-capture-smoke-session.json',
+            sessionReceiptPath: vmCaptureSessionReceiptPath,
             reason: 'attempt-sealed',
             waitMs: 300000
           });
@@ -224,6 +262,37 @@ describe('runVmCaptureProcedureLane script', () => {
               authorityStatus: 'authoritative'
             }
           };
+        },
+        stopVmAttemptOperatorEventRecorderImpl: (options: Record<string, unknown>) => {
+          expect(options).toMatchObject({
+            sessionReceiptPath: path.join(outputDirectory, 'operator-event-recorder-session.json'),
+            captureSessionReceiptPath: vmCaptureSessionReceiptPath,
+            captureFinalReceiptPath: path.join(outputDirectory, 'review-capture-final.json'),
+            reason: 'attempt-sealed',
+            waitMs: 300000
+          });
+          return {
+            authorityStatus: 'authoritative',
+            status: 'sealed',
+            shutdownStatus: 'clean',
+            sourceMonitorBounds: { x: 0, y: 0, width: 1280, height: 800 },
+            summary: {
+              totalCapturedInputEventCount: 3,
+              unsupportedKeyboardEventCount: 0
+            },
+            transport: {
+              packetCount: 5,
+              cursorSampleCount: 1,
+              clickCount: 1,
+              keyboardCount: 1,
+              governedTriggerCount: 2
+            },
+            files: {
+              finalReceiptPath: path.join(outputDirectory, 'operator-event-recorder', 'operator-event-recorder-final.json'),
+              transportReceiptPath: path.join(outputDirectory, 'operator-event-transport', 'operator-event-transport-receipt.json'),
+              fixtureManifestPath: path.join(outputDirectory, 'operator-event-transport', 'fixture-manifest.json')
+            }
+          };
         }
       }
     );
@@ -231,6 +300,8 @@ describe('runVmCaptureProcedureLane script', () => {
     expect(receipt).toMatchObject({
       schemaVersion: 'vm-capture-procedure-lane-runner-v1',
       phase: 'stop',
+      authorityStatus: 'authoritative',
+      finalStatus: 'sealed',
       procedure: {
         procedureId: 'vi-history-suite.vm-attempt-review-capture',
         procedureKind: 'vm-attempt-review-capture'
@@ -244,12 +315,21 @@ describe('runVmCaptureProcedureLane script', () => {
         frameCount: 243,
         calibrationOracleAuthorityStatus: 'authoritative',
         secondaryWitnessAuthorityStatus: 'authoritative'
+      },
+      operatorEvents: {
+        authorityStatus: 'authoritative',
+        status: 'sealed',
+        totalCapturedInputEventCount: 3,
+        packetCount: 5
       }
     });
 
     expect(receipt.files.receiptPath).toBe(path.join(outputDirectory, stopProcedureReceiptFileName));
     expect(receipt.files.finalReceiptPath).toBe(
       path.join(outputDirectory, 'review-capture-final.json')
+    );
+    expect(receipt.files.operatorEventTransportReceiptPath).toBe(
+      path.join(outputDirectory, 'operator-event-transport', 'operator-event-transport-receipt.json')
     );
     expect(fs.existsSync(receipt.files.receiptPath)).toBe(true);
   });

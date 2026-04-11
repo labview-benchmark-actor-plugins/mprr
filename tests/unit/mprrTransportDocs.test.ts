@@ -54,6 +54,10 @@ describe('MPRR transport docs alignment', () => {
       'docs/architecture/adr/ADR-0012-machine-readable-vi-history-suite-vm-capture-procedure-lane.md'
     );
     const normalizedVmCaptureProcedureAdr = normalizeWhitespace(vmCaptureProcedureAdr);
+    const operatorEventRecorderAdr = read(
+      'docs/architecture/adr/ADR-0013-vm-capture-operator-event-recorder-companion-and-transport-packaging.md'
+    );
+    const normalizedOperatorEventRecorderAdr = normalizeWhitespace(operatorEventRecorderAdr);
     const vmCaptureProcedureProfile = read(
       'procedures/vi-history-suite/vm-attempt-review-capture.procedure-profile.json'
     );
@@ -109,11 +113,18 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain('scripts/loadProcedureProfile.js');
     expect(readme).toContain('scripts/runProcedureLane.js');
     expect(readme).toContain('scripts/runVmCaptureProcedureLane.js');
+    expect(readme).toContain('operator-event recorder');
+    expect(readme).toContain('recordWindowsHostOperatorEvents.ps1');
+    expect(readme).toContain('operator-event-transport');
+    expect(readme).toContain('replay-compatible keyboard');
+    expect(readme).toContain('capture-start');
+    expect(readme).toContain('capture-stop');
     expect(normalizedReadme).toContain('fixture lineage');
     expect(readme).toContain('procedure-lane runner');
     expect(readme).toContain('VM-capture procedure runner');
     expect(readme).toContain('calibration-oracle');
     expect(readme).toContain('independent-witness');
+    expect(normalizedReadme).toContain('foreground window remains on that canonical monitor');
     expect(readme).toContain('countdown');
     expect(readme).toContain('stop-file');
     expect(readme).toContain('pre/post safety-screenshot');
@@ -238,6 +249,14 @@ describe('MPRR transport docs alignment', () => {
     expect(vmCaptureProcedureAdr).toContain('calibration-oracle');
     expect(vmCaptureProcedureAdr).toContain('independent-witness');
     expect(vmCaptureProcedureAdr).toContain('fail closed');
+    expect(operatorEventRecorderAdr).toContain('VM-Capture Operator-Event Recorder Companion And Transport Packaging');
+    expect(operatorEventRecorderAdr).toContain('detached host operator-event recorder');
+    expect(operatorEventRecorderAdr).toContain('foreground window remains on that canonical monitor');
+    expect(operatorEventRecorderAdr).toContain('replay-compatible keyboard');
+    expect(operatorEventRecorderAdr).toContain('capture-start');
+    expect(operatorEventRecorderAdr).toContain('capture-stop');
+    expect(normalizedOperatorEventRecorderAdr).toContain('one composite procedure-lane receipt');
+    expect(operatorEventRecorderAdr).toContain('secondary monitor');
 
     expect(fixtureProfile).toContain('"fixtureId": "vi-history-suite"');
     expect(fixtureProfile).toContain('"windowsArtifactRoot": "E:\\\\VI History Suite"');
@@ -313,11 +332,16 @@ describe('MPRR transport docs alignment', () => {
       'MPRR-REQ-049',
       'MPRR-REQ-050',
       'MPRR-REQ-051',
-      'MPRR-REQ-052'
+      'MPRR-REQ-052',
+      'MPRR-REQ-053',
+      'MPRR-REQ-054',
+      'MPRR-REQ-055'
     ]) {
       expect(srs).toContain(reqId);
       expect(rtm).toContain(reqId);
     }
+    expect(normalizeWhitespace(srs)).toContain('replay-compatible keyboard transitions only');
+    expect(normalizeWhitespace(srs)).toContain('combined lane authority outcome');
 
     for (const testId of [
       'TEST-DOC-001',
@@ -344,6 +368,8 @@ describe('MPRR transport docs alignment', () => {
       'TEST-UNIT-021',
       'TEST-UNIT-022',
       'TEST-UNIT-023',
+      'TEST-UNIT-024',
+      'TEST-UNIT-025',
       'TEST-INTEG-001',
       'TEST-INTEG-002'
     ]) {
@@ -372,16 +398,22 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('loadProcedureProfileScript.test.ts');
     expect(testPlan).toContain('runProcedureLaneScript.test.ts');
     expect(testPlan).toContain('runVmCaptureProcedureLaneScript.test.ts');
+    expect(testPlan).toContain('vmAttemptOperatorEventRecorderScripts.test.ts');
+    expect(testPlan).toContain('reviewCaptureTransportOperatorEventRecorderDotnet.test.ts');
     expect(testPlan).toContain('ADR-0002');
     expect(testPlan).toContain('ADR-0003');
     expect(testPlan).toContain('ADR-0010');
     expect(testPlan).toContain('ADR-0011');
     expect(testPlan).toContain('ADR-0012');
+    expect(testPlan).toContain('ADR-0013');
     expect(testPlan).toContain('machine-readable');
     expect(testPlan).toContain('fixture profile');
     expect(testPlan).toContain('fixture-profile lineage');
     expect(testPlan).toContain('procedure-lane receipt');
     expect(testPlan).toContain('phase-specific procedure-lane receipts');
+    expect(testPlan).toContain('operator-event recorder');
+    expect(testPlan).toContain('capture-start');
+    expect(testPlan).toContain('capture-stop');
     expect(testPlan).toContain('calibration-oracle');
     expect(testPlan).toContain('independent-witness');
     expect(testPlan).toContain('shared-folder boundary');
