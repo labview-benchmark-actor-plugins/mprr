@@ -48,9 +48,13 @@ The progress surface:
   explicit stage-aware `restart` or `blocked` recovery instruction when the
   retained stage facts show one managed startup, cleanup, or sealing stage is
   late or failed
+- now extends poisoned kickoff and ready-from-zero receipts with one retained
+  `poisonedAttemptClassification` block that records the last completed stage,
+  the first missing or failed stage, the missing or late evidence boundary,
+  and the cleanup outcome for that lineage
 - keeps the same shared state boundary as the authority location for one first
-  startup watchdog slice plus later explicit recovery-action and poisoned-
-  receipt facts instead of moving the governed artifact boundary again
+  startup watchdog slice plus one retained poisoned-receipt classifier instead
+  of moving the governed artifact boundary again
 
 The first retained watchdog slice is
 `scripts/runZeroLineageStartupWatchdog.js`. It launches as one detached
@@ -79,6 +83,9 @@ Positive:
   state file instead of inferring stage liveness from coarse status text only
 - the operator no longer has to infer whether to keep waiting after the stage
   facts already show one managed late or failed boundary
+- poisoned kickoff and ready-from-zero receipts now explain what progressed,
+  what failed or never appeared, and how cleanup ended without requiring chat
+  memory or manual log archaeology
 
 Negative:
 
@@ -87,5 +94,6 @@ Negative:
 - docs and tests must keep the live progress state contract aligned with the
   zero-lineage lanes
 - the first watchdog slice only covers the early kickoff boundary before
-  `bootstrap-shell-succeeded`; later roadmap branches still need richer
-  poisoned-receipt classification across the wider zero-lineage runtime
+  `bootstrap-shell-succeeded`; the remaining roadmap work is now the combined
+  stalled-kickoff end-to-end proof rather than another missing receipt-side
+  classifier

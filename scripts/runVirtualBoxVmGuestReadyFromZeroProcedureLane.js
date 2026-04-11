@@ -26,6 +26,9 @@ const {
   updateVmLiveProgressState,
   upsertStage
 } = require('./vmLiveProgressState.js');
+const {
+  classifyZeroLineagePoisonedReceipt
+} = require('./zeroLineagePoisonedReceiptClassifier.js');
 
 const receiptFileName = 'virtualbox-vm-guest-ready-from-zero-receipt.json';
 
@@ -202,7 +205,9 @@ function summarizeKickoffReceipt(receipt) {
     vmName: receipt.vmName ?? null,
     outputDirectory: receipt.outputDirectory ?? null,
     kickoffDirectory: receipt.kickoffDirectory ?? null,
+    progressSurface: receipt.progressSurface ?? null,
     startupWatchdog: receipt.startupWatchdog ?? null,
+    poisonedAttemptClassification: receipt.poisonedAttemptClassification ?? null,
     operatorEventRecorder: receipt.operatorEventRecorder ?? null
   };
 }
@@ -405,7 +410,8 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
     preparation: null,
     guestReadyReceipt: null,
     supportingRuntimeCleanup: null,
-    nonAuthoritativeReasons: []
+    nonAuthoritativeReasons: [],
+    poisonedAttemptClassification: null
   };
 
   let kickoffReceipt = null;
@@ -548,6 +554,16 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
         deps
       );
     }
+    receipt.poisonedAttemptClassification = classifyZeroLineagePoisonedReceipt(
+      {
+        lane: 'ready-from-zero',
+        progressStatePath: kickoffReceipt?.progressSurface?.statePath ?? null,
+        startupWatchdogReceipt: kickoffReceipt?.startupWatchdog ?? null,
+        cleanup: receipt.supportingRuntimeCleanup,
+        fallbackClassification: kickoffReceipt?.poisonedAttemptClassification ?? null
+      },
+      deps
+    );
     receipt.completedAt = (deps.now ?? new Date()).toISOString();
     writeJson(options.files.receiptPath, receipt, deps);
     return receipt;

@@ -258,13 +258,18 @@ When one managed startup or sealing stage becomes late or failed, the retained
 operator action now switches from passive `wait` to one explicit `restart` or
 `blocked` recovery instruction that names the offending stage, the lateness
 budget, and the next advised action.
+When one zero-lineage kickoff or ready-from-zero attempt poisons before
+guest-ready completion, the retained receipt now also includes one
+`poisonedAttemptClassification` block that records the last completed stage,
+the first missing or failed stage, the missing or late evidence boundary, and
+the cleanup outcome for that lineage.
 The retained roadmap at
 `docs/architecture/roadmaps/zero-lineage-watchdog-supervision-roadmap.md`
-still owns the later liveness-timestamp, recovery-action, and poisoned-receipt
-branches for richer receipt-side diagnosis, but the live progress surface no
-longer leaves the operator at one silent `wait` state when the retained stage
-facts already show a late or stalled boundary. The public live guest-ready path
-now runs through
+now mainly owns the later end-to-end stalled-kickoff proof branch, and the
+live progress plus retained receipt surfaces no longer leave the operator or
+future sessions at one silent `wait` or generic poison state when the retained
+stage facts already show a late or stalled boundary. The public live
+guest-ready path now runs through
 `procedures/vi-history-suite/virtualbox-vm-guest-ready-from-zero.procedure-profile.json`,
 loaded by `scripts/loadProcedureProfile.js` and executed by
 `scripts/runVirtualBoxVmGuestReadyFromZeroProcedureLane.js`, which creates one

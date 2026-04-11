@@ -146,7 +146,20 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
           authorityStatus: 'non-authoritative',
           kickoffStatus: 'poisoned',
           attemptId: 'vihs-vm-guest-ready-from-zero-fail',
-          nonAuthoritativeReasons: ['kickoff failed']
+          nonAuthoritativeReasons: ['kickoff failed'],
+          poisonedAttemptClassification: {
+            lane: 'kickoff',
+            lastCompletedStage: {
+              stageId: 'progress-surface',
+              label: 'Live progress surface',
+              status: 'completed'
+            },
+            firstMissingOrFailedStage: {
+              stageId: 'bootstrap-shell',
+              label: 'VM shell bootstrap',
+              status: 'failed'
+            }
+          }
         })),
         runVirtualBoxVmGuestPreparationProcedureLaneImpl: prepImpl
       }
@@ -155,6 +168,10 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
     expect(receipt.authorityStatus).toBe('non-authoritative');
     expect(receipt.readyStatus).toBe('poisoned');
     expect(receipt.nonAuthoritativeReasons[0]).toContain('kickoff-not-authoritative');
+    expect(receipt.poisonedAttemptClassification?.firstMissingOrFailedStage?.stageId).toBe(
+      'bootstrap-shell'
+    );
+    expect(receipt.poisonedAttemptClassification?.cleanupOutcome.status).toBe('not-started');
     expect(prepImpl).not.toHaveBeenCalled();
   });
 
@@ -181,6 +198,37 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
       status: 'sealed'
     }));
     const killImpl = vi.fn();
+    const progressStatePath = path.join(tempRoot, 'kickoff-output', 'vm-live-progress-state.json');
+    fs.mkdirSync(path.dirname(progressStatePath), { recursive: true });
+    fs.writeFileSync(
+      progressStatePath,
+      `${JSON.stringify(
+        {
+          schemaVersion: 'vm-live-progress-state-v1',
+          updatedAt: '2026-04-11T06:09:30.000Z',
+          stages: [
+            { id: 'progress-surface', label: 'Live progress surface', status: 'completed' },
+            { id: 'bootstrap-shell', label: 'VM shell bootstrap', status: 'completed' },
+            { id: 'seed-server', label: 'Seed server', status: 'completed' },
+            { id: 'review-capture', label: 'Review capture', status: 'completed' },
+            { id: 'operator-event-recorder', label: 'Operator-event recorder', status: 'completed' },
+            { id: 'vm-frontend', label: 'VM frontend', status: 'completed' },
+            { id: 'grub-route', label: 'GRUB proof route', status: 'completed' },
+            { id: 'kickoff', label: 'Kickoff', status: 'completed' },
+            {
+              id: 'preparation',
+              label: 'Preparation',
+              status: 'failed',
+              detail: 'guestcontrol-not-ready-before-timeout'
+            },
+            { id: 'guest-ready', label: 'Guest-ready proof', status: 'pending' }
+          ]
+        },
+        null,
+        2
+      )}\n`,
+      'utf8'
+    );
 
     const receipt = await runVirtualBoxVmGuestReadyFromZeroProcedureLane(
       {
@@ -200,6 +248,9 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
           vmName: 'vi-history-suite-ubuntu-24.04.4',
           outputDirectory: path.join(tempRoot, 'kickoff-output'),
           kickoffDirectory: path.join(tempRoot, 'kickoff'),
+          progressSurface: {
+            statePath: progressStatePath
+          },
           reviewCapture: {
             sessionReceiptPath: path.join(tempRoot, 'kickoff', 'review-capture-session.json'),
             finalReceiptPath: captureFinalReceiptPath
@@ -227,6 +278,14 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
     expect(receipt.readyStatus).toBe('poisoned');
     expect(receipt.supportingRuntimeCleanup?.reviewCaptureStop?.finalStatus).toBe('sealed');
     expect(receipt.supportingRuntimeCleanup?.operatorEventRecorderStop?.status).toBe('sealed');
+    expect(receipt.poisonedAttemptClassification?.lastCompletedStage?.stageId).toBe('kickoff');
+    expect(receipt.poisonedAttemptClassification?.firstMissingOrFailedStage?.stageId).toBe(
+      'preparation'
+    );
+    expect(receipt.poisonedAttemptClassification?.evidenceBoundary.kind).toBe(
+      'failed-stage-evidence'
+    );
+    expect(receipt.poisonedAttemptClassification?.cleanupOutcome.status).toBe('completed');
     expect(stopVmAttemptReviewCaptureImpl).toHaveBeenCalledTimes(1);
     expect(stopVmAttemptOperatorEventRecorderImpl).toHaveBeenCalledTimes(1);
     expect(killImpl).toHaveBeenCalledWith(4444, 'SIGTERM');

@@ -654,6 +654,16 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
     expect(stopVmAttemptOperatorEventRecorderImpl).toHaveBeenCalledTimes(1);
     expect(killImpl).toHaveBeenCalledWith(4444, 'SIGTERM');
     expect(receipt.cleanup.destroyVmLineage.status).toBe('destroyed');
+    expect(receipt.poisonedAttemptClassification?.lastCompletedStage?.stageId).toBe(
+      'operator-event-recorder'
+    );
+    expect(receipt.poisonedAttemptClassification?.firstMissingOrFailedStage?.stageId).toBe(
+      'vm-frontend'
+    );
+    expect(receipt.poisonedAttemptClassification?.evidenceBoundary.kind).toBe(
+      'missing-stage-evidence'
+    );
+    expect(receipt.poisonedAttemptClassification?.cleanupOutcome.status).toBe('completed');
     expect(fs.existsSync(receipt.files.receiptPath)).toBe(true);
   });
 
@@ -711,5 +721,11 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
     expect(startZeroLineageStartupWatchdogImpl).toHaveBeenCalledTimes(1);
     expect(stopZeroLineageStartupWatchdogImpl).toHaveBeenCalledTimes(1);
     expect(receipt.startupWatchdog.supervisionStatus).toBe('stopped');
+    expect(receipt.poisonedAttemptClassification?.firstMissingOrFailedStage?.stageId).toBe(
+      'bootstrap-shell'
+    );
+    expect(receipt.poisonedAttemptClassification?.evidenceBoundary.kind).toBe(
+      'late-stage-evidence'
+    );
   });
 });
