@@ -1263,7 +1263,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('reviewCaptureWindowsZeroCopyOverlap.test.ts');
     expect(testPlan).toContain('reviewCaptureWindowsZeroCopyEventWindowClassifier.test.ts');
     expect(testPlan).toContain('vmAttemptOperatorEventRecorderScripts.test.ts');
-    expect(testPlan).toContain('reviewCaptureWindowsZeroCopyCapacityAndPressure.test.ts');
+    expect(testPlan).toContain('runReviewCaptureWindowsZeroCopyPressureProfilesScript.test.ts');
     expect(testPlan).toContain('reviewCaptureWindowsZeroCopyPersistenceJournal.test.ts');
     expect(testPlan).not.toContain('reviewCaptureWindowsZeroCopyRingContract.test.ts');
     expect(testPlan).not.toContain('reviewCaptureWindowsZeroCopyTopology.test.ts');

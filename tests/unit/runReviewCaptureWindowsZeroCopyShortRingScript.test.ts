@@ -42,6 +42,9 @@ const script = require(scriptPath) as {
         packetCount: number;
         packetSpacingMilliseconds: number;
         packetPayloadBytes: number;
+        persistenceDelayMilliseconds: number;
+        persistenceHoldUntilActiveBlockId: number;
+        pressureHarnessEnabled: boolean;
       };
       resolveAttemptIdImpl?: () => string;
       resolveOutputDirectoryImpl?: () => string;
@@ -71,8 +74,11 @@ const script = require(scriptPath) as {
     persistenceJournalPath: string;
     actionLogPath: string;
     persistedRangeIndexPath: string;
+    pressureJournalPath: string;
+    pressureClassificationPath: string;
     recoveryClassificationPath: string;
     sourceShortPacketPath: string;
+    pressureSummary: Record<string, unknown> | null;
     recoveryClassificationSummary: Record<string, unknown> | null;
     dualPacketBridgeSummary: Record<string, unknown> | null;
     blockArtifactPaths: string[];
@@ -91,6 +97,9 @@ const script = require(scriptPath) as {
     packetCount: number;
     packetSpacingMilliseconds: number;
     packetPayloadBytes: number;
+    persistenceDelayMilliseconds: number;
+    persistenceHoldUntilActiveBlockId: number;
+    pressureHarnessEnabled: boolean;
   };
   runWindowsProof: (
     parsed: {
@@ -107,6 +116,9 @@ const script = require(scriptPath) as {
       packetCount: number;
       packetSpacingMilliseconds: number;
       packetPayloadBytes: number;
+      persistenceDelayMilliseconds: number;
+      persistenceHoldUntilActiveBlockId: number;
+      pressureHarnessEnabled: boolean;
     },
     attemptId: string,
     outputDirectory: string,
@@ -133,7 +145,10 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
       blockDurationMilliseconds: 120,
       packetCount: 12,
       packetSpacingMilliseconds: 40,
-      packetPayloadBytes: 6144
+      packetPayloadBytes: 6144,
+      persistenceDelayMilliseconds: 0,
+      persistenceHoldUntilActiveBlockId: -1,
+      pressureHarnessEnabled: false
     });
   });
 
@@ -194,8 +209,13 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
         PersistenceJournalPath: 'control/persistence-journal.jsonl',
         ActionLogPath: 'control/action-log.jsonl',
         PersistedRangeIndexPath: 'control/persisted-range-index.json',
+        PressureJournalPath: 'control/pressure-journal.jsonl',
+        PressureClassificationPath: 'control/pressure-classification.json',
         RecoveryClassificationPath: 'control/recovery-classification.json',
         SourceShortPacketPath: 'short-packet/source-short.tdms',
+        PressureSummary: {
+          ClassificationOutcome: 'authoritative'
+        },
         RecoveryClassificationSummary: {
           AuthoritativeOutcome: 'authoritative',
           CompleteArtifactCount: 2,
@@ -235,8 +255,13 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
       persistenceJournalPath: 'control/persistence-journal.jsonl',
       actionLogPath: 'control/action-log.jsonl',
       persistedRangeIndexPath: 'control/persisted-range-index.json',
+      pressureJournalPath: 'control/pressure-journal.jsonl',
+      pressureClassificationPath: 'control/pressure-classification.json',
       recoveryClassificationPath: 'control/recovery-classification.json',
       sourceShortPacketPath: 'short-packet/source-short.tdms',
+      pressureSummary: {
+        ClassificationOutcome: 'authoritative'
+      },
       recoveryClassificationSummary: {
         AuthoritativeOutcome: 'authoritative',
         CompleteArtifactCount: 2,
@@ -274,7 +299,10 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
         blockDurationMilliseconds: 120,
         packetCount: 12,
         packetSpacingMilliseconds: 40,
-        packetPayloadBytes: 6144
+        packetPayloadBytes: 6144,
+        persistenceDelayMilliseconds: 0,
+        persistenceHoldUntilActiveBlockId: -1,
+        pressureHarnessEnabled: false
       },
       resolveAttemptIdImpl: () => 'mprr-windows-zero-copy-short-ring-smoke',
       resolveOutputDirectoryImpl: () => '/tmp/mprr-windows-zero-copy-short-ring-smoke',
@@ -300,8 +328,13 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
         persistenceJournalPath: 'control/persistence-journal.jsonl',
         actionLogPath: 'control/action-log.jsonl',
         persistedRangeIndexPath: 'control/persisted-range-index.json',
+        pressureJournalPath: 'control/pressure-journal.jsonl',
+        pressureClassificationPath: 'control/pressure-classification.json',
         recoveryClassificationPath: 'control/recovery-classification.json',
         sourceShortPacketPath: 'short-packet/source-short.tdms',
+        pressureSummary: {
+          ClassificationOutcome: 'authoritative'
+        },
         recoveryClassificationSummary: {
           AuthoritativeOutcome: 'authoritative',
           CompleteArtifactCount: 2,

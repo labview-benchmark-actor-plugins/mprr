@@ -554,6 +554,26 @@ persisted block spans to the exported `short.tdms`, `long.tdms`,
 `short-packet-analysis-summary.json`, and `dual-packet-bridge-receipt.json`
 surfaces. That retained lineage is the branch that promotes `MPRR-REQ-113`
 from planned to implemented.
+The current pressure-and-gate slice keeps the same short-ring proof path and
+adds one explicit pressure harness plus one downstream zero-copy gate.
+`scripts/runReviewCaptureWindowsZeroCopyPressureProfiles.js` now retains one
+governed receipt set with three profiles: admission-control blocking before
+capture when the configured byte budget cannot hold the governed three-block
+horizon, deterministic reclaim-pressure classification through one explicit
+persistence-lag harness that protects short-packet continuity and downgrades
+the run before pinned bytes are silently overwritten, and crash-recovery
+classification that still validates incomplete and orphaned artifact handling
+without requiring the recovery run itself to remain fully authoritative on
+pressure. `scripts/runReviewCaptureWindowsZeroCopyFailClosedGate.js` now
+treats the latest authoritative short-ring receipt plus the latest
+authoritative pressure receipt set as one lower-layer prerequisite, and
+`scripts/enforceFixtureSelfTestGate.js` binds that prerequisite into the
+`vi-history-suite` fixture gate. Run the new retained proofs with
+`npm run review:capture:self-test:windows-zero-copy-pressure` and
+`npm run review:capture:self-test:windows-zero-copy-gate`. This slice closes
+`MPRR-REQ-110`; `MPRR-REQ-111` remains planned until one later slice proves a
+live long-packet pressure path instead of only the current short-packet-first
+classification and gate boundary.
 
 ## Agent-Operated Workflow
 

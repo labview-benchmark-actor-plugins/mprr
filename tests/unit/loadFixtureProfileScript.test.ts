@@ -45,7 +45,17 @@ describe('loadFixtureProfile helper', () => {
       allowExplicitNonPrimaryOverride: true
     });
     expect(profile.lowerLayerSelfTestGate).toEqual({
+      gateType: 'dual-packet-proof-set',
       requiredForFixtureProcedures: true,
+      liveCaptureRoot: '/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-live-capture',
+      operatorControlRoot: '/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-operator-control',
+      timingAuthorityRoot: '/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-timing-authority',
+      triggerHandshakeRoot: '/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-trigger-handshake',
+      bufferingEvidenceRoot: '/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-optimization-telemetry',
+      consolidationRoot: '/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-post-seal-consolidation',
+      windowsZeroCopyProofRoot: '/mnt/e/MPRR/review-capture-self-test-surface/windows-zero-copy-short-ring',
+      windowsZeroCopyPressureRoot:
+        '/mnt/e/MPRR/review-capture-self-test-surface/windows-zero-copy-pressure-profiles',
       stressEvidenceRoot: '/mnt/e/MPRR/review-capture-self-test-surface/stress-profiles',
       fixtureGateReceiptRoot: '/mnt/e/VI History Suite/vm-review-capture/self-test-gate',
       maxAgeHours: 24
