@@ -48,6 +48,9 @@ const {
   stopZeroLineageStartupWatchdog
 } = require('./runZeroLineageStartupWatchdog.js');
 const {
+  classifyZeroLineagePoisonedReceipt
+} = require('./zeroLineagePoisonedReceiptClassifier.js');
+const {
   capturePrimaryMonitorScreenshot,
   launchVmFrontend,
   moveWindowToPrimary,
@@ -1084,7 +1087,8 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
     startupWatchdog: null,
     proofBoundaries,
     nonAuthoritativeReasons: [],
-    cleanup: null
+    cleanup: null,
+    poisonedAttemptClassification: null
   };
 
   let reviewCaptureSession = null;
@@ -2030,6 +2034,15 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
       deps,
       `Kickoff poisoned: ${nonAuthoritativeReason}`,
       'error'
+    );
+    receipt.poisonedAttemptClassification = classifyZeroLineagePoisonedReceipt(
+      {
+        lane: 'kickoff',
+        progressStatePath: options.files.progressStatePath,
+        startupWatchdogReceipt: receipt.startupWatchdog,
+        cleanup
+      },
+      deps
     );
     writeJson(options.files.receiptPath, receipt, deps);
     return receipt;

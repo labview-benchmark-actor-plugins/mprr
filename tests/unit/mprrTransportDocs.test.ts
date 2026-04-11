@@ -118,6 +118,7 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain('vm-live-progress-state.json');
     expect(readme).toContain('watchdog supervision');
     expect(readme).toContain('zero-lineage-watchdog-supervision-roadmap.md');
+    expect(readme).toContain('poisonedAttemptClassification');
     expect(readme).toContain('startedAt');
     expect(readme).toContain('lastAdvancedAt');
     expect(readme).toContain('deadlineAt');
@@ -392,7 +393,7 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedVmLiveProgressAdr).toContain('secondary monitor');
     expect(normalizedVmLiveProgressAdr).toContain('vm-live-progress-state.json');
     expect(normalizedVmLiveProgressAdr).toContain('watchdog');
-    expect(normalizedVmLiveProgressAdr).toContain('recovery-action');
+    expect(normalizedVmLiveProgressAdr).toContain('recovery instruction');
     expect(normalizedVmLiveProgressAdr).toContain('review-capture stop path');
     expect(normalizedVmLiveProgressAdr).toContain('operator-event recorder stop path');
     expect(normalizedVmLiveProgressAdr).toContain('runZeroLineageStartupWatchdog.js');
@@ -404,6 +405,7 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedVmLiveProgressAdr).toContain('failureClass');
     expect(normalizedVmLiveProgressAdr).toContain('restart');
     expect(normalizedVmLiveProgressAdr).toContain('blocked');
+    expect(normalizedVmLiveProgressAdr).toContain('poisonedAttemptClassification');
     expect(watchdogRoadmap).toContain('Zero-Lineage Watchdog Supervision Roadmap');
     expect(normalizedWatchdogRoadmap).toContain('feature/zero-lineage-watchdog-supervisor');
     expect(normalizedWatchdogRoadmap).toContain('feature/live-progress-liveness-contract');
@@ -706,7 +708,10 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('guest-kickoff-attempts');
     expect(testPlan).toContain('live progress surface');
     expect(testPlan).toContain('vm-live-progress-state.json');
-    expect(testPlan).toContain('last completed stage');
+    expect(testPlan).toContain('poisonedAttemptClassification');
+    expect(normalizedTestPlan).toContain('last completed stage');
+    expect(normalizedTestPlan).toContain('first missing or failed stage');
+    expect(normalizedTestPlan).toContain('cleanup outcome');
     expect(testPlan).toContain('startedAt');
     expect(testPlan).toContain('lastAdvancedAt');
     expect(testPlan).toContain('deadlineAt');

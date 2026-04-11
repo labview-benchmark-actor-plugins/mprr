@@ -277,9 +277,10 @@
   `tests/unit/runVirtualBoxVmGuestKickoffProcedureLaneScript.test.ts` and
   `tests/unit/runVirtualBoxVmGuestReadyFromZeroProcedureLaneScript.test.ts`
   against poisoned startup fixtures and prove the retained poisoned receipts
-  classify the last completed stage, the first missing or failed stage, the
-  missing or late evidence boundary, and the cleanup outcome instead of one
-  generic running or poisoned summary only
+  retain one `poisonedAttemptClassification` block that classifies the last
+  completed stage, the first missing or failed stage, the missing or late
+  evidence boundary, and the cleanup outcome instead of one generic running or
+  poisoned summary only
 - `TEST-UNIT-038`: run `tests/unit/runZeroLineageStartupWatchdogScript.test.ts`
   and prove the watchdog heartbeat or supervisory receipt is retained outside
   the controlled kickoff or preparation runner so future sessions can
