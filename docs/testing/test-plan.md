@@ -8,7 +8,8 @@
   `review-capture-stopwatch-surface`, `review-capture-calibration-surface`,
   `review-capture-benchmark`, and `docker-diagnostics` artifact families, the
   frozen governed `1.0` replay contract, the agent-operated local-validation
-  workflow, merge requests as retained evidence packets, GitLab CI as a
+  workflow, the default merge request evidence template, merged feature
+  branches deleted by default unless intentionally retained, GitLab CI as a
   non-blocking remote signal for normal progress, and the reader-driven
   normalized replay timeline surface
 - `TEST-UNIT-001`: run `tests/unit/reviewCaptureTransportWriterDotnet.test.ts`

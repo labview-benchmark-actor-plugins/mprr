@@ -18,6 +18,7 @@ describe('MPRR transport docs alignment', () => {
     const syntheticReplayAdr = read(
       'docs/architecture/adr/ADR-0004-synthetic-vm-replay-proof-before-real-vm-injection.md'
     );
+    const mergeRequestTemplate = read('.gitlab/merge_request_templates/Default.md');
     const srs = read('docs/requirements/srs.md');
     const rtm = read('docs/requirements/rtm.csv');
     const testPlan = read('docs/testing/test-plan.md');
@@ -45,6 +46,8 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain('develop');
     expect(readme).toContain('Successful local validation is the authoritative gate');
     expect(readme).toContain('Merge requests are retained evidence packets');
+    expect(readme).toContain('default merge request template');
+    expect(readme).toContain('Merged feature branches are deleted by default');
     expect(readme).toContain('GitLab CI is non-blocking');
 
     expect(adr).toContain('`mprr` is the authority repo');
@@ -70,7 +73,17 @@ describe('MPRR transport docs alignment', () => {
     expect(workflowAdr).toContain('`develop` is the forward-progress integration trunk');
     expect(workflowAdr).toContain('Successful governed local validation is the authoritative gate');
     expect(workflowAdr).toContain('Merge requests are retained evidence packets');
+    expect(workflowAdr).toContain('default project template');
+    expect(workflowAdr).toContain('Merged feature branches are deleted by default');
     expect(workflowAdr).toContain('GitLab CI remains non-blocking');
+
+    expect(mergeRequestTemplate).toContain('# Merge Request Evidence Packet');
+    expect(mergeRequestTemplate).toContain('## Objective');
+    expect(mergeRequestTemplate).toContain('## Local Validation');
+    expect(mergeRequestTemplate).toContain('## Requirements And Docs');
+    expect(mergeRequestTemplate).toContain('## Residual Risk');
+    expect(mergeRequestTemplate).toContain('## Next Gate');
+    expect(mergeRequestTemplate).toContain('Delete the source branch after merge');
 
     expect(replayAdr).toContain('Reader-Driven Normalized Replay Timeline Surface');
     expect(replayAdr).toContain('reader owns the replay-time projection boundary');
@@ -114,7 +127,9 @@ describe('MPRR transport docs alignment', () => {
       'MPRR-REQ-027',
       'MPRR-REQ-028',
       'MPRR-REQ-029',
-      'MPRR-REQ-030'
+      'MPRR-REQ-030',
+      'MPRR-REQ-031',
+      'MPRR-REQ-032'
     ]) {
       expect(srs).toContain(reqId);
       expect(rtm).toContain(reqId);
@@ -158,8 +173,9 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('runSyntheticVmReplayProofScript.test.ts');
     expect(testPlan).toContain('ADR-0002');
     expect(testPlan).toContain('ADR-0003');
+    expect(testPlan).toContain('default merge request evidence template');
+    expect(testPlan).toContain('merged feature');
     expect(testPlan).toContain('VirtualBox VM profile');
-    expect(testPlan).toContain('merge requests as');
     expect(testPlan).toContain('GitLab CI as a');
     expect(testPlan).toContain('non-blocking remote signal');
   });
