@@ -583,7 +583,12 @@ also now reserves one dedicated real-`E:` storage-pressure target under
 `E:\MPRR\review-capture-self-test-surface\packet-harness-storage-pressure`,
 with one `100 GB` remaining near-full threshold, one `150 MB/s` benchmark
 profile, and one reclaimable reserve-file strategy so real `E:` exhaustion
-behavior is characterized before a live VM capture depends on it.
+behavior is characterized before a live VM capture depends on it. The first
+implemented harness branch is now
+`npm run review:capture:self-test:windows-zero-copy-packet-harness-contract`,
+which retains the governed manifest, schedule, payload-corpus, and rate-
+profile contract package before the later generator and playback branches add
+real packet sources.
 
 ## Agent-Operated Workflow
 

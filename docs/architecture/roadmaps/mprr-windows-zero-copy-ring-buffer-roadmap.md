@@ -625,6 +625,8 @@ ring-buffer-side mutation.
    of only the current short-packet-first classification boundary
 
 8. `feature/windows-zero-copy-packet-harness-contract`
+   Status:
+   Implemented
    Objective:
    freeze one governed internal harness contract for synthetic or playback
    packet generation beneath the zero-copy proof path
@@ -640,6 +642,20 @@ ring-buffer-side mutation.
    zero-copy proof tool without reopening the governed packet schema `1.0`
    Must test:
    schema stability, manifest provenance, replay of governed scenario ids
+   Implemented surfaces:
+   `package.json`,
+   `scripts/runReviewCaptureWindowsZeroCopyPacketHarnessContract.js`, and
+   `tests/unit/runReviewCaptureWindowsZeroCopyPacketHarnessContractScript.test.ts`
+   Retained artifacts:
+   `packet-harness-manifest.contract.json`,
+   `packet-harness-schedule.contract.json`,
+   `packet-harness-payload-corpus.contract.json`,
+   `packet-harness-rate-profile.contract.json`, and
+   `windows-zero-copy-packet-harness-contract-receipt.json`
+   Note:
+   this branch closes `MPRR-REQ-115` without generating packet sources yet;
+   the next generator branch still owns the first governed `source-short.tdms`
+   and `source-long.tdms` artifacts
 
 9. `feature/windows-zero-copy-packet-harness-generator`
    Objective:
