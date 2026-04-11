@@ -247,6 +247,10 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedReadme).toContain('dual-packet-stream TDMS architecture');
     expect(normalizedReadme).toContain('Windows-first zero-copy ring-buffer phase');
     expect(normalizedReadme).toContain('bounded-memory rolling-block substrate');
+    expect(normalizedReadme).toContain('dual-packet-correlation-receipt.json');
+    expect(normalizedReadme).toContain('short-packet-analysis-summary.json');
+    expect(normalizedReadme).toContain('transport schema `1.0`');
+    expect(normalizedReadme).toContain('stays planned until the action-log');
     expect(readme).toContain('short-packet TDMS stream');
     expect(readme).toContain('long-packet TDMS stream');
     expect(readme).toContain('timing authority');
@@ -827,6 +831,10 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedWindowsZeroCopyAdr).toContain('current logical block');
     expect(normalizedWindowsZeroCopyAdr).toContain('next chronological logical block');
     expect(normalizedWindowsZeroCopyAdr).toContain('CRC32C');
+    expect(normalizedWindowsZeroCopyAdr).toContain('dual-packet-manifest.json');
+    expect(normalizedWindowsZeroCopyAdr).toContain('dual-packet-correlation-receipt.json');
+    expect(normalizedWindowsZeroCopyAdr).toContain('short-packet-analysis-summary.json');
+    expect(normalizedWindowsZeroCopyAdr).toContain('dual-packet-bridge-receipt.json');
     expect(normalizedWindowsZeroCopyAdr).toContain('transport schema `1.0`');
     expect(normalizedWindowsZeroCopyResearchIndex).toContain(
       'Windows Zero-Copy Ring Buffer Research Index'

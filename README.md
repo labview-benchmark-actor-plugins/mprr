@@ -537,6 +537,17 @@ entries, and the retained recovery classifier distinguishes complete,
 incomplete, and orphaned block artifacts without changing the governed
 current-plus-next event resolution or the downstream dual-packet export
 contracts.
+The current long-packet bridge slice keeps the same governed receipt family
+and now exports `short.tdms`, `long.tdms`, `dual-packet-manifest.json`,
+`dual-packet-correlation-receipt.json`, and
+`short-packet-analysis-summary.json` directly from the Windows zero-copy proof
+path while retaining shared per-block bridge artifacts under
+`dual-packet-bridge/`. That slice proves one shared block clock across the
+short-packet and long-packet bridge streams without mutating the frozen
+transport schema `1.0` or the current dual-packet artifact contracts. The
+later replay-index and export-lineage branch still remains open, so
+`MPRR-REQ-113` stays planned until the action-log and persisted-range-index
+surfaces are linked into one exported authoritative proof.
 
 ## Agent-Operated Workflow
 
