@@ -40,6 +40,15 @@
   operator-annotation, governed-trigger, ungoverned-trigger, and frame-
   reference views from retained binary packets, and fail closed when a
   manifest-driven replay plan reaches a damaged segment
+- `TEST-UNIT-015`: run
+  `tests/unit/runSyntheticVmReplayProofScript.test.ts` and prove the governed
+  synthetic VM replay proof lane consumes one normalized replay plan through
+  the reader, binds to one governed VirtualBox VM profile, retains one
+  ordered replay action ledger plus one proof receipt, maps pointer and click
+  actions to retained mapped VM-client coordinates, preserves keyboard
+  actions and ordered label or trigger markers, keeps rollover-derived frame
+  references in one monotonic logical replay timeline, and fails closed when
+  the replay-plan reader reaches a damaged segment
 - `TEST-UNIT-003`: run `tests/unit/reviewCaptureTransportReaderDotnet.test.ts`
   and prove the reader decodes UTF-8 length-prefixed annotation and trigger
   payloads from handcrafted binary fixtures, validates one shared fixture
