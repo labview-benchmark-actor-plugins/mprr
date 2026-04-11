@@ -20,6 +20,8 @@ const {
   probeValidationChokePointRuntime,
   runReviewCaptureValidationChokePoint
 } = require('./runReviewCaptureValidationChokePoint.js');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { parseEngineSummary } = require('./reviewCaptureEngineSummary.js');
 
 const repoRoot = path.resolve(path.dirname(fs.realpathSync.native(__filename)), '..');
 const engineProjectPath = path.join(repoRoot, 'tools', 'review-capture-engine', 'ReviewCaptureEngine.csproj');
@@ -257,19 +259,6 @@ function waitForProcessExit(processId, waitMs, deps = {}) {
 
   if (isProcessRunning(processId, deps)) {
     throw new Error(`Process ${processId} did not exit within ${waitMs} ms.`);
-  }
-}
-
-function parseEngineSummary(stdoutLogPath) {
-  const stdout = fs.existsSync(stdoutLogPath) ? fs.readFileSync(stdoutLogPath, 'utf8').trim() : '';
-  if (!stdout) {
-    return null;
-  }
-
-  try {
-    return JSON.parse(stdout);
-  } catch {
-    return null;
   }
 }
 

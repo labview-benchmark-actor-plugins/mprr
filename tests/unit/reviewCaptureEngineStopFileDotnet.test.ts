@@ -138,6 +138,9 @@ child.on('exit', (code, signal) => {
     expect(payload.frameLedgerPath).toBe(path.join(outputDirectory, 'frame-ledger.jsonl'));
     expect(payload.tailIndexPath).toBe(path.join(outputDirectory, 'tail-index.json'));
     expect(payload.setupProfilePath).toBe('setup-profile.json');
+    expect(payload.bufferTelemetry.backlogEventCount).toBeGreaterThanOrEqual(0);
+    expect(payload.bufferTelemetry.backlogEvents).toBeUndefined();
+    expect(payload.bufferTelemetry.overflowEvents).toBeUndefined();
 
     const manifestPath = path.join(outputDirectory, 'run-manifest.json');
     const attemptSummaryPath = path.join(outputDirectory, 'attempt-summary.json');
