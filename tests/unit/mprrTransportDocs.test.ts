@@ -104,6 +104,10 @@ describe('MPRR transport docs alignment', () => {
       'docs/architecture/adr/ADR-0024-dual-packet-stream-buffering-policy-and-telemetry-contract.md'
     );
     const normalizedDualPacketBufferingAdr = normalizeWhitespace(dualPacketBufferingAdr);
+    const dualPacketTimingAdr = read(
+      'docs/architecture/adr/ADR-0025-dual-packet-stream-timing-authority-interface-and-heartbeat-contract.md'
+    );
+    const normalizedDualPacketTimingAdr = normalizeWhitespace(dualPacketTimingAdr);
     const windowsHostCaptureProcedureProfile = read(
       'procedures/vi-history-suite/windows-host-review-capture.procedure-profile.json'
     );
@@ -150,6 +154,9 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain('mprr-dual-packet-stream-self-test-roadmap.md');
     expect(readme).toContain('ADR-0023-dual-packet-stream-raw-artifact-manifest-and-correlation-contract.md');
     expect(readme).toContain('ADR-0024-dual-packet-stream-buffering-policy-and-telemetry-contract.md');
+    expect(readme).toContain(
+      'ADR-0025-dual-packet-stream-timing-authority-interface-and-heartbeat-contract.md'
+    );
     expect(normalizedReadme).toContain('repo-owned self-test surface');
     expect(normalizedReadme).toContain('dual-packet-stream TDMS architecture');
     expect(readme).toContain('short-packet TDMS stream');
@@ -161,6 +168,7 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain('emergency abort');
     expect(readme).toContain('review:capture:self-test:dual-packet-contract');
     expect(readme).toContain('review:capture:self-test:dual-packet-buffering-policy');
+    expect(readme).toContain('review:capture:self-test:dual-packet-timing-authority');
     expect(normalizedReadme).toContain('separate packet-structure ADR');
     expect(readme).toContain('fiducial');
     expect(readme).toContain('ground-truth ledger');
@@ -525,6 +533,25 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedDualPacketBufferingAdr).toContain(
       'mprr-dual-packet-buffering-telemetry-contract-v1'
     );
+    expect(dualPacketTimingAdr).toContain(
+      'Dual-Packet-Stream Timing Authority Interface And Heartbeat Contract'
+    );
+    expect(normalizedDualPacketTimingAdr).toContain(
+      'hardware-backed-high-resolution-monotonic-counter'
+    );
+    expect(normalizedDualPacketTimingAdr).toContain('memory-mapped-shared-page');
+    expect(normalizedDualPacketTimingAdr).toContain('250');
+    expect(normalizedDualPacketTimingAdr).toContain('short-packet-writer');
+    expect(normalizedDualPacketTimingAdr).toContain('long-packet-writer');
+    expect(normalizedDualPacketTimingAdr).toContain('timing-source-unavailable');
+    expect(normalizedDualPacketTimingAdr).toContain('timing-read-late');
+    expect(normalizedDualPacketTimingAdr).toContain('timing-non-monotonic');
+    expect(normalizedDualPacketTimingAdr).toContain(
+      'mprr-dual-packet-timing-authority-interface-contract-v1'
+    );
+    expect(normalizedDualPacketTimingAdr).toContain(
+      'mprr-dual-packet-timing-authority-heartbeat-contract-v1'
+    );
     expect(watchdogRoadmap).toContain('Zero-Lineage Watchdog Supervision Roadmap');
     expect(normalizedWatchdogRoadmap).toContain('feature/zero-lineage-watchdog-supervisor');
     expect(normalizedWatchdogRoadmap).toContain('feature/live-progress-liveness-contract');
@@ -851,6 +878,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('reviewCaptureTransportWriterDotnet.test.ts');
     expect(testPlan).toContain('runReviewCaptureDualPacketTransportContractScript.test.ts');
     expect(testPlan).toContain('runReviewCaptureDualPacketBufferingPolicyScript.test.ts');
+    expect(testPlan).toContain('runReviewCaptureDualPacketTimingAuthorityContractScript.test.ts');
     expect(testPlan).toContain('reviewCaptureTransportWriterReliabilityDotnet.test.ts');
     expect(testPlan).toContain('reviewCaptureTransportReaderDotnet.test.ts');
     expect(testPlan).toContain('vmAttemptReviewCaptureScripts.test.ts');
@@ -918,6 +946,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('ADR-0022');
     expect(testPlan).toContain('ADR-0023');
     expect(testPlan).toContain('ADR-0024');
+    expect(testPlan).toContain('ADR-0025');
     expect(testPlan).toContain('machine-readable');
     expect(testPlan).toContain('fixture profile');
     expect(testPlan).toContain('fixture-profile lineage');

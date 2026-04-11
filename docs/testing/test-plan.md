@@ -3,7 +3,7 @@
 - `TEST-DOC-001`: run `tests/unit/mprrTransportDocs.test.ts` and confirm the
   README, ADR-0001, ADR-0002, ADR-0003, ADR-0010, ADR-0011, ADR-0012,
   ADR-0013, ADR-0014, ADR-0015, ADR-0016, ADR-0017, ADR-0018, ADR-0019,
-  ADR-0020, ADR-0021, ADR-0022, ADR-0023, ADR-0024, SRS, RTM, and
+  ADR-0020, ADR-0021, ADR-0022, ADR-0023, ADR-0024, ADR-0025, SRS, RTM, and
   test plan remain aligned on the `mprr` authority boundary, the `vi-history-suite`
   first-fixture designation, the `E:\VI History Suite` fixture output root,
   the TDMS-compatible transport contract, the `vm-review-capture`,
@@ -345,10 +345,12 @@
   and one governed cross-stream correlation receipt shape that includes
   `runId`, `streamId`, `writerLocalSequence`, `frameId`, and payload-
   descriptor identity facts instead of assuming one monolithic stream
-- `TEST-UNIT-046`: run one timing-authority proof and prove both live writers
-  acquire the retained 64-bit packet timestamp from one independent common
-  timing-authority process through one low-overhead local boundary rather than
-  from separate timing domains or one heavyweight per-packet RPC
+- `TEST-UNIT-046`: run
+  `tests/unit/runReviewCaptureDualPacketTimingAuthorityContractScript.test.ts`
+  and prove both live writers acquire the retained 64-bit packet timestamp
+  from one independent common timing-authority process through one governed
+  low-overhead local boundary rather than from separate timing domains or one
+  heavyweight per-packet RPC
 - `TEST-UNIT-047`: run one trigger-handshake proof and prove one independent
   coordinator verifies timing-authority availability plus per-writer
   `ready-for-trigger` state and retains measured start skew instead of assuming
@@ -411,10 +413,11 @@
   stop control and emergency abort path retain `stop-requested`,
   `abort-requested`, `stop-acknowledged`, and final stop disposition facts
   while classifying abort-driven termination separately from one normal seal
-- `TEST-UNIT-060`: run one timing-authority supervisory proof and prove the
-  timing-authority process retains timing-source identity, heartbeat facts,
-  monotonic tick evidence, low-overhead access mode, and unavailable, late, or
-  non-monotonic fault classification
+- `TEST-UNIT-060`: run
+  `tests/unit/runReviewCaptureDualPacketTimingAuthorityContractScript.test.ts`
+  and prove the timing-authority process retains timing-source identity,
+  heartbeat facts, monotonic tick evidence, low-overhead access mode, and
+  unavailable, late, or non-monotonic fault classification
 - `TEST-UNIT-061`: run one trigger-handshake receipt proof and prove the
   coordinator retains per-writer `ready-for-trigger` evidence, trigger issue
   time, acknowledgement time, start-observed time, and explicit skew or
