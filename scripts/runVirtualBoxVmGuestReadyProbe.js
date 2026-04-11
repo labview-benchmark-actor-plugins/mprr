@@ -32,9 +32,9 @@ const defaultGuestPasswordFilePath = path.join(
 function usage() {
   return [
     'Usage:',
-    '  node scripts/runVirtualBoxVmGuestReadyProbe.js [--procedure-profile <path>] [--output-root <path>] [--vm-name <name>] [--guest-user <name>] [--guest-password-file <path>] [--timeout-ms <integer>] [--json]',
+    '  node scripts/runVirtualBoxVmGuestReadyProbe.js [--procedure-profile <path>] [--output-root <path>] [--vm-name <name>] [--guest-user <name>] [--guest-password-file <path>] [--timeout-ms <integer>] [--destroy-on-non-authoritative] [--json]',
     '',
-    'Retain one governed VirtualBox VM guest-ready receipt for the explicit vi-history-suite Ubuntu guest boundary. The probe stays authoritative only when the governed VM name, running VM state, guest control, base-ready marker, Guest Additions marker, and installed vi-history-suite extension all hold.'
+    'Retain one governed VirtualBox VM guest-ready receipt for the explicit vi-history-suite Ubuntu guest boundary. The probe stays authoritative only when the governed VM name, running VM state, guest control, base-ready marker, Guest Additions marker, and installed vi-history-suite extension all hold. When --destroy-on-non-authoritative is supplied, the probed VM lineage is destroyed after the non-authoritative receipt is retained.'
   ].join('\n');
 }
 
@@ -79,7 +79,8 @@ function parseArgs(argv) {
     vmName: null,
     guestUser: null,
     guestPasswordFile: null,
-    timeoutMs: defaultGuestProbeTimeoutMs
+    timeoutMs: defaultGuestProbeTimeoutMs,
+    destroyOnNonAuthoritative: false
   };
 
   for (let index = 0; index < argv.length; index += 1) {
@@ -114,6 +115,10 @@ function parseArgs(argv) {
     }
     if (argument === '--timeout-ms') {
       parsed.timeoutMs = parseInteger(argument, argv[++index], 1);
+      continue;
+    }
+    if (argument === '--destroy-on-non-authoritative') {
+      parsed.destroyOnNonAuthoritative = true;
       continue;
     }
 
@@ -311,6 +316,7 @@ function resolveEffectiveOptions(parsed, deps = {}) {
     guestPasswordFilePath:
       parsed.guestPasswordFile ?? resolveDefaultGuestPasswordFile(deps),
     timeoutMs: parsed.timeoutMs ?? defaultGuestProbeTimeoutMs,
+    destroyOnNonAuthoritative: parsed.destroyOnNonAuthoritative === true,
     outputRoot,
     outputDirectory,
     files: {
@@ -334,8 +340,61 @@ function renderResult(receipt, json) {
     `Guest platform: ${receipt.guestPlatformId}`,
     `Installed extension: ${receipt.installedExtensionId}`,
     `Receipt: ${receipt.files.receiptPath}`,
+    receipt.cleanup?.destroyResult
+      ? `Destroy-on-non-authoritative: ${receipt.cleanup.destroyResult.status}`
+      : `Destroy-on-non-authoritative: ${receipt.cleanup?.destroyOnNonAuthoritative ? 'requested' : 'not-requested'}`,
     ...receipt.nonAuthoritativeReasons.map((reason) => `- ${reason}`)
   ].join('\n');
+}
+
+function summarizeVBoxResult(result) {
+  if (!result) {
+    return null;
+  }
+
+  return {
+    command: result.command ?? null,
+    args: Array.isArray(result.args) ? result.args : [],
+    status: result.status ?? null,
+    stdout: result.stdout ?? '',
+    stderr: result.stderr ?? ''
+  };
+}
+
+function buildSkippedDestroyResult(reason) {
+  return {
+    attempted: false,
+    status: 'skipped',
+    reason,
+    poweroff: null,
+    unregister: null
+  };
+}
+
+function destroyVmLineage(vmName, vmState, vboxManageCommand, deps = {}) {
+  const runVBoxManageImpl = deps.runVBoxManageImpl ?? runVBoxManageCommand;
+
+  let poweroffResult = null;
+  if (vmState === 'running' || vmState === 'paused' || vmState === 'stuck') {
+    poweroffResult = runVBoxManageImpl(vboxManageCommand, ['controlvm', vmName, 'poweroff'], deps);
+  }
+
+  const unregisterResult = runVBoxManageImpl(
+    vboxManageCommand,
+    ['unregistervm', vmName, '--delete'],
+    deps
+  );
+
+  return {
+    attempted: true,
+    status: unregisterResult.status === 0 ? 'destroyed' : 'error',
+    reason:
+      unregisterResult.status === 0
+        ? 'unregistervm-delete-succeeded'
+        : unregisterResult.stderr?.trim() || unregisterResult.stdout?.trim() || 'unregistervm-delete-failed',
+    poweroff: summarizeVBoxResult(poweroffResult),
+    unregister: summarizeVBoxResult(unregisterResult)
+  };
 }
 
 function runVirtualBoxVmGuestReadyProbe(parsedOptions, deps = {}) {
@@ -516,6 +575,21 @@ function runVirtualBoxVmGuestReadyProbe(parsedOptions, deps = {}) {
 
   const authorityStatus =
     nonAuthoritativeReasons.length === 0 ? 'authoritative' : 'non-authoritative';
+  let destroyResult = null;
+  if (options.destroyOnNonAuthoritative) {
+    if (authorityStatus !== 'non-authoritative') {
+      destroyResult = buildSkippedDestroyResult('authoritative-receipt');
+    } else if (!vboxManageCommand) {
+      destroyResult = buildSkippedDestroyResult('vboxmanage-unavailable');
+    } else if (vmLookupResult?.status !== 0) {
+      destroyResult = buildSkippedDestroyResult('vm-not-found-or-inaccessible');
+    } else {
+      destroyResult = destroyVmLineage(options.vmName, vmInfo?.VMState ?? null, vboxManageCommand, {
+        ...deps,
+        runVBoxManageImpl
+      });
+    }
+  }
   const receipt = {
     schemaVersion: expected.readinessReceiptSchema,
     authorityStatus,
@@ -537,6 +611,10 @@ function runVirtualBoxVmGuestReadyProbe(parsedOptions, deps = {}) {
       guestUser: options.guestUser,
       timeoutMs: options.timeoutMs,
       vboxManageCommand: vboxManageCommand ?? null
+    },
+    cleanup: {
+      destroyOnNonAuthoritative: options.destroyOnNonAuthoritative,
+      destroyResult
     },
     vmInfoSummary: summarizeVmInfo(vmInfo, options.governedProfile),
     checks,

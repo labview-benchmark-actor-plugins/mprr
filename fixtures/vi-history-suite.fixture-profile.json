@@ -8,6 +8,7 @@
     "windowsArtifactRoot": "E:\\VI History Suite",
     "vmReviewCaptureRoot": "/mnt/e/VI History Suite/vm-review-capture",
     "vmAttemptReviewCaptureRoot": "/mnt/e/VI History Suite/vm-review-capture/attempts",
+    "vmGuestKickoffAttemptRoot": "/mnt/e/VI History Suite/vm-review-capture/guest-kickoff-attempts",
     "vmGuestReadyReceiptRoot": "/mnt/e/VI History Suite/vm-review-capture/guest-ready-receipts",
     "reviewCaptureStopwatchSurfaceRoot": "/mnt/e/VI History Suite/review-capture-stopwatch-surface",
     "reviewCaptureCalibrationSurfaceRoot": "/mnt/e/VI History Suite/review-capture-calibration-surface",

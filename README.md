@@ -24,6 +24,8 @@ compatibility and migration plan before the frozen contract can move.
   `E:\VI History Suite`.
 - The canonical VM review-capture output root for the `vi-history-suite`
   fixture is `E:\VI History Suite\vm-review-capture`.
+- The canonical VM guest kickoff attempt root for the `vi-history-suite`
+  fixture is `E:\VI History Suite\vm-review-capture\guest-kickoff-attempts`.
 - The canonical VM guest-ready receipt root for the `vi-history-suite`
   fixture is `E:\VI History Suite\vm-review-capture\guest-ready-receipts`.
 - The first fixture lane now has one retained machine-readable fixture profile
@@ -37,6 +39,9 @@ compatibility and migration plan before the frozen contract can move.
 - The first explicit VirtualBox VM guest capture procedure lane now also has
   one retained machine-readable procedure profile at
   `procedures/vi-history-suite/virtualbox-vm-guest-review-capture.procedure-profile.json`.
+- The first explicit VirtualBox VM guest kickoff lane now also has one
+  retained machine-readable procedure profile at
+  `procedures/vi-history-suite/virtualbox-vm-guest-kickoff.procedure-profile.json`.
 - The first fixture's `mprr`-owned runtime artifact families under that root
   include `vm-review-capture`, `review-capture-stopwatch-surface`,
   `review-capture-calibration-surface`, `review-capture-benchmark`, and
@@ -114,6 +119,11 @@ in the `vi-history-suite` tranche:
   procedure profile plus one dedicated VM guest procedure runner that fails
   closed until one authoritative guest-ready receipt proves the governed
   Ubuntu VM and installed `vi-history-suite` extension are ready
+- one explicit `vi-history-suite` VirtualBox VM guest kickoff procedure
+  profile plus one dedicated zero-lineage kickoff runner that creates a fresh
+  governed VM shell, starts review capture before GUI launch, retains
+  host-visible GRUB proof boundaries, and destroys poisoned VM attempts
+  instead of leaving them available for reuse
 - one dedicated VirtualBox VM guest-ready receipt probe that resolves the
   governed guest procedure profile, retains one machine-readable readiness
   receipt plus raw probe logs under the fixture-governed guest-ready root,
@@ -187,12 +197,23 @@ not pretend the current Windows-host capture surface is already guest-native.
 Instead, it fails closed until one authoritative guest-ready receipt proves
 the governed Ubuntu VM, VirtualBox guest surface, and installed
 `vi-history-suite` extension are ready before a guest-scoped procedure starts.
-That readiness proof is now produced by
+The first zero-lineage kickoff step for that guest lane now lives at
+`procedures/vi-history-suite/virtualbox-vm-guest-kickoff.procedure-profile.json`,
+loaded by `scripts/loadProcedureProfile.js` and executed by
+`scripts/runVirtualBoxVmGuestKickoffProcedureLane.js`. That kickoff runner
+starts from zero reusable VM lineage, creates one fresh governed shell,
+starts autoinstall seed delivery and review capture before GUI launch, and
+retains host-window plus GRUB proof boundaries under
+`E:\VI History Suite\vm-review-capture\guest-kickoff-attempts`. When one
+kickoff becomes poisoned, the runner destroys that VM lineage instead of
+repairing it in place. The downstream readiness proof is then produced by
 `scripts/runVirtualBoxVmGuestReadyProbe.js`, which retains receipts under
 `E:\VI History Suite\vm-review-capture\guest-ready-receipts` and defaults the
 guest credential source to
 `~/.codex/.sandbox-secrets/vihs-linux-vm-rebuild-password.txt` unless the
-operator overrides it explicitly.
+operator overrides it explicitly. When the retained receipt is
+non-authoritative, that same probe can destroy the failed VM lineage through
+`--destroy-on-non-authoritative` so the next session does not reuse it.
 
 ## Agent-Operated Workflow
 
@@ -229,7 +250,9 @@ node scripts/runWindowsHostPrimaryMonitorReplayAttempt.js --attempt-id <id> --fi
 npm run fixture:vihs:procedure:windows-host-replay -- --fixture-manifest <path> --mode dry-run --json
 npm run fixture:vihs:procedure:windows-host-capture -- --phase start --attempt-id <id> --json
 npm run fixture:vihs:procedure:windows-host-capture -- --phase stop --session-receipt-path <path> --json
+npm run fixture:vihs:procedure:vm-guest-kickoff -- --json
 npm run fixture:vihs:procedure:vm-guest-ready -- --json
+npm run fixture:vihs:procedure:vm-guest-ready -- --destroy-on-non-authoritative --json
 npm run fixture:vihs:procedure:vm-guest-ready -- --vm-name <name> --json
 npm run fixture:vihs:procedure:vm-guest-capture -- --phase start --guest-ready-receipt-path <path> --json
 npm run fixture:vihs:procedure:vm-guest-capture -- --phase stop --session-receipt-path <path> --json
