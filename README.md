@@ -265,11 +265,12 @@ the first missing or failed stage, the missing or late evidence boundary, and
 the cleanup outcome for that lineage.
 The retained roadmap at
 `docs/architecture/roadmaps/zero-lineage-watchdog-supervision-roadmap.md`
-now mainly owns the later end-to-end stalled-kickoff proof branch, and the
-live progress plus retained receipt surfaces no longer leave the operator or
-future sessions at one silent `wait` or generic poison state when the retained
-stage facts already show a late or stalled boundary. The public live
-guest-ready path now runs through
+now also points at the retained combined stalled-kickoff proof in
+`tests/unit/zeroLineageStalledKickoffProof.test.ts`, and the live progress
+plus retained receipt surfaces no longer leave the operator or future sessions
+at one silent `wait` or generic poison state when the retained stage facts
+already show a late or stalled boundary. The public live guest-ready path now
+runs through
 `procedures/vi-history-suite/virtualbox-vm-guest-ready-from-zero.procedure-profile.json`,
 loaded by `scripts/loadProcedureProfile.js` and executed by
 `scripts/runVirtualBoxVmGuestReadyFromZeroProcedureLane.js`, which creates one

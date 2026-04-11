@@ -660,6 +660,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('runVirtualBoxVmGuestPreparationProcedureLaneScript.test.ts');
     expect(testPlan).toContain('runVirtualBoxVmGuestReadyFromZeroProcedureLaneScript.test.ts');
     expect(testPlan).toContain('runZeroLineageStartupWatchdogScript.test.ts');
+    expect(testPlan).toContain('zeroLineageStalledKickoffProof.test.ts');
     expect(testPlan).toContain('runVirtualBoxVmGuestCaptureProcedureLaneScript.test.ts');
     expect(testPlan).toContain('runVirtualBoxVmGuestReadyProbeScript.test.ts');
     expect(testPlan).toContain('vmAttemptOperatorEventRecorderScripts.test.ts');
