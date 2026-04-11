@@ -375,9 +375,9 @@ capture start, and zero-lineage VM kickoff/guest-capture start lanes now
 enforce the self-test gate before they spend downstream fixture or operator
 time.
 
-The next planned self-test phase is one `mprr`-owned dual-packet-stream TDMS
-architecture. That planned phase keeps the work inside `mprr` instead of
-moving it into the `vi-history-suite` fixture lane, and it adds:
+The current dual-packet self-test phase is one `mprr`-owned dual-packet-stream
+TDMS architecture. That phase keeps the work inside `mprr` instead of moving
+it into the `vi-history-suite` fixture lane, and it adds:
 
 - one short-packet TDMS stream as the primary agent-analysis surface
 - one long-packet TDMS stream for correlated frame or image payloads
@@ -447,6 +447,13 @@ contract now live in
 `docs/architecture/adr/ADR-0027-dual-packet-operator-control-session-and-start-stop-contract.md`
 and can be retained through
 `npm run review:capture:self-test:dual-packet-operator-control`.
+The first implemented dual-packet live-capture slice now lives in
+`tools/review-capture-dual-packet-self-test-writer/Program.cs` and
+`scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one
+governed self-test run with `short.tdms`, `long.tdms`,
+`dual-packet-manifest.json`, `dual-packet-correlation-receipt.json`, and one
+`short-packet-analysis-summary.json` that keeps the short-packet stream as the
+primary agent-analysis surface.
 That roadmap now makes branch dependencies and required retained artifacts
 explicit so later timing, trigger, live-capture, and consolidation work cannot
 bypass the earlier packet-contract and bounded-RAM proof surfaces.
@@ -499,6 +506,7 @@ npm run review:capture:self-test:dual-packet-buffering-policy
 npm run review:capture:self-test:dual-packet-timing-authority
 npm run review:capture:self-test:dual-packet-trigger-handshake
 npm run review:capture:self-test:dual-packet-operator-control
+npm run review:capture:self-test:dual-packet-live
 node scripts/startVmAttemptOperatorEventRecorder.js --attempt-id <id> --output-directory <path> --capture-session-receipt-path <path> --source-monitor-bounds-json '{"x":0,"y":0,"width":1280,"height":800}' --json
 node scripts/stopVmAttemptOperatorEventRecorder.js --session-receipt-path <path> --capture-final-receipt-path <path> --json
 npm run test:transport

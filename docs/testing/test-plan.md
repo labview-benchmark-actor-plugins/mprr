@@ -357,10 +357,14 @@
   and prove one independent coordinator verifies timing-authority availability
   plus per-writer `ready-for-trigger` state and retains measured start skew
   instead of assuming simultaneous start
-- `TEST-UNIT-048`: run one dual-packet-stream self-test capture proof and prove
-  the short-packet TDMS stream becomes the primary agent-analysis surface while
-  the long-packet TDMS stream remains one correlated payload surface that is
-  resolved by frame reference
+- `TEST-UNIT-048`: run
+  `tests/unit/runReviewCaptureSelfTestDualPacketLiveCaptureScript.test.ts` and
+  `tests/unit/reviewCaptureSelfTestDualPacketLiveCaptureDotnet.test.ts` and
+  prove one governed self-test live-capture run retains `short.tdms`,
+  `long.tdms`, the shared manifest, one short-packet analysis summary, and one
+  correlation receipt while keeping the short-packet TDMS stream as the primary
+  agent-analysis surface and the long-packet TDMS stream as the correlated
+  payload surface resolved by frame reference
 - `TEST-UNIT-049`: run one post-seal consolidation proof and prove the C#
   merge step preserves the raw short-packet and long-packet TDMS streams,
   emits one consolidated TDMS artifact, and retains one verification receipt
