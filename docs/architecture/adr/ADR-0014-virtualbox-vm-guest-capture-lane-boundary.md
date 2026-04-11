@@ -58,4 +58,7 @@ The next guest-side work is also clearer. Future slices need to produce the
 authoritative guest-ready receipt through real Ubuntu and installed-extension
 proof, not by assuming the Windows-host capture lane already proved it. That
 receipt producer now lives at `scripts/runVirtualBoxVmGuestReadyProbe.js` and
-retains its evidence under the fixture-governed guest-ready receipt root.
+retains its evidence under the fixture-governed guest-ready receipt root. The
+fresh-attempt kickoff that precedes that readiness probe now lives at
+`scripts/runVirtualBoxVmGuestKickoffProcedureLane.js` and owns the zero-lineage
+VM creation plus GRUB proof boundary.

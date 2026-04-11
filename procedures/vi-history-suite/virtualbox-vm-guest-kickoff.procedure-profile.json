@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "mprr-procedure-profile-v1",
+  "procedureId": "vi-history-suite.virtualbox-vm-guest-kickoff",
+  "procedureLabel": "VI History Suite VirtualBox VM guest zero-lineage kickoff lane",
+  "procedureKind": "virtualbox-vm-guest-kickoff",
+  "description": "Zero-lineage vi-history-suite VirtualBox VM guest kickoff lane that creates a fresh Ubuntu VM shell, starts governed autoinstall seed delivery plus host-visible review capture, retains GRUB proof boundaries, and destroys poisoned VM lineages instead of reusing them.",
+  "fixtureId": "vi-history-suite",
+  "fixtureProfilePath": "fixtures/vi-history-suite.fixture-profile.json",
+  "attemptIdPrefix": "vihs-vm-guest-kickoff",
+  "defaults": {
+    "targetFps": 12,
+    "vmProfileId": "ubuntu-24.04-lts-desktop-amd64",
+    "vmName": "vi-history-suite-ubuntu-24.04.4",
+    "seedPort": 3080,
+    "guestHost": "10.0.2.2",
+    "guestPasswordFile": "/mnt/c/Users/sveld/.codex/.sandbox-secrets/vihs-linux-vm-rebuild-password.txt"
+  },
+  "guestKickoff": {
+    "guestPlatformId": "virtualbox-ubuntu-24.04.4-desktop",
+    "installedExtensionId": "svelderrainruiz.vi-history-suite",
+    "reviewCaptureSurfaceId": "windows-host-primary-monitor-virtualbox-full-attempt"
+  },
+  "operatorWorkflow": {
+    "canonicalLiveTarget": "windows-primary-laptop-screen",
+    "operatorObservationSurface": "secondary-monitor",
+    "requiresSecondaryMonitorForObservation": true
+  }
+}

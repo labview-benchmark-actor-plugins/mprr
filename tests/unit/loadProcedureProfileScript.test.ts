@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 const {
   defaultViHistorySuiteWindowsHostReplayProcedureProfilePath,
   defaultViHistorySuiteWindowsHostReviewCaptureProcedureProfilePath,
+  defaultViHistorySuiteVirtualBoxVmGuestKickoffProcedureProfilePath,
   defaultViHistorySuiteVirtualBoxVmGuestReviewCaptureProcedureProfilePath,
   loadProcedureProfile,
   summarizeProcedureProfile
@@ -106,6 +107,34 @@ describe('loadProcedureProfile helper', () => {
       vmName: 'vi-history-suite-ubuntu-24.04.4',
       installedExtensionId: 'svelderrainruiz.vi-history-suite',
       readinessReceiptSchema: 'virtualbox-vm-guest-ready-receipt-v1'
+    });
+  });
+
+  it('loads the explicit vi-history-suite VirtualBox VM guest kickoff procedure profile', () => {
+    const profile = loadProcedureProfile(
+      defaultViHistorySuiteVirtualBoxVmGuestKickoffProcedureProfilePath
+    );
+
+    expect(profile.profilePath).toBe(
+      defaultViHistorySuiteVirtualBoxVmGuestKickoffProcedureProfilePath
+    );
+    expect(profile.procedureId).toBe('vi-history-suite.virtualbox-vm-guest-kickoff');
+    expect(profile.procedureKind).toBe('virtualbox-vm-guest-kickoff');
+    expect(profile.fixtureId).toBe('vi-history-suite');
+    expect(profile.attemptIdPrefix).toBe('vihs-vm-guest-kickoff');
+    expect(profile.defaults).toEqual({
+      targetFps: 12,
+      vmProfileId: 'ubuntu-24.04-lts-desktop-amd64',
+      vmName: 'vi-history-suite-ubuntu-24.04.4',
+      seedPort: 3080,
+      guestHost: '10.0.2.2',
+      guestPasswordFile:
+        '/mnt/c/Users/sveld/.codex/.sandbox-secrets/vihs-linux-vm-rebuild-password.txt'
+    });
+    expect(profile.guestKickoff).toEqual({
+      guestPlatformId: 'virtualbox-ubuntu-24.04.4-desktop',
+      installedExtensionId: 'svelderrainruiz.vi-history-suite',
+      reviewCaptureSurfaceId: 'windows-host-primary-monitor-virtualbox-full-attempt'
     });
   });
 });

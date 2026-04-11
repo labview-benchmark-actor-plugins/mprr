@@ -65,6 +65,7 @@ describe('runVirtualBoxVmGuestReadyProbe script', () => {
     const parsed = parseArgs([
       '--procedure-profile',
       '/tmp/vihs-vm-guest-capture-procedure-profile.json',
+      '--destroy-on-non-authoritative',
       '--json'
     ]);
 
@@ -76,6 +77,7 @@ describe('runVirtualBoxVmGuestReadyProbe script', () => {
     expect(options.vmName).toBe('vi-history-suite-ubuntu-24.04.4');
     expect(options.vmProfileId).toBe('ubuntu-24.04-lts-desktop-amd64');
     expect(options.guestUser).toBe('vihs');
+    expect(options.destroyOnNonAuthoritative).toBe(true);
     expect(options.outputDirectory).toBe(
       '/tmp/vm-review-capture/guest-ready-receipts/vi-history-suite-ubuntu-24.04.4-20260411-051000z'
     );
@@ -231,5 +233,69 @@ describe('runVirtualBoxVmGuestReadyProbe script', () => {
       'governed-vm-name-drift: expected vi-history-suite-ubuntu-24.04.4, got vi-history-suite-ubuntu-24.04.4-attempt-20260410t195311z-f42778'
     );
     expect(receipt.checks.governedVmName.status).toBe('failed');
+  });
+
+  it('destroys the probed VM lineage when a non-authoritative receipt is retained and explicit cleanup is requested', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-ready-destroy-'));
+    const guestPasswordFile = path.join(tempRoot, 'vihs-password.txt');
+    fs.writeFileSync(guestPasswordFile, 'secret\n', 'utf8');
+    const commandLog: Array<string[]> = [];
+
+    const receipt = runVirtualBoxVmGuestReadyProbe(
+      {
+        procedureProfilePath: '/tmp/vihs-vm-guest-capture-procedure-profile.json',
+        outputRoot: tempRoot,
+        guestPasswordFile,
+        destroyOnNonAuthoritative: true
+      },
+      {
+        now: new Date('2026-04-11T05:25:00.000Z'),
+        loadProcedureProfileImpl: () => buildGuestCaptureProfile(),
+        resolveVBoxManageCommandImpl: () => 'VBoxManage.exe',
+        translateAnyPathToWindowsImpl: () => 'C:\\Users\\sveld\\.codex\\.sandbox-secrets\\vihs-linux-vm-rebuild-password.txt',
+        runVBoxManageImpl: (_command: string, args: string[]) => {
+          commandLog.push(args);
+          if (args[0] === 'showvminfo') {
+            return {
+              status: 0,
+              stdout: [
+                'name="vi-history-suite-ubuntu-24.04.4"',
+                'VMState="running"',
+                'ostype="Ubuntu (64-bit)"'
+              ].join('\n'),
+              stderr: ''
+            };
+          }
+          if (args[0] === 'guestcontrol') {
+            return {
+              status: 1,
+              stdout: '',
+              stderr: 'Waiting for guest process failed: The guest execution service is not ready (yet)'
+            };
+          }
+          return {
+            status: 0,
+            stdout: '',
+            stderr: ''
+          };
+        }
+      }
+    );
+
+    expect(receipt.authorityStatus).toBe('non-authoritative');
+    expect(receipt.cleanup).toMatchObject({
+      destroyOnNonAuthoritative: true,
+      destroyResult: {
+        attempted: true,
+        status: 'destroyed',
+        reason: 'unregistervm-delete-succeeded'
+      }
+    });
+    expect(commandLog).toContainEqual(['controlvm', 'vi-history-suite-ubuntu-24.04.4', 'poweroff']);
+    expect(commandLog).toContainEqual([
+      'unregistervm',
+      'vi-history-suite-ubuntu-24.04.4',
+      '--delete'
+    ]);
   });
 });

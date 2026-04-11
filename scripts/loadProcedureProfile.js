@@ -24,6 +24,12 @@ const defaultViHistorySuiteVirtualBoxVmGuestReviewCaptureProcedureProfilePath = 
   'vi-history-suite',
   'virtualbox-vm-guest-review-capture.procedure-profile.json'
 );
+const defaultViHistorySuiteVirtualBoxVmGuestKickoffProcedureProfilePath = path.join(
+  repoRoot,
+  'procedures',
+  'vi-history-suite',
+  'virtualbox-vm-guest-kickoff.procedure-profile.json'
+);
 
 function requireNonEmptyString(value, label) {
   if (typeof value !== 'string' || value.trim().length === 0) {
@@ -157,6 +163,39 @@ function normalizeVmGuestCaptureProfile(base, payload) {
   };
 }
 
+function normalizeVmGuestKickoffProfile(base, payload) {
+  const defaults = payload.defaults ?? {};
+
+  return {
+    ...base,
+    defaults: {
+      targetFps: requireInteger(defaults.targetFps, 'defaults.targetFps', 1),
+      vmProfileId: requireNonEmptyString(defaults.vmProfileId, 'defaults.vmProfileId'),
+      vmName: requireNonEmptyString(defaults.vmName, 'defaults.vmName'),
+      seedPort: requireInteger(defaults.seedPort, 'defaults.seedPort', 1),
+      guestHost: requireNonEmptyString(defaults.guestHost, 'defaults.guestHost'),
+      guestPasswordFile: requireNonEmptyString(
+        defaults.guestPasswordFile,
+        'defaults.guestPasswordFile'
+      )
+    },
+    guestKickoff: {
+      guestPlatformId: requireNonEmptyString(
+        payload.guestKickoff?.guestPlatformId,
+        'guestKickoff.guestPlatformId'
+      ),
+      installedExtensionId: requireNonEmptyString(
+        payload.guestKickoff?.installedExtensionId,
+        'guestKickoff.installedExtensionId'
+      ),
+      reviewCaptureSurfaceId: requireNonEmptyString(
+        payload.guestKickoff?.reviewCaptureSurfaceId,
+        'guestKickoff.reviewCaptureSurfaceId'
+      )
+    }
+  };
+}
+
 function normalizeProcedureProfile(payload, profilePath, deps = {}) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     throw new Error('Procedure profile root must be one JSON object.');
@@ -215,6 +254,8 @@ function normalizeProcedureProfile(payload, profilePath, deps = {}) {
       return normalizeWindowsHostCaptureProfile(base, payload);
     case 'virtualbox-vm-guest-review-capture':
       return normalizeVmGuestCaptureProfile(base, payload);
+    case 'virtualbox-vm-guest-kickoff':
+      return normalizeVmGuestKickoffProfile(base, payload);
     default:
       throw new Error(`Unsupported procedure kind in profile: ${base.procedureKind}.`);
   }
@@ -259,6 +300,7 @@ function summarizeProcedureProfile(profile) {
 module.exports = {
   defaultViHistorySuiteWindowsHostReplayProcedureProfilePath,
   defaultViHistorySuiteWindowsHostReviewCaptureProcedureProfilePath,
+  defaultViHistorySuiteVirtualBoxVmGuestKickoffProcedureProfilePath,
   defaultViHistorySuiteVirtualBoxVmGuestReviewCaptureProcedureProfilePath,
   loadProcedureProfile,
   summarizeProcedureProfile

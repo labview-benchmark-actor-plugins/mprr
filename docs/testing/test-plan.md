@@ -2,7 +2,7 @@
 
 - `TEST-DOC-001`: run `tests/unit/mprrTransportDocs.test.ts` and confirm the
   README, ADR-0001, ADR-0002, ADR-0003, ADR-0010, ADR-0011, ADR-0012,
-  ADR-0013, ADR-0014, ADR-0015, SRS, RTM, and
+  ADR-0013, ADR-0014, ADR-0015, ADR-0016, SRS, RTM, and
   test plan remain aligned on the `mprr` authority boundary, the `vi-history-suite`
   first-fixture designation, the `E:\VI History Suite` fixture output root,
   the TDMS-compatible transport contract, the `vm-review-capture`,
@@ -18,8 +18,9 @@
   `vi-history-suite` Windows-host capture procedure-lane profile, the
   companion operator-event recorder boundary for that Windows-host capture
   lane, the explicit `vi-history-suite` VirtualBox VM guest capture lane
-  boundary, the dedicated VirtualBox VM guest-ready receipt probe, and the
-  Windows host primary-monitor actuation safety-gate boundary plus the
+  boundary, the dedicated VirtualBox VM guest-ready receipt probe, the
+  zero-lineage VirtualBox VM guest kickoff lane and GRUB proof boundary, and
+  the Windows host primary-monitor actuation safety-gate boundary plus the
   attempt-scoped Windows-host replay runner
 - `TEST-UNIT-001`: run `tests/unit/reviewCaptureTransportWriterDotnet.test.ts`
   and prove one writer-emitted packet-catalog fixture retains the governed
@@ -185,7 +186,21 @@
   `virtualbox-vm-guest-ready-receipt-v1` receipt plus raw probe logs, and
   keeps authority only when the governed VM name, running VM state,
   guest-control access, base-ready marker, Guest Additions marker, and
-  installed `svelderrainruiz.vi-history-suite` extension all hold
+  installed `svelderrainruiz.vi-history-suite` extension all hold; when
+  explicit destroy-on-non-authoritative cleanup is requested, the same probe
+  retains the non-authoritative receipt first and then destroys the probed VM
+  lineage through retained cleanup evidence
+- `TEST-UNIT-028`: run `tests/unit/loadFixtureProfileScript.test.ts`,
+  `tests/unit/loadProcedureProfileScript.test.ts`, and
+  `tests/unit/runVirtualBoxVmGuestKickoffProcedureLaneScript.test.ts` and
+  prove the retained `vi-history-suite` fixture profile defines the dedicated
+  guest kickoff attempt root under
+  `E:\VI History Suite\vm-review-capture\guest-kickoff-attempts`, while the
+  dedicated zero-lineage guest kickoff runner derives its default output root
+  from that retained fixture profile, creates a fresh governed VM shell,
+  starts seed delivery plus review capture before GUI launch, retains
+  host-visible GRUB proof boundaries, and destroys the VM lineage plus
+  supporting runtime surfaces when the kickoff becomes non-authoritative
 - `TEST-UNIT-003`: run `tests/unit/reviewCaptureTransportReaderDotnet.test.ts`
   and prove the reader decodes UTF-8 length-prefixed annotation and trigger
   payloads from handcrafted binary fixtures, validates one shared fixture
