@@ -509,13 +509,18 @@ ring-buffer-side mutation.
    add background persistence, `.partial` handling, completion markers, and
    crash recovery
    Scope:
-   block spool files, block journal, persisted-range index
+   short-ring spool files, persistence journal, recovery classification
    Likely files or modules:
-   new persistence library plus self-test harness
+   `tools/review-capture-windows-zero-copy-ring/Program.cs`,
+   `scripts/runReviewCaptureWindowsZeroCopyShortRing.js`, and focused unit
+   proofs over the retained short-ring harness
    Risk:
    High
    Exit criteria:
-   pinned block ranges survive lag and crash boundaries without silent loss
+   pinned block artifacts retain explicit persistence lifecycle entries and one
+   recovery classification surface that distinguishes complete, incomplete, and
+   orphaned artifacts without changing the governed current-plus-next
+   resolution
    Must test:
    partial writes, journal replay, orphan classification, lag pressure
 

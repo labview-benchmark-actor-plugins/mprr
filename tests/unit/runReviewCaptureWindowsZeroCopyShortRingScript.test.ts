@@ -36,6 +36,7 @@ const script = require(scriptPath) as {
         outputDirectory: string | null;
         attemptId: string | null;
         scenarioId: string;
+        recoveryFixtureMode: string;
         configuredCapacityBytes: number;
         blockDurationMilliseconds: number;
         packetCount: number;
@@ -67,8 +68,11 @@ const script = require(scriptPath) as {
     blockClockSummaryPath: string;
     blockJournalPath: string;
     eventWindowJournalPath: string;
+    persistenceJournalPath: string;
     persistedRangeIndexPath: string;
+    recoveryClassificationPath: string;
     sourceShortPacketPath: string;
+    recoveryClassificationSummary: Record<string, unknown> | null;
     blockArtifactPaths: string[];
   };
   parseArgs: (argv: string[]) => {
@@ -79,6 +83,7 @@ const script = require(scriptPath) as {
     outputDirectory: string | null;
     attemptId: string | null;
     scenarioId: string;
+    recoveryFixtureMode: string;
     configuredCapacityBytes: number;
     blockDurationMilliseconds: number;
     packetCount: number;
@@ -94,6 +99,7 @@ const script = require(scriptPath) as {
       outputDirectory: string | null;
       attemptId: string | null;
       scenarioId: string;
+      recoveryFixtureMode: string;
       configuredCapacityBytes: number;
       blockDurationMilliseconds: number;
       packetCount: number;
@@ -120,6 +126,7 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
       outputDirectory: null,
       attemptId: null,
       scenarioId: 'warmup-current-plus-next',
+      recoveryFixtureMode: 'none',
       configuredCapacityBytes: 58_000,
       blockDurationMilliseconds: 120,
       packetCount: 12,
@@ -182,8 +189,17 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
         BlockClockSummaryPath: 'control/block-clock-summary.json',
         BlockJournalPath: 'control/block-journal.jsonl',
         EventWindowJournalPath: 'control/event-window-journal.jsonl',
+        PersistenceJournalPath: 'control/persistence-journal.jsonl',
         PersistedRangeIndexPath: 'control/persisted-range-index.json',
+        RecoveryClassificationPath: 'control/recovery-classification.json',
         SourceShortPacketPath: 'short-packet/source-short.tdms',
+        RecoveryClassificationSummary: {
+          AuthoritativeOutcome: 'authoritative',
+          CompleteArtifactCount: 2,
+          IncompleteArtifactCount: 0,
+          OrphanedArtifactCount: 0,
+          MissingCommittedArtifactCount: 0
+        },
         BlockArtifactPaths: ['short-packet/blocks/block-000001.bin']
       })
     ).toEqual({
@@ -204,8 +220,17 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
       blockClockSummaryPath: 'control/block-clock-summary.json',
       blockJournalPath: 'control/block-journal.jsonl',
       eventWindowJournalPath: 'control/event-window-journal.jsonl',
+      persistenceJournalPath: 'control/persistence-journal.jsonl',
       persistedRangeIndexPath: 'control/persisted-range-index.json',
+      recoveryClassificationPath: 'control/recovery-classification.json',
       sourceShortPacketPath: 'short-packet/source-short.tdms',
+      recoveryClassificationSummary: {
+        AuthoritativeOutcome: 'authoritative',
+        CompleteArtifactCount: 2,
+        IncompleteArtifactCount: 0,
+        OrphanedArtifactCount: 0,
+        MissingCommittedArtifactCount: 0
+      },
       blockArtifactPaths: ['short-packet/blocks/block-000001.bin']
     });
   });
@@ -222,6 +247,7 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
         outputDirectory: null,
         attemptId: null,
         scenarioId: 'steady-state-current-plus-next',
+        recoveryFixtureMode: 'none',
         configuredCapacityBytes: 58_000,
         blockDurationMilliseconds: 120,
         packetCount: 12,
@@ -249,8 +275,17 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
         blockClockSummaryPath: 'control/block-clock-summary.json',
         blockJournalPath: 'control/block-journal.jsonl',
         eventWindowJournalPath: 'control/event-window-journal.jsonl',
+        persistenceJournalPath: 'control/persistence-journal.jsonl',
         persistedRangeIndexPath: 'control/persisted-range-index.json',
+        recoveryClassificationPath: 'control/recovery-classification.json',
         sourceShortPacketPath: 'short-packet/source-short.tdms',
+        recoveryClassificationSummary: {
+          AuthoritativeOutcome: 'authoritative',
+          CompleteArtifactCount: 2,
+          IncompleteArtifactCount: 0,
+          OrphanedArtifactCount: 0,
+          MissingCommittedArtifactCount: 0
+        },
         blockArtifactPaths: [
           'short-packet/blocks/block-000000-00000000000000000000-short.bin',
           'short-packet/blocks/block-000001-00000000000001200000-short.bin'
@@ -279,8 +314,17 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
       blockClockSummaryPath: 'control/block-clock-summary.json',
       blockJournalPath: 'control/block-journal.jsonl',
       eventWindowJournalPath: 'control/event-window-journal.jsonl',
+      persistenceJournalPath: 'control/persistence-journal.jsonl',
       persistedRangeIndexPath: 'control/persisted-range-index.json',
+      recoveryClassificationPath: 'control/recovery-classification.json',
       sourceShortPacketPath: 'short-packet/source-short.tdms',
+      recoveryClassificationSummary: {
+        AuthoritativeOutcome: 'authoritative',
+        CompleteArtifactCount: 2,
+        IncompleteArtifactCount: 0,
+        OrphanedArtifactCount: 0,
+        MissingCommittedArtifactCount: 0
+      },
       blockArtifactPaths: [
         'short-packet/blocks/block-000000-00000000000000000000-short.bin',
         'short-packet/blocks/block-000001-00000000000001200000-short.bin'
@@ -325,6 +369,7 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
         outputDirectory: null,
         attemptId: null,
         scenarioId: 'boundary-crossing-current-plus-next',
+        recoveryFixtureMode: 'none',
         configuredCapacityBytes: 58_000,
         blockDurationMilliseconds: 120,
         packetCount: 15,
@@ -349,5 +394,6 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
       ],
       expect.objectContaining({ shell: false })
     );
+    expect(spawnImpl.mock.calls[0][1][2]).toContain("'--recovery-fixture-mode' 'none'");
   });
 });

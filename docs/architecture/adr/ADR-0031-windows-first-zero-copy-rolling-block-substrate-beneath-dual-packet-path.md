@@ -241,5 +241,15 @@ using the governed debounce, hold, drag, and quiet-window thresholds. That
 slice retains `event-window-journal.jsonl`, `action-log.jsonl`,
 `persisted-range-intents.json`, and `event-window-classifier-receipt.json`.
 Its overlap proof is intentionally scoped to one shared current-plus-next
-persisted-range intent identity; later persistence-journal work still has to
-prove the byte-backed persisted block-range layer beneath that identity.
+persisted-range intent identity; later artifact-index and long-packet bridge
+work still has to prove the byte-backed persisted block-range layer beneath
+that identity.
+The fourth roadmap slice now extends the existing short-ring spool path rather
+than replacing it. `tools/review-capture-windows-zero-copy-ring/Program.cs`
+now retains `control/persistence-journal.jsonl` with explicit
+`persist-begin`, `partial-written`, and `promoted-final` entries and produces
+one retained `control/recovery-classification.json` artifact that classifies
+complete, incomplete, and orphaned block files from the staged `.partial`
+write boundary plus the `CRC32C` footer completion marker. The focused proof
+for that slice lives in `tests/unit/reviewCaptureWindowsZeroCopyShortRingDotnet.test.ts`
+and `tests/unit/reviewCaptureWindowsZeroCopyPersistenceJournal.test.ts`.

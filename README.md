@@ -527,7 +527,16 @@ path integration so the raw Windows operator log now retains
 That slice proves sustained hold, drag, and drag-with-keystrokes
 classification using the governed thresholds and proves overlap at the shared
 current-plus-next persisted-range intent identity, while leaving the later
-byte-backed persisted block-range layer to the persistence-journal branch.
+artifact-index and long-packet bridge work to subsequent Windows zero-copy
+branches.
+The current persistence-journal slice keeps that same short-ring proof path
+and extends it with `control/persistence-journal.jsonl` plus
+`control/recovery-classification.json`. Each persisted block now retains
+explicit `persist-begin`, `partial-written`, and `promoted-final` lifecycle
+entries, and the retained recovery classifier distinguishes complete,
+incomplete, and orphaned block artifacts without changing the governed
+current-plus-next event resolution or the downstream dual-packet export
+contracts.
 
 ## Agent-Operated Workflow
 

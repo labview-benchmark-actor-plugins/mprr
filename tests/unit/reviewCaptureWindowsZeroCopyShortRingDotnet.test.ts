@@ -121,7 +121,9 @@ describe('ReviewCaptureWindowsZeroCopyRing dotnet project', () => {
       BlockClockSummaryPath: 'control/block-clock-summary.json',
       BlockJournalPath: 'control/block-journal.jsonl',
       EventWindowJournalPath: 'control/event-window-journal.jsonl',
+      PersistenceJournalPath: 'control/persistence-journal.jsonl',
       PersistedRangeIndexPath: 'control/persisted-range-index.json',
+      RecoveryClassificationPath: 'control/recovery-classification.json',
       SourceShortPacketPath: 'short-packet/source-short.tdms'
     });
     expect(summary.BlockArtifactPaths).toEqual([
@@ -134,7 +136,9 @@ describe('ReviewCaptureWindowsZeroCopyRing dotnet project', () => {
     const blockClockSummaryPath = path.join(outputDirectory, 'control', 'block-clock-summary.json');
     const blockJournalPath = path.join(outputDirectory, 'control', 'block-journal.jsonl');
     const eventWindowJournalPath = path.join(outputDirectory, 'control', 'event-window-journal.jsonl');
+    const persistenceJournalPath = path.join(outputDirectory, 'control', 'persistence-journal.jsonl');
     const persistedRangeIndexPath = path.join(outputDirectory, 'control', 'persisted-range-index.json');
+    const recoveryClassificationPath = path.join(outputDirectory, 'control', 'recovery-classification.json');
     const sourceShortPacketPath = path.join(outputDirectory, 'short-packet', 'source-short.tdms');
     const blockZeroPath = path.join(
       outputDirectory,
@@ -155,7 +159,9 @@ describe('ReviewCaptureWindowsZeroCopyRing dotnet project', () => {
       blockClockSummaryPath,
       blockJournalPath,
       eventWindowJournalPath,
+      persistenceJournalPath,
       persistedRangeIndexPath,
+      recoveryClassificationPath,
       sourceShortPacketPath,
       blockZeroPath,
       blockOnePath
@@ -168,6 +174,7 @@ describe('ReviewCaptureWindowsZeroCopyRing dotnet project', () => {
     const config = readJson(configPath);
     const blockClockSummary = readJson(blockClockSummaryPath);
     const persistedRangeIndex = readJson(persistedRangeIndexPath);
+    const recoveryClassification = readJson(recoveryClassificationPath);
     const blockJournalEntries = fs
       .readFileSync(blockJournalPath, 'utf8')
       .trim()
@@ -176,6 +183,12 @@ describe('ReviewCaptureWindowsZeroCopyRing dotnet project', () => {
       .map((line) => JSON.parse(line) as Record<string, unknown>);
     const eventWindowJournalEntries = fs
       .readFileSync(eventWindowJournalPath, 'utf8')
+      .trim()
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as Record<string, unknown>);
+    const persistenceJournalEntries = fs
+      .readFileSync(persistenceJournalPath, 'utf8')
       .trim()
       .split('\n')
       .filter(Boolean)
@@ -214,14 +227,24 @@ describe('ReviewCaptureWindowsZeroCopyRing dotnet project', () => {
       BoundaryTriggerPlacementObserved: false,
       RolloverCount: 3,
       CurrentPlusNextPinApplied: true,
+      RecoveryFixtureMode: 'none',
       AuthoritativeOutcome: 'authoritative',
       ConfigPath: 'ring-buffer-config.json',
       BlockClockSummaryPath: 'control/block-clock-summary.json',
       BlockJournalPath: 'control/block-journal.jsonl',
       EventWindowJournalPath: 'control/event-window-journal.jsonl',
+      PersistenceJournalPath: 'control/persistence-journal.jsonl',
       PersistedRangeIndexPath: 'control/persisted-range-index.json',
+      RecoveryClassificationPath: 'control/recovery-classification.json',
       SourceShortPacketPath: 'short-packet/source-short.tdms',
-      ReceiptPath: 'windows-zero-copy-short-ring-receipt.json'
+      ReceiptPath: 'windows-zero-copy-short-ring-receipt.json',
+      RecoveryClassificationSummary: {
+        AuthoritativeOutcome: 'authoritative',
+        CompleteArtifactCount: 2,
+        IncompleteArtifactCount: 0,
+        OrphanedArtifactCount: 0,
+        MissingCommittedArtifactCount: 0
+      }
     });
     expect(receipt.BlockArtifactPaths).toEqual([
       'short-packet/blocks/block-000000-00000000000000000000-short.bin',
@@ -305,12 +328,57 @@ describe('ReviewCaptureWindowsZeroCopyRing dotnet project', () => {
       ]
     });
 
+    expect(recoveryClassification).toMatchObject({
+      SchemaVersion: 'mprr-windows-zero-copy-recovery-classification-v1',
+      AttemptId: 'mprr-windows-zero-copy-short-ring-smoke',
+      RecoveryFixtureMode: 'none',
+      ArtifactDirectory: 'short-packet/blocks',
+      PersistenceJournalPath: 'control/persistence-journal.jsonl',
+      BlockJournalPath: 'control/block-journal.jsonl',
+      AuthoritativeOutcome: 'authoritative',
+      CompleteArtifactCount: 2,
+      IncompleteArtifactCount: 0,
+      OrphanedArtifactCount: 0,
+      MissingCommittedArtifactPaths: []
+    });
+    expect(recoveryClassification.Artifacts).toMatchObject([
+      {
+        RelativePath: 'short-packet/blocks/block-000000-00000000000000000000-short.bin',
+        FileKind: 'final',
+        Classification: 'complete',
+        JournalPromotedFinalObserved: true,
+        BlockPersistedObserved: true,
+        CompletionMarkerValid: true
+      },
+      {
+        RelativePath: 'short-packet/blocks/block-000001-00000000000001200000-short.bin',
+        FileKind: 'final',
+        Classification: 'complete',
+        JournalPromotedFinalObserved: true,
+        BlockPersistedObserved: true,
+        CompletionMarkerValid: true
+      }
+    ]);
+
     expect(countKinds(blockJournalEntries)).toEqual({
       'block-started': 4,
       'block-sealed': 4,
       'block-persisted': 2,
       'block-reclaimed': 1
     });
+    expect(countKinds(persistenceJournalEntries)).toEqual({
+      'persist-begin': 2,
+      'partial-written': 2,
+      'promoted-final': 2
+    });
+    expect(persistenceJournalEntries.map((entry) => entry.EntrySource)).toEqual([
+      'runtime',
+      'runtime',
+      'runtime',
+      'runtime',
+      'runtime',
+      'runtime'
+    ]);
     expect(blockJournalEntries.some((entry) => entry.BlockId === 0 && entry.EntryKind === 'block-reclaimed')).toBe(
       true
     );
