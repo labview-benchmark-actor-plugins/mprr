@@ -132,6 +132,12 @@ describe('MPRR transport docs alignment', () => {
       'docs/architecture/adr/ADR-0031-windows-first-zero-copy-rolling-block-substrate-beneath-dual-packet-path.md'
     );
     const normalizedWindowsZeroCopyAdr = normalizeWhitespace(windowsZeroCopyAdr);
+    const windowsZeroCopyPacketHarnessAdr = read(
+      'docs/architecture/adr/ADR-0032-windows-zero-copy-packet-harness-cli-boundary.md'
+    );
+    const normalizedWindowsZeroCopyPacketHarnessAdr = normalizeWhitespace(
+      windowsZeroCopyPacketHarnessAdr
+    );
     const windowsHostCaptureProcedureProfile = read(
       'procedures/vi-history-suite/windows-host-review-capture.procedure-profile.json'
     );
@@ -235,6 +241,9 @@ describe('MPRR transport docs alignment', () => {
     );
     expect(readme).toContain(
       'ADR-0031-windows-first-zero-copy-rolling-block-substrate-beneath-dual-packet-path.md'
+    );
+    expect(readme).toContain(
+      'ADR-0032-windows-zero-copy-packet-harness-cli-boundary.md'
     );
     expect(readme).toContain('mprr-windows-zero-copy-ring-buffer-roadmap.md');
     expect(readme).toContain('docs/research/windows/zero-copy-ring-buffer/');
@@ -892,6 +901,18 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedWindowsZeroCopyConceptCrosswalk).toContain('ADR-0021');
     expect(normalizedWindowsZeroCopyConceptCrosswalk).toContain('ADR-0030');
     expect(normalizedWindowsZeroCopyConceptCrosswalk).toContain('ADR-0031');
+    expect(normalizedWindowsZeroCopyPacketHarnessAdr).toContain(
+      'Windows Zero-Copy Packet Harness CLI Boundary'
+    );
+    expect(normalizedWindowsZeroCopyPacketHarnessAdr).toContain(
+      'generated synthetic payloads'
+    );
+    expect(normalizedWindowsZeroCopyPacketHarnessAdr).toContain(
+      'governed prerecorded on-disk corpora'
+    );
+    expect(normalizedWindowsZeroCopyPacketHarnessAdr).toContain(
+      'zero-copy ring proof tool shall evolve to consume harness output'
+    );
     expect(normalizedWindowsZeroCopyConceptCrosswalk).toContain('DualPacketTransport.cs');
     expect(normalizedWindowsZeroCopyConceptCrosswalk).toContain(
       'runReviewCaptureSelfTestDualPacketLiveCapture.js'
@@ -1243,6 +1264,12 @@ describe('MPRR transport docs alignment', () => {
       'TEST-UNIT-072',
       'TEST-UNIT-073',
       'TEST-UNIT-074',
+      'TEST-UNIT-075',
+      'TEST-UNIT-076',
+      'TEST-UNIT-077',
+      'TEST-UNIT-078',
+      'TEST-UNIT-079',
+      'TEST-UNIT-080',
       'TEST-INTEG-001',
       'TEST-INTEG-002'
     ]) {
@@ -1265,6 +1292,12 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('vmAttemptOperatorEventRecorderScripts.test.ts');
     expect(testPlan).toContain('runReviewCaptureWindowsZeroCopyPressureProfilesScript.test.ts');
     expect(testPlan).toContain('reviewCaptureWindowsZeroCopyPersistenceJournal.test.ts');
+    expect(testPlan).toContain('runReviewCaptureWindowsZeroCopyFailClosedGateScript.test.ts');
+    expect(testPlan).toContain('runReviewCaptureWindowsZeroCopyPacketHarnessContractScript.test.ts');
+    expect(testPlan).toContain('runReviewCaptureWindowsZeroCopyPacketHarnessGeneratorScript.test.ts');
+    expect(testPlan).toContain('runReviewCaptureWindowsZeroCopyPacketHarnessPlaybackCorpusScript.test.ts');
+    expect(testPlan).toContain('runReviewCaptureWindowsZeroCopyPacketHarnessRateProfilesScript.test.ts');
+    expect(testPlan).toContain('runReviewCaptureWindowsZeroCopyRingConsumesHarnessScript.test.ts');
     expect(testPlan).not.toContain('reviewCaptureWindowsZeroCopyRingContract.test.ts');
     expect(testPlan).not.toContain('reviewCaptureWindowsZeroCopyTopology.test.ts');
     expect(testPlan).not.toContain('reviewCaptureWindowsZeroCopyPinAndWarmup.test.ts');
@@ -1321,6 +1354,9 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedTestPlan).toContain('`CRC32C`-protected block completion');
     expect(normalizedTestPlan).toContain('event-window journal');
     expect(normalizedTestPlan).toContain('persisted-range index');
+    expect(normalizedTestPlan).toContain('packet-harness CLI');
+    expect(normalizedTestPlan).toContain('prerecorded playback corpora');
+    expect(normalizedTestPlan).toContain('asymmetric-short-vs-long');
     expect(normalizedTestPlan).toContain('five-second countdown');
     expect(normalizedTestPlan).toContain('emergency abort');
     expect(testPlan).toContain('separate packet-structure ADR');
@@ -1351,6 +1387,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('ADR-0029');
     expect(testPlan).toContain('ADR-0030');
     expect(testPlan).toContain('ADR-0031');
+    expect(testPlan).toContain('ADR-0032');
     expect(testPlan).toContain('machine-readable');
     expect(testPlan).toContain('fixture profile');
     expect(testPlan).toContain('fixture-profile lineage');

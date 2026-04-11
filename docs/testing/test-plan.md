@@ -608,7 +608,38 @@
   short-ring proof or the latest pressure-profile receipt set is missing,
   stale, or non-authoritative, while still allowing downstream promotion when
   both proof families remain authoritative
+- `TEST-UNIT-076`: run
+  `tests/unit/runReviewCaptureWindowsZeroCopyPacketHarnessContractScript.test.ts`
+  and prove the internal packet-harness CLI retains one governed manifest that
+  records attempt identity, scenario identity, schedule identity,
+  payload-corpus identity, rate-profile identity, payload-source mode, and the
+  expected short-packet and long-packet counts and byte totals for one harness
+  run
+- `TEST-UNIT-077`: run
+  `tests/unit/runReviewCaptureWindowsZeroCopyPacketHarnessGeneratorScript.test.ts`
+  and prove the harness generator emits governed short-packet and long-packet
+  source artifacts plus one retained schedule manifest for
+  `warmup-current-plus-next`, `steady-state-current-plus-next`,
+  `late-steady-state-current-plus-next`, and
+  `boundary-crossing-current-plus-next`
+- `TEST-UNIT-078`: run
+  `tests/unit/runReviewCaptureWindowsZeroCopyPacketHarnessPlaybackCorpusScript.test.ts`
+  and prove the harness can load governed prerecorded playback corpora,
+  validate retained file hashes, and fail closed when one referenced corpus is
+  missing or drifted
+- `TEST-UNIT-079`: run
+  `tests/unit/runReviewCaptureWindowsZeroCopyPacketHarnessRateProfilesScript.test.ts`
+  and prove the harness can retain governed `steady`, `burst`, `jittered`,
+  `boundary-crossing`, `reclaim-pressure`, and
+  `asymmetric-short-vs-long` rate-profile evidence without mutating the public
+  packet contracts
+- `TEST-UNIT-080`: run
+  `tests/unit/runReviewCaptureWindowsZeroCopyRingConsumesHarnessScript.test.ts`
+  and prove the zero-copy ring proof tool consumes retained packet-harness
+  output instead of synthesizing packet schedules internally while preserving
+  the current governed dual-packet export boundary ahead of the later live
+  long-packet pressure proof
 
 The Windows-first rolling-block verification package is anchored to
-`ADR-0031` and the roadmap at
+`ADR-0031`, `ADR-0032`, and the roadmap at
 `docs/architecture/roadmaps/mprr-windows-zero-copy-ring-buffer-roadmap.md`.
