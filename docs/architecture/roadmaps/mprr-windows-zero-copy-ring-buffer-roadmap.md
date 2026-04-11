@@ -678,20 +678,26 @@ ring-buffer-side mutation.
 11. `feature/windows-zero-copy-packet-harness-rate-profiles`
     Objective:
     add governed rate profiles so the harness can exercise steady, burst,
-    jittered, boundary-crossing, reclaim-pressure, and asymmetric short-vs-long
-    data rates
+    jittered, boundary-crossing, reclaim-pressure, asymmetric short-vs-long,
+    and real `E:` storage-fault drills
     Scope:
-    profile library plus retained profile receipts
+    profile library plus retained profile receipts, including one dedicated
+    `E:\MPRR\review-capture-self-test-surface\packet-harness-storage-pressure`
+    target, one reclaimable reserve-file strategy, one `100 GB` remaining
+    near-full threshold, and one governed `150 MB/s` benchmark profile
     Likely files or modules:
     harness CLI, profile manifests, focused rate-profile tests
     Risk:
     Medium
     Exit criteria:
-    the harness can reproduce multiple retained data-rate profiles without
-    rewriting the zero-copy proof tool
+    the harness can reproduce multiple retained data-rate and storage-fault
+    profiles without rewriting the zero-copy proof tool and can drive the real
+    `E:` volume to governed near-full and full boundaries without touching the
+    `E:\VI History Suite` fixture roots
     Must test:
     steady-state rate adherence, burst windows, jitter bounds, asymmetric
-    short-vs-long rates
+    short-vs-long rates, the `100 GB` remaining near-full transition, and the
+    real-`E:` full recovery classification
 
 12. `feature/windows-zero-copy-ring-consumes-packet-harness`
     Objective:

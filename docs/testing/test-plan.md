@@ -630,15 +630,23 @@
 - `TEST-UNIT-079`: run
   `tests/unit/runReviewCaptureWindowsZeroCopyPacketHarnessRateProfilesScript.test.ts`
   and prove the harness can retain governed `steady`, `burst`, `jittered`,
-  `boundary-crossing`, `reclaim-pressure`, and
-  `asymmetric-short-vs-long` rate-profile evidence without mutating the public
-  packet contracts
+  `boundary-crossing`, `reclaim-pressure`, `asymmetric-short-vs-long`,
+  `real-E-near-full`, and `real-E-full` profile evidence without mutating the
+  public packet contracts
 - `TEST-UNIT-080`: run
   `tests/unit/runReviewCaptureWindowsZeroCopyRingConsumesHarnessScript.test.ts`
   and prove the zero-copy ring proof tool consumes retained packet-harness
   output instead of synthesizing packet schedules internally while preserving
   the current governed dual-packet export boundary ahead of the later live
   long-packet pressure proof
+- `TEST-UNIT-081`: run
+  `tests/unit/runReviewCaptureWindowsZeroCopyPacketHarnessRealEStorageProfilesScript.test.ts`
+  and prove the harness can drive governed `real-E-near-full` and
+  `real-E-full` drills beneath
+  `E:\MPRR\review-capture-self-test-surface\packet-harness-storage-pressure`
+  using one reclaimable reserve-file strategy, default the near-full threshold
+  to `100 GB` remaining free space, retain one governed `150 MB/s` benchmark
+  profile, and classify the first failed write stage plus recovery outcome
 
 The Windows-first rolling-block verification package is anchored to
 `ADR-0031`, `ADR-0032`, and the roadmap at

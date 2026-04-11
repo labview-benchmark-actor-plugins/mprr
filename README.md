@@ -578,7 +578,12 @@ packet-harness refoundation lands. That recorded continuation now starts with
 one governed packet-harness contract, generator, prerecorded playback corpus,
 and rate-profile package before the zero-copy tool is switched to consume that
 harness and the later live long-packet pressure proof closes the remaining
-short-protection versus long-completeness lag requirement.
+short-protection versus long-completeness lag requirement. The harness package
+also now reserves one dedicated real-`E:` storage-pressure target under
+`E:\MPRR\review-capture-self-test-surface\packet-harness-storage-pressure`,
+with one `100 GB` remaining near-full threshold, one `150 MB/s` benchmark
+profile, and one reclaimable reserve-file strategy so real `E:` exhaustion
+behavior is characterized before a live VM capture depends on it.
 
 ## Agent-Operated Workflow
 

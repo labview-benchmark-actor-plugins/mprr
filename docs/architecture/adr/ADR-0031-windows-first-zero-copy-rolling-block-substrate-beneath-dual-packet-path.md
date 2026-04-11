@@ -296,8 +296,8 @@ slice lives in
 `tests/unit/runViHistorySuiteFixtureSelfTestGateBinding.test.ts`. This closes
 `MPRR-REQ-110` while leaving `MPRR-REQ-111` intentionally planned until the
 documented packet-harness refoundation lands: one governed harness contract,
-generator, prerecorded playback corpus, and rate-profile package first, then
-one zero-copy integration slice that consumes that harness output, and only
-after that one live long-packet pressure proof that demonstrates real
-short-protection versus long-completeness lag handling beneath the same
-bounded-memory substrate.
+generator, prerecorded playback corpus, and rate-profile plus real-`E:`
+storage-fault package first, then one zero-copy integration slice that
+consumes that harness output, and only after that one live long-packet
+pressure proof that demonstrates real short-protection versus
+long-completeness lag handling beneath the same bounded-memory substrate.
