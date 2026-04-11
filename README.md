@@ -382,8 +382,9 @@ moving it into the `vi-history-suite` fixture lane, and it adds:
 - one short-packet TDMS stream as the primary agent-analysis surface
 - one long-packet TDMS stream for correlated frame or image payloads
 - one independent timing authority for the shared 64-bit packet time base
+  with one retained heartbeat or supervisory receipt
 - one independent trigger coordinator with a retained `ready-for-trigger`
-  handshake and measured start skew
+  handshake, per-writer acknowledgement facts, and measured start skew
 - one explicit bounded-RAM buffer or ring-buffer policy with separate
   short-packet and long-packet budgets and short-packet priority under
   pressure
@@ -392,10 +393,14 @@ moving it into the `vi-history-suite` fixture lane, and it adds:
   driven by evidence instead of guesswork
 - one post-seal C# consolidator that preserves raw short-packet and
   long-packet streams while emitting one portable merged TDMS artifact plus
-  verification evidence
+  verification evidence and one explicit authoritative/non-authoritative merge
+  classification
 - one operator-owned target-monitor start control with one five-second
   countdown, one separate off-target stop control, and one emergency abort
   hotkey backup
+- one separate operator-control surface and control-session receipt so status
+  observation on the live progress surface does not become one ambiguous mixed
+  control channel
 - one consolidation phase on the live progress surface so long post-seal merge
   work is visible instead of looking stalled
 - one explicit rule that any needed packet-structure change beyond the frozen
@@ -403,6 +408,8 @@ moving it into the `vi-history-suite` fixture lane, and it adds:
   structure ADR before implementation
 - one self-test optimization loop that uses those retained buffering findings
   before the downstream fixture lane is allowed to absorb first-discovery drift
+- one enumerated fail-closed proof set so gate failures identify which exact
+  prerequisite artifact is missing, stale, or non-authoritative
 
 That planned work is governed by
 `docs/architecture/adr/ADR-0020-mprr-owned-self-test-fiducial-stopwatch-and-ground-truth-ledger.md`

@@ -391,6 +391,39 @@
   self-test burst, soak, and resource-pressure profiles retain comparative
   buffering findings that support iterative tuning of buffer budgets, spill
   thresholds, and degradation policy before downstream fixture promotion
+- `TEST-UNIT-057`: run one operator-control surface proof and prove the
+  dual-packet-stream self-test lane keeps the operator-control surface separate
+  from the live progress surface and retains one control-session receipt with
+  control-surface identity, target-monitor identity, off-target stop-surface
+  identity, and start/stop/abort lifecycle facts
+- `TEST-UNIT-058`: run one governed start-handshake proof and prove the
+  operator start path retains `armed`, `countdown-running`,
+  `start-accepted`, `trigger-issued`, and `capture-live` states and fails
+  closed when countdown cancellation, expiry, or pre-trigger prerequisite drift
+  occurs
+- `TEST-UNIT-059`: run one stop/abort control proof and prove the off-target
+  stop control and emergency abort path retain `stop-requested`,
+  `abort-requested`, `stop-acknowledged`, and final stop disposition facts
+  while classifying abort-driven termination separately from one normal seal
+- `TEST-UNIT-060`: run one timing-authority supervisory proof and prove the
+  timing-authority process retains timing-source identity, heartbeat facts,
+  monotonic tick evidence, low-overhead access mode, and unavailable, late, or
+  non-monotonic fault classification
+- `TEST-UNIT-061`: run one trigger-handshake receipt proof and prove the
+  coordinator retains per-writer `ready-for-trigger` evidence, trigger issue
+  time, acknowledgement time, start-observed time, and explicit skew or
+  readiness classification for both the short-packet and long-packet writers
+- `TEST-UNIT-062`: run one consolidation-authority proof and prove the
+  post-seal consolidator classifies authoritative merge, non-authoritative
+  merge, and failed merge outcomes from raw-stream presence, manifest
+  coherence, CRC or SHA verification, correlation completeness, and measured
+  skew or drift classes
+- `TEST-UNIT-063`: run one fail-closed proof-set enumeration proof and prove
+  the dual-packet-stream gate requires at least `short.tdms`, `long.tdms`, the
+  shared manifest, the control-session receipt, the timing-authority receipt,
+  the trigger-handshake receipt, the per-stream buffering receipt, the
+  consolidation receipt, and the verification receipt, and classifies which
+  prerequisite blocked promotion
 - `TEST-UNIT-003`: run `tests/unit/reviewCaptureTransportReaderDotnet.test.ts`
   and prove the reader decodes UTF-8 length-prefixed annotation and trigger
   payloads from handcrafted binary fixtures, validates one shared fixture
