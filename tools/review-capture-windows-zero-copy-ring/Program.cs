@@ -38,13 +38,16 @@ internal sealed record CliOptions
     public int PacketCount { get; init; } = 12;
     public int PacketSpacingMilliseconds { get; init; } = 40;
     public int PacketPayloadBytes { get; init; } = 6_144;
+    public int PersistenceDelayMilliseconds { get; init; }
+    public int PersistenceHoldUntilActiveBlockId { get; init; } = -1;
+    public bool PressureHarnessEnabled { get; init; }
 
     public static string GetUsage()
         => string.Join(
             Environment.NewLine,
-            "Usage: dotnet ReviewCaptureWindowsZeroCopyRing.dll --surface-metadata-path <path> --ground-truth-ledger-path <path> --output-dir <path> --attempt-id <id> [--scenario <id>] [--recovery-fixture-mode <none|mixed>] [--configured-capacity-bytes <n>] [--block-duration-milliseconds <n>] [--packet-count <n>] [--packet-spacing-milliseconds <n>] [--packet-payload-bytes <n>] [--help]",
+            "Usage: dotnet ReviewCaptureWindowsZeroCopyRing.dll --surface-metadata-path <path> --ground-truth-ledger-path <path> --output-dir <path> --attempt-id <id> [--scenario <id>] [--recovery-fixture-mode <none|mixed>] [--configured-capacity-bytes <n>] [--block-duration-milliseconds <n>] [--packet-count <n>] [--packet-spacing-milliseconds <n>] [--packet-payload-bytes <n>] [--persistence-delay-milliseconds <n>] [--persistence-hold-until-active-block-id <n>] [--pressure-harness-enabled] [--help]",
             string.Empty,
-            "Retain one Windows-hosted short-packet zero-copy ring proof with governed lifecycle scenarios, logical block descriptors, current-plus-next pinning, staged block artifacts, persistence-journal receipts, and recovery classification.");
+            "Retain one Windows-hosted short-packet zero-copy ring proof with governed lifecycle scenarios, logical block descriptors, current-plus-next pinning, staged block artifacts, persistence-journal receipts, pressure classification, and recovery classification.");
 
     public static CliOptions Parse(string[] args)
     {
@@ -102,6 +105,15 @@ internal sealed record CliOptions
                     break;
                 case "--packet-payload-bytes":
                     parsed = parsed with { PacketPayloadBytes = int.Parse(RequireValue("--packet-payload-bytes")) };
+                    break;
+                case "--persistence-delay-milliseconds":
+                    parsed = parsed with { PersistenceDelayMilliseconds = int.Parse(RequireValue("--persistence-delay-milliseconds")) };
+                    break;
+                case "--persistence-hold-until-active-block-id":
+                    parsed = parsed with { PersistenceHoldUntilActiveBlockId = int.Parse(RequireValue("--persistence-hold-until-active-block-id")) };
+                    break;
+                case "--pressure-harness-enabled":
+                    parsed = parsed with { PressureHarnessEnabled = true };
                     break;
                 default:
                     throw new ArgumentException($"Unknown argument: {current}{Environment.NewLine}{Environment.NewLine}{GetUsage()}");
@@ -163,6 +175,18 @@ internal sealed record CliOptions
             throw new ArgumentException($"Packet payload bytes must be >= 1024, got {parsed.PacketPayloadBytes}.");
         }
 
+        if (parsed.PersistenceDelayMilliseconds < 0)
+        {
+            throw new ArgumentException(
+                $"Persistence delay milliseconds must be >= 0, got {parsed.PersistenceDelayMilliseconds}.");
+        }
+
+        if (parsed.PersistenceHoldUntilActiveBlockId < -1)
+        {
+            throw new ArgumentException(
+                $"Persistence hold-until-active-block-id must be >= -1, got {parsed.PersistenceHoldUntilActiveBlockId}.");
+        }
+
         return parsed;
     }
 }
@@ -186,6 +210,7 @@ internal sealed record ProofScenarioDefinition
 {
     public const string WarmupCurrentPlusNextId = "warmup-current-plus-next";
     public const string SteadyStateCurrentPlusNextId = "steady-state-current-plus-next";
+    public const string LateSteadyStateCurrentPlusNextId = "late-steady-state-current-plus-next";
     public const string BoundaryCrossingCurrentPlusNextId = "boundary-crossing-current-plus-next";
 
     public required string ScenarioId { get; init; }
@@ -223,6 +248,15 @@ internal sealed record ProofScenarioDefinition
                 RequiresSteadyState = true,
                 RequiresBoundaryTriggerPlacement = false
             },
+            LateSteadyStateCurrentPlusNextId => new ProofScenarioDefinition
+            {
+                ScenarioId = LateSteadyStateCurrentPlusNextId,
+                Description = "Trigger late in steady state so current-plus-next persistence overlaps a pressured bounded-memory horizon.",
+                TriggerPacketIndex = 16,
+                MinimumPacketCount = 30,
+                RequiresSteadyState = true,
+                RequiresBoundaryTriggerPlacement = false
+            },
             BoundaryCrossingCurrentPlusNextId => new ProofScenarioDefinition
             {
                 ScenarioId = BoundaryCrossingCurrentPlusNextId,
@@ -233,7 +267,7 @@ internal sealed record ProofScenarioDefinition
                 RequiresBoundaryTriggerPlacement = true
             },
             _ => throw new ArgumentException(
-                $"Unsupported proof scenario '{scenarioId}'. Supported scenarios: {WarmupCurrentPlusNextId}, {SteadyStateCurrentPlusNextId}, {BoundaryCrossingCurrentPlusNextId}.")
+                $"Unsupported proof scenario '{scenarioId}'. Supported scenarios: {WarmupCurrentPlusNextId}, {SteadyStateCurrentPlusNextId}, {LateSteadyStateCurrentPlusNextId}, {BoundaryCrossingCurrentPlusNextId}.")
         };
 
         if (packetCount < scenario.MinimumPacketCount)
@@ -254,8 +288,10 @@ internal static class WindowsZeroCopyShortRingProof
     private const string BlockJournalSchema = "mprr-windows-zero-copy-block-journal-v1";
     private const string EventWindowJournalSchema = "mprr-windows-zero-copy-event-window-journal-v1";
     private const string PersistenceJournalSchema = "mprr-windows-zero-copy-persistence-journal-v1";
+    private const string PressureJournalSchema = "mprr-windows-zero-copy-pressure-journal-v1";
     private const string ActionLogSchema = "mprr-windows-zero-copy-action-log-v1";
     private const string PersistedRangeIndexSchema = "mprr-windows-zero-copy-persisted-range-index-v1";
+    private const string PressureClassificationSchema = "mprr-windows-zero-copy-pressure-classification-v1";
     private const string RecoveryClassificationSchema = "mprr-windows-zero-copy-recovery-classification-v1";
     private const string ReceiptSchema = "mprr-windows-zero-copy-short-ring-proof-v1";
     private const string BlockFileMagic = "MPRRBLK1";
@@ -294,8 +330,10 @@ internal static class WindowsZeroCopyShortRingProof
         var blockJournalPath = Path.Combine(controlDirectory, "block-journal.jsonl");
         var eventWindowJournalPath = Path.Combine(controlDirectory, "event-window-journal.jsonl");
         var persistenceJournalPath = Path.Combine(controlDirectory, "persistence-journal.jsonl");
+        var pressureJournalPath = Path.Combine(controlDirectory, "pressure-journal.jsonl");
         var actionLogPath = Path.Combine(controlDirectory, "action-log.jsonl");
         var persistedRangeIndexPath = Path.Combine(controlDirectory, "persisted-range-index.json");
+        var pressureClassificationPath = Path.Combine(controlDirectory, "pressure-classification.json");
         var recoveryClassificationPath = Path.Combine(controlDirectory, "recovery-classification.json");
         var sourceShortPacketPath = Path.Combine(shortPacketDirectory, "source-short.tdms");
         var receiptPath = Path.Combine(options.OutputDirectory, "windows-zero-copy-short-ring-receipt.json");
@@ -320,6 +358,14 @@ internal static class WindowsZeroCopyShortRingProof
             })
             .ToArray();
 
+        var requiredThreeBlockCapacityBytes = ComputeRequiredThreeBlockCapacityBytes(packetBuffers, blockDurationTicks);
+        var alignedCapacityBytes = WindowsPlaceholderMappedRing.GetAlignedCapacityBytes(options.ConfiguredCapacityBytes);
+        if (alignedCapacityBytes < requiredThreeBlockCapacityBytes)
+        {
+            throw new InvalidOperationException(
+                $"admission-control-blocked: aligned capacity {alignedCapacityBytes} bytes cannot hold required three-block horizon {requiredThreeBlockCapacityBytes} bytes.");
+        }
+
         using var ring = WindowsPlaceholderMappedRing.Create(options.ConfiguredCapacityBytes);
         var aliasCheckPassed = ring.VerifyAliasing();
 
@@ -334,11 +380,15 @@ internal static class WindowsZeroCopyShortRingProof
             ConfiguredBlockDurationMilliseconds = options.BlockDurationMilliseconds,
             BlockDurationTicks = blockDurationTicks,
             ConfiguredCapacityBytes = options.ConfiguredCapacityBytes,
+            RequiredThreeBlockCapacityBytes = requiredThreeBlockCapacityBytes,
             AlignedCapacityBytes = ring.CapacityBytes,
             AllocationGranularityBytes = ring.AllocationGranularityBytes,
             PacketCount = packetBuffers.Length,
             PacketSpacingMilliseconds = options.PacketSpacingMilliseconds,
             PacketPayloadBytes = options.PacketPayloadBytes,
+            PersistenceDelayMilliseconds = options.PersistenceDelayMilliseconds,
+            PersistenceHoldUntilActiveBlockId = options.PersistenceHoldUntilActiveBlockId,
+            PressureHarnessEnabled = options.PressureHarnessEnabled,
             Topology = "SPSC",
             StreamId = "short-packet",
             MappingMode = "pagefile-backed-placeholder-double-map",
@@ -352,6 +402,7 @@ internal static class WindowsZeroCopyShortRingProof
         var blockJournal = new JsonlJournalWriter(blockJournalPath);
         var eventJournal = new JsonlJournalWriter(eventWindowJournalPath);
         var persistenceJournal = new JsonlJournalWriter(persistenceJournalPath);
+        var pressureJournal = new JsonlJournalWriter(pressureJournalPath);
         var state = new ProofState(
             options.AttemptId,
             options.OutputDirectory,
@@ -361,7 +412,11 @@ internal static class WindowsZeroCopyShortRingProof
             blockJournal,
             eventJournal,
             persistenceJournal,
+            pressureJournal,
             scenario,
+            options.PersistenceDelayMilliseconds,
+            options.PersistenceHoldUntilActiveBlockId,
+            options.PressureHarnessEnabled,
             options.RecoveryFixtureMode);
 
         state.BeginInitialBlock(0, 0);
@@ -378,6 +433,7 @@ internal static class WindowsZeroCopyShortRingProof
             foreach (var packet in packetBuffers)
             {
                 state.AdvanceBlocksToTick(packet.LogicalTick64, ring.HeadPublished);
+                state.ObserveReclaimPressureThreat(ring.HeadPublished, ring.TailConsumed);
                 if (packet.PacketIndex == scenario.TriggerPacketIndex)
                 {
                     state.TriggerSyntheticEvent(packet);
@@ -385,6 +441,7 @@ internal static class WindowsZeroCopyShortRingProof
 
                 var write = ring.Write(packet.PacketBytes);
                 state.RecordPacketWrite(packet, write.AbsoluteStartOffset, write.AbsoluteEndOffset, write.WrapOccurred);
+                state.ObserveProducerPressureWait(ring);
             }
 
             state.FinalizeActiveBlock(
@@ -412,6 +469,13 @@ internal static class WindowsZeroCopyShortRingProof
         WriteJsonLines(actionLogPath, actionLogEntries);
         var persistedRangeIndex = state.BuildPersistedRangeIndex(actionLogPath, dualPacketBridge, actionLogEntries);
         WriteJson(persistedRangeIndexPath, persistedRangeIndex);
+        var pressureClassification = state.BuildPressureClassification(
+            pressureJournalPath,
+            options.ConfiguredCapacityBytes,
+            alignedCapacityBytes,
+            requiredThreeBlockCapacityBytes,
+            ring);
+        WriteJson(pressureClassificationPath, pressureClassification);
 
         var blockVariationPercentObserved = state.ComputeBoundaryVariationPercent(blockDurationTicks);
         var blockClockSummary = state.BuildBlockClockSummary(
@@ -429,6 +493,7 @@ internal static class WindowsZeroCopyShortRingProof
             && ring.ProducerWaitCount > 0
             && blockVariationPercentObserved <= 5.0
             && string.Equals(recoveryClassification.AuthoritativeOutcome, "authoritative", StringComparison.Ordinal)
+            && string.Equals(pressureClassification.RecommendedRunAuthorityStatus, "authoritative", StringComparison.Ordinal)
             && exportLineageSatisfied
             && scenarioSatisfied
                 ? "authoritative"
@@ -443,11 +508,14 @@ internal static class WindowsZeroCopyShortRingProof
             blockJournalPath,
             eventWindowJournalPath,
             persistenceJournalPath,
+            pressureJournalPath,
             actionLogPath,
             persistedRangeIndexPath,
+            pressureClassificationPath,
             recoveryClassificationPath,
             sourceShortPacketPath,
             receiptPath,
+            pressureClassification,
             recoveryClassification,
             dualPacketBridge,
             blockVariationPercentObserved,
@@ -463,15 +531,27 @@ internal static class WindowsZeroCopyShortRingProof
         {
             LogicalBlockRuntime? blockToPersist = null;
             bool shouldExit;
+            bool shouldHoldPersistence;
             lock (state.SyncRoot)
             {
                 blockToPersist = state.FindNextPersistableBlock();
                 state.TryReclaimOldestBlock(ring);
+                shouldHoldPersistence = blockToPersist is not null && state.ShouldHoldPersistence();
                 shouldExit = state.ProducerCompleted && blockToPersist is null && !state.HasPendingPersistableBlocks();
+            }
+
+            if (shouldHoldPersistence)
+            {
+                Thread.Sleep(10);
+                continue;
             }
 
             if (blockToPersist is not null)
             {
+                if (state.PersistenceDelayMilliseconds > 0)
+                {
+                    Thread.Sleep(state.PersistenceDelayMilliseconds);
+                }
                 PersistBlock(state, ring, blockToPersist);
                 continue;
             }
@@ -1530,6 +1610,41 @@ internal static class WindowsZeroCopyShortRingProof
     private static long ConvertMillisecondsToTicks(int milliseconds)
         => checked((long)Math.Round(milliseconds * (double)Stopwatch.Frequency / 1000.0));
 
+    private static long ComputeRequiredThreeBlockCapacityBytes(
+        IReadOnlyList<SyntheticShortPacket> packetBuffers,
+        long blockDurationTicks)
+    {
+        var bytesByBlockId = packetBuffers
+            .GroupBy(packet => checked((long)(packet.LogicalTick64 / (ulong)blockDurationTicks)))
+            .ToDictionary(group => group.Key, group => (long)group.Sum(packet => packet.PacketBytes.Length));
+        if (bytesByBlockId.Count == 0)
+        {
+            return 0;
+        }
+
+        var minimumBlockId = bytesByBlockId.Keys.Min();
+        var maximumBlockId = bytesByBlockId.Keys.Max();
+        long maximumThreeBlockWindowBytes = 0;
+        for (var windowStart = minimumBlockId; windowStart <= maximumBlockId; windowStart += 1)
+        {
+            long windowBytes = 0;
+            for (var offset = 0; offset < 3; offset += 1)
+            {
+                if (bytesByBlockId.TryGetValue(windowStart + offset, out var blockBytes))
+                {
+                    windowBytes += blockBytes;
+                }
+            }
+
+            if (windowBytes > maximumThreeBlockWindowBytes)
+            {
+                maximumThreeBlockWindowBytes = windowBytes;
+            }
+        }
+
+        return checked((long)Math.Ceiling(maximumThreeBlockWindowBytes * 1.10));
+    }
+
     private static void WriteJson<T>(string filePath, T value)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(filePath))!);
@@ -1558,7 +1673,11 @@ internal sealed class ProofState
         JsonlJournalWriter blockJournal,
         JsonlJournalWriter eventWindowJournal,
         JsonlJournalWriter persistenceJournal,
+        JsonlJournalWriter pressureJournal,
         ProofScenarioDefinition scenario,
+        int persistenceDelayMilliseconds,
+        int persistenceHoldUntilActiveBlockId,
+        bool pressureHarnessEnabled,
         string recoveryFixtureMode = RecoveryFixtureModes.None)
     {
         AttemptId = attemptId;
@@ -1569,7 +1688,11 @@ internal sealed class ProofState
         BlockJournal = blockJournal;
         EventWindowJournal = eventWindowJournal;
         PersistenceJournal = persistenceJournal;
+        PressureJournal = pressureJournal;
         Scenario = scenario;
+        PersistenceDelayMilliseconds = persistenceDelayMilliseconds;
+        PersistenceHoldUntilActiveBlockId = persistenceHoldUntilActiveBlockId;
+        PressureHarnessEnabled = pressureHarnessEnabled;
         RecoveryFixtureMode = recoveryFixtureMode;
     }
 
@@ -1582,7 +1705,11 @@ internal sealed class ProofState
     public JsonlJournalWriter BlockJournal { get; }
     public JsonlJournalWriter EventWindowJournal { get; }
     public JsonlJournalWriter PersistenceJournal { get; }
+    public JsonlJournalWriter PressureJournal { get; }
     public ProofScenarioDefinition Scenario { get; }
+    public int PersistenceDelayMilliseconds { get; }
+    public int PersistenceHoldUntilActiveBlockId { get; }
+    public bool PressureHarnessEnabled { get; }
     public string RecoveryFixtureMode { get; }
     public List<LogicalBlockRuntime> Blocks { get; } = new();
     public List<EventWindowRuntime> EventWindows { get; } = new();
@@ -1599,6 +1726,11 @@ internal sealed class ProofState
     public int RolloverCount { get; private set; }
     public List<long> ReclaimEligibleBlockIds { get; } = new();
     public List<long> ReclaimedBlockIds { get; } = new();
+    public bool ReclaimPressureObserved { get; private set; }
+    public int ReclaimPressureEventCount { get; private set; }
+    public long? OldestBlockedBlockId { get; private set; }
+    public string PressureBlockingReason { get; private set; } = string.Empty;
+    private long _observedProducerWaitCount;
     private long _activeBlockId;
 
     public void BeginInitialBlock(long blockId, long startOffset)
@@ -1796,6 +1928,56 @@ internal sealed class ProofState
     public bool HasPendingPersistableBlocks()
         => Blocks.Any(block => block.State == LogicalBlockStateKind.SealedPendingFlush);
 
+    public bool ShouldHoldPersistence()
+        => PersistenceHoldUntilActiveBlockId >= 0 && _activeBlockId < PersistenceHoldUntilActiveBlockId;
+
+    public void ObserveReclaimPressureThreat(long headPublished, long tailConsumed)
+    {
+        if (!PressureHarnessEnabled)
+        {
+            return;
+        }
+
+        var liveBlocks = Blocks.Where(block => block.State != LogicalBlockStateKind.Reclaimed).OrderBy(block => block.BlockId).ToArray();
+        if (liveBlocks.Length <= 3)
+        {
+            return;
+        }
+
+        var oldest = liveBlocks[0];
+        if (!oldest.IsReclaimable)
+        {
+            RecordReclaimPressure(oldest, liveBlocks.Length, headPublished, tailConsumed);
+        }
+    }
+
+    public void ObserveProducerPressureWait(WindowsPlaceholderMappedRing ring)
+    {
+        if (!PressureHarnessEnabled)
+        {
+            return;
+        }
+
+        var producerWaitCount = ring.ProducerWaitCount;
+        if (producerWaitCount <= _observedProducerWaitCount)
+        {
+            return;
+        }
+
+        _observedProducerWaitCount = producerWaitCount;
+        var liveBlocks = Blocks.Where(block => block.State != LogicalBlockStateKind.Reclaimed).OrderBy(block => block.BlockId).ToArray();
+        if (liveBlocks.Length == 0)
+        {
+            return;
+        }
+
+        var oldest = liveBlocks[0];
+        if (!oldest.IsReclaimable)
+        {
+            RecordReclaimPressure(oldest, liveBlocks.Length, ring.HeadPublished, ring.TailConsumed);
+        }
+    }
+
     public void TryReclaimOldestBlock(WindowsPlaceholderMappedRing ring)
     {
         while (true)
@@ -1809,6 +1991,7 @@ internal sealed class ProofState
             var oldest = liveBlocks[0];
             if (!oldest.IsReclaimable)
             {
+                RecordReclaimPressure(oldest, liveBlocks.Length, ring.HeadPublished, ring.TailConsumed);
                 return;
             }
 
@@ -1835,6 +2018,79 @@ internal sealed class ProofState
                 EventWindowIds = oldest.EventWindowIds.ToArray()
             });
         }
+    }
+
+    public WindowsZeroCopyPressureClassification BuildPressureClassification(
+        string pressureJournalPath,
+        int configuredCapacityBytes,
+        long alignedCapacityBytes,
+        long requiredThreeBlockCapacityBytes,
+        WindowsPlaceholderMappedRing ring)
+    {
+        var producerBlockedUnderPressure = ReclaimPressureObserved && ring.ProducerWaitCount > 0;
+        var shortPacketContinuityStatus = ReclaimPressureObserved
+            ? producerBlockedUnderPressure
+                ? "protected-via-producer-wait"
+                : "at-risk"
+            : "protected";
+        var longPacketPressureDisposition = ReclaimPressureObserved
+            ? "deferred-before-short-overwrite"
+            : "not-evaluated";
+
+        return new WindowsZeroCopyPressureClassification
+        {
+            SchemaVersion = "mprr-windows-zero-copy-pressure-classification-v1",
+            AttemptId = AttemptId,
+            PressureJournalPath = Path.GetRelativePath(OutputDirectory, pressureJournalPath).Replace('\\', '/'),
+            ConfiguredCapacityBytes = configuredCapacityBytes,
+            AlignedCapacityBytes = alignedCapacityBytes,
+            RequiredThreeBlockCapacityBytes = requiredThreeBlockCapacityBytes,
+            AdmissionControlStatus = "pass",
+            ReclaimPressureObserved = ReclaimPressureObserved,
+            ReclaimPressureEventCount = ReclaimPressureEventCount,
+            OldestBlockedBlockId = OldestBlockedBlockId,
+            BlockingReason = string.IsNullOrWhiteSpace(PressureBlockingReason)
+                ? null
+                : PressureBlockingReason,
+            ProducerBlockedUnderPressure = producerBlockedUnderPressure,
+            ProducerWaitObserved = ring.ProducerWaitCount > 0,
+            ConsumerWaitObserved = ring.ConsumerWaitCount > 0,
+            ShortPacketContinuityStatus = shortPacketContinuityStatus,
+            LongPacketPressureDisposition = longPacketPressureDisposition,
+            ClassificationOutcome = shortPacketContinuityStatus == "at-risk"
+                ? "non-authoritative"
+                : "authoritative",
+            RecommendedRunAuthorityStatus = ReclaimPressureObserved ? "non-authoritative" : "authoritative"
+        };
+    }
+
+    private void RecordReclaimPressure(
+        LogicalBlockRuntime oldest,
+        int liveBlockCount,
+        long headPublished,
+        long tailConsumed)
+    {
+        ReclaimPressureObserved = true;
+        ReclaimPressureEventCount += 1;
+        OldestBlockedBlockId ??= oldest.BlockId;
+        if (string.IsNullOrWhiteSpace(PressureBlockingReason))
+        {
+            PressureBlockingReason = "oldest-block-not-reclaimable";
+        }
+
+        PressureJournal.Write(new PressureJournalEntry
+        {
+            SchemaVersion = "mprr-windows-zero-copy-pressure-journal-v1",
+            EntryKind = "reclaim-pressure-observed",
+            AttemptId = AttemptId,
+            BlockId = oldest.BlockId,
+            LiveBlockCount = liveBlockCount,
+            HeadPublished = headPublished,
+            TailConsumed = tailConsumed,
+            BlockingReason = PressureBlockingReason,
+            ShortPacketContinuityStatus = "protected-via-producer-wait",
+            LongPacketPressureDisposition = "deferred-before-short-overwrite"
+        });
     }
 
     public WindowsZeroCopyActionLogEntry[] BuildActionLogEntries(WindowsZeroCopyDualPacketBridgeRuntime bridgeRuntime)
@@ -2018,11 +2274,14 @@ internal sealed class ProofState
         string blockJournalPath,
         string eventWindowJournalPath,
         string persistenceJournalPath,
+        string pressureJournalPath,
         string actionLogPath,
         string persistedRangeIndexPath,
+        string pressureClassificationPath,
         string recoveryClassificationPath,
         string sourceShortPacketPath,
         string receiptPath,
+        WindowsZeroCopyPressureClassification pressureClassification,
         WindowsZeroCopyRecoveryClassification recoveryClassification,
         WindowsZeroCopyDualPacketBridgeRuntime dualPacketBridge,
         double blockBoundaryVariationPercent,
@@ -2072,11 +2331,25 @@ internal sealed class ProofState
             BlockJournalPath = Path.GetRelativePath(OutputDirectory, blockJournalPath).Replace('\\', '/'),
             EventWindowJournalPath = Path.GetRelativePath(OutputDirectory, eventWindowJournalPath).Replace('\\', '/'),
             PersistenceJournalPath = Path.GetRelativePath(OutputDirectory, persistenceJournalPath).Replace('\\', '/'),
+            PressureJournalPath = Path.GetRelativePath(OutputDirectory, pressureJournalPath).Replace('\\', '/'),
             ActionLogPath = Path.GetRelativePath(OutputDirectory, actionLogPath).Replace('\\', '/'),
             PersistedRangeIndexPath = Path.GetRelativePath(OutputDirectory, persistedRangeIndexPath).Replace('\\', '/'),
+            PressureClassificationPath = Path.GetRelativePath(OutputDirectory, pressureClassificationPath).Replace('\\', '/'),
             RecoveryClassificationPath = Path.GetRelativePath(OutputDirectory, recoveryClassificationPath).Replace('\\', '/'),
             SourceShortPacketPath = Path.GetRelativePath(OutputDirectory, sourceShortPacketPath).Replace('\\', '/'),
             ReceiptPath = Path.GetRelativePath(OutputDirectory, receiptPath).Replace('\\', '/'),
+            PressureSummary = new WindowsZeroCopyPressureSummary
+            {
+                ClassificationOutcome = pressureClassification.ClassificationOutcome,
+                AdmissionControlStatus = pressureClassification.AdmissionControlStatus,
+                RequiredThreeBlockCapacityBytes = pressureClassification.RequiredThreeBlockCapacityBytes,
+                ReclaimPressureObserved = pressureClassification.ReclaimPressureObserved,
+                ReclaimPressureEventCount = pressureClassification.ReclaimPressureEventCount,
+                ProducerBlockedUnderPressure = pressureClassification.ProducerBlockedUnderPressure,
+                ShortPacketContinuityStatus = pressureClassification.ShortPacketContinuityStatus,
+                LongPacketPressureDisposition = pressureClassification.LongPacketPressureDisposition,
+                RecommendedRunAuthorityStatus = pressureClassification.RecommendedRunAuthorityStatus
+            },
             RecoveryClassificationSummary = new WindowsZeroCopyRecoveryClassificationSummary
             {
                 AuthoritativeOutcome = recoveryClassification.AuthoritativeOutcome,
@@ -2147,10 +2420,24 @@ internal sealed class ProofState
                 BlockJournalPath = "control/block-journal.jsonl",
                 EventWindowJournalPath = "control/event-window-journal.jsonl",
                 PersistenceJournalPath = "control/persistence-journal.jsonl",
+                PressureJournalPath = "control/pressure-journal.jsonl",
                 ActionLogPath = "control/action-log.jsonl",
                 PersistedRangeIndexPath = "control/persisted-range-index.json",
+                PressureClassificationPath = "control/pressure-classification.json",
                 RecoveryClassificationPath = "control/recovery-classification.json",
                 SourceShortPacketPath = "short-packet/source-short.tdms",
+                PressureSummary = new WindowsZeroCopyPressureSummary
+                {
+                    ClassificationOutcome = pressureClassification.ClassificationOutcome,
+                    AdmissionControlStatus = pressureClassification.AdmissionControlStatus,
+                    RequiredThreeBlockCapacityBytes = pressureClassification.RequiredThreeBlockCapacityBytes,
+                    ReclaimPressureObserved = pressureClassification.ReclaimPressureObserved,
+                    ReclaimPressureEventCount = pressureClassification.ReclaimPressureEventCount,
+                    ProducerBlockedUnderPressure = pressureClassification.ProducerBlockedUnderPressure,
+                    ShortPacketContinuityStatus = pressureClassification.ShortPacketContinuityStatus,
+                    LongPacketPressureDisposition = pressureClassification.LongPacketPressureDisposition,
+                    RecommendedRunAuthorityStatus = pressureClassification.RecommendedRunAuthorityStatus
+                },
                 RecoveryClassificationSummary = new WindowsZeroCopyRecoveryClassificationSummary
                 {
                     AuthoritativeOutcome = recoveryClassification.AuthoritativeOutcome,
@@ -2493,10 +2780,18 @@ internal sealed class WindowsPlaceholderMappedRing : IDisposable
     public long CapacityBytes { get; }
     public long AllocationGranularityBytes { get; }
     public long HeadPublished => AtomicReadInt64(_headPublishedAddress);
+    public long TailConsumed => AtomicReadInt64(_tailConsumedAddress);
     public long ProducerWaitCount => AtomicReadInt64(_producerWaitAddress);
     public long ConsumerWaitCount => AtomicReadInt64(_consumerWaitAddress);
     public long HeadWakeCount => AtomicReadInt64(_headWakeAddress);
     public long TailWakeCount => AtomicReadInt64(_tailWakeAddress);
+
+    public static long GetAlignedCapacityBytes(long configuredCapacityBytes)
+    {
+        WindowsNativeMethods.GetSystemInfo(out var systemInfo);
+        var granularity = checked((long)systemInfo.dwAllocationGranularity);
+        return AlignUp(configuredCapacityBytes, granularity);
+    }
 
     public static WindowsPlaceholderMappedRing Create(long configuredCapacityBytes)
     {
@@ -2886,11 +3181,15 @@ internal sealed record WindowsZeroCopyRingConfig
     public int ConfiguredBlockDurationMilliseconds { get; init; }
     public long BlockDurationTicks { get; init; }
     public int ConfiguredCapacityBytes { get; init; }
+    public long RequiredThreeBlockCapacityBytes { get; init; }
     public long AlignedCapacityBytes { get; init; }
     public long AllocationGranularityBytes { get; init; }
     public int PacketCount { get; init; }
     public int PacketSpacingMilliseconds { get; init; }
     public int PacketPayloadBytes { get; init; }
+    public int PersistenceDelayMilliseconds { get; init; }
+    public int PersistenceHoldUntilActiveBlockId { get; init; }
+    public bool PressureHarnessEnabled { get; init; }
     public string Topology { get; init; } = string.Empty;
     public string StreamId { get; init; } = string.Empty;
     public string MappingMode { get; init; } = string.Empty;
@@ -2940,11 +3239,14 @@ internal sealed record WindowsZeroCopyShortRingReceipt
     public string BlockJournalPath { get; init; } = string.Empty;
     public string EventWindowJournalPath { get; init; } = string.Empty;
     public string PersistenceJournalPath { get; init; } = string.Empty;
+    public string PressureJournalPath { get; init; } = string.Empty;
     public string ActionLogPath { get; init; } = string.Empty;
     public string PersistedRangeIndexPath { get; init; } = string.Empty;
+    public string PressureClassificationPath { get; init; } = string.Empty;
     public string RecoveryClassificationPath { get; init; } = string.Empty;
     public string SourceShortPacketPath { get; init; } = string.Empty;
     public string ReceiptPath { get; init; } = string.Empty;
+    public WindowsZeroCopyPressureSummary PressureSummary { get; init; } = new();
     public WindowsZeroCopyRecoveryClassificationSummary RecoveryClassificationSummary { get; init; } = new();
     public WindowsZeroCopyDualPacketBridgeSummary DualPacketBridgeSummary { get; init; } = new();
     public WindowsZeroCopyBlockSummary[] BlockSummaries { get; init; } = Array.Empty<WindowsZeroCopyBlockSummary>();
@@ -2973,13 +3275,29 @@ internal sealed record WindowsZeroCopyShortRingConsoleSummary
     public string BlockJournalPath { get; init; } = string.Empty;
     public string EventWindowJournalPath { get; init; } = string.Empty;
     public string PersistenceJournalPath { get; init; } = string.Empty;
+    public string PressureJournalPath { get; init; } = string.Empty;
     public string ActionLogPath { get; init; } = string.Empty;
     public string PersistedRangeIndexPath { get; init; } = string.Empty;
+    public string PressureClassificationPath { get; init; } = string.Empty;
     public string RecoveryClassificationPath { get; init; } = string.Empty;
     public string SourceShortPacketPath { get; init; } = string.Empty;
+    public WindowsZeroCopyPressureSummary PressureSummary { get; init; } = new();
     public WindowsZeroCopyRecoveryClassificationSummary RecoveryClassificationSummary { get; init; } = new();
     public WindowsZeroCopyDualPacketBridgeSummary DualPacketBridgeSummary { get; init; } = new();
     public string[] BlockArtifactPaths { get; init; } = Array.Empty<string>();
+}
+
+internal sealed record WindowsZeroCopyPressureSummary
+{
+    public string ClassificationOutcome { get; init; } = string.Empty;
+    public string AdmissionControlStatus { get; init; } = string.Empty;
+    public long RequiredThreeBlockCapacityBytes { get; init; }
+    public bool ReclaimPressureObserved { get; init; }
+    public int ReclaimPressureEventCount { get; init; }
+    public bool ProducerBlockedUnderPressure { get; init; }
+    public string ShortPacketContinuityStatus { get; init; } = string.Empty;
+    public string LongPacketPressureDisposition { get; init; } = string.Empty;
+    public string RecommendedRunAuthorityStatus { get; init; } = string.Empty;
 }
 
 internal sealed record WindowsZeroCopyRecoveryClassificationSummary
@@ -3115,6 +3433,20 @@ internal sealed record PersistenceJournalEntry
     public string? FooterMagic { get; init; }
 }
 
+internal sealed record PressureJournalEntry
+{
+    public string SchemaVersion { get; init; } = string.Empty;
+    public string EntryKind { get; init; } = string.Empty;
+    public string AttemptId { get; init; } = string.Empty;
+    public long? BlockId { get; init; }
+    public int LiveBlockCount { get; init; }
+    public long HeadPublished { get; init; }
+    public long TailConsumed { get; init; }
+    public string BlockingReason { get; init; } = string.Empty;
+    public string ShortPacketContinuityStatus { get; init; } = string.Empty;
+    public string LongPacketPressureDisposition { get; init; } = string.Empty;
+}
+
 internal sealed record PersistedRangeIndex
 {
     public string SchemaVersion { get; init; } = string.Empty;
@@ -3210,6 +3542,28 @@ internal sealed record WindowsZeroCopyRecoveryArtifactSummary
     public bool PayloadCrc32CValid { get; init; }
     public bool JournalPromotedFinalObserved { get; init; }
     public bool BlockPersistedObserved { get; init; }
+}
+
+internal sealed record WindowsZeroCopyPressureClassification
+{
+    public string SchemaVersion { get; init; } = string.Empty;
+    public string AttemptId { get; init; } = string.Empty;
+    public string PressureJournalPath { get; init; } = string.Empty;
+    public int ConfiguredCapacityBytes { get; init; }
+    public long AlignedCapacityBytes { get; init; }
+    public long RequiredThreeBlockCapacityBytes { get; init; }
+    public string AdmissionControlStatus { get; init; } = string.Empty;
+    public bool ReclaimPressureObserved { get; init; }
+    public int ReclaimPressureEventCount { get; init; }
+    public long? OldestBlockedBlockId { get; init; }
+    public string? BlockingReason { get; init; }
+    public bool ProducerBlockedUnderPressure { get; init; }
+    public bool ProducerWaitObserved { get; init; }
+    public bool ConsumerWaitObserved { get; init; }
+    public string ShortPacketContinuityStatus { get; init; } = string.Empty;
+    public string LongPacketPressureDisposition { get; init; } = string.Empty;
+    public string ClassificationOutcome { get; init; } = string.Empty;
+    public string RecommendedRunAuthorityStatus { get; init; } = string.Empty;
 }
 
 internal sealed class BlockArtifactInspection

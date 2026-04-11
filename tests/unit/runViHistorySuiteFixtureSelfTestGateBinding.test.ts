@@ -19,6 +19,8 @@ const {
   buildFixtureSelfTestGateOutputPath
 } = require('../../scripts/enforceFixtureSelfTestGate.js');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
+const zeroCopyPressureScript = require('../../scripts/runReviewCaptureWindowsZeroCopyPressureProfiles.js');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
 const operatorControlScript = require('../../scripts/runReviewCaptureDualPacketOperatorControlContract.js');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const timingAuthorityScript = require('../../scripts/runReviewCaptureDualPacketTimingAuthorityContract.js');
@@ -42,6 +44,8 @@ function buildFixtureGatePolicy(tempRoot: string) {
     triggerHandshakeRoot: path.join(tempRoot, 'dual-packet-trigger-handshake'),
     bufferingEvidenceRoot: path.join(tempRoot, 'dual-packet-optimization'),
     consolidationRoot: path.join(tempRoot, 'dual-packet-post-seal'),
+    windowsZeroCopyProofRoot: path.join(tempRoot, 'windows-zero-copy-proof'),
+    windowsZeroCopyPressureRoot: path.join(tempRoot, 'windows-zero-copy-pressure'),
     fixtureGateReceiptRoot: path.join(tempRoot, 'fixture-self-test-gate'),
     maxAgeHours: 24
   };
@@ -176,6 +180,53 @@ function seedAuthoritativeDualPacketProofSet(fixtureGatePolicy: ReturnType<typeo
     generatedAtUtc,
     mergeAuthorityClass: 'authoritative-merge',
     verificationOutcome: 'authoritative'
+  });
+}
+
+function seedAuthoritativeWindowsZeroCopyProofSet(
+  fixtureGatePolicy: ReturnType<typeof buildFixtureGatePolicy>
+) {
+  const generatedAtUtc = new Date().toISOString();
+  const proofAttemptRoot = path.join(fixtureGatePolicy.windowsZeroCopyProofRoot, 'attempt-a');
+  const touch = (relativePath: string) => {
+    const absolutePath = path.join(proofAttemptRoot, relativePath);
+    fs.mkdirSync(path.dirname(absolutePath), { recursive: true });
+    fs.writeFileSync(absolutePath, 'ok', 'utf8');
+    return relativePath;
+  };
+
+  writeJson(path.join(proofAttemptRoot, 'windows-zero-copy-short-ring-receipt.json'), {
+    SchemaVersion: 'mprr-windows-zero-copy-short-ring-proof-v1',
+    GeneratedAtUtc: generatedAtUtc,
+    OutputDirectory: proofAttemptRoot,
+    AuthoritativeOutcome: 'authoritative',
+    BlockJournalPath: touch('control/block-journal.jsonl'),
+    EventWindowJournalPath: touch('control/event-window-journal.jsonl'),
+    PersistenceJournalPath: touch('control/persistence-journal.jsonl'),
+    ActionLogPath: touch('control/action-log.jsonl'),
+    PersistedRangeIndexPath: touch('control/persisted-range-index.json'),
+    RecoveryClassificationPath: touch('control/recovery-classification.json'),
+    SourceShortPacketPath: touch('short-packet/source-short.tdms'),
+    DualPacketBridgeSummary: {
+      AuthoritativeOutcome: 'authoritative',
+      ManifestPath: touch('dual-packet-manifest.json'),
+      CorrelationReceiptPath: touch('dual-packet-correlation-receipt.json'),
+      ShortPacketPath: touch('short.tdms'),
+      LongPacketPath: touch('long.tdms')
+    }
+  });
+
+  const pressureAttemptRoot = path.join(fixtureGatePolicy.windowsZeroCopyPressureRoot, 'attempt-a');
+  fs.mkdirSync(pressureAttemptRoot, { recursive: true });
+  writeJson(path.join(pressureAttemptRoot, 'windows-zero-copy-pressure-receipt-set.json'), {
+    schemaVersion: zeroCopyPressureScript.expectedReceiptSetSchema,
+    generatedAtUtc,
+    authoritativeOutcome: 'authoritative',
+    profileResults: [
+      { profileName: 'overflow-pressure', profileOutcome: 'authoritative' },
+      { profileName: 'reclaim-pressure', profileOutcome: 'authoritative' },
+      { profileName: 'crash-recovery', profileOutcome: 'authoritative' }
+    ]
   });
 }
 
@@ -315,6 +366,7 @@ describe('vi-history-suite fixture self-test gate binding', () => {
     const now = new Date('2026-04-11T18:05:00.000Z');
     const procedureProfile = buildWindowsHostCaptureProcedureProfile(tempRoot);
     seedAuthoritativeDualPacketProofSet(procedureProfile.fixtureLowerLayerSelfTestGate);
+    seedAuthoritativeWindowsZeroCopyProofSet(procedureProfile.fixtureLowerLayerSelfTestGate);
 
     const receipt = runWindowsHostCaptureProcedureLane(
       {

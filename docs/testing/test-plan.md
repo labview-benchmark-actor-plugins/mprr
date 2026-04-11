@@ -571,11 +571,13 @@
   `6-pixel` drag threshold, `75 millisecond` quiet window, keyboard-
   association rules, and retained classifier artifacts
 - `TEST-UNIT-070`: run
-  `tests/unit/reviewCaptureWindowsZeroCopyCapacityAndPressure.test.ts` and
-  prove startup admission control rejects insufficient configured ring
-  capacity, runtime pressure preserves short-packet continuity before
-  long-packet payload completeness, and pinned short-packet bytes are never
-  silently overwritten
+  `tests/unit/runReviewCaptureWindowsZeroCopyPressureProfilesScript.test.ts`
+  and prove the Windows zero-copy pressure package retains one
+  admission-control profile that blocks before capture when the configured
+  byte budget cannot hold the governed three-block horizon, plus one
+  reclaim-pressure lag harness that downgrades the run before pinned
+  short-packet bytes are silently overwritten while classifying long-packet
+  completeness as deferred behind short-packet continuity
 - `TEST-UNIT-071`: run
   `tests/unit/reviewCaptureWindowsZeroCopyShortRingDotnet.test.ts` and
   `tests/unit/reviewCaptureWindowsZeroCopyPersistenceJournal.test.ts` and
@@ -599,6 +601,13 @@
   the first slice remains beneath the current dual-packet export path and does
   not treat the frozen governed transport schema `1.0` or the current
   dual-packet artifact contracts as implicitly reopened
+- `TEST-UNIT-075`: run
+  `tests/unit/runReviewCaptureWindowsZeroCopyFailClosedGateScript.test.ts`
+  and `tests/unit/runViHistorySuiteFixtureSelfTestGateBinding.test.ts` and
+  prove downstream fixture work is blocked when the latest Windows zero-copy
+  short-ring proof or the latest pressure-profile receipt set is missing,
+  stale, or non-authoritative, while still allowing downstream promotion when
+  both proof families remain authoritative
 
 The Windows-first rolling-block verification package is anchored to
 `ADR-0031` and the roadmap at

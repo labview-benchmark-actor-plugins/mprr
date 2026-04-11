@@ -46,6 +46,8 @@
     "triggerHandshakeRoot": "/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-trigger-handshake",
     "bufferingEvidenceRoot": "/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-optimization-telemetry",
     "consolidationRoot": "/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-post-seal-consolidation",
+    "windowsZeroCopyProofRoot": "/mnt/e/MPRR/review-capture-self-test-surface/windows-zero-copy-short-ring",
+    "windowsZeroCopyPressureRoot": "/mnt/e/MPRR/review-capture-self-test-surface/windows-zero-copy-pressure-profiles",
     "fixtureGateReceiptRoot": "/mnt/e/VI History Suite/vm-review-capture/self-test-gate",
     "maxAgeHours": 24
   }

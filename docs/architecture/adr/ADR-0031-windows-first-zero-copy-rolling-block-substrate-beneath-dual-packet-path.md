@@ -277,3 +277,23 @@ and `dual-packet-bridge-receipt.json` artifacts. The focused proof for that
 slice lives in `tests/unit/reviewCaptureWindowsZeroCopyArtifactIndex.test.ts`
 and closes `MPRR-REQ-113` without mutating the frozen transport schema `1.0`
 or the current dual-packet artifact contracts.
+The seventh roadmap slice keeps the same proof executable as the Windows
+zero-copy short-ring authority surface and adds one explicit pressure package
+plus one zero-copy fail-closed gate. The retained short-ring proof now emits
+`control/pressure-journal.jsonl` and `control/pressure-classification.json`,
+while `scripts/runReviewCaptureWindowsZeroCopyPressureProfiles.js` retains one
+authoritative `windows-zero-copy-pressure-receipt-set.json` covering
+admission-control blocking, deterministic reclaim-pressure classification
+through the governed lag harness, and crash-recovery artifact classification.
+`scripts/runReviewCaptureWindowsZeroCopyFailClosedGate.js` and
+`scripts/enforceFixtureSelfTestGate.js` now require both the latest
+authoritative short-ring proof and the latest authoritative pressure receipt
+set before downstream fixture work can proceed. The focused proof for that
+slice lives in
+`tests/unit/runReviewCaptureWindowsZeroCopyPressureProfilesScript.test.ts`,
+`tests/unit/runReviewCaptureWindowsZeroCopyFailClosedGateScript.test.ts`,
+`tests/unit/loadFixtureProfileScript.test.ts`, and
+`tests/unit/runViHistorySuiteFixtureSelfTestGateBinding.test.ts`. This closes
+`MPRR-REQ-110` while leaving `MPRR-REQ-111` intentionally planned until one
+later slice proves live long-packet pressure handling instead of only the
+current short-packet-first pressure classification boundary.

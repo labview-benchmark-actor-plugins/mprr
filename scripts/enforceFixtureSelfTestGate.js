@@ -6,6 +6,10 @@ const { runFailClosedGate } = require('./runReviewCaptureSelfTestFailClosedGate.
 const {
   runDualPacketFailClosedGate
 } = require('./runReviewCaptureDualPacketFailClosedGate.js');
+const {
+  runWindowsZeroCopyFailClosedGate
+} = require('./runReviewCaptureWindowsZeroCopyFailClosedGate.js');
+const fs = require('node:fs');
 
 function sanitizePathSegment(value) {
   return String(value ?? 'fixture-self-test-gate')
@@ -41,8 +45,20 @@ function summarizeFixtureSelfTestGate(receipt) {
     nextAdvisedAction: receipt.nextAdvisedAction ?? null,
     evaluatedStressReceiptPath: receipt.evaluatedStressReceiptPath ?? null,
     requiredProofSet: receipt.requiredProofSet ?? [],
-    outputPath: receipt.outputPath ?? null
+    outputPath: receipt.outputPath ?? null,
+    dualPacketGate: receipt.dualPacketGate ?? null,
+    windowsZeroCopyGate: receipt.windowsZeroCopyGate ?? null
   };
+}
+
+function writeJson(filePath, value) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.writeFileSync(filePath, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
+}
+
+function buildSiblingOutputPath(outputPath, suffix) {
+  const parsed = path.parse(outputPath);
+  return path.join(parsed.dir, `${parsed.name}.${suffix}${parsed.ext || '.json'}`);
 }
 
 function enforceFixtureSelfTestGate(
@@ -68,7 +84,7 @@ function enforceFixtureSelfTestGate(
     now
   );
 
-  const receipt =
+  const dualPacketGate =
     fixtureGatePolicy.gateType === 'dual-packet-proof-set'
       ? runDualPacketFailClosedGate({
           liveCaptureRoot: fixtureGatePolicy.liveCaptureRoot,
@@ -78,13 +94,51 @@ function enforceFixtureSelfTestGate(
           bufferingEvidenceRoot: fixtureGatePolicy.bufferingEvidenceRoot,
           consolidationRoot: fixtureGatePolicy.consolidationRoot,
           maxAgeHours: fixtureGatePolicy.maxAgeHours,
-          outputPath
+          outputPath: buildSiblingOutputPath(outputPath, 'dual-packet')
         })
-      : runFailClosedGate({
+      : null;
+  const stressGate =
+    fixtureGatePolicy.gateType === 'self-test-stress-only'
+      ? runFailClosedGate({
           stressEvidenceRoot: fixtureGatePolicy.stressEvidenceRoot,
           maxAgeHours: fixtureGatePolicy.maxAgeHours,
-          outputPath
-        });
+          outputPath: buildSiblingOutputPath(outputPath, 'stress')
+        })
+      : null;
+  const windowsZeroCopyGate =
+    fixtureGatePolicy.windowsZeroCopyProofRoot && fixtureGatePolicy.windowsZeroCopyPressureRoot
+      ? runWindowsZeroCopyFailClosedGate({
+          proofRoot: fixtureGatePolicy.windowsZeroCopyProofRoot,
+          pressureRoot: fixtureGatePolicy.windowsZeroCopyPressureRoot,
+          maxAgeHours: fixtureGatePolicy.maxAgeHours,
+          outputPath: buildSiblingOutputPath(outputPath, 'windows-zero-copy')
+        })
+      : null;
+
+  const gateComponents = [dualPacketGate, stressGate, windowsZeroCopyGate].filter(Boolean);
+  const blockingReasons = gateComponents
+    .flatMap((component) => component.blockingReasons ?? [])
+    .filter((value, index, values) => values.indexOf(value) === index);
+  const receipt = {
+    schemaVersion: 'mprr-fixture-lower-layer-self-test-gate-receipt-v1',
+    evaluatedAtUtc: now.toISOString(),
+    outputPath,
+    gateStatus: blockingReasons.length === 0 ? 'authoritative' : 'blocked',
+    nextAdvisedAction:
+      blockingReasons.length === 0
+        ? 'allow-downstream-promotion'
+        : 'rerun-lower-layer-self-test-gates',
+    blockingReasons,
+    dualPacketGate: dualPacketGate
+      ? summarizeFixtureSelfTestGate(dualPacketGate)
+      : null,
+    windowsZeroCopyGate: windowsZeroCopyGate
+      ? summarizeFixtureSelfTestGate(windowsZeroCopyGate)
+      : null,
+    stressGate: stressGate ? summarizeFixtureSelfTestGate(stressGate) : null,
+    requiredProofSet: gateComponents.flatMap((component) => component.requiredProofSet ?? [])
+  };
+  writeJson(outputPath, receipt);
 
   if (receipt.gateStatus !== 'authoritative') {
     const error = new Error(

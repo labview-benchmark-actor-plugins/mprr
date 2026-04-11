@@ -191,6 +191,10 @@ function normalizeFixtureProfile(payload, profilePath) {
       )
     },
     lowerLayerSelfTestGate: {
+      gateType: requireNonEmptyString(
+        lowerLayerSelfTestGate.gateType,
+        'lowerLayerSelfTestGate.gateType'
+      ),
       requiredForFixtureProcedures: requireBoolean(
         lowerLayerSelfTestGate.requiredForFixtureProcedures,
         'lowerLayerSelfTestGate.requiredForFixtureProcedures'
@@ -198,6 +202,38 @@ function normalizeFixtureProfile(payload, profilePath) {
       stressEvidenceRoot: requireAbsoluteLinuxPath(
         lowerLayerSelfTestGate.stressEvidenceRoot,
         'lowerLayerSelfTestGate.stressEvidenceRoot'
+      ),
+      liveCaptureRoot: requireAbsoluteLinuxPath(
+        lowerLayerSelfTestGate.liveCaptureRoot,
+        'lowerLayerSelfTestGate.liveCaptureRoot'
+      ),
+      operatorControlRoot: requireAbsoluteLinuxPath(
+        lowerLayerSelfTestGate.operatorControlRoot,
+        'lowerLayerSelfTestGate.operatorControlRoot'
+      ),
+      timingAuthorityRoot: requireAbsoluteLinuxPath(
+        lowerLayerSelfTestGate.timingAuthorityRoot,
+        'lowerLayerSelfTestGate.timingAuthorityRoot'
+      ),
+      triggerHandshakeRoot: requireAbsoluteLinuxPath(
+        lowerLayerSelfTestGate.triggerHandshakeRoot,
+        'lowerLayerSelfTestGate.triggerHandshakeRoot'
+      ),
+      bufferingEvidenceRoot: requireAbsoluteLinuxPath(
+        lowerLayerSelfTestGate.bufferingEvidenceRoot,
+        'lowerLayerSelfTestGate.bufferingEvidenceRoot'
+      ),
+      consolidationRoot: requireAbsoluteLinuxPath(
+        lowerLayerSelfTestGate.consolidationRoot,
+        'lowerLayerSelfTestGate.consolidationRoot'
+      ),
+      windowsZeroCopyProofRoot: requireAbsoluteLinuxPath(
+        lowerLayerSelfTestGate.windowsZeroCopyProofRoot,
+        'lowerLayerSelfTestGate.windowsZeroCopyProofRoot'
+      ),
+      windowsZeroCopyPressureRoot: requireAbsoluteLinuxPath(
+        lowerLayerSelfTestGate.windowsZeroCopyPressureRoot,
+        'lowerLayerSelfTestGate.windowsZeroCopyPressureRoot'
       ),
       fixtureGateReceiptRoot: requireAbsoluteLinuxPath(
         lowerLayerSelfTestGate.fixtureGateReceiptRoot,

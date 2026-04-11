@@ -592,6 +592,28 @@ ring-buffer-side mutation.
    stale, or non-authoritative
    Must test:
    overflow pressure, reclaim pressure, crash recovery, gate failure reasons
+   Implemented surfaces:
+   `tools/review-capture-windows-zero-copy-ring/Program.cs`,
+   `scripts/runReviewCaptureWindowsZeroCopyShortRing.js`,
+   `scripts/runReviewCaptureWindowsZeroCopyPressureProfiles.js`,
+   `scripts/runReviewCaptureWindowsZeroCopyFailClosedGate.js`,
+   `scripts/enforceFixtureSelfTestGate.js`,
+   `fixtures/vi-history-suite.fixture-profile.json`,
+   `tests/unit/runReviewCaptureWindowsZeroCopyPressureProfilesScript.test.ts`,
+   `tests/unit/runReviewCaptureWindowsZeroCopyFailClosedGateScript.test.ts`,
+   `tests/unit/loadFixtureProfileScript.test.ts`, and
+   `tests/unit/runViHistorySuiteFixtureSelfTestGateBinding.test.ts`
+   Retained artifacts:
+   `control/pressure-journal.jsonl`,
+   `control/pressure-classification.json`,
+   `windows-zero-copy-pressure-receipt-set.json`, and
+   `windows-zero-copy-fail-closed-gate-*.json`
+   Note:
+   this branch closes `MPRR-REQ-110` through governed admission-control and
+   reclaim-pressure proof plus fixture-gate enforcement, while leaving
+   `MPRR-REQ-111` planned until one later slice proves live long-packet
+   pressure handling instead of only the current short-packet-first
+   classification boundary
 
 ## Recommended First Slice
 

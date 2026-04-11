@@ -29,7 +29,7 @@ const defaultOutputRoot = '/mnt/e/MPRR/review-capture-self-test-surface/windows-
 
 function usage() {
   return [
-    'Usage: node scripts/runReviewCaptureWindowsZeroCopyShortRing.js [--surface-metadata-path <path>] [--ground-truth-ledger-path <path>] [--output-dir <path>] [--attempt-id <id>] [--scenario <id>] [--recovery-fixture-mode <none|mixed>] [--configured-capacity-bytes <n>] [--block-duration-milliseconds <n>] [--packet-count <n>] [--packet-spacing-milliseconds <n>] [--packet-payload-bytes <n>] [--json] [--help]',
+    'Usage: node scripts/runReviewCaptureWindowsZeroCopyShortRing.js [--surface-metadata-path <path>] [--ground-truth-ledger-path <path>] [--output-dir <path>] [--attempt-id <id>] [--scenario <id>] [--recovery-fixture-mode <none|mixed>] [--configured-capacity-bytes <n>] [--block-duration-milliseconds <n>] [--packet-count <n>] [--packet-spacing-milliseconds <n>] [--packet-payload-bytes <n>] [--persistence-delay-milliseconds <n>] [--persistence-hold-until-active-block-id <n>] [--pressure-harness-enabled] [--json] [--help]',
     '',
     'Retain one Windows-hosted short-packet zero-copy ring proof with governed lifecycle scenarios, logical block descriptors, current-plus-next pinning, staged spool artifacts, persistence-journal receipts, recovery classification, replay-oriented action-log retention, and the governed dual-packet export bridge.'
   ].join('\n');
@@ -49,7 +49,10 @@ function parseArgs(argv) {
     blockDurationMilliseconds: 120,
     packetCount: 12,
     packetSpacingMilliseconds: 40,
-    packetPayloadBytes: 6144
+    packetPayloadBytes: 6144,
+    persistenceDelayMilliseconds: 0,
+    persistenceHoldUntilActiveBlockId: -1,
+    pressureHarnessEnabled: false
   };
 
   for (let index = 0; index < argv.length; index += 1) {
@@ -117,6 +120,24 @@ function parseArgs(argv) {
     }
     if (current === '--packet-payload-bytes') {
       parsed.packetPayloadBytes = Number.parseInt(requireValue('--packet-payload-bytes'), 10);
+      continue;
+    }
+    if (current === '--persistence-delay-milliseconds') {
+      parsed.persistenceDelayMilliseconds = Number.parseInt(
+        requireValue('--persistence-delay-milliseconds'),
+        10
+      );
+      continue;
+    }
+    if (current === '--persistence-hold-until-active-block-id') {
+      parsed.persistenceHoldUntilActiveBlockId = Number.parseInt(
+        requireValue('--persistence-hold-until-active-block-id'),
+        10
+      );
+      continue;
+    }
+    if (current === '--pressure-harness-enabled') {
+      parsed.pressureHarnessEnabled = true;
       continue;
     }
 
@@ -246,8 +267,11 @@ function normalizeProofSummary(rawSummary) {
     persistenceJournalPath: rawSummary.PersistenceJournalPath,
     actionLogPath: rawSummary.ActionLogPath,
     persistedRangeIndexPath: rawSummary.PersistedRangeIndexPath,
+    pressureJournalPath: rawSummary.PressureJournalPath,
+    pressureClassificationPath: rawSummary.PressureClassificationPath,
     recoveryClassificationPath: rawSummary.RecoveryClassificationPath,
     sourceShortPacketPath: rawSummary.SourceShortPacketPath,
+    pressureSummary: rawSummary.PressureSummary ?? null,
     recoveryClassificationSummary: rawSummary.RecoveryClassificationSummary ?? null,
     dualPacketBridgeSummary: rawSummary.DualPacketBridgeSummary ?? null,
     blockArtifactPaths: Array.isArray(rawSummary.BlockArtifactPaths)
@@ -266,7 +290,7 @@ function runWindowsProof(parsed, attemptId, outputDirectory, deps = {}) {
   const windowsSurfaceMetadataPath = toWindowsPathImpl(parsed.surfaceMetadataPath);
   const windowsGroundTruthLedgerPath = toWindowsPathImpl(parsed.groundTruthLedgerPath);
   const windowsOutputDirectory = toWindowsPathImpl(outputDirectory);
-  const command = buildRunCommand(windowsAssemblyPath, [
+  const windowsArgs = [
     '--surface-metadata-path',
     windowsSurfaceMetadataPath,
     '--ground-truth-ledger-path',
@@ -288,8 +312,16 @@ function runWindowsProof(parsed, attemptId, outputDirectory, deps = {}) {
     '--packet-spacing-milliseconds',
     String(parsed.packetSpacingMilliseconds),
     '--packet-payload-bytes',
-    String(parsed.packetPayloadBytes)
-  ]);
+    String(parsed.packetPayloadBytes),
+    '--persistence-delay-milliseconds',
+    String(parsed.persistenceDelayMilliseconds),
+    '--persistence-hold-until-active-block-id',
+    String(parsed.persistenceHoldUntilActiveBlockId)
+  ];
+  if (parsed.pressureHarnessEnabled) {
+    windowsArgs.push('--pressure-harness-enabled');
+  }
+  const command = buildRunCommand(windowsAssemblyPath, windowsArgs);
 
   const result = spawnImpl(
     'powershell.exe',
