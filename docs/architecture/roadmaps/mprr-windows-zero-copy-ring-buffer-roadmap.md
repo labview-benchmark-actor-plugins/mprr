@@ -470,6 +470,8 @@ ring-buffer-side mutation.
    `windows-zero-copy-short-ring-receipt.json`
 
 3. `feature/windows-zero-copy-event-window-intents`
+   Status:
+   Implemented
    Objective:
    map the current raw operator-input primitives into sustained event windows
    and persistence intents
@@ -485,6 +487,22 @@ ring-buffer-side mutation.
    persistence intents
    Must test:
    debounce, movement threshold, keyboard association, overlap
+   Implemented surfaces:
+   `scripts/reviewCaptureWindowsZeroCopyEventWindowClassifier.js`,
+   `scripts/startVmAttemptOperatorEventRecorder.js`,
+   `scripts/stopVmAttemptOperatorEventRecorder.js`,
+   `tests/unit/reviewCaptureWindowsZeroCopyEventWindowClassifier.test.ts`,
+   `tests/unit/reviewCaptureWindowsZeroCopyOverlap.test.ts`, and
+   `tests/unit/vmAttemptOperatorEventRecorderScripts.test.ts`
+   Retained artifacts:
+   `event-window-journal.jsonl`,
+   `action-log.jsonl`,
+   `persisted-range-intents.json`, and
+   `event-window-classifier-receipt.json`
+   Note:
+   this branch proves overlap at the shared current-plus-next persisted-range
+   intent identity; later persistence-journal work still has to prove the
+   byte-backed persisted block-range layer beneath that identity
 
 4. `feature/windows-zero-copy-persistence-journal`
    Objective:

@@ -519,6 +519,15 @@ The current retained lifecycle scenarios are
 `control/block-clock-summary.json` alongside the receipt and journals so later
 sessions can inspect rollover count, steady-state attainment, reclaim
 eligibility, and near-boundary trigger placement directly.
+The next implemented slice adds
+`scripts/reviewCaptureWindowsZeroCopyEventWindowClassifier.js` and recorder
+path integration so the raw Windows operator log now retains
+`event-window-journal.jsonl`, `action-log.jsonl`,
+`persisted-range-intents.json`, and `event-window-classifier-receipt.json`.
+That slice proves sustained hold, drag, and drag-with-keystrokes
+classification using the governed thresholds and proves overlap at the shared
+current-plus-next persisted-range intent identity, while leaving the later
+byte-backed persisted block-range layer to the persistence-journal branch.
 
 ## Agent-Operated Workflow
 

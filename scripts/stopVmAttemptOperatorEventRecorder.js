@@ -8,6 +8,10 @@ const {
   buildOperatorEventRecorderPaths
 } = require('./startVmAttemptOperatorEventRecorder.js');
 const {
+  classifyRawOperatorEventLog,
+  governedEventWindowThresholds
+} = require('./reviewCaptureWindowsZeroCopyEventWindowClassifier.js');
+const {
   pushLiveProgressEvent,
   setCurrentPhase,
   setOperatorAction,
@@ -205,7 +209,7 @@ function buildTransportRecorderAssembly(deps = {}) {
   return transportRecorderAssemblyPath;
 }
 
-function deriveAuthorityStatus(summary, transportSummary, shutdownStatus) {
+function deriveAuthorityStatus(summary, classifierSummary, transportSummary, shutdownStatus) {
   if (shutdownStatus !== 'clean') {
     return 'non-authoritative';
   }
@@ -216,6 +220,9 @@ function deriveAuthorityStatus(summary, transportSummary, shutdownStatus) {
     return 'non-authoritative';
   }
   if ((summary.unsupportedKeyboardEventCount ?? 0) > 0) {
+    return 'non-authoritative';
+  }
+  if (!classifierSummary) {
     return 'non-authoritative';
   }
   if (!transportSummary || (transportSummary.packetCount ?? 0) <= 0) {
@@ -261,6 +268,19 @@ function packageOperatorEventTransport(session, captureSession, captureFinal, de
   }
 
   return JSON.parse(String(result.stdout ?? '').trim());
+}
+
+function classifyOperatorEventLog(session, deps = {}) {
+  const classifyRawOperatorEventLogImpl =
+    deps.classifyRawOperatorEventLogImpl ?? classifyRawOperatorEventLog;
+  return classifyRawOperatorEventLogImpl(
+    session.rawEventLogPath,
+    session.transportOutputDirectory,
+    {
+      attemptId: session.attemptId,
+      blockDurationMilliseconds: governedEventWindowThresholds.blockDurationMilliseconds
+    }
+  );
 }
 
 function updateOperatorRecorderProgressState(
@@ -372,12 +392,23 @@ function stopVmAttemptOperatorEventRecorder(options, deps = {}) {
   const rawSummary = readJsonIfExists(session.summaryPath);
   const captureSession = readJsonRequired(captureSessionReceiptPath, 'Capture session receipt');
   const captureFinal = readJsonRequired(captureFinalReceiptPath, 'Capture final receipt');
+  let classifierSummary = null;
+  let classificationError = null;
   let transportSummary = null;
   let packagingError = null;
+
+  if (shutdownStatus === 'clean' && rawSummary && fs.existsSync(session.rawEventLogPath)) {
+    try {
+      classifierSummary = classifyOperatorEventLog(session, deps);
+    } catch (error) {
+      classificationError = error instanceof Error ? error.message : String(error);
+    }
+  }
 
   if (
     shutdownStatus === 'clean'
     && rawSummary
+    && classifierSummary
     && Number.isFinite(captureFinal.frameCount)
     && Number.isFinite(captureSession.targetFps)
     && fs.existsSync(session.rawEventLogPath)
@@ -389,7 +420,12 @@ function stopVmAttemptOperatorEventRecorder(options, deps = {}) {
     }
   }
 
-  const authorityStatus = deriveAuthorityStatus(rawSummary, transportSummary, shutdownStatus);
+  const authorityStatus = deriveAuthorityStatus(
+    rawSummary,
+    classifierSummary,
+    transportSummary,
+    shutdownStatus
+  );
   const finalReceipt = {
     schemaVersion: 'vm-attempt-operator-event-recorder-final-v1',
     attemptId: session.attemptId,
@@ -413,6 +449,13 @@ function stopVmAttemptOperatorEventRecorder(options, deps = {}) {
       stdoutLogPath: session.stdoutLogPath,
       stderrLogPath: session.stderrLogPath,
       transportOutputDirectory: session.transportOutputDirectory,
+      classifierReceiptPath:
+        classifierSummary?.classifierReceiptPath ?? session.expectedClassifierReceiptPath ?? null,
+      eventWindowJournalPath:
+        classifierSummary?.eventWindowJournalPath ?? session.expectedEventWindowJournalPath ?? null,
+      actionLogPath: classifierSummary?.actionLogPath ?? session.expectedActionLogPath ?? null,
+      persistedRangeIntentsPath:
+        classifierSummary?.persistedRangeIntentsPath ?? session.expectedPersistedRangeIntentsPath ?? null,
       transportReceiptPath:
         transportSummary?.receiptPath ?? session.expectedTransportReceiptPath ?? null,
       fixtureManifestPath:
@@ -421,6 +464,7 @@ function stopVmAttemptOperatorEventRecorder(options, deps = {}) {
       finalReceiptPath: session.finalReceiptPath
     },
     summary: rawSummary,
+    classifier: classifierSummary,
     transport: transportSummary,
     capture: {
       authorityStatus: captureFinal.authorityStatus ?? null,
@@ -429,6 +473,7 @@ function stopVmAttemptOperatorEventRecorder(options, deps = {}) {
       targetFps: captureSession.targetFps ?? null,
       finalReceiptPath: captureFinalReceiptPath
     },
+    classificationError,
     packagingError
   };
 
@@ -438,7 +483,7 @@ function stopVmAttemptOperatorEventRecorder(options, deps = {}) {
     session,
     authorityStatus === 'authoritative' ? 'completed' : 'failed',
     authorityStatus === 'authoritative'
-      ? `Transport sealed with ${transportSummary?.packetCount ?? 0} packets.`
+      ? `Classifier and transport sealed with ${transportSummary?.packetCount ?? 0} packets.`
       : `Recorder stop remained ${authorityStatus}.`,
     deadlineAt,
     deps,

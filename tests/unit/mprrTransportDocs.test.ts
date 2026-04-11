@@ -803,10 +803,13 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedWindowsZeroCopyRoadmap).toContain('event-window-journal.jsonl');
     expect(normalizedWindowsZeroCopyRoadmap).toContain('persisted-range-index.json');
     expect(normalizedWindowsZeroCopyRoadmap).toContain('action-log.jsonl');
+    expect(normalizedWindowsZeroCopyRoadmap).toContain('persisted-range-intents.json');
+    expect(normalizedWindowsZeroCopyRoadmap).toContain('event-window-classifier-receipt.json');
     expect(normalizedWindowsZeroCopyRoadmap).toContain('Recommended First Slice');
     expect(normalizedWindowsZeroCopyRoadmap).toContain('three logical time blocks');
     expect(normalizedWindowsZeroCopyRoadmap).toContain('steady-state-current-plus-next');
     expect(normalizedWindowsZeroCopyRoadmap).toContain('boundary-crossing-current-plus-next');
+    expect(normalizedWindowsZeroCopyRoadmap).toContain('sustained-mouse-drag-with-keystrokes');
     expect(normalizedWindowsZeroCopyRoadmap).toContain('short-packet continuity');
     expect(normalizedWindowsZeroCopyRoadmap).toContain('CRC32C');
     expect(normalizedWindowsZeroCopyRoadmap).toContain('transport schema `1.0`');
@@ -1251,6 +1254,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('reviewCaptureWindowsZeroCopyBlockLifecycle.test.ts');
     expect(testPlan).toContain('reviewCaptureWindowsZeroCopyOverlap.test.ts');
     expect(testPlan).toContain('reviewCaptureWindowsZeroCopyEventWindowClassifier.test.ts');
+    expect(testPlan).toContain('vmAttemptOperatorEventRecorderScripts.test.ts');
     expect(testPlan).toContain('reviewCaptureWindowsZeroCopyCapacityAndPressure.test.ts');
     expect(testPlan).not.toContain('reviewCaptureWindowsZeroCopyRingContract.test.ts');
     expect(testPlan).not.toContain('reviewCaptureWindowsZeroCopyTopology.test.ts');
