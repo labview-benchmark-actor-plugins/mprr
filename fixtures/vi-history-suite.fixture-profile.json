@@ -37,8 +37,15 @@
     "allowExplicitNonPrimaryOverride": true
   },
   "lowerLayerSelfTestGate": {
+    "gateType": "dual-packet-proof-set",
     "requiredForFixtureProcedures": true,
     "stressEvidenceRoot": "/mnt/e/MPRR/review-capture-self-test-surface/stress-profiles",
+    "liveCaptureRoot": "/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-live-capture",
+    "operatorControlRoot": "/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-operator-control",
+    "timingAuthorityRoot": "/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-timing-authority",
+    "triggerHandshakeRoot": "/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-trigger-handshake",
+    "bufferingEvidenceRoot": "/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-optimization-telemetry",
+    "consolidationRoot": "/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-post-seal-consolidation",
     "fixtureGateReceiptRoot": "/mnt/e/VI History Suite/vm-review-capture/self-test-gate",
     "maxAgeHours": 24
   }

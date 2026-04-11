@@ -122,6 +122,12 @@ describe('MPRR transport docs alignment', () => {
     const normalizedDualPacketPostSealConsolidationAdr = normalizeWhitespace(
       dualPacketPostSealConsolidationAdr
     );
+    const dualPacketFailClosedGateAdr = read(
+      'docs/architecture/adr/ADR-0030-dual-packet-fail-closed-gate-and-fixture-enforcement.md'
+    );
+    const normalizedDualPacketFailClosedGateAdr = normalizeWhitespace(
+      dualPacketFailClosedGateAdr
+    );
     const windowsHostCaptureProcedureProfile = read(
       'procedures/vi-history-suite/windows-host-review-capture.procedure-profile.json'
     );
@@ -180,6 +186,9 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain(
       'ADR-0029-dual-packet-post-seal-consolidation-artifact-and-verification-contract.md'
     );
+    expect(readme).toContain(
+      'ADR-0030-dual-packet-fail-closed-gate-and-fixture-enforcement.md'
+    );
     expect(normalizedReadme).toContain('repo-owned self-test surface');
     expect(normalizedReadme).toContain('dual-packet-stream TDMS architecture');
     expect(readme).toContain('short-packet TDMS stream');
@@ -197,7 +206,9 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain('review:capture:self-test:dual-packet-live');
     expect(readme).toContain('review:capture:self-test:dual-packet-optimization');
     expect(readme).toContain('review:capture:self-test:dual-packet-consolidate');
+    expect(readme).toContain('review:capture:self-test:dual-packet-gate');
     expect(readme).toContain('post-seal-consolidation');
+    expect(readme).toContain('dual-packet-fail-closed-gate');
     expect(readme).toContain('dual-packet-consolidation-receipt.json');
     expect(readme).toContain('dual-packet-verification-receipt.json');
     expect(readme).toContain('consolidated.tdms');
@@ -518,6 +529,22 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedDualPacketPostSealConsolidationAdr).toContain('non-authoritative-merge');
     expect(normalizedDualPacketPostSealConsolidationAdr).toContain('failed-merge');
     expect(normalizedDualPacketPostSealConsolidationAdr).toContain('vm-live-progress-state.json');
+    expect(dualPacketFailClosedGateAdr).toContain(
+      'Dual-Packet Fail-Closed Gate And Fixture Enforcement'
+    );
+    expect(normalizedDualPacketFailClosedGateAdr).toContain(
+      'mprr-dual-packet-fail-closed-gate-receipt-v1'
+    );
+    expect(normalizedDualPacketFailClosedGateAdr).toContain('short.tdms');
+    expect(normalizedDualPacketFailClosedGateAdr).toContain('long.tdms');
+    expect(normalizedDualPacketFailClosedGateAdr).toContain('control-session receipt');
+    expect(normalizedDualPacketFailClosedGateAdr).toContain('timing-authority receipt');
+    expect(normalizedDualPacketFailClosedGateAdr).toContain('trigger-handshake receipt');
+    expect(normalizedDualPacketFailClosedGateAdr).toContain('blockingReasons');
+    expect(normalizedDualPacketFailClosedGateAdr).toContain('allow-downstream-promotion');
+    expect(normalizedDualPacketFailClosedGateAdr).toContain('refresh-dual-packet-proof-set');
+    expect(normalizedDualPacketFailClosedGateAdr).toContain('gateType = "dual-packet-proof-set"');
+    expect(normalizedDualPacketFailClosedGateAdr).toContain('scripts/enforceFixtureSelfTestGate.js');
     expect(normalizedDualStreamAdr).toContain('merge policy');
     expect(normalizedDualStreamAdr).toContain('operator-control surface');
     expect(normalizedDualStreamAdr).toContain('control-session receipt');
@@ -674,6 +701,7 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedDualStreamRoadmap).toContain('feature/mprr-dual-packet-stream-optimization-telemetry');
     expect(normalizedDualStreamRoadmap).toContain('feature/mprr-self-test-post-seal-consolidation');
     expect(normalizedDualStreamRoadmap).toContain('feature/mprr-dual-packet-stream-fail-closed-gate');
+    expect(normalizedDualStreamRoadmap).toContain('review:capture:self-test:dual-packet-gate');
     expect(normalizedDualStreamRoadmap).toContain('Required retained artifacts');
     expect(normalizedDualStreamRoadmap).toContain(
       'Later branches shall not bypass earlier authoritative proof'
@@ -703,6 +731,25 @@ describe('MPRR transport docs alignment', () => {
     expect(fixtureProfile).toContain('"canonicalLiveTarget": "windows-primary-laptop-screen"');
     expect(fixtureProfile).toContain('"operatorObservationSurface": "secondary-monitor"');
     expect(fixtureProfile).toContain('"stressEvidenceRoot": "/mnt/e/MPRR/review-capture-self-test-surface/stress-profiles"');
+    expect(fixtureProfile).toContain('"gateType": "dual-packet-proof-set"');
+    expect(fixtureProfile).toContain(
+      '"liveCaptureRoot": "/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-live-capture"'
+    );
+    expect(fixtureProfile).toContain(
+      '"operatorControlRoot": "/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-operator-control"'
+    );
+    expect(fixtureProfile).toContain(
+      '"timingAuthorityRoot": "/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-timing-authority"'
+    );
+    expect(fixtureProfile).toContain(
+      '"triggerHandshakeRoot": "/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-trigger-handshake"'
+    );
+    expect(fixtureProfile).toContain(
+      '"bufferingEvidenceRoot": "/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-optimization-telemetry"'
+    );
+    expect(fixtureProfile).toContain(
+      '"consolidationRoot": "/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-post-seal-consolidation"'
+    );
     expect(fixtureProfile).toContain('"fixtureGateReceiptRoot": "/mnt/e/VI History Suite/vm-review-capture/self-test-gate"');
 
     expect(procedureProfile).toContain('"procedureId": "vi-history-suite.windows-host-primary-monitor-replay"');
@@ -966,6 +1013,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('runReviewCaptureDualPacketTriggerHandshakeContractScript.test.ts');
     expect(testPlan).toContain('runReviewCaptureDualPacketOperatorControlContractScript.test.ts');
     expect(testPlan).toContain('runReviewCaptureDualPacketPostSealConsolidationScript.test.ts');
+    expect(testPlan).toContain('runReviewCaptureDualPacketFailClosedGateScript.test.ts');
     expect(testPlan).toContain('reviewCaptureTransportWriterReliabilityDotnet.test.ts');
     expect(testPlan).toContain('reviewCaptureTransportReaderDotnet.test.ts');
     expect(testPlan).toContain('vmAttemptReviewCaptureScripts.test.ts');
@@ -1037,6 +1085,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('ADR-0026');
     expect(testPlan).toContain('ADR-0027');
     expect(testPlan).toContain('ADR-0029');
+    expect(testPlan).toContain('ADR-0030');
     expect(testPlan).toContain('machine-readable');
     expect(testPlan).toContain('fixture profile');
     expect(testPlan).toContain('fixture-profile lineage');

@@ -231,6 +231,8 @@ where the architecture is invented.
    Exit criteria:
    The real `vi-history-suite` fixture lane is protected from becoming the
    first defect-discovery surface for dual-packet-stream transport drift.
+   Current retained entry point:
+   `npm run review:capture:self-test:dual-packet-gate`
 
 ## Notes
 

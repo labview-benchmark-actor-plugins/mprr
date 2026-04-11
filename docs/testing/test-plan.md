@@ -4,7 +4,7 @@
   README, ADR-0001, ADR-0002, ADR-0003, ADR-0010, ADR-0011, ADR-0012,
   ADR-0013, ADR-0014, ADR-0015, ADR-0016, ADR-0017, ADR-0018, ADR-0019,
   ADR-0020, ADR-0021, ADR-0022, ADR-0023, ADR-0024, ADR-0025, ADR-0026,
-  ADR-0027, ADR-0029, SRS, RTM, and
+  ADR-0027, ADR-0029, ADR-0030, SRS, RTM, and
   test plan remain aligned on the `mprr` authority boundary, the `vi-history-suite`
   first-fixture designation, the `E:\VI History Suite` fixture output root,
   the TDMS-compatible transport contract, the `vm-review-capture`,
@@ -383,7 +383,8 @@
   target-monitor start control with one five-second countdown plus one
   separate off-target stop control and one emergency abort backup before or
   during live capture
-- `TEST-UNIT-052`: run one fail-closed dual-packet-stream gate proof and prove
+- `TEST-UNIT-052`: run
+  `tests/unit/runReviewCaptureDualPacketFailClosedGateScript.test.ts` and prove
   downstream fixture or operator-heavy procedure work is blocked when the
   authoritative short-packet stream, long-packet stream, timing-authority
   evidence, trigger-handshake evidence, bounded-RAM buffering evidence, or
@@ -447,7 +448,8 @@
   non-authoritative merge, and failed merge outcomes from raw-stream presence,
   manifest coherence, CRC or SHA verification, correlation completeness, and
   measured skew or drift classes
-- `TEST-UNIT-063`: run one fail-closed proof-set enumeration proof and prove
+- `TEST-UNIT-063`: run
+  `tests/unit/runReviewCaptureDualPacketFailClosedGateScript.test.ts` and prove
   the dual-packet-stream gate requires at least `short.tdms`, `long.tdms`, the
   shared manifest, the control-session receipt, the timing-authority receipt,
   the trigger-handshake receipt, the per-stream buffering receipt, the
