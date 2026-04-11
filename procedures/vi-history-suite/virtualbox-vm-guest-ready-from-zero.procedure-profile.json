@@ -14,7 +14,7 @@
     "seedPort": 3080,
     "guestHost": "10.0.2.2",
     "guestPasswordFile": "/mnt/c/Users/sveld/.codex/.sandbox-secrets/vihs-linux-vm-rebuild-password.txt",
-    "waitTimeoutMs": 1800000,
+    "waitTimeoutMs": 7200000,
     "pollIntervalMs": 15000,
     "installTimeoutMs": 1800000
   },

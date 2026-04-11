@@ -50,6 +50,9 @@ compatibility and migration plan before the frozen contract can move.
 - The first explicit VirtualBox VM guest ready-from-zero lane now also has one
   retained machine-readable procedure profile at
   `procedures/vi-history-suite/virtualbox-vm-guest-ready-from-zero.procedure-profile.json`.
+- The zero-lineage VirtualBox VM guest lanes now also retain one shared
+  attempt-scoped `vm-live-progress-state.json` plus one governed
+  `live-progress-surface` session receipt under the same attempt root.
 - The first fixture's `mprr`-owned runtime artifact families under that root
   include `vm-review-capture`, `review-capture-stopwatch-surface`,
   `review-capture-calibration-surface`, `review-capture-benchmark`, and
@@ -129,9 +132,11 @@ in the `vi-history-suite` tranche:
   Ubuntu VM and installed `vi-history-suite` extension are ready
 - one explicit `vi-history-suite` VirtualBox VM guest kickoff procedure
   profile plus one dedicated zero-lineage kickoff runner that creates a fresh
-  governed VM shell, starts review capture before GUI launch, retains
-  host-visible GRUB proof boundaries, and destroys poisoned VM attempts
-  instead of leaving them available for reuse
+  governed VM shell, starts review capture plus one companion operator-event
+  recorder before GUI launch, starts one governed live progress surface on the
+  secondary monitor when available, retains host-visible GRUB proof boundaries
+  plus expected operator-event transport lineage, and destroys poisoned VM
+  attempts instead of leaving them available for reuse
 - one dedicated VirtualBox VM guest-ready receipt probe that resolves the
   governed guest procedure profile, retains one machine-readable readiness
   receipt plus raw probe logs under the fixture-governed guest-ready root,
@@ -217,27 +222,40 @@ The first zero-lineage kickoff step for that guest lane now lives at
 loaded by `scripts/loadProcedureProfile.js` and executed by
 `scripts/runVirtualBoxVmGuestKickoffProcedureLane.js`. That kickoff runner
 starts from zero reusable VM lineage, creates one fresh governed shell,
-starts autoinstall seed delivery and review capture before GUI launch, and
-retains host-window plus GRUB proof boundaries under
+starts autoinstall seed delivery, review capture, and one companion
+operator-event recorder before GUI launch, and retains host-window plus GRUB
+proof boundaries under
 `E:\VI History Suite\vm-review-capture\guest-kickoff-attempts`. When one
 kickoff becomes poisoned, the runner destroys that VM lineage instead of
-repairing it in place. The next governed step after kickoff is now the
+repairing it in place, and it seals the companion operator-event recorder
+when cleanup can still reach the retained review-capture final receipt. The
+next governed step after kickoff is now the
 Marketplace-based guest-preparation lane at
 `procedures/vi-history-suite/virtualbox-vm-guest-preparation.procedure-profile.json`,
 loaded by `scripts/loadProcedureProfile.js` and executed by
 `scripts/runVirtualBoxVmGuestPreparationProcedureLane.js`. That lane waits for
-guest control and base readiness, installs VS Code through the governed
-`snap-classic` channel, installs the published Marketplace item
-`svelderrainruiz.vi-history-suite`, and retains preparation receipts under
+guest control within one governed operator-install window, detaches the ISO
+and relaunches the VM from disk if the installer restart powers the VM off,
+installs VS Code through the governed `snap-classic` channel, installs the
+published Marketplace item `svelderrainruiz.vi-history-suite`, and retains
+preparation receipts under
 `E:\VI History Suite\vm-review-capture\guest-preparation-attempts`, but it now
 requires one authoritative kickoff receipt and is treated as an internal
 helper in the zero-lineage control plane rather than the public live entry
-surface. The public live guest-ready path now runs through
+surface. That preparation lane now updates the same attempt-scoped
+`vm-live-progress-state.json` used by kickoff so the operator-visible C# live
+progress surface can show guest-control wait state, base-bootstrap state,
+guest provisioning, and guest-ready proof state without forcing log
+inspection. The public live guest-ready path now runs through
 `procedures/vi-history-suite/virtualbox-vm-guest-ready-from-zero.procedure-profile.json`,
 loaded by `scripts/loadProcedureProfile.js` and executed by
 `scripts/runVirtualBoxVmGuestReadyFromZeroProcedureLane.js`, which creates one
 fresh governed VM lineage, runs kickoff, preparation, and guest-ready proof in
-one chain, and retains one combined ready-from-zero receipt under
+one chain, cleans up the kickoff seed-server plus review-capture and
+operator-event-recorder support surfaces when the chain completes or poisons,
+updates the same live progress surface during cleanup and review-capture
+sealing, and retains one combined
+ready-from-zero receipt under
 `E:\VI History Suite\vm-review-capture\guest-ready-receipts`. The direct
 downstream readiness proof is still produced by
 `scripts/runVirtualBoxVmGuestReadyProbe.js`, which retains receipts under
@@ -248,6 +266,10 @@ operator overrides it explicitly. That direct probe remains a diagnostic proof
 surface, not the public zero-lineage live entrypoint. When the retained receipt is
 non-authoritative, that same probe can destroy the failed VM lineage through
 `--destroy-on-non-authoritative` so the next session does not reuse it.
+When one review-capture attempt is sealed, the stop path now emits operator-
+visible wait-budget progress with an ETA bound during derived-video and
+summary post-processing so the operator is not left guessing whether the lane
+is still draining.
 
 ## Agent-Operated Workflow
 
@@ -284,6 +306,7 @@ node scripts/runWindowsHostPrimaryMonitorReplayAttempt.js --attempt-id <id> --fi
 npm run fixture:vihs:procedure:windows-host-replay -- --fixture-manifest <path> --mode dry-run --json
 npm run fixture:vihs:procedure:windows-host-capture -- --phase start --attempt-id <id> --json
 npm run fixture:vihs:procedure:windows-host-capture -- --phase stop --session-receipt-path <path> --json
+npm run review:capture:live-progress:host -- --attempt-id <id> --state-path <path> --json
 npm run fixture:vihs:procedure:vm-guest-kickoff -- --json
 npm run fixture:vihs:procedure:vm-guest-ready -- --json
 npm run fixture:vihs:procedure:vm-guest-ready-probe -- --json

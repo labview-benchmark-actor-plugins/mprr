@@ -42,7 +42,12 @@ governed extension source.
   the same governed VM profile and VM name before it continues
 - the preparation runner shall wait for governed guest-control access plus the
   retained `/var/lib/vihs/base-ready` and `/var/lib/vihs/vboxadd-installed`
-  markers before installing the guest tools
+  markers before installing the guest tools, using one governed operator-
+  install wait window rather than one short unattended-only timeout
+- when the operator-driven Ubuntu installer restart powers the VM off after
+  the install phase, the preparation runner shall detach the governed ISO and
+  relaunch the same zero-lineage VM from disk instead of leaving the operator
+  at one failed live-ISO reboot boundary
 - preparation shall install VS Code inside the governed Ubuntu guest through
   the retained `snap-classic` channel and shall install the published
   Marketplace item `svelderrainruiz.vi-history-suite` instead of copying one
@@ -64,7 +69,10 @@ governed extension source.
 The guest lifecycle is now explicit and machine-readable end to end:
 kickoff creates the VM, preparation installs the guest tools and published
 extension, and the readiness probe proves the resulting guest boundary before
-the guest capture lane starts.
+the guest capture lane starts. The operator-driven install gap is now covered
+too: the governed preparation surface can survive the installer restart by
+detaching the ISO and relaunching from disk rather than timing out against the
+live environment that just finished the install.
 
 The repo also stops depending on one local `.vsix` path for guest preparation.
 The governed installed-extension source for the guest lane is now the published

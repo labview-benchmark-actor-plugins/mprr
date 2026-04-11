@@ -79,7 +79,7 @@ describe('VM attempt operator-event recorder scripts', () => {
     );
     fs.writeFileSync(
       sessionReceiptPath,
-      `${JSON.stringify({
+      `\ufeff${JSON.stringify({
         schemaVersion: 'vm-attempt-operator-event-recorder-session-v1',
         attemptId: 'attempt-operator-123',
         processId: 54321,

@@ -20,11 +20,25 @@ const {
   resolveVBoxManageCommand,
   translateAnyPathToWindows
 } = require('./runInstalledRuntimeVirtualBoxVmBootstrap.js');
+const {
+  launchVmFrontend,
+  moveWindowToPrimary,
+  resolveVirtualBoxVmCommand
+} = require('./virtualBoxHostInterop.js');
+const {
+  buildInitialVmLiveProgressState,
+  pushLiveProgressEvent,
+  setCurrentPhase,
+  setOperatorAction,
+  updateVmLiveProgressState,
+  upsertStage
+} = require('./vmLiveProgressState.js');
 
 const receiptFileName = 'virtualbox-vm-guest-preparation-receipt.json';
-const defaultWaitTimeoutMs = 1800000;
+const defaultWaitTimeoutMs = 7200000;
 const defaultPollIntervalMs = 15000;
 const defaultInstallTimeoutMs = 1800000;
+const defaultRestartSettleMs = 8000;
 const kickoffReceiptSchemaVersion = 'virtualbox-vm-guest-kickoff-procedure-lane-v1';
 
 function usage() {
@@ -248,6 +262,89 @@ function buildGuestPreparationScript(
   ].join('\n');
 }
 
+function buildGuestBasePreparationBootstrapScript(passwordFilePath) {
+  const passwordFileQuoted = shellQuote(passwordFilePath);
+
+  return [
+    'set -euo pipefail',
+    `pw=${passwordFileQuoted}`,
+    'test -f "$pw"',
+    'sudo_run() { sudo -S -p "" "$@" < "$pw"; }',
+    'tmpdir=$(mktemp -d)',
+    'cleanup() { rm -rf "$tmpdir"; }',
+    'trap cleanup EXIT',
+    'sudo_run mkdir -p /var/lib/vihs /opt/vihs-autoinstall /mnt/vboxadditions',
+    'if ! findmnt /mnt/vboxadditions >/dev/null 2>&1; then',
+    '  sudo_run mount -o ro /dev/sr0 /mnt/vboxadditions',
+    'fi',
+    'test -f /mnt/vboxadditions/VBoxLinuxAdditions.run',
+    'sudo_run cp /mnt/vboxadditions/VBoxLinuxAdditions.run /opt/vihs-autoinstall/VBoxLinuxAdditions.run',
+    'sudo_run chmod 0755 /opt/vihs-autoinstall/VBoxLinuxAdditions.run',
+    'cat >"$tmpdir/vihs-install-vboxadd.sh" <<\'EOF\'',
+    '#!/usr/bin/env bash',
+    'set -euxo pipefail',
+    'installer="/opt/vihs-autoinstall/VBoxLinuxAdditions.run"',
+    'marker="/var/lib/vihs/vboxadd-installed"',
+    'failure="/var/lib/vihs/vboxadd-failed"',
+    'log="/var/log/vihs-install-vboxadd.log"',
+    'mkdir -p /var/lib/vihs',
+    'if [ -f "$marker" ]; then',
+    '  exit 0',
+    'fi',
+    'if [ ! -x "$installer" ]; then',
+    '  printf "missing installer: %s\\n" "$installer" >"$failure"',
+    '  exit 1',
+    'fi',
+    'export DEBIAN_FRONTEND=noninteractive',
+    'apt-get remove -y virtualbox-guest-utils virtualbox-guest-x11 virtualbox-guest-dkms >>"$log" 2>&1 || true',
+    'apt-get autoremove -y >>"$log" 2>&1 || true',
+    'if printf "yes\\n" | "$installer" --nox11 >>"$log" 2>&1; then',
+    '  touch "$marker"',
+    '  rm -f "$failure"',
+    '  exit 0',
+    'fi',
+    'status=$?',
+    'printf "%s\\n" "$status" >"$failure"',
+    'exit "$status"',
+    'EOF',
+    'sudo_run install -m 0755 "$tmpdir/vihs-install-vboxadd.sh" /usr/local/sbin/vihs-install-vboxadd.sh',
+    'cat >"$tmpdir/vihs-prepare-base.sh" <<\'EOF\'',
+    '#!/bin/bash',
+    'set -eu',
+    'marker="/var/lib/vihs/base-ready"',
+    'in_progress="/var/lib/vihs/base-preparing"',
+    'failure="/var/lib/vihs/base-failed"',
+    'log="/var/log/vihs-prepare-base.log"',
+    'guest_additions_script="/usr/local/sbin/vihs-install-vboxadd.sh"',
+    'mkdir -p /var/lib/vihs',
+    'touch "$in_progress"',
+    'rm -f "$marker" "$failure"',
+    '{',
+    '  "$guest_additions_script"',
+    '  export DEBIAN_FRONTEND=noninteractive',
+    '  apt-get update',
+    '  apt-get -o Dpkg::Options::=--force-confold -y dist-upgrade',
+    '  apt-get clean',
+    '} >>"$log" 2>&1 || {',
+    '  status=$?',
+    '  printf "%s\\n" "$status" >"$failure"',
+    '  rm -f "$in_progress"',
+    '  exit "$status"',
+    '}',
+    'touch "$marker"',
+    'rm -f "$failure" "$in_progress"',
+    'EOF',
+    'sudo_run install -m 0755 "$tmpdir/vihs-prepare-base.sh" /usr/local/sbin/vihs-prepare-base.sh',
+    'export DEBIAN_FRONTEND=noninteractive',
+    'sudo_run apt-get update',
+    'sudo_run apt-get install -y build-essential dkms "linux-headers-$(uname -r)" perl',
+    'sudo_run /usr/local/sbin/vihs-prepare-base.sh',
+    'test -f /var/lib/vihs/vboxadd-installed',
+    'test -f /var/lib/vihs/base-ready',
+    'printf "__MPRR_GUEST_BASE_BOOTSTRAPPED__=yes\\n"'
+  ].join('\n');
+}
+
 function checkStatus(condition) {
   return condition ? 'passed' : 'failed';
 }
@@ -303,6 +400,192 @@ function buildSkippedDestroyResult(reason) {
     reason,
     poweroff: null,
     unregister: null
+  };
+}
+
+function updatePreparationLiveProgress(
+  progressStatePath,
+  options,
+  updater,
+  deps = {},
+  eventMessage = null,
+  level = 'info'
+) {
+  if (!progressStatePath) {
+    return null;
+  }
+
+  return updateVmLiveProgressState(
+    progressStatePath,
+    (state) => {
+      const nextState = updater(state) ?? state;
+      if (eventMessage) {
+        pushLiveProgressEvent(nextState, eventMessage, level);
+      }
+      return nextState;
+    },
+    {
+      initialState: buildInitialVmLiveProgressState({
+        attemptId: options.kickoffReceipt?.attemptId ?? options.vmName,
+        laneId: 'virtualbox-vm-guest-preparation',
+        procedureLabel: options.procedureProfile.procedureLabel,
+        windowTitle: `MPRR Live Progress · ${options.kickoffReceipt?.attemptId ?? options.vmName}`,
+        outputDirectory: options.outputDirectory,
+        operatorMessage:
+          'Continue the governed Ubuntu install in the VM until the installed desktop is available.'
+      })
+    },
+    deps
+  );
+}
+
+function summarizeLifecycleEvent(capturedAt, vmState, event, extra = {}) {
+  return {
+    capturedAt,
+    vmState,
+    event,
+    ...extra
+  };
+}
+
+function ensureGuestPreparationWorkspace(
+  options,
+  vboxManageCommand,
+  guestPasswordFileWindows,
+  guestTempDirectory,
+  runVBoxManageImpl,
+  deps = {}
+) {
+  const guestPasswordFileGuestPath = `${guestTempDirectory}/vihs-password.txt`;
+
+  const mkdirResult = runVBoxManageImpl(
+    vboxManageCommand,
+    [
+      'guestcontrol',
+      options.vmName,
+      'mkdir',
+      '--parents',
+      `--username=${options.guestUser}`,
+      `--passwordfile=${guestPasswordFileWindows}`,
+      guestTempDirectory
+    ],
+    deps
+  );
+  if (mkdirResult.status !== 0) {
+    throw new Error(`guest-mkdir-failed: ${mkdirResult.stderr.trim() || mkdirResult.stdout.trim() || guestTempDirectory}`);
+  }
+
+  const copyPasswordResult = runVBoxManageImpl(
+    vboxManageCommand,
+    [
+      'guestcontrol',
+      options.vmName,
+      'copyto',
+      `--username=${options.guestUser}`,
+      `--passwordfile=${guestPasswordFileWindows}`,
+      guestPasswordFileWindows,
+      guestPasswordFileGuestPath
+    ],
+    deps
+  );
+  if (copyPasswordResult.status !== 0) {
+    throw new Error(
+      `guest-copy-password-failed: ${copyPasswordResult.stderr.trim() || copyPasswordResult.stdout.trim() || guestPasswordFileGuestPath}`
+    );
+  }
+
+  return {
+    guestPasswordFileGuestPath,
+    mkdirResult,
+    copyPasswordResult
+  };
+}
+
+function recoverVmAfterInstallerRestart(options, vboxManageCommand, runVBoxManageImpl, captureTimestampImpl, deps = {}) {
+  const resolveVirtualBoxVmCommandImpl =
+    deps.resolveVirtualBoxVmCommandImpl ?? resolveVirtualBoxVmCommand;
+  const launchVmFrontendImpl = deps.launchVmFrontendImpl ?? launchVmFrontend;
+  const moveWindowToPrimaryImpl = deps.moveWindowToPrimaryImpl ?? moveWindowToPrimary;
+  const sleepImpl = deps.sleepImpl ?? sleepMs;
+
+  const isoDetachResult = runVBoxManageImpl(
+    vboxManageCommand,
+    [
+      'storageattach',
+      options.vmName,
+      '--storagectl',
+      'SATA',
+      '--port',
+      '1',
+      '--device',
+      '0',
+      '--type',
+      'dvddrive',
+      '--medium',
+      'none'
+    ],
+    deps
+  );
+  if (isoDetachResult.status !== 0) {
+    throw new Error(
+      `cdrom-detach-failed: ${isoDetachResult.stderr.trim() || isoDetachResult.stdout.trim() || 'unknown error'}`
+    );
+  }
+
+  const virtualBoxVmCommand = resolveVirtualBoxVmCommandImpl(deps);
+  let frontendLaunch = null;
+  if (virtualBoxVmCommand) {
+    frontendLaunch = launchVmFrontendImpl(
+      virtualBoxVmCommand,
+      [
+        `--startvm=${options.vmName}`,
+        '--separate',
+        '--fullscreen',
+        '--no-startvm-errormsgbox',
+        '--start-running'
+      ],
+      'Relaunch VM from disk after installer restart',
+      deps
+    );
+  } else {
+    const startVmResult = runVBoxManageImpl(
+      vboxManageCommand,
+      ['startvm', options.vmName, '--type', 'gui'],
+      deps
+    );
+    if (startVmResult.status !== 0) {
+      throw new Error(
+        `vm-relaunch-after-install-failed: ${startVmResult.stderr.trim() || startVmResult.stdout.trim() || 'unknown error'}`
+      );
+    }
+    frontendLaunch = summarizeVBoxResult(startVmResult);
+  }
+
+  sleepImpl(2000);
+  let windowNormalization = {
+    status: 'skipped',
+    reason: 'virtualbox-window-normalization-not-attempted'
+  };
+  try {
+    windowNormalization = {
+      status: 'moved-to-primary',
+      moveResult: moveWindowToPrimaryImpl(options.vmName, deps)
+    };
+  } catch (error) {
+    windowNormalization = {
+      status: 'error',
+      reason: error instanceof Error ? error.message : String(error)
+    };
+  }
+
+  sleepImpl(defaultRestartSettleMs);
+
+  return {
+    capturedAt: captureTimestampImpl(),
+    action: 'detach-iso-and-relaunch-after-installer-restart',
+    isoDetach: summarizeVBoxResult(isoDetachResult),
+    frontendLaunch,
+    windowNormalization
   };
 }
 
@@ -383,11 +666,14 @@ function resolveEffectiveOptions(parsed, deps = {}) {
       parsed.installTimeoutMs ?? procedureProfile.defaults.installTimeoutMs ?? defaultInstallTimeoutMs,
     outputRoot,
     outputDirectory,
+    progressStatePath: kickoffReceipt?.progressSurface?.statePath ?? null,
     readyProcedureProfilePath: procedureProfile.guestPreparation.readyProcedureProfilePath,
     files: {
       receiptPath: path.join(outputDirectory, receiptFileName),
       pollStdoutPath: path.join(outputDirectory, 'guest-preparation-poll.stdout.log'),
       pollStderrPath: path.join(outputDirectory, 'guest-preparation-poll.stderr.log'),
+      bootstrapStdoutPath: path.join(outputDirectory, 'guest-preparation-bootstrap.stdout.log'),
+      bootstrapStderrPath: path.join(outputDirectory, 'guest-preparation-bootstrap.stderr.log'),
       installStdoutPath: path.join(outputDirectory, 'guest-preparation-install.stdout.log'),
       installStderrPath: path.join(outputDirectory, 'guest-preparation-install.stderr.log'),
       vmInfoPath: path.join(outputDirectory, 'virtualbox-showvminfo-machinereadable.txt')
@@ -476,7 +762,54 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
   let guestTempDirectory = `/home/${options.guestUser}/.mprr-vm-guest-preparation`;
   let guestPasswordFileGuestPath = `${guestTempDirectory}/vihs-password.txt`;
   let destroyResult = null;
+  let baseBootstrapResult = null;
+  let baseBootstrapWorkspace = null;
+  let baseBootstrapAttempted = false;
   let installResult = null;
+  let lastVmState = null;
+  let restartRecoveryAttemptsSinceRunning = 0;
+  const vmLifecycleEvents = [];
+  const restartRecoveryActions = [];
+  updatePreparationLiveProgress(
+    options.progressStatePath,
+    options,
+    (state) => {
+      state.summary = 'Waiting for guest-control access and the manual Ubuntu install window.';
+      state.overallStatus = 'running';
+      setCurrentPhase(state, {
+        id: 'preparation',
+        label: 'Preparation',
+        status: 'running',
+        detail: 'Waiting for guest-control access and the base-ready markers.',
+        progressPercent: 5
+      });
+      setOperatorAction(
+        state,
+        'attention',
+        'Continue the Ubuntu install in the VM until the installed desktop is available, then wait for the governed preparation lane to continue.'
+      );
+      upsertStage(state, 'kickoff', {
+        label: 'Kickoff',
+        status: 'completed',
+        detail: 'Kickoff already launched the fresh VM lineage and supporting runtime.',
+        progressPercent: 100
+      });
+      upsertStage(state, 'preparation', {
+        label: 'Preparation',
+        status: 'running',
+        detail: 'Waiting for guest-control access.',
+        progressPercent: 5
+      });
+      upsertStage(state, 'guest-ready', {
+        label: 'Guest-ready proof',
+        status: 'pending',
+        detail: 'Waiting for preparation to complete.'
+      });
+      return state;
+    },
+    deps,
+    'Guest preparation started.'
+  );
 
   try {
     if (nonAuthoritativeReasons.length > 0) {
@@ -499,6 +832,10 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
       );
     }
     vmInfo = parseMachineReadableOutput(vmLookupResult.stdout);
+    lastVmState = vmInfo.VMState ?? null;
+    vmLifecycleEvents.push(
+      summarizeLifecycleEvent(captureTimestampImpl(), lastVmState, 'initial-vm-state')
+    );
     checks.vmRunning = {
       status: checkStatus(vmInfo.VMState === 'running'),
       vmState: vmInfo.VMState ?? null
@@ -506,12 +843,100 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
     if (checks.vmRunning.status !== 'passed') {
       throw new Error(`vm-not-running: ${vmInfo.VMState ?? 'unknown'}`);
     }
+    updatePreparationLiveProgress(
+      options.progressStatePath,
+      options,
+      (state) => {
+        state.summary = 'VM is running. Polling guest-control readiness.';
+        setCurrentPhase(state, {
+          id: 'preparation',
+          label: 'Preparation',
+          status: 'running',
+          detail: 'VM is running. Polling guest-control readiness.',
+          progressPercent: 10
+        });
+        upsertStage(state, 'preparation', {
+          label: 'Preparation',
+          status: 'running',
+          detail: 'VM is running. Polling guest-control readiness.',
+          progressPercent: 10
+        });
+        return state;
+      },
+      deps,
+      'VM is running and guest-control polling has started.'
+    );
 
     guestPasswordFileWindows =
       translateAnyPathToWindowsImpl(options.guestPasswordFilePath, deps) ?? options.guestPasswordFilePath;
 
     const deadline = nowMsImpl() + options.waitTimeoutMs;
     while (nowMsImpl() <= deadline) {
+      const vmStateResult = runVBoxManageImpl(
+        vboxManageCommand,
+        ['showvminfo', options.vmName, '--machinereadable'],
+        deps
+      );
+      if (vmStateResult.status === 0) {
+        vmInfo = parseMachineReadableOutput(vmStateResult.stdout);
+        const currentVmState = vmInfo.VMState ?? null;
+        if (currentVmState !== lastVmState) {
+          vmLifecycleEvents.push(
+            summarizeLifecycleEvent(captureTimestampImpl(), currentVmState, 'vm-state-transition', {
+              priorVmState: lastVmState
+            })
+          );
+          lastVmState = currentVmState;
+        }
+        if (currentVmState === 'running') {
+          restartRecoveryAttemptsSinceRunning = 0;
+        }
+        if (currentVmState === 'poweroff') {
+          if (restartRecoveryAttemptsSinceRunning >= 1) {
+            throw new Error('vm-relaunch-after-install-did-not-reach-running-state');
+          }
+          restartRecoveryAttemptsSinceRunning += 1;
+          const recovery = recoverVmAfterInstallerRestart(
+            options,
+            vboxManageCommand,
+            runVBoxManageImpl,
+            captureTimestampImpl,
+            deps
+          );
+          restartRecoveryActions.push(recovery);
+          vmLifecycleEvents.push(
+            summarizeLifecycleEvent(captureTimestampImpl(), 'poweroff', 'post-install-restart-recovery', {
+              action: recovery.action
+            })
+          );
+          updatePreparationLiveProgress(
+            options.progressStatePath,
+            options,
+            (state) => {
+              state.summary = 'Installer restart observed. Detaching ISO and relaunching the VM from disk.';
+              setCurrentPhase(state, {
+                id: 'preparation',
+                label: 'Preparation',
+                status: 'running',
+                detail: 'Recovering from installer restart by detaching ISO and relaunching from disk.',
+                progressPercent: 35
+              });
+              upsertStage(state, 'preparation', {
+                label: 'Preparation',
+                status: 'running',
+                detail: 'Recovering from installer restart by detaching ISO and relaunching from disk.',
+                progressPercent: 35
+              });
+              return state;
+            },
+            deps,
+            'Installer restart recovery started.'
+          );
+          lastVmState = 'relaunch-requested';
+          continue;
+        }
+      }
+
       const guestProbeResult = runVBoxManageImpl(
         vboxManageCommand,
         [
@@ -538,6 +963,16 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
 
       if (guestProbeResult.status === 0) {
         lastProbeSummary = parseGuestProbeStdout(guestProbeResult.stdout, expected.installedExtensionId);
+        const waitProgressPercent = Math.max(
+          10,
+          Math.min(
+            65,
+            Math.round(
+              ((options.waitTimeoutMs - Math.max(0, deadline - nowMsImpl())) / options.waitTimeoutMs) *
+                55
+            ) + 10
+          )
+        );
         pollAttempts.push({
           capturedAt: captureTimestampImpl(),
           guestControlStatus: 'passed',
@@ -546,9 +981,137 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
           codeCommandAvailable: lastProbeSummary.codeCommandAvailable,
           extensionInstalled: lastProbeSummary.extensionInstalled
         });
+        updatePreparationLiveProgress(
+          options.progressStatePath,
+          options,
+          (state) => {
+            const detail = [
+              `guest-control=ready`,
+              `base=${lastProbeSummary.baseReady ? 'yes' : 'no'}`,
+              `vboxadd=${lastProbeSummary.guestAdditionsInstalled ? 'yes' : 'no'}`,
+              `code=${lastProbeSummary.codeCommandAvailable ? 'yes' : 'no'}`,
+              `extension=${lastProbeSummary.extensionInstalled ? 'yes' : 'no'}`
+            ].join(' ');
+            state.summary = `Preparation probe: ${detail}`;
+            setCurrentPhase(state, {
+              id: 'preparation',
+              label: 'Preparation',
+              status: 'running',
+              detail,
+              progressPercent: waitProgressPercent
+            });
+            upsertStage(state, 'preparation', {
+              label: 'Preparation',
+              status: 'running',
+              detail,
+              progressPercent: waitProgressPercent
+            });
+            if (!lastProbeSummary.baseReady || !lastProbeSummary.guestAdditionsInstalled) {
+              setOperatorAction(
+                state,
+                'attention',
+                'If the Ubuntu installer or updater is still active in the VM, let it finish. The preparation lane is waiting for base readiness.'
+              );
+            } else {
+              setOperatorAction(
+                state,
+                'wait',
+                'Wait while the preparation lane installs governed guest prerequisites and the published extension.'
+              );
+            }
+            return state;
+          },
+          deps
+        );
 
         if (lastProbeSummary.baseReady && lastProbeSummary.guestAdditionsInstalled) {
           break;
+        }
+
+        if (!baseBootstrapAttempted) {
+          updatePreparationLiveProgress(
+            options.progressStatePath,
+            options,
+            (state) => {
+              state.summary = 'Guest-control is ready. Bootstrapping base preparation and Guest Additions.';
+              setCurrentPhase(state, {
+                id: 'preparation',
+                label: 'Preparation',
+                status: 'running',
+                detail: 'Bootstrapping base preparation and Guest Additions inside the guest.',
+                progressPercent: 70
+              });
+              upsertStage(state, 'preparation', {
+                label: 'Preparation',
+                status: 'running',
+                detail: 'Bootstrapping base preparation and Guest Additions inside the guest.',
+                progressPercent: 70
+              });
+              return state;
+            },
+            deps,
+            'Guest base bootstrap started.'
+          );
+          baseBootstrapWorkspace = ensureGuestPreparationWorkspace(
+            options,
+            vboxManageCommand,
+            guestPasswordFileWindows,
+            guestTempDirectory,
+            runVBoxManageImpl,
+            deps
+          );
+          guestPasswordFileGuestPath = baseBootstrapWorkspace.guestPasswordFileGuestPath;
+          baseBootstrapResult = runVBoxManageImpl(
+            vboxManageCommand,
+            [
+              'guestcontrol',
+              options.vmName,
+              'run',
+              '--exe=/usr/bin/env',
+              `--username=${options.guestUser}`,
+              `--passwordfile=${guestPasswordFileWindows}`,
+              '--wait-stdout',
+              '--wait-stderr',
+              `--timeout=${String(options.installTimeoutMs)}`,
+              '--',
+              'bash',
+              '-lc',
+              buildGuestBasePreparationBootstrapScript(guestPasswordFileGuestPath)
+            ],
+            deps
+          );
+          writeText(options.files.bootstrapStdoutPath, baseBootstrapResult.stdout, deps);
+          writeText(options.files.bootstrapStderrPath, baseBootstrapResult.stderr, deps);
+          baseBootstrapAttempted = true;
+          if (baseBootstrapResult.status !== 0) {
+            throw new Error(
+              `guest-base-bootstrap-failed: ${baseBootstrapResult.stderr.trim() || baseBootstrapResult.stdout.trim() || 'unknown error'}`
+            );
+          }
+          updatePreparationLiveProgress(
+            options.progressStatePath,
+            options,
+            (state) => {
+              state.summary = 'Guest base bootstrap completed. Rechecking readiness markers.';
+              setCurrentPhase(state, {
+                id: 'preparation',
+                label: 'Preparation',
+                status: 'running',
+                detail: 'Base preparation bootstrap completed. Rechecking readiness markers.',
+                progressPercent: 78
+              });
+              upsertStage(state, 'preparation', {
+                label: 'Preparation',
+                status: 'running',
+                detail: 'Base preparation bootstrap completed. Rechecking readiness markers.',
+                progressPercent: 78
+              });
+              return state;
+            },
+            deps,
+            'Guest base bootstrap completed.'
+          );
+          continue;
         }
       } else {
         pollAttempts.push({
@@ -556,6 +1119,35 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
           guestControlStatus: 'failed',
           errorSummary: guestProbeResult.stderr.trim() || guestProbeResult.stdout.trim() || 'unknown error'
         });
+        updatePreparationLiveProgress(
+          options.progressStatePath,
+          options,
+          (state) => {
+            const detail =
+              guestProbeResult.stderr.trim() || guestProbeResult.stdout.trim() || 'guest control not ready';
+            state.summary = `Waiting for guest-control access: ${detail}`;
+            setCurrentPhase(state, {
+              id: 'preparation',
+              label: 'Preparation',
+              status: 'running',
+              detail,
+              progressPercent: 12
+            });
+            upsertStage(state, 'preparation', {
+              label: 'Preparation',
+              status: 'running',
+              detail,
+              progressPercent: 12
+            });
+            setOperatorAction(
+              state,
+              'attention',
+              'Continue the Ubuntu install or let the updater finish in the VM. The preparation lane is still waiting for guest-control access.'
+            );
+            return state;
+          },
+          deps
+        );
       }
 
       sleepImpl(options.pollIntervalMs);
@@ -570,38 +1162,39 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
     }
 
     if (!lastProbeSummary.codeCommandAvailable || !lastProbeSummary.extensionInstalled) {
-      const mkdirResult = runVBoxManageImpl(
-        vboxManageCommand,
-        [
-          'guestcontrol',
-          options.vmName,
-          'mkdir',
-          '--parents',
-          `--username=${options.guestUser}`,
-          `--passwordfile=${guestPasswordFileWindows}`,
-          guestTempDirectory
-        ],
-        deps
+      updatePreparationLiveProgress(
+        options.progressStatePath,
+        options,
+        (state) => {
+          state.summary = 'Installing VS Code and the published vi-history-suite extension inside the guest.';
+          setCurrentPhase(state, {
+            id: 'preparation',
+            label: 'Preparation',
+            status: 'running',
+            detail: 'Installing VS Code and the published vi-history-suite Marketplace extension.',
+            progressPercent: 88
+          });
+          upsertStage(state, 'preparation', {
+            label: 'Preparation',
+            status: 'running',
+            detail: 'Installing VS Code and the published vi-history-suite Marketplace extension.',
+            progressPercent: 88
+          });
+          return state;
+        },
+        deps,
+        'Guest provisioning started.'
       );
-      if (mkdirResult.status !== 0) {
-        throw new Error(`guest-mkdir-failed: ${mkdirResult.stderr.trim() || mkdirResult.stdout.trim() || guestTempDirectory}`);
-      }
-
-      const copyPasswordResult = runVBoxManageImpl(
-        vboxManageCommand,
-        [
-          'guestcontrol',
-          options.vmName,
-          'copyto',
-          `--username=${options.guestUser}`,
-          `--passwordfile=${guestPasswordFileWindows}`,
-          `--target-directory=${guestTempDirectory}`,
-          guestPasswordFileWindows
-        ],
-        deps
-      );
-      if (copyPasswordResult.status !== 0) {
-        throw new Error(`guest-copy-password-failed: ${copyPasswordResult.stderr.trim() || copyPasswordResult.stdout.trim() || guestPasswordFileGuestPath}`);
+      if (!baseBootstrapWorkspace) {
+        baseBootstrapWorkspace = ensureGuestPreparationWorkspace(
+          options,
+          vboxManageCommand,
+          guestPasswordFileWindows,
+          guestTempDirectory,
+          runVBoxManageImpl,
+          deps
+        );
+        guestPasswordFileGuestPath = baseBootstrapWorkspace.guestPasswordFileGuestPath;
       }
 
       installResult = runVBoxManageImpl(
@@ -635,6 +1228,35 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
           `guest-provisioning-failed: ${installResult.stderr.trim() || installResult.stdout.trim() || 'unknown error'}`
         );
       }
+      updatePreparationLiveProgress(
+        options.progressStatePath,
+        options,
+        (state) => {
+          state.summary = 'Guest provisioning completed. Running the authoritative guest-ready probe.';
+          setCurrentPhase(state, {
+            id: 'guest-ready',
+            label: 'Guest-ready proof',
+            status: 'running',
+            detail: 'Guest provisioning completed. Running the authoritative guest-ready probe.',
+            progressPercent: 94
+          });
+          upsertStage(state, 'preparation', {
+            label: 'Preparation',
+            status: 'completed',
+            detail: 'Guest provisioning completed.',
+            progressPercent: 100
+          });
+          upsertStage(state, 'guest-ready', {
+            label: 'Guest-ready proof',
+            status: 'running',
+            detail: 'Running the authoritative guest-ready probe.',
+            progressPercent: 94
+          });
+          return state;
+        },
+        deps,
+        'Guest provisioning completed.'
+      );
     } else {
       writeText(options.files.installStdoutPath, '__MPRR_GUEST_PREPARATION_SKIPPED__=already-prepared\n', deps);
       writeText(options.files.installStderrPath, '', deps);
@@ -653,6 +1275,41 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
         `guest-ready-not-authoritative: ${(guestReadyReceipt.nonAuthoritativeReasons ?? []).join('; ') || 'unknown'}`
       );
     }
+    updatePreparationLiveProgress(
+      options.progressStatePath,
+      options,
+      (state) => {
+        state.overallStatus = 'ready';
+        state.summary = 'Guest-ready proof is authoritative. The explicit guest capture lane can now start.';
+        setCurrentPhase(state, {
+          id: 'guest-ready',
+          label: 'Guest-ready proof',
+          status: 'completed',
+          detail: 'Guest-ready proof is authoritative.',
+          progressPercent: 100
+        });
+        upsertStage(state, 'preparation', {
+          label: 'Preparation',
+          status: 'completed',
+          detail: 'Guest preparation completed.',
+          progressPercent: 100
+        });
+        upsertStage(state, 'guest-ready', {
+          label: 'Guest-ready proof',
+          status: 'completed',
+          detail: 'Guest-ready proof is authoritative.',
+          progressPercent: 100
+        });
+        setOperatorAction(
+          state,
+          'complete',
+          'Guest-ready proof is authoritative. The explicit VirtualBox VM guest capture lane can start from this zero-lineage attempt.'
+        );
+        return state;
+      },
+      deps,
+      'Guest-ready proof became authoritative.'
+    );
 
     const receipt = {
       schemaVersion: 'virtualbox-vm-guest-preparation-receipt-v1',
@@ -672,6 +1329,8 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
         vmInfoPath: options.files.vmInfoPath,
         pollStdoutPath: options.files.pollStdoutPath,
         pollStderrPath: options.files.pollStderrPath,
+        bootstrapStdoutPath: options.files.bootstrapStdoutPath,
+        bootstrapStderrPath: options.files.bootstrapStderrPath,
         installStdoutPath: options.files.installStdoutPath,
         installStderrPath: options.files.installStderrPath
       },
@@ -690,11 +1349,14 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
       },
       checks,
       pollAttempts,
+      vmLifecycleEvents,
+      restartRecoveryActions,
       kickoff: kickoffSummary,
       preProvisionSummary: lastProbeSummary,
       guestReadyReceipt: summarizeGuestReadyReceipt(guestReadyReceipt),
       nonAuthoritativeReasons: [],
-      cleanup: null
+      cleanup: null,
+      baseBootstrapResult: summarizeVBoxResult(baseBootstrapResult)
     };
     writeJson(options.files.receiptPath, receipt, deps);
     return receipt;
@@ -748,6 +1410,8 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
         vmInfoPath: options.files.vmInfoPath,
         pollStdoutPath: options.files.pollStdoutPath,
         pollStderrPath: options.files.pollStderrPath,
+        bootstrapStdoutPath: options.files.bootstrapStdoutPath,
+        bootstrapStderrPath: options.files.bootstrapStderrPath,
         installStdoutPath: options.files.installStdoutPath,
         installStderrPath: options.files.installStderrPath
       },
@@ -766,6 +1430,8 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
       },
       checks,
       pollAttempts,
+      vmLifecycleEvents,
+      restartRecoveryActions,
       kickoff: kickoffSummary,
       preProvisionSummary: lastProbeSummary,
       guestReadyReceipt: guestReadyReceipt ? summarizeGuestReadyReceipt(guestReadyReceipt) : null,
@@ -774,8 +1440,45 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
         destroyOnNonAuthoritative: true,
         destroyResult
       },
+      baseBootstrapResult: summarizeVBoxResult(baseBootstrapResult),
       installResult: summarizeVBoxResult(installResult)
     };
+    updatePreparationLiveProgress(
+      options.progressStatePath,
+      options,
+      (state) => {
+        state.overallStatus = 'poisoned';
+        state.summary = `Preparation poisoned: ${reason}`;
+        setCurrentPhase(state, {
+          id: 'preparation-failed',
+          label: 'Preparation failed',
+          status: 'failed',
+          detail: reason,
+          progressPercent: 100
+        });
+        upsertStage(state, 'preparation', {
+          label: 'Preparation',
+          status: 'failed',
+          detail: reason,
+          progressPercent: 100
+        });
+        upsertStage(state, 'cleanup', {
+          label: 'Cleanup',
+          status: destroyResult?.status === 'destroyed' ? 'completed' : 'failed',
+          detail: `Poisoned lineage cleanup: ${destroyResult?.status ?? 'unknown'}.`,
+          progressPercent: 100
+        });
+        setOperatorAction(
+          state,
+          'blocked',
+          'Preparation poisoned and the VM lineage was destroyed. Start a fresh zero-lineage kickoff instead of repairing this lineage in place.'
+        );
+        return state;
+      },
+      deps,
+      `Guest preparation poisoned: ${reason}`,
+      'error'
+    );
     writeJson(options.files.receiptPath, receipt, deps);
     return receipt;
   }
@@ -802,7 +1505,9 @@ if (require.main === module) {
 }
 
 module.exports = {
+  buildGuestBasePreparationBootstrapScript,
   buildGuestPreparationScript,
+  ensureGuestPreparationWorkspace,
   loadKickoffReceipt,
   parseArgs,
   receiptFileName,

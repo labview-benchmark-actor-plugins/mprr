@@ -80,6 +80,10 @@ describe('MPRR transport docs alignment', () => {
       'docs/architecture/adr/ADR-0018-zero-lineage-vm-guest-ready-control-plane.md'
     );
     const normalizedVmGuestReadyFromZeroAdr = normalizeWhitespace(vmGuestReadyFromZeroAdr);
+    const vmLiveProgressAdr = read(
+      'docs/architecture/adr/ADR-0019-zero-lineage-live-progress-surface-for-operator-visible-vm-runtime-state.md'
+    );
+    const normalizedVmLiveProgressAdr = normalizeWhitespace(vmLiveProgressAdr);
     const windowsHostCaptureProcedureProfile = read(
       'procedures/vi-history-suite/windows-host-review-capture.procedure-profile.json'
     );
@@ -107,6 +111,7 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain('E:\\VI History Suite\\vm-review-capture');
     expect(readme).toContain('E:\\VI History Suite\\vm-review-capture\\guest-kickoff-attempts');
     expect(readme).toContain('E:\\VI History Suite\\vm-review-capture\\guest-preparation-attempts');
+    expect(readme).toContain('vm-live-progress-state.json');
     expect(readme).toContain('review-capture-stopwatch-surface');
     expect(readme).toContain('review-capture-calibration-surface');
     expect(readme).toContain('review-capture-benchmark');
@@ -181,6 +186,7 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain('fixture:vihs:procedure:vm-guest-kickoff');
     expect(readme).toContain('fixture:vihs:procedure:vm-guest-ready');
     expect(readme).toContain('fixture:vihs:procedure:vm-guest-ready-probe');
+    expect(readme).toContain('review:capture:live-progress:host');
     expect(readme).toContain('destroy-on-non-authoritative');
     expect(readme).toContain('vihs-linux-vm-rebuild-password.txt');
     expect(normalizedReadme).toContain('diagnostic proof surface');
@@ -345,7 +351,11 @@ describe('MPRR transport docs alignment', () => {
     expect(vmGuestKickoffAdr).toContain('guest-kickoff-attempts');
     expect(vmGuestKickoffAdr).toContain('virtualbox-vm-guest-kickoff.procedure-profile.json');
     expect(vmGuestKickoffAdr).toContain('scripts/runVirtualBoxVmGuestKickoffProcedureLane.js');
-    expect(vmGuestKickoffAdr).toContain('review capture before the VirtualBox GUI launch');
+    expect(vmGuestKickoffAdr).toContain(
+      'review capture plus one companion operator-event recorder before the'
+    );
+    expect(vmGuestKickoffAdr).toContain('companion operator-event recorder');
+    expect(vmGuestKickoffAdr).toContain('operator-event-recorder start');
     expect(vmGuestKickoffAdr).toContain('GRUB');
     expect(normalizedVmGuestKickoffAdr).toContain('destroy the VM lineage');
     expect(vmGuestPreparationAdr).toContain('VirtualBox VM Guest Preparation Lane For Marketplace Install');
@@ -354,6 +364,8 @@ describe('MPRR transport docs alignment', () => {
     expect(vmGuestPreparationAdr).toContain('scripts/runVirtualBoxVmGuestPreparationProcedureLane.js');
     expect(vmGuestPreparationAdr).toContain('snap-classic');
     expect(vmGuestPreparationAdr).toContain('Marketplace item');
+    expect(normalizedVmGuestPreparationAdr).toContain('operator-install wait window');
+    expect(normalizedVmGuestPreparationAdr).toContain('detach the governed ISO');
     expect(normalizedVmGuestPreparationAdr).toContain('destroy that VM lineage');
     expect(normalizedVmGuestPreparationAdr).toContain('authoritative kickoff receipt');
     expect(vmGuestReadyFromZeroAdr).toContain('Zero-Lineage VM Guest-Ready Control Plane');
@@ -362,6 +374,13 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedVmGuestReadyFromZeroAdr).toContain('diagnostic proof surface');
     expect(normalizedVmGuestReadyFromZeroAdr).toContain('public `vm-guest-ready` control-plane command');
     expect(normalizedVmGuestReadyFromZeroAdr).toContain('authoritative kickoff receipt');
+    expect(normalizedVmGuestReadyFromZeroAdr).toContain('supporting runtime surfaces');
+    expect(normalizedVmGuestReadyFromZeroAdr).toContain('operator-event-recorder support surfaces');
+    expect(vmLiveProgressAdr).toContain('Zero-Lineage Live Progress Surface');
+    expect(normalizedVmLiveProgressAdr).toContain('secondary monitor');
+    expect(normalizedVmLiveProgressAdr).toContain('vm-live-progress-state.json');
+    expect(normalizedVmLiveProgressAdr).toContain('review-capture stop path');
+    expect(normalizedVmLiveProgressAdr).toContain('operator-event recorder stop path');
 
     expect(fixtureProfile).toContain('"fixtureId": "vi-history-suite"');
     expect(fixtureProfile).toContain('"windowsArtifactRoot": "E:\\\\VI History Suite"');
@@ -520,7 +539,10 @@ describe('MPRR transport docs alignment', () => {
       'MPRR-REQ-066',
       'MPRR-REQ-067',
       'MPRR-REQ-068',
-      'MPRR-REQ-069'
+      'MPRR-REQ-069',
+      'MPRR-REQ-070',
+      'MPRR-REQ-071',
+      'MPRR-REQ-072'
     ]) {
       expect(srs).toContain(reqId);
       expect(rtm).toContain(reqId);
@@ -560,6 +582,7 @@ describe('MPRR transport docs alignment', () => {
       'TEST-UNIT-028',
       'TEST-UNIT-029',
       'TEST-UNIT-030',
+      'TEST-UNIT-031',
       'TEST-INTEG-001',
       'TEST-INTEG-002'
     ]) {
@@ -606,6 +629,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('ADR-0016');
     expect(testPlan).toContain('ADR-0017');
     expect(testPlan).toContain('ADR-0018');
+    expect(testPlan).toContain('ADR-0019');
     expect(testPlan).toContain('machine-readable');
     expect(testPlan).toContain('fixture profile');
     expect(testPlan).toContain('fixture-profile lineage');
@@ -636,6 +660,8 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('guest-ready receipt');
     expect(testPlan).toContain('guest-ready-receipts');
     expect(testPlan).toContain('guest-kickoff-attempts');
+    expect(testPlan).toContain('live progress surface');
+    expect(testPlan).toContain('vm-live-progress-state.json');
     expect(testPlan).toContain('guest-preparation-attempts');
     expect(testPlan).toContain('GRUB proof boundaries');
     expect(testPlan).toContain('Marketplace');

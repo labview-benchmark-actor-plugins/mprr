@@ -2,7 +2,7 @@
 
 - `TEST-DOC-001`: run `tests/unit/mprrTransportDocs.test.ts` and confirm the
   README, ADR-0001, ADR-0002, ADR-0003, ADR-0010, ADR-0011, ADR-0012,
-  ADR-0013, ADR-0014, ADR-0015, ADR-0016, ADR-0017, ADR-0018, SRS, RTM, and
+  ADR-0013, ADR-0014, ADR-0015, ADR-0016, ADR-0017, ADR-0018, ADR-0019, SRS, RTM, and
   test plan remain aligned on the `mprr` authority boundary, the `vi-history-suite`
   first-fixture designation, the `E:\VI History Suite` fixture output root,
   the TDMS-compatible transport contract, the `vm-review-capture`,
@@ -21,7 +21,8 @@
   boundary, the dedicated VirtualBox VM guest-ready receipt probe, the
   zero-lineage VirtualBox VM guest kickoff lane and GRUB proof boundary, the
   Marketplace-backed VirtualBox VM guest preparation lane, the public
-  zero-lineage VirtualBox VM guest ready-from-zero control plane, and
+  zero-lineage VirtualBox VM guest ready-from-zero control plane, the
+  zero-lineage live progress surface for operator-visible VM runtime state, and
   the Windows host primary-monitor actuation safety-gate boundary plus the
   attempt-scoped Windows-host replay runner
 - `TEST-UNIT-001`: run `tests/unit/reviewCaptureTransportWriterDotnet.test.ts`
@@ -200,9 +201,11 @@
   `E:\VI History Suite\vm-review-capture\guest-kickoff-attempts`, while the
   dedicated zero-lineage guest kickoff runner derives its default output root
   from that retained fixture profile, creates a fresh governed VM shell,
-  starts seed delivery plus review capture before GUI launch, retains
-  host-visible GRUB proof boundaries, and destroys the VM lineage plus
-  supporting runtime surfaces when the kickoff becomes non-authoritative
+  starts seed delivery plus review capture and one companion operator-event
+  recorder before GUI launch, retains host-visible GRUB proof boundaries plus
+  the retained operator-event session and expected transport lineage, and
+  destroys the VM lineage plus supporting runtime surfaces when the kickoff
+  becomes non-authoritative
 - `TEST-UNIT-029`: run `tests/unit/loadFixtureProfileScript.test.ts`,
   `tests/unit/loadProcedureProfileScript.test.ts`, and
   `tests/unit/runVirtualBoxVmGuestPreparationProcedureLaneScript.test.ts` and
@@ -213,10 +216,11 @@
   `svelderrainruiz.vi-history-suite` extension, while the dedicated VirtualBox
   VM guest preparation runner derives its default output root from that
   retained fixture profile, waits for guest-control plus base-ready and Guest
-  Additions markers, installs VS Code through the retained `snap-classic`
-  channel, installs the published Marketplace item, hands off to the
-  guest-ready probe, and destroys the VM lineage when preparation becomes
-  non-authoritative
+  Additions markers within the governed operator-install window, detaches the
+  ISO and relaunches from disk when installer restart powers the VM off,
+  installs VS Code through the retained `snap-classic` channel, installs the
+  published Marketplace item, hands off to the guest-ready probe, and
+  destroys the VM lineage when preparation becomes non-authoritative
 - `TEST-UNIT-030`: run `tests/unit/loadProcedureProfileScript.test.ts`,
   `tests/unit/runVirtualBoxVmGuestPreparationProcedureLaneScript.test.ts`, and
   `tests/unit/runVirtualBoxVmGuestReadyFromZeroProcedureLaneScript.test.ts`
@@ -224,7 +228,31 @@
   evidence for the same governed VM lineage, destroys the running lineage when
   that kickoff evidence is missing or drifted, and the public `vm-guest-ready`
   control-plane entrypoint now runs one zero-lineage combined ready-from-zero
-  lane instead of the standalone probe
+  lane instead of the standalone probe while cleaning up kickoff seed-server
+  plus review-capture and operator-event-recorder support surfaces when the
+  combined lane poisons
+- `TEST-UNIT-031`: run `tests/unit/vmAttemptReviewCaptureScripts.test.ts` and
+  prove the governed review-capture stop/seal path emits operator-visible
+  wait-budget progress plus one ETA bound while derived-video or summary post-
+  processing is still pending, without changing the retained final receipt
+  schema or corrupting JSON output mode
+- `TEST-UNIT-032`: run `tests/unit/vmLiveProgressStateScript.test.ts`,
+  `tests/unit/startVmAttemptLiveProgressSurfaceScript.test.ts`, and
+  `tests/unit/reviewCaptureLiveProgressSurfaceDotnet.test.ts` and prove the
+  governed zero-lineage live progress surface retains one attempt-scoped
+  `vm-live-progress-state.json`, launches one C# GUI surface through Windows
+  `dotnet`, and prefers one operator-visible observation surface without
+  introducing one second ad hoc control plane
+- `TEST-UNIT-033`: run
+  `tests/unit/runVirtualBoxVmGuestKickoffProcedureLaneScript.test.ts`,
+  `tests/unit/runVirtualBoxVmGuestPreparationProcedureLaneScript.test.ts`,
+  `tests/unit/runVirtualBoxVmGuestReadyFromZeroProcedureLaneScript.test.ts`,
+  `tests/unit/vmAttemptReviewCaptureScripts.test.ts`, and
+  `tests/unit/vmAttemptOperatorEventRecorderScripts.test.ts` and prove the
+  zero-lineage kickoff, preparation, ready-from-zero cleanup, review-capture
+  stop, and operator-event recorder stop surfaces update the shared live
+  progress state with retained phase, stage, operator-action, and sealing
+  facts while preserving their machine-readable final receipts
 - `TEST-UNIT-003`: run `tests/unit/reviewCaptureTransportReaderDotnet.test.ts`
   and prove the reader decodes UTF-8 length-prefixed annotation and trigger
   payloads from handcrafted binary fixtures, validates one shared fixture
