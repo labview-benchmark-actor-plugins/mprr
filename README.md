@@ -63,6 +63,9 @@ in the `vi-history-suite` tranche:
   cursor-path, click, keyboard, label, trigger, and frame-reference views
 - synthetic VirtualBox-target replay proof with one retained action ledger and
   proof receipt under the governed `vi-history-suite` fixture lane
+- VirtualBox shared-folder replay bridge that revalidates the synthetic proof
+  ledger and stages one governed replay envelope plus bridge action ledger into
+  the VM shared-folder boundary
 - VM review-capture runtime and VirtualBox bootstrap proof surfaces
 
 ## Agent-Operated Workflow
@@ -87,6 +90,7 @@ dotnet build tools/review-capture-transport-writer/ReviewCaptureTransportWriter.
 dotnet build tools/review-capture-transport-reader/ReviewCaptureTransportReader.csproj -nologo
 dotnet run --project tools/review-capture-transport-reader/ReviewCaptureTransportReader.csproj -- --fixture-manifest <path> --replay-plan --json
 node scripts/runSyntheticVmReplayProof.js --fixture-manifest <path> --output-dir <path> --json
+node scripts/runVirtualBoxVmReplayBridge.js --synthetic-proof-receipt <path> --json
 npm run test:transport
 npm run test:vm-runtime
 npm run review:capture:stopwatch:host

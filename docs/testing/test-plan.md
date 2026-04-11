@@ -50,6 +50,15 @@
   actions and ordered label or trigger markers, keeps rollover-derived frame
   references in one monotonic logical replay timeline, and fails closed when
   the replay-plan reader reaches a damaged segment
+- `TEST-UNIT-016`: run
+  `tests/unit/runVirtualBoxVmReplayBridgeScript.test.ts` and prove the governed
+  VirtualBox shared-folder replay bridge consumes one retained synthetic proof
+  receipt plus its authoritative action ledger, revalidates the retained proof
+  digest and monotonic replay facts, stages one replay-bridge envelope plus
+  one replay-bridge action ledger into the governed shared-folder boundary for
+  the target VM profile, preserves ordered pointer, click, keyboard,
+  annotation, trigger, and frame-reference actions with dispatch-kind counts,
+  and fails closed when the synthetic proof ledger drifts after proof
 - `TEST-UNIT-003`: run `tests/unit/reviewCaptureTransportReaderDotnet.test.ts`
   and prove the reader decodes UTF-8 length-prefixed annotation and trigger
   payloads from handcrafted binary fixtures, validates one shared fixture
