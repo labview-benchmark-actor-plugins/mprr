@@ -7,6 +7,19 @@ const stateSchemaVersion = 'vm-live-progress-state-v1';
 const defaultStateFileName = 'vm-live-progress-state.json';
 const defaultSurfaceSessionFileName = 'vm-live-progress-surface-session.json';
 const maxRetainedEvents = 20;
+const recoveryManagedStageIds = new Set([
+  'progress-surface',
+  'kickoff',
+  'bootstrap-shell',
+  'seed-server',
+  'review-capture',
+  'operator-event-recorder',
+  'vm-frontend',
+  'grub-route',
+  'review-capture-stop',
+  'operator-event-recorder-stop',
+  'cleanup'
+]);
 
 function hasOwn(value, key) {
   return Object.prototype.hasOwnProperty.call(value ?? {}, key);
@@ -142,6 +155,107 @@ function normalizeStage(stage = {}) {
       failureClass: hasOwn(stage, 'failureClass') ? stage.failureClass : null
     }
   );
+}
+
+function parseTimestampMilliseconds(value) {
+  const parsed = Date.parse(String(value ?? ''));
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function deriveLatenessBudgetMilliseconds(stage = {}) {
+  const startedAtMs = parseTimestampMilliseconds(stage.startedAt);
+  const deadlineAtMs = parseTimestampMilliseconds(stage.deadlineAt);
+  if (startedAtMs === null || deadlineAtMs === null || deadlineAtMs < startedAtMs) {
+    return null;
+  }
+
+  return deadlineAtMs - startedAtMs;
+}
+
+function deriveRecoveryAction(stage = {}) {
+  if (!recoveryManagedStageIds.has(stage.id)) {
+    return null;
+  }
+
+  const overrunMs = toNullableInteger(stage.stalledAfterMilliseconds);
+  const budgetMs = deriveLatenessBudgetMilliseconds(stage);
+  const isFailed = stage.status === 'failed';
+  const isLateRunning = stage.status === 'running' && overrunMs !== null && overrunMs > 0;
+  const hasFailureEvidence = isFailed && (stage.failureClass || stage.deadlineAt || overrunMs !== null);
+  if (!hasFailureEvidence && !isLateRunning) {
+    return null;
+  }
+
+  const label = stage.label ?? stage.id ?? 'Unknown stage';
+  const advice =
+    stage.id === 'review-capture-stop'
+    || stage.id === 'operator-event-recorder-stop'
+    || stage.id === 'cleanup'
+      ? {
+          status: 'blocked',
+          nextAction: 'Inspect the retained receipts and start a fresh attempt instead of reusing this lineage.'
+        }
+      : {
+          status: 'restart',
+          nextAction: 'Restart the attempt.'
+        };
+
+  let latenessMessage = null;
+  if (budgetMs !== null && overrunMs !== null) {
+    latenessMessage = `${label} exceeded its ${budgetMs} ms lateness budget by ${overrunMs} ms.`;
+  } else if (budgetMs !== null) {
+    latenessMessage = `${label} consumed its ${budgetMs} ms lateness budget.`;
+  } else if (overrunMs !== null) {
+    latenessMessage = `${label} is late by ${overrunMs} ms.`;
+  } else {
+    latenessMessage = `${label} is late or stalled.`;
+  }
+
+  return {
+    status: advice.status,
+    message: `Stop waiting. ${latenessMessage} ${advice.nextAction}`
+  };
+}
+
+function applyDerivedRecoveryOperatorAction(state) {
+  const currentStatus = state.operatorAction?.status ?? 'wait';
+  if (currentStatus !== 'wait') {
+    return state.operatorAction;
+  }
+
+  const stages = Array.isArray(state.stages) ? state.stages : [];
+  const candidates = stages
+    .map((stage) => normalizeStage(stage))
+    .filter((stage) => deriveRecoveryAction(stage) !== null)
+    .sort((left, right) => {
+      const leftFailed = left.status === 'failed' ? 1 : 0;
+      const rightFailed = right.status === 'failed' ? 1 : 0;
+      if (leftFailed !== rightFailed) {
+        return rightFailed - leftFailed;
+      }
+
+      const leftOverrun = toNullableInteger(left.stalledAfterMilliseconds) ?? -1;
+      const rightOverrun = toNullableInteger(right.stalledAfterMilliseconds) ?? -1;
+      if (leftOverrun !== rightOverrun) {
+        return rightOverrun - leftOverrun;
+      }
+
+      const leftAdvancedAt = parseTimestampMilliseconds(left.lastAdvancedAt) ?? -1;
+      const rightAdvancedAt = parseTimestampMilliseconds(right.lastAdvancedAt) ?? -1;
+      return rightAdvancedAt - leftAdvancedAt;
+    });
+
+  if (candidates.length === 0) {
+    return state.operatorAction;
+  }
+
+  const nextAction = deriveRecoveryAction(candidates[0]);
+  if (!nextAction) {
+    return state.operatorAction;
+  }
+
+  state.operatorAction = nextAction;
+  return state.operatorAction;
 }
 
 function pushLiveProgressEvent(
@@ -323,6 +437,7 @@ function updateVmLiveProgressState(statePath, updater, options = {}, deps = {}) 
   if (Array.isArray(result.stages)) {
     result.stages = result.stages.map((stage) => normalizeStage(stage));
   }
+  applyDerivedRecoveryOperatorAction(result);
   result.files = {
     ...(result.files ?? {}),
     statePath
@@ -341,6 +456,7 @@ module.exports = {
   createStage,
   defaultStateFileName,
   defaultSurfaceSessionFileName,
+  deriveRecoveryAction,
   pushLiveProgressEvent,
   readJsonIfExists,
   setCurrentPhase,

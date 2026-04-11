@@ -507,6 +507,7 @@ internal sealed class LiveProgressForm : Form
         return status switch
         {
             "begin-now" or "attention" => Color.FromArgb(255, 237, 184),
+            "restart" => Color.FromArgb(255, 228, 181),
             "complete" => Color.FromArgb(201, 236, 208),
             "blocked" => Color.FromArgb(245, 205, 205),
             _ => Color.FromArgb(235, 238, 241)

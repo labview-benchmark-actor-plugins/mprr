@@ -269,10 +269,10 @@
   sealing stages, upgrades retained legacy-shaped stage entries to the same
   schema on write, and does not break the existing operator-visible surface
 - `TEST-UNIT-036`: run the governed live-progress surface proof and one
-  zero-lineage watchdog proof and prove the retained operator action changes
-  from passive `wait` to one explicit recovery instruction that identifies the
-  late or stalled stage, the consumed lateness budget, and the next advised
-  operator action
+  zero-lineage watchdog proof plus one sealing proof and prove the retained
+  operator action changes from passive `wait` to one explicit recovery
+  instruction that identifies the late or stalled stage, the consumed
+  lateness budget, and the next advised operator action
 - `TEST-UNIT-037`: run
   `tests/unit/runVirtualBoxVmGuestKickoffProcedureLaneScript.test.ts` and
   `tests/unit/runVirtualBoxVmGuestReadyFromZeroProcedureLaneScript.test.ts`

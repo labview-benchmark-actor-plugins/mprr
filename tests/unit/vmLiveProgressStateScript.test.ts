@@ -217,4 +217,87 @@ describe('vmLiveProgressState helper', () => {
       ])
     );
   });
+
+  it('changes passive wait into one restart instruction when a managed stage fails against its lateness budget', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-live-progress-recovery-'));
+    const statePath = path.join(tempRoot, 'vm-live-progress-state.json');
+
+    const result = script.updateVmLiveProgressState(
+      statePath,
+      (state) => {
+        script.upsertStage(
+          state,
+          'bootstrap-shell',
+          {
+            label: 'VM shell bootstrap',
+            status: 'failed',
+            detail: 'Bootstrap-shell deadline expired.',
+            deadlineAt: '2026-04-11T05:10:00.000Z',
+            stalledAfterMilliseconds: 3000,
+            failureClass: 'bootstrap-shell-deadline-exceeded'
+          },
+          '2026-04-11T05:10:03.000Z'
+        );
+        return state;
+      },
+      {
+        initialState: {
+          attemptId: 'vihs-live-progress-recovery',
+          laneId: 'virtualbox-vm-guest-kickoff',
+          procedureLabel: 'VIHS VirtualBox VM guest kickoff',
+          outputDirectory: tempRoot
+        }
+      }
+    );
+
+    expect(result.operatorAction).toMatchObject({
+      status: 'restart'
+    });
+    expect(result.operatorAction.message).toContain('VM shell bootstrap');
+    expect(result.operatorAction.message).toContain('3000 ms');
+    expect(result.operatorAction.message).toContain('Restart the attempt.');
+  });
+
+  it('does not override an explicit non-wait operator action with a derived recovery action', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-live-progress-attention-'));
+    const statePath = path.join(tempRoot, 'vm-live-progress-state.json');
+
+    const result = script.updateVmLiveProgressState(
+      statePath,
+      (state) => {
+        script.setOperatorAction(
+          state,
+          'attention',
+          'Continue the Ubuntu install in the VM until the installed desktop is available.'
+        );
+        script.upsertStage(
+          state,
+          'bootstrap-shell',
+          {
+            label: 'VM shell bootstrap',
+            status: 'failed',
+            detail: 'Bootstrap-shell deadline expired.',
+            deadlineAt: '2026-04-11T05:10:00.000Z',
+            stalledAfterMilliseconds: 3000,
+            failureClass: 'bootstrap-shell-deadline-exceeded'
+          },
+          '2026-04-11T05:10:03.000Z'
+        );
+        return state;
+      },
+      {
+        initialState: {
+          attemptId: 'vihs-live-progress-attention',
+          laneId: 'virtualbox-vm-guest-preparation',
+          procedureLabel: 'VIHS VirtualBox VM guest preparation',
+          outputDirectory: tempRoot
+        }
+      }
+    );
+
+    expect(result.operatorAction).toMatchObject({
+      status: 'attention'
+    });
+    expect(result.operatorAction.message).toContain('Continue the Ubuntu install');
+  });
 });

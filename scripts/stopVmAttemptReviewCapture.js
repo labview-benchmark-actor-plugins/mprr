@@ -225,7 +225,6 @@ function updateReviewCaptureStopProgressState(
         detail,
         progressPercent,
         deadlineAt,
-        stalledAfterMilliseconds: safeElapsedMs > safeWaitMs ? safeElapsedMs - safeWaitMs : null,
         failureClass:
           status === 'failed'
             ? (processState === 'D' ? 'review-capture-stop-stuck-d-state' : 'review-capture-stop-failed')

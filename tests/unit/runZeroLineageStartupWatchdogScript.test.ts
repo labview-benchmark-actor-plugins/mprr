@@ -93,6 +93,9 @@ describe('runZeroLineageStartupWatchdog script', () => {
     const updatedState = JSON.parse(fs.readFileSync(statePath, 'utf8'));
     expect(updatedState.overallStatus).toBe('poisoned');
     expect(updatedState.operatorAction.status).toBe('restart');
+    expect(updatedState.operatorAction.message).toContain('VM shell bootstrap');
+    expect(updatedState.operatorAction.message).toContain('1000 ms');
+    expect(updatedState.operatorAction.message).toContain('Restart the attempt.');
     expect(
       updatedState.stages.find((entry: { id: string }) => entry.id === 'bootstrap-shell')
     ).toMatchObject({
