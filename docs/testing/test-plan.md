@@ -3,8 +3,8 @@
 - `TEST-DOC-001`: run `tests/unit/mprrTransportDocs.test.ts` and confirm the
   README, ADR-0001, ADR-0002, ADR-0003, ADR-0010, ADR-0011, ADR-0012,
   ADR-0013, ADR-0014, ADR-0015, ADR-0016, ADR-0017, ADR-0018, ADR-0019,
-  ADR-0020, ADR-0021, ADR-0022, ADR-0023, ADR-0024, ADR-0025, ADR-0026, SRS,
-  RTM, and
+  ADR-0020, ADR-0021, ADR-0022, ADR-0023, ADR-0024, ADR-0025, ADR-0026,
+  ADR-0027, SRS, RTM, and
   test plan remain aligned on the `mprr` authority boundary, the `vi-history-suite`
   first-fixture designation, the `E:\VI History Suite` fixture output root,
   the TDMS-compatible transport contract, the `vm-review-capture`,
@@ -371,10 +371,12 @@
   live progress surface retains explicit consolidation phase, merge status, and
   ETA instead of leaving long post-seal merge work indistinguishable from a
   stall
-- `TEST-UNIT-051`: run one operator-control proof and prove the repo-owned
-  dual-packet-stream self-test lane requires one target-monitor start control
-  with one five-second countdown plus one separate off-target stop control and
-  one emergency abort backup before or during live capture
+- `TEST-UNIT-051`: run
+  `tests/unit/runReviewCaptureDualPacketOperatorControlContractScript.test.ts`
+  and prove the repo-owned dual-packet-stream self-test lane requires one
+  target-monitor start control with one five-second countdown plus one
+  separate off-target stop control and one emergency abort backup before or
+  during live capture
 - `TEST-UNIT-052`: run one fail-closed dual-packet-stream gate proof and prove
   downstream fixture or operator-heavy procedure work is blocked when the
   authoritative short-packet stream, long-packet stream, timing-authority
@@ -401,20 +403,25 @@
   self-test burst, soak, and resource-pressure profiles retain comparative
   buffering findings that support iterative tuning of buffer budgets, spill
   thresholds, and degradation policy before downstream fixture promotion
-- `TEST-UNIT-057`: run one operator-control surface proof and prove the
-  dual-packet-stream self-test lane keeps the operator-control surface separate
-  from the live progress surface and retains one control-session receipt with
-  control-surface identity, target-monitor identity, off-target stop-surface
-  identity, and start/stop/abort lifecycle facts
-- `TEST-UNIT-058`: run one governed start-handshake proof and prove the
-  operator start path retains `armed`, `countdown-running`,
+- `TEST-UNIT-057`: run
+  `tests/unit/runReviewCaptureDualPacketOperatorControlContractScript.test.ts`
+  and prove the dual-packet-stream self-test lane keeps the operator-control
+  surface separate from the live progress surface and retains one
+  control-session receipt with control-surface identity, target-monitor
+  identity, off-target stop-surface identity, and start/stop/abort lifecycle
+  facts
+- `TEST-UNIT-058`: run
+  `tests/unit/runReviewCaptureDualPacketOperatorControlContractScript.test.ts`
+  and prove the operator start path retains `armed`, `countdown-running`,
   `start-accepted`, `trigger-issued`, and `capture-live` states and fails
-  closed when countdown cancellation, expiry, or pre-trigger prerequisite drift
-  occurs
-- `TEST-UNIT-059`: run one stop/abort control proof and prove the off-target
-  stop control and emergency abort path retain `stop-requested`,
-  `abort-requested`, `stop-acknowledged`, and final stop disposition facts
-  while classifying abort-driven termination separately from one normal seal
+  closed when countdown cancellation, expiry, or pre-trigger prerequisite
+  drift occurs
+- `TEST-UNIT-059`: run
+  `tests/unit/runReviewCaptureDualPacketOperatorControlContractScript.test.ts`
+  and prove the off-target stop control and emergency abort path retain
+  `stop-requested`, `abort-requested`, `stop-acknowledged`, and final stop
+  disposition facts while classifying abort-driven termination separately from
+  one normal seal
 - `TEST-UNIT-060`: run
   `tests/unit/runReviewCaptureDualPacketTimingAuthorityContractScript.test.ts`
   and prove the timing-authority process retains timing-source identity,

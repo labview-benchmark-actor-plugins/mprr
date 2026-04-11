@@ -441,6 +441,12 @@ shape, and start-skew classifications now live in
 `docs/architecture/adr/ADR-0026-dual-packet-stream-trigger-coordinator-and-handshake-contract.md`
 and can be retained through
 `npm run review:capture:self-test:dual-packet-trigger-handshake`.
+The governed target-monitor start control, five-second countdown, off-target
+stop control, emergency abort hotkey backup, and operator-control session
+contract now live in
+`docs/architecture/adr/ADR-0027-dual-packet-operator-control-session-and-start-stop-contract.md`
+and can be retained through
+`npm run review:capture:self-test:dual-packet-operator-control`.
 That roadmap now makes branch dependencies and required retained artifacts
 explicit so later timing, trigger, live-capture, and consolidation work cannot
 bypass the earlier packet-contract and bounded-RAM proof surfaces.
@@ -492,6 +498,7 @@ npm run review:capture:self-test:dual-packet-contract
 npm run review:capture:self-test:dual-packet-buffering-policy
 npm run review:capture:self-test:dual-packet-timing-authority
 npm run review:capture:self-test:dual-packet-trigger-handshake
+npm run review:capture:self-test:dual-packet-operator-control
 node scripts/startVmAttemptOperatorEventRecorder.js --attempt-id <id> --output-directory <path> --capture-session-receipt-path <path> --source-monitor-bounds-json '{"x":0,"y":0,"width":1280,"height":800}' --json
 node scripts/stopVmAttemptOperatorEventRecorder.js --session-receipt-path <path> --capture-final-receipt-path <path> --json
 npm run test:transport

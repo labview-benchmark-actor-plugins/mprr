@@ -112,6 +112,10 @@ describe('MPRR transport docs alignment', () => {
       'docs/architecture/adr/ADR-0026-dual-packet-stream-trigger-coordinator-and-handshake-contract.md'
     );
     const normalizedDualPacketTriggerAdr = normalizeWhitespace(dualPacketTriggerAdr);
+    const dualPacketOperatorControlAdr = read(
+      'docs/architecture/adr/ADR-0027-dual-packet-operator-control-session-and-start-stop-contract.md'
+    );
+    const normalizedDualPacketOperatorControlAdr = normalizeWhitespace(dualPacketOperatorControlAdr);
     const windowsHostCaptureProcedureProfile = read(
       'procedures/vi-history-suite/windows-host-review-capture.procedure-profile.json'
     );
@@ -164,6 +168,9 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain(
       'ADR-0026-dual-packet-stream-trigger-coordinator-and-handshake-contract.md'
     );
+    expect(readme).toContain(
+      'ADR-0027-dual-packet-operator-control-session-and-start-stop-contract.md'
+    );
     expect(normalizedReadme).toContain('repo-owned self-test surface');
     expect(normalizedReadme).toContain('dual-packet-stream TDMS architecture');
     expect(readme).toContain('short-packet TDMS stream');
@@ -177,6 +184,7 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain('review:capture:self-test:dual-packet-buffering-policy');
     expect(readme).toContain('review:capture:self-test:dual-packet-timing-authority');
     expect(readme).toContain('review:capture:self-test:dual-packet-trigger-handshake');
+    expect(readme).toContain('review:capture:self-test:dual-packet-operator-control');
     expect(normalizedReadme).toContain('separate packet-structure ADR');
     expect(readme).toContain('fiducial');
     expect(readme).toContain('ground-truth ledger');
@@ -581,6 +589,32 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedDualPacketTriggerAdr).toContain(
       'mprr-dual-packet-trigger-handshake-contract-v1'
     );
+    expect(dualPacketOperatorControlAdr).toContain(
+      'Dual-Packet Operator Control Session And Start-Stop Contract'
+    );
+    expect(normalizedDualPacketOperatorControlAdr).toContain(
+      'target-monitor-start-control'
+    );
+    expect(normalizedDualPacketOperatorControlAdr).toContain(
+      'off-target-stop-control'
+    );
+    expect(normalizedDualPacketOperatorControlAdr).toContain('Ctrl+Shift+F12');
+    expect(normalizedDualPacketOperatorControlAdr).toContain('5');
+    expect(normalizedDualPacketOperatorControlAdr).toContain('armed');
+    expect(normalizedDualPacketOperatorControlAdr).toContain('countdown-running');
+    expect(normalizedDualPacketOperatorControlAdr).toContain('countdown-completed');
+    expect(normalizedDualPacketOperatorControlAdr).toContain('start-accepted');
+    expect(normalizedDualPacketOperatorControlAdr).toContain('trigger-issued');
+    expect(normalizedDualPacketOperatorControlAdr).toContain('capture-live');
+    expect(normalizedDualPacketOperatorControlAdr).toContain('stop-requested');
+    expect(normalizedDualPacketOperatorControlAdr).toContain('abort-requested');
+    expect(normalizedDualPacketOperatorControlAdr).toContain('stop-acknowledged');
+    expect(normalizedDualPacketOperatorControlAdr).toContain(
+      'mprr-dual-packet-operator-control-session-contract-v1'
+    );
+    expect(normalizedDualPacketOperatorControlAdr).toContain(
+      'mprr-dual-packet-operator-control-lifecycle-contract-v1'
+    );
     expect(watchdogRoadmap).toContain('Zero-Lineage Watchdog Supervision Roadmap');
     expect(normalizedWatchdogRoadmap).toContain('feature/zero-lineage-watchdog-supervisor');
     expect(normalizedWatchdogRoadmap).toContain('feature/live-progress-liveness-contract');
@@ -909,6 +943,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('runReviewCaptureDualPacketBufferingPolicyScript.test.ts');
     expect(testPlan).toContain('runReviewCaptureDualPacketTimingAuthorityContractScript.test.ts');
     expect(testPlan).toContain('runReviewCaptureDualPacketTriggerHandshakeContractScript.test.ts');
+    expect(testPlan).toContain('runReviewCaptureDualPacketOperatorControlContractScript.test.ts');
     expect(testPlan).toContain('reviewCaptureTransportWriterReliabilityDotnet.test.ts');
     expect(testPlan).toContain('reviewCaptureTransportReaderDotnet.test.ts');
     expect(testPlan).toContain('vmAttemptReviewCaptureScripts.test.ts');
@@ -978,6 +1013,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('ADR-0024');
     expect(testPlan).toContain('ADR-0025');
     expect(testPlan).toContain('ADR-0026');
+    expect(testPlan).toContain('ADR-0027');
     expect(testPlan).toContain('machine-readable');
     expect(testPlan).toContain('fixture profile');
     expect(testPlan).toContain('fixture-profile lineage');
