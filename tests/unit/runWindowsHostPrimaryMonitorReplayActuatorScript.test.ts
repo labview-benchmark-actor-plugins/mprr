@@ -45,7 +45,10 @@ function readActionLedger(filePath: string) {
     .map((line) => JSON.parse(line));
 }
 
-function createPlanFixture() {
+function createPlanFixture(
+  planOptions: Record<string, unknown> = {},
+  deps: Record<string, unknown> = {}
+) {
   const fixtureDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-host-actuator-fixture-'));
   const proofDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-host-actuator-proof-'));
   const planDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-host-actuator-plan-'));
@@ -61,8 +64,9 @@ function createPlanFixture() {
   return runWindowsHostPrimaryMonitorReplayPlan({
     syntheticProofReceiptPath: proofReceipt.files.receiptPath,
     outputDir: planDirectory,
-    primaryMonitorBoundsJson: '{"x":0,"y":0,"width":1280,"height":800}'
-  });
+    primaryMonitorBoundsJson: '{"x":0,"y":0,"width":1280,"height":800}',
+    ...planOptions
+  }, deps);
 }
 
 describe('runWindowsHostPrimaryMonitorReplayActuator script', () => {
@@ -84,7 +88,15 @@ describe('runWindowsHostPrimaryMonitorReplayActuator script', () => {
     const options = resolveEffectiveOptions(
       parsed,
       {
-        sourceVmName: 'fixture-vm'
+        sourceVmName: 'fixture-vm',
+        delivery: {
+          primaryMonitorBounds: {
+            x: 0,
+            y: 0,
+            width: 1280,
+            height: 800
+          }
+        }
       },
       {
         now: new Date('2026-04-10T22:30:00.000Z')
@@ -239,6 +251,118 @@ describe('runWindowsHostPrimaryMonitorReplayActuator script', () => {
     });
   });
 
+  it('executes one retained plan against one explicit non-primary target monitor and captures target-monitor safety evidence', { timeout: 20000 }, () => {
+    const planReceipt = createPlanFixture(
+      {
+        sourceMonitorBoundsJson: '{"x":0,"y":0,"width":1280,"height":800}',
+        targetMonitorIndex: 1
+      },
+      {
+        getWindowsDisplayTopologyImpl: () => [
+          {
+            monitorIndex: 0,
+            deviceName: '\\\\.\\DISPLAY1',
+            isPrimary: true,
+            bounds: { x: 0, y: 0, width: 1280, height: 800 }
+          },
+          {
+            monitorIndex: 1,
+            deviceName: '\\\\.\\DISPLAY2',
+            isPrimary: false,
+            bounds: { x: 1280, y: 0, width: 1280, height: 800 }
+          }
+        ]
+      }
+    );
+    const actuatorOutputDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-host-actuator-targeted-'));
+    const stopFilePath = path.join(actuatorOutputDirectory, 'stop.flag');
+    const screenshotCalls: Array<{ outputPath: string; receiptPath: string; screenBoundsJson?: string }> = [];
+    const powershellCalls: Array<{ command: string; args: string[] }> = [];
+
+    const receipt = runWindowsHostPrimaryMonitorReplayActuator(
+      {
+        planReceiptPath: planReceipt.files.receiptPath,
+        outputDir: actuatorOutputDirectory,
+        mode: 'execute',
+        countdownSeconds: 3,
+        stopFilePath
+      },
+      {
+        existsSyncImpl: (filePath: string) => fs.existsSync(filePath),
+        sleepImpl: () => undefined,
+        translateLinuxPathToWindowsImpl: () => 'C:\\Repo\\invokeWindowsHostPrimaryMonitorReplayAction.ps1',
+        captureWindowsPrimaryMonitorReferenceScreenshotImpl: ({
+          outputPath,
+          receiptPath,
+          screenBoundsJson
+        }: {
+          outputPath: string;
+          receiptPath: string;
+          screenBoundsJson?: string;
+        }) => {
+          screenshotCalls.push({ outputPath, receiptPath, screenBoundsJson });
+          return {
+            schemaVersion: 'review-capture-authoritative-host-screenshot-v1',
+            outputPath,
+            receiptPath,
+            sha256: 'f'.repeat(64),
+            screenBounds: { x: 1280, y: 0, width: 1280, height: 800 },
+            authority: 'independent-host-screenshot-explicit-monitor-bounds'
+          };
+        },
+        spawnSyncImpl: (command: string, args: string[]) => {
+          powershellCalls.push({ command, args });
+          return {
+            status: 0,
+            stdout: JSON.stringify({
+              schemaVersion: 'windows-host-primary-monitor-replay-action-result-v1',
+              dispatchKind: args[args.indexOf('-DispatchKind') + 1],
+              executed: true
+            }),
+            stderr: ''
+          };
+        }
+      }
+    );
+
+    expect(receipt).toMatchObject({
+      mode: 'execute',
+      delivery: {
+        targetController: 'windows-host-monitor-sendinput',
+        targetSurfaceId: 'windows-host-monitor',
+        targetMonitorBounds: {
+          x: 1280,
+          y: 0,
+          width: 1280,
+          height: 800
+        },
+        targetMonitorIndex: 1,
+        targetMonitorIsPrimary: false,
+        actualInputInjected: true
+      },
+      safetyGate: {
+        mode: 'countdown-stop-file-sendinput',
+        primaryMonitorOnly: false,
+        singleMonitorTargetOnly: true,
+        actualInputInjected: true,
+        preSafetyScreenshotReceiptPath: expect.stringContaining('pre-actuation-monitor-1.png.json'),
+        postSafetyScreenshotReceiptPath: expect.stringContaining('post-actuation-monitor-1.png.json')
+      },
+      execution: {
+        outcome: 'completed',
+        executedActuationCount: 3
+      }
+    });
+
+    expect(screenshotCalls).toHaveLength(2);
+    expect(screenshotCalls[0]?.screenBoundsJson).toBe('{"x":1280,"y":0,"width":1280,"height":800}');
+    expect(powershellCalls).toHaveLength(3);
+    expect(powershellCalls[0]).toEqual({
+      command: 'powershell.exe',
+      args: expect.arrayContaining(['-DispatchKind', 'host-pointer-move', '-HostPrimaryMonitorX', '1920', '-HostPrimaryMonitorY', '360'])
+    });
+  });
+
   it('stops before further actuation when the governed stop file appears mid-run', { timeout: 20000 }, () => {
     const planReceipt = createPlanFixture();
     const actuatorOutputDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-host-actuator-stop-'));
@@ -306,7 +430,7 @@ describe('runWindowsHostPrimaryMonitorReplayActuator script', () => {
     const planReceipt = createPlanFixture();
     const actionLedgerPath = planReceipt.files.actionLedgerPath;
     const actions = readActionLedger(actionLedgerPath);
-    actions[0].hostPrimaryMonitorX = 641;
+    actions[0].hostTargetMonitorX = 641;
     fs.writeFileSync(actionLedgerPath, `${actions.map((entry) => JSON.stringify(entry)).join('\n')}\n`, 'utf8');
 
     expect(() =>

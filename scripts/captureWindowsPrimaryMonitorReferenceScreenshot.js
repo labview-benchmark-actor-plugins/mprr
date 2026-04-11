@@ -13,9 +13,9 @@ const powershellScriptPath = path.join(
 
 function getUsage() {
   return [
-    'Usage: node scripts/captureWindowsPrimaryMonitorReferenceScreenshot.js --output-path <path> [--receipt-path <path>] [--json] [--help]',
+    'Usage: node scripts/captureWindowsPrimaryMonitorReferenceScreenshot.js --output-path <path> [--receipt-path <path>] [--screen-bounds-json <json>] [--json] [--help]',
     '',
-    'Capture one independent Windows primary-monitor screenshot outside the continuous review-capture recorder path.'
+    'Capture one independent Windows host screenshot outside the continuous review-capture recorder path, defaulting to the primary monitor when no explicit bounds are supplied.'
   ].join('\n');
 }
 
@@ -24,7 +24,8 @@ function parseArgs(argv) {
     helpRequested: false,
     json: false,
     outputPath: null,
-    receiptPath: null
+    receiptPath: null,
+    screenBoundsJson: null
   };
 
   for (let index = 0; index < argv.length; index += 1) {
@@ -52,6 +53,10 @@ function parseArgs(argv) {
     }
     if (current === '--receipt-path') {
       parsed.receiptPath = path.resolve(requireValue('--receipt-path'));
+      continue;
+    }
+    if (current === '--screen-bounds-json') {
+      parsed.screenBoundsJson = requireValue('--screen-bounds-json');
       continue;
     }
 
@@ -90,20 +95,24 @@ function captureWindowsPrimaryMonitorReferenceScreenshot(options, deps = {}) {
   const windowsScriptPath = translateImpl(powershellScriptPath);
   const windowsOutputPath = translateImpl(outputPath);
   const windowsReceiptPath = translateImpl(receiptPath);
+  const powershellArgs = [
+    '-NoProfile',
+    '-ExecutionPolicy',
+    'Bypass',
+    '-File',
+    windowsScriptPath,
+    '-OutputPath',
+    windowsOutputPath,
+    '-ReceiptPath',
+    windowsReceiptPath
+  ];
+  if (options.screenBoundsJson) {
+    powershellArgs.push('-ScreenBoundsJson', String(options.screenBoundsJson));
+  }
 
   const result = spawnImpl(
     'powershell.exe',
-    [
-      '-NoProfile',
-      '-ExecutionPolicy',
-      'Bypass',
-      '-File',
-      windowsScriptPath,
-      '-OutputPath',
-      windowsOutputPath,
-      '-ReceiptPath',
-      windowsReceiptPath
-    ],
+    powershellArgs,
     {
       cwd: '/mnt/c',
       encoding: 'utf8',
@@ -128,7 +137,8 @@ function captureWindowsPrimaryMonitorReferenceScreenshot(options, deps = {}) {
     outputPath,
     receiptPath,
     windowsOutputPath,
-    windowsReceiptPath
+    windowsReceiptPath,
+    screenBoundsJson: options.screenBoundsJson ?? null
   };
 }
 

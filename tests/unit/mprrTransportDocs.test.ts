@@ -66,6 +66,11 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain('Windows-host');
     expect(readme).toContain('Windows host primary-monitor actuator');
     expect(readme).toContain('Windows host primary-monitor replay attempt runner');
+    expect(readme).toContain('explicit target monitor');
+    expect(readme).toContain('target-monitor');
+    expect(readme).toContain('session display');
+    expect(readme).toContain('selected target monitor');
+    expect(readme).toContain('wording for continuity');
     expect(readme).toContain('countdown');
     expect(readme).toContain('stop-file');
     expect(readme).toContain('pre/post safety-screenshot');
@@ -134,6 +139,8 @@ describe('MPRR transport docs alignment', () => {
     expect(hostGovernedReplayAdr).toContain('VirtualBox shared-folder bridge');
     expect(hostGovernedReplayAdr).toContain('Windows host primary-monitor planning sink');
     expect(hostGovernedReplayAdr).toContain('Windows host primary-monitor actuator sink');
+    expect(hostGovernedReplayAdr).toContain('explicit target monitor');
+    expect(hostGovernedReplayAdr).toContain('non-session monitor');
     expect(hostGovernedReplayAdr).toContain('dry-run plan');
 
     expect(guestReplayAdapterAdr).toContain('VirtualBox Guest Replay Adapter From Staged Bridge Artifacts');
@@ -146,8 +153,9 @@ describe('MPRR transport docs alignment', () => {
     expect(windowsHostActuatorAdr).toContain('retained dry-run plan receipt');
     expect(windowsHostActuatorAdr).toContain('countdown gate');
     expect(windowsHostActuatorAdr).toContain('stop-file gate');
-    expect(windowsHostActuatorAdr).toContain('independent pre/post primary-monitor safety screenshots');
+    expect(windowsHostActuatorAdr).toContain('independent pre/post target-monitor safety screenshots');
     expect(windowsHostActuatorAdr).toContain('SendInput-based');
+    expect(windowsHostActuatorAdr).toContain('primary-monitor` wording for continuity');
 
     expect(windowsHostAttemptAdr).toContain('Attempt-Scoped Windows Host Replay Runner');
     expect(windowsHostAttemptAdr).toContain('retained synthetic proof receipt');
@@ -155,6 +163,7 @@ describe('MPRR transport docs alignment', () => {
     expect(windowsHostAttemptAdr).toContain('stop-file path');
     expect(windowsHostAttemptAdr).toContain('controller receipt');
     expect(windowsHostAttemptAdr).toContain('actuator receipt');
+    expect(windowsHostAttemptAdr).toContain('target-monitor facts');
 
     for (const reqId of [
       'MPRR-REQ-001',
@@ -261,6 +270,8 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('Windows host primary-monitor planning sink');
     expect(testPlan).toContain('Windows host primary-monitor actuator');
     expect(testPlan).toContain('attempt-scoped Windows host replay runner');
+    expect(testPlan).toContain('explicit non-primary target monitor');
+    expect(testPlan).toContain('source-monitor and target-monitor facts');
     expect(testPlan).toContain('default merge request evidence template');
     expect(testPlan).toContain('merged feature');
     expect(testPlan).toContain('VirtualBox VM profile');

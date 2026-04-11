@@ -31,7 +31,7 @@ function usage() {
     'Usage:',
     '  node scripts/runWindowsHostPrimaryMonitorReplayActuator.js --plan-receipt <path> [--output-dir <path>] [--mode <dry-run|execute>] [--countdown-seconds <integer>] [--stop-file <path>] [--json]',
     '',
-    'Consume one retained Windows host replay plan, enforce explicit safety gates, and optionally actuate ordered host replay actions on the governed primary monitor.'
+    'Consume one retained Windows host replay plan, enforce explicit safety gates, and optionally actuate ordered host replay actions on the governed selected monitor.'
   ].join('\n');
 }
 
@@ -151,7 +151,7 @@ function computeSha256(text) {
   return crypto.createHash('sha256').update(text).digest('hex');
 }
 
-function validatePrimaryMonitorBounds(bounds) {
+function validateMonitorBounds(bounds, label = 'monitor bounds') {
   if (
     !bounds ||
     !Number.isFinite(bounds.x) ||
@@ -161,7 +161,7 @@ function validatePrimaryMonitorBounds(bounds) {
     bounds.width <= 0 ||
     bounds.height <= 0
   ) {
-    throw new Error('Windows host replay actuator requires finite primary monitor bounds with positive width and height.');
+    throw new Error(`Windows host replay actuator requires finite ${label} with positive width and height.`);
   }
 
   return {
@@ -198,7 +198,21 @@ function resolveEffectiveOptions(parsed, planReceipt, deps = {}) {
     outputDir,
     mode,
     countdownSeconds,
-    stopFilePath: parsed.stopFilePath
+    stopFilePath: parsed.stopFilePath,
+    targetSurfaceId: planReceipt.delivery?.targetSurfaceId ?? 'windows-host-primary-monitor',
+    targetMonitorBounds: validateMonitorBounds(
+      planReceipt.delivery?.targetMonitorBounds ?? planReceipt.delivery?.primaryMonitorBounds,
+      'target monitor bounds'
+    ),
+    primaryMonitorBounds: planReceipt.delivery?.primaryMonitorBounds
+      ? validateMonitorBounds(planReceipt.delivery.primaryMonitorBounds, 'primary monitor bounds')
+      : null,
+    targetMonitorIndex:
+      Number.isInteger(planReceipt.delivery?.targetMonitorIndex) && planReceipt.delivery.targetMonitorIndex >= 0
+        ? Number(planReceipt.delivery.targetMonitorIndex)
+        : null,
+    targetMonitorIsPrimary: planReceipt.delivery?.targetMonitorIsPrimary !== false,
+    targetMonitorSelection: planReceipt.delivery?.targetMonitorSelection ?? 'legacy-primary-monitor'
   };
 }
 
@@ -208,10 +222,10 @@ function ensureFiniteCoordinate(value, label) {
   }
 }
 
-function ensureWithinPrimaryMonitorBounds(x, y, bounds, label) {
+function ensureWithinMonitorBounds(x, y, bounds, label, boundsLabel) {
   if (x < bounds.x || y < bounds.y || x >= bounds.x + bounds.width || y >= bounds.y + bounds.height) {
     throw new Error(
-      `Windows host replay actuator requires ${label} (${x}, ${y}) to remain inside the governed primary monitor bounds (${bounds.x}, ${bounds.y}, ${bounds.width}, ${bounds.height}).`
+      `Windows host replay actuator requires ${label} (${x}, ${y}) to remain inside the governed ${boundsLabel} (${bounds.x}, ${bounds.y}, ${bounds.width}, ${bounds.height}).`
     );
   }
 }
@@ -267,9 +281,12 @@ function validatePlanArtifacts(planReceipt, plan, actionLedgerText, actions, pla
     );
   }
 
-  if (planReceipt.delivery?.targetSurfaceId !== 'windows-host-primary-monitor') {
+  if (
+    planReceipt.delivery?.targetSurfaceId !== 'windows-host-primary-monitor' &&
+    planReceipt.delivery?.targetSurfaceId !== 'windows-host-monitor'
+  ) {
     throw new Error(
-      `Windows host replay actuator requires targetSurfaceId windows-host-primary-monitor, got ${planReceipt.delivery?.targetSurfaceId ?? 'unknown'}.`
+      `Windows host replay actuator requires one Windows host monitor plan target surface, got ${planReceipt.delivery?.targetSurfaceId ?? 'unknown'}.`
     );
   }
   if (planReceipt.delivery?.replayCoordinateSpace !== 'source-primary-monitor') {
@@ -280,8 +297,13 @@ function validatePlanArtifacts(planReceipt, plan, actionLedgerText, actions, pla
   if (planReceipt.safetyGate?.mode !== 'dry-run-only' || planReceipt.safetyGate?.actualInputInjected !== false) {
     throw new Error('Windows host replay actuator requires one dry-run planning receipt as its governed source.');
   }
-  if (planReceipt.safetyGate?.primaryMonitorOnly !== true || plan.delivery?.primaryMonitorOnly !== true) {
-    throw new Error('Windows host replay actuator requires one primary-monitor-only replay plan.');
+  const singleMonitorTargetOnly =
+    planReceipt.safetyGate?.singleMonitorTargetOnly ??
+    plan.delivery?.singleMonitorTargetOnly ??
+    planReceipt.safetyGate?.primaryMonitorOnly ??
+    plan.delivery?.primaryMonitorOnly;
+  if (singleMonitorTargetOnly !== true) {
+    throw new Error('Windows host replay actuator requires one single-monitor-target replay plan.');
   }
 
   const computedPlanDigest = computeSha256(`${JSON.stringify(plan, null, 2)}\n`);
@@ -309,7 +331,13 @@ function validatePlanArtifacts(planReceipt, plan, actionLedgerText, actions, pla
     );
   }
 
-  const primaryMonitorBounds = validatePrimaryMonitorBounds(plan.delivery.primaryMonitorBounds);
+  const targetMonitorBounds = validateMonitorBounds(
+    plan.delivery.targetMonitorBounds ?? plan.delivery.primaryMonitorBounds,
+    'target monitor bounds'
+  );
+  const primaryMonitorBounds = plan.delivery.primaryMonitorBounds
+    ? validateMonitorBounds(plan.delivery.primaryMonitorBounds, 'primary monitor bounds')
+    : null;
   let previousPacketSequence = 0;
   let previousLogicalReplayTimestamp = -1;
 
@@ -342,25 +370,33 @@ function validatePlanArtifacts(planReceipt, plan, actionLedgerText, actions, pla
     switch (action.actionKind) {
       case 'pointer-move':
       case 'pointer-click':
-        ensureFiniteCoordinate(action.hostPrimaryMonitorX, `${action.actionKind}.hostPrimaryMonitorX`);
-        ensureFiniteCoordinate(action.hostPrimaryMonitorY, `${action.actionKind}.hostPrimaryMonitorY`);
-        ensureWithinPrimaryMonitorBounds(
-          action.hostPrimaryMonitorX,
-          action.hostPrimaryMonitorY,
-          primaryMonitorBounds,
-          `${action.actionKind}.hostPrimaryMonitor`
+        ensureFiniteCoordinate(
+          action.hostTargetMonitorX ?? action.hostPrimaryMonitorX,
+          `${action.actionKind}.hostTargetMonitorX`
+        );
+        ensureFiniteCoordinate(
+          action.hostTargetMonitorY ?? action.hostPrimaryMonitorY,
+          `${action.actionKind}.hostTargetMonitorY`
+        );
+        ensureWithinMonitorBounds(
+          action.hostTargetMonitorX ?? action.hostPrimaryMonitorX,
+          action.hostTargetMonitorY ?? action.hostPrimaryMonitorY,
+          targetMonitorBounds,
+          `${action.actionKind}.hostTargetMonitor`,
+          'target monitor bounds'
         );
         break;
       case 'frame-end-reference':
         if (
-          Number.isFinite(action.latestHostPrimaryMonitorX) &&
-          Number.isFinite(action.latestHostPrimaryMonitorY)
+          Number.isFinite(action.latestHostTargetMonitorX ?? action.latestHostPrimaryMonitorX) &&
+          Number.isFinite(action.latestHostTargetMonitorY ?? action.latestHostPrimaryMonitorY)
         ) {
-          ensureWithinPrimaryMonitorBounds(
-            action.latestHostPrimaryMonitorX,
-            action.latestHostPrimaryMonitorY,
-            primaryMonitorBounds,
-            'frame-end-reference.latestHostPrimaryMonitor'
+          ensureWithinMonitorBounds(
+            action.latestHostTargetMonitorX ?? action.latestHostPrimaryMonitorX,
+            action.latestHostTargetMonitorY ?? action.latestHostPrimaryMonitorY,
+            targetMonitorBounds,
+            'frame-end-reference.latestHostTargetMonitor',
+            'target monitor bounds'
           );
         }
         break;
@@ -382,12 +418,21 @@ function validatePlanArtifacts(planReceipt, plan, actionLedgerText, actions, pla
     bridgePlanReceiptPath: planReceiptPath,
     planDigestSha256: computedPlanDigest,
     actionDigestSha256: computedActionDigest,
-    primaryMonitorBounds
+    primaryMonitorBounds,
+    targetMonitorBounds,
+    targetSurfaceId: planReceipt.delivery?.targetSurfaceId ?? 'windows-host-primary-monitor',
+    targetMonitorIndex:
+      Number.isInteger(plan.delivery?.targetMonitorIndex) && plan.delivery.targetMonitorIndex >= 0
+        ? Number(plan.delivery.targetMonitorIndex)
+        : null,
+    targetMonitorIsPrimary: plan.delivery?.targetMonitorIsPrimary !== false
   };
 }
 
 function materializeHostExecutionEntries(actions, options, planReceipt) {
   return actions.map((action, index) => {
+    const targetMonitorX = action.hostTargetMonitorX ?? action.hostPrimaryMonitorX;
+    const targetMonitorY = action.hostTargetMonitorY ?? action.hostPrimaryMonitorY;
     const common = {
       dispatchOrdinal: index + 1,
       planOrdinal: action.planOrdinal,
@@ -405,8 +450,10 @@ function materializeHostExecutionEntries(actions, options, planReceipt) {
         return {
           ...common,
           markerOnly: false,
-          hostPrimaryMonitorX: action.hostPrimaryMonitorX,
-          hostPrimaryMonitorY: action.hostPrimaryMonitorY
+          hostPrimaryMonitorX: targetMonitorX,
+          hostPrimaryMonitorY: targetMonitorY,
+          hostTargetMonitorX: targetMonitorX,
+          hostTargetMonitorY: targetMonitorY
         };
       case 'pointer-click':
         if (action.transitionId !== 1) {
@@ -418,8 +465,10 @@ function materializeHostExecutionEntries(actions, options, planReceipt) {
         return {
           ...common,
           markerOnly: false,
-          hostPrimaryMonitorX: action.hostPrimaryMonitorX,
-          hostPrimaryMonitorY: action.hostPrimaryMonitorY,
+          hostPrimaryMonitorX: targetMonitorX,
+          hostPrimaryMonitorY: targetMonitorY,
+          hostTargetMonitorX: targetMonitorX,
+          hostTargetMonitorY: targetMonitorY,
           buttonId: action.buttonId,
           transitionId: action.transitionId
         };
@@ -487,13 +536,19 @@ function sleepMilliseconds(milliseconds, deps = {}) {
 function captureSafetyScreenshot(stage, options, deps = {}) {
   const captureImpl =
     deps.captureWindowsPrimaryMonitorReferenceScreenshotImpl ?? captureWindowsPrimaryMonitorReferenceScreenshot;
-  const outputPath = path.join(options.outputDir, 'safety-screenshots', `${stage}-primary-monitor.png`);
+  const targetLabel = options.targetMonitorIsPrimary
+    ? 'primary-monitor'
+    : options.targetMonitorIndex === null
+    ? 'selected-monitor'
+    : `monitor-${options.targetMonitorIndex}`;
+  const outputPath = path.join(options.outputDir, 'safety-screenshots', `${stage}-${targetLabel}.png`);
   const receiptPath = `${outputPath}.json`;
 
   return captureImpl(
     {
       outputPath,
-      receiptPath
+      receiptPath,
+      screenBoundsJson: JSON.stringify(options.targetMonitorBounds)
     },
     {
       spawnImpl: deps.screenshotSpawnImpl,
@@ -524,17 +579,17 @@ function buildPowershellActionArgs(windowsScriptPath, entry) {
     case 'pointer-move':
       args.push(
         '-HostPrimaryMonitorX',
-        String(entry.hostPrimaryMonitorX),
+        String(entry.hostTargetMonitorX ?? entry.hostPrimaryMonitorX),
         '-HostPrimaryMonitorY',
-        String(entry.hostPrimaryMonitorY)
+        String(entry.hostTargetMonitorY ?? entry.hostPrimaryMonitorY)
       );
       break;
     case 'pointer-click':
       args.push(
         '-HostPrimaryMonitorX',
-        String(entry.hostPrimaryMonitorX),
+        String(entry.hostTargetMonitorX ?? entry.hostPrimaryMonitorX),
         '-HostPrimaryMonitorY',
-        String(entry.hostPrimaryMonitorY),
+        String(entry.hostTargetMonitorY ?? entry.hostPrimaryMonitorY),
         '-ButtonId',
         String(entry.buttonId)
       );
@@ -705,15 +760,25 @@ function runWindowsHostPrimaryMonitorReplayActuator(parsedOptions, deps = {}) {
   const processedActionCount = execution.executionLedger.length;
   const remainingActionCount = dispatchEntries.length - processedActionCount;
   const actualInputInjected = executedActuationCount > 0;
+  const targetControllerDryRun = validation.targetSurfaceId === 'windows-host-primary-monitor'
+    ? 'windows-host-primary-monitor-actuator-dry-run'
+    : 'windows-host-monitor-actuator-dry-run';
+  const targetControllerExecute = validation.targetSurfaceId === 'windows-host-primary-monitor'
+    ? 'windows-host-primary-monitor-sendinput'
+    : 'windows-host-monitor-sendinput';
   const delivery = {
     targetController:
       options.mode === 'execute'
-        ? 'windows-host-primary-monitor-sendinput'
-        : 'windows-host-primary-monitor-actuator-dry-run',
-    targetSurfaceId: 'windows-host-primary-monitor',
+        ? targetControllerExecute
+        : targetControllerDryRun,
+    targetSurfaceId: validation.targetSurfaceId,
     replayCoordinateSpace: 'source-primary-monitor',
     primaryMonitorBounds: validation.primaryMonitorBounds,
-    primaryMonitorOnly: true,
+    targetMonitorBounds: validation.targetMonitorBounds,
+    targetMonitorIndex: validation.targetMonitorIndex,
+    targetMonitorIsPrimary: validation.targetMonitorIsPrimary,
+    primaryMonitorOnly: validation.targetMonitorIsPrimary,
+    singleMonitorTargetOnly: true,
     actualInputInjected
   };
   const receipt = {
@@ -758,7 +823,8 @@ function runWindowsHostPrimaryMonitorReplayActuator(parsedOptions, deps = {}) {
       countdownSeconds: options.mode === 'execute' ? options.countdownSeconds : 0,
       stopFilePath: options.mode === 'execute' ? options.stopFilePath : null,
       stopFileObserved: execution.stopFileObserved,
-      primaryMonitorOnly: true,
+      primaryMonitorOnly: validation.targetMonitorIsPrimary,
+      singleMonitorTargetOnly: true,
       actualInputInjected,
       preSafetyScreenshotReceiptPath: execution.preSafetyScreenshot?.receiptPath ?? null,
       postSafetyScreenshotReceiptPath: execution.postSafetyScreenshot?.receiptPath ?? null,

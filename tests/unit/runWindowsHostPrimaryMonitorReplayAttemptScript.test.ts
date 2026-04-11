@@ -63,6 +63,10 @@ describe('runWindowsHostPrimaryMonitorReplayAttempt script', () => {
       '/tmp/attempts/stop.flag',
       '--primary-monitor-bounds-json',
       '{"x":0,"y":0,"width":1280,"height":800}',
+      '--source-monitor-bounds-json',
+      '{"x":0,"y":0,"width":1280,"height":800}',
+      '--target-monitor-index',
+      '1',
       '--vm-profile',
       'ubuntu-24.04-lts-desktop-amd64',
       '--vm-name',
@@ -81,6 +85,8 @@ describe('runWindowsHostPrimaryMonitorReplayAttempt script', () => {
     expect(options.mode).toBe('execute');
     expect(options.countdownSeconds).toBe(7);
     expect(options.stopFilePath).toBe('/tmp/attempts/stop.flag');
+    expect(options.sourceMonitorBoundsJson).toBe('{"x":0,"y":0,"width":1280,"height":800}');
+    expect(options.targetMonitorIndex).toBe(1);
     expect(options.vmProfile).toBe('ubuntu-24.04-lts-desktop-amd64');
     expect(options.vmName).toBe('fixture-vm');
   });
@@ -140,6 +146,64 @@ describe('runWindowsHostPrimaryMonitorReplayAttempt script', () => {
     expect(fs.existsSync(receipt.files.controllerReceiptPath)).toBe(true);
     expect(fs.existsSync(receipt.files.actuatorReceiptPath)).toBe(true);
     expect(receipt.files.stopFilePath).toContain(path.join(receipt.outputDirectory, 'stop-request.json'));
+  });
+
+  it('retains one dry-run attempt receipt for one explicit non-primary target monitor', { timeout: 20000 }, () => {
+    const fixtureDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-host-attempt-targeted-fixture-'));
+    const outputRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-host-attempt-targeted-out-'));
+    runWriterFixture(fixtureDirectory, ['--fixture-id', 'packet-catalog-v1']);
+
+    const receipt = runWindowsHostPrimaryMonitorReplayAttempt(
+      {
+        attemptId: 'attempt-targeted',
+        fixtureManifestPath: path.join(fixtureDirectory, 'fixture-manifest.json'),
+        outputRoot,
+        mode: 'dry-run',
+        sourceMonitorBoundsJson: '{"x":0,"y":0,"width":1280,"height":800}',
+        targetMonitorIndex: 1
+      },
+      {
+        captureWindowsHostSetupProfileImpl: ({ outputPath }: { outputPath: string }) => writeStubSetupProfile(outputPath),
+        getWindowsDisplayTopologyImpl: () => [
+          {
+            monitorIndex: 0,
+            deviceName: '\\\\.\\DISPLAY1',
+            isPrimary: true,
+            bounds: { x: 0, y: 0, width: 1280, height: 800 }
+          },
+          {
+            monitorIndex: 1,
+            deviceName: '\\\\.\\DISPLAY2',
+            isPrimary: false,
+            bounds: { x: 1280, y: 0, width: 1280, height: 800 }
+          }
+        ]
+      }
+    );
+
+    expect(receipt).toMatchObject({
+      attemptId: 'attempt-targeted',
+      mode: 'dry-run',
+      delivery: {
+        targetController: 'windows-host-monitor-actuator-dry-run',
+        targetSurfaceId: 'windows-host-monitor',
+        targetMonitorBounds: {
+          x: 1280,
+          y: 0,
+          width: 1280,
+          height: 800
+        },
+        targetMonitorIndex: 1,
+        targetMonitorIsPrimary: false,
+        actualInputInjected: false
+      },
+      safetyGate: {
+        mode: 'dry-run-only',
+        primaryMonitorOnly: false,
+        singleMonitorTargetOnly: true,
+        actualInputInjected: false
+      }
+    });
   });
 
   it('uses one retained synthetic proof receipt directly without regenerating proof artifacts', { timeout: 20000 }, () => {

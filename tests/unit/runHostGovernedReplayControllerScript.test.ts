@@ -54,6 +54,10 @@ describe('runHostGovernedReplayController script', () => {
       '/tmp/controller',
       '--primary-monitor-bounds-json',
       '{"x":0,"y":0,"width":1280,"height":800}',
+      '--source-monitor-bounds-json',
+      '{"x":0,"y":0,"width":1280,"height":800}',
+      '--target-monitor-index',
+      '1',
       '--mode',
       'execute',
       '--countdown-seconds',
@@ -71,6 +75,8 @@ describe('runHostGovernedReplayController script', () => {
     expect(options.sink).toBe('windows-host-primary-monitor-plan');
     expect(options.outputDir).toBe('/tmp/controller');
     expect(options.primaryMonitorBoundsJson).toBe('{"x":0,"y":0,"width":1280,"height":800}');
+    expect(options.sourceMonitorBoundsJson).toBe('{"x":0,"y":0,"width":1280,"height":800}');
+    expect(options.targetMonitorIndex).toBe(1);
     expect(options.mode).toBe('execute');
     expect(options.countdownSeconds).toBe(5);
     expect(options.stopFilePath).toBe('/tmp/stop.flag');
@@ -165,7 +171,8 @@ describe('runHostGovernedReplayController script', () => {
     expect(sinkReceipt.safetyGate).toEqual({
       mode: 'dry-run-only',
       actualInputInjected: false,
-      primaryMonitorOnly: true
+      primaryMonitorOnly: true,
+      singleMonitorTargetOnly: true
     });
     const actions = readActionLedger(sinkReceipt.files.actionLedgerPath);
     expect(actions[0]).toMatchObject({
@@ -180,6 +187,91 @@ describe('runHostGovernedReplayController script', () => {
       dispatchKind: 'host-pointer-click',
       hostPrimaryMonitorX: 640,
       hostPrimaryMonitorY: 360
+    });
+  });
+
+  it('dispatches one retained synthetic proof into one explicit non-primary Windows host monitor using governed source-to-target mapping', { timeout: 20000 }, () => {
+    const fixtureDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-host-controller-targeted-fixture-'));
+    const proofDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-host-controller-targeted-proof-'));
+    const controllerOutputDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-host-controller-targeted-out-'));
+    runWriterFixture(fixtureDirectory, ['--fixture-id', 'packet-catalog-v1']);
+
+    const proofReceipt = runSyntheticVmReplayProof({
+      fixtureManifestPath: path.join(fixtureDirectory, 'fixture-manifest.json'),
+      outputDir: proofDirectory,
+      vmProfile: 'ubuntu-24.04-lts-desktop-amd64',
+      vmName: 'fixture-vm'
+    });
+
+    const controllerReceipt = runHostGovernedReplayController(
+      {
+        syntheticProofReceiptPath: proofReceipt.files.receiptPath,
+        sink: 'windows-host-primary-monitor-plan',
+        outputDir: controllerOutputDirectory,
+        sourceMonitorBoundsJson: '{"x":0,"y":0,"width":1280,"height":800}',
+        targetMonitorIndex: 1
+      },
+      {
+        getWindowsDisplayTopologyImpl: () => [
+          {
+            monitorIndex: 0,
+            deviceName: '\\\\.\\DISPLAY1',
+            isPrimary: true,
+            bounds: { x: 0, y: 0, width: 1280, height: 800 }
+          },
+          {
+            monitorIndex: 1,
+            deviceName: '\\\\.\\DISPLAY2',
+            isPrimary: false,
+            bounds: { x: 1280, y: 0, width: 1280, height: 800 }
+          }
+        ]
+      }
+    );
+
+    expect(controllerReceipt).toMatchObject({
+      sinkId: 'windows-host-primary-monitor-plan',
+      delivery: {
+        targetController: 'windows-host-monitor-dry-run',
+        targetSurfaceId: 'windows-host-monitor',
+        sourceMonitorBounds: {
+          x: 0,
+          y: 0,
+          width: 1280,
+          height: 800
+        },
+        targetMonitorBounds: {
+          x: 1280,
+          y: 0,
+          width: 1280,
+          height: 800
+        },
+        targetMonitorIndex: 1,
+        targetMonitorIsPrimary: false,
+        actualInputInjected: false
+      }
+    });
+
+    const sinkReceipt = JSON.parse(fs.readFileSync(String(controllerReceipt.files.sinkReceiptPath), 'utf8'));
+    expect(sinkReceipt.safetyGate).toEqual({
+      mode: 'dry-run-only',
+      actualInputInjected: false,
+      primaryMonitorOnly: false,
+      singleMonitorTargetOnly: true
+    });
+    const actions = readActionLedger(sinkReceipt.files.actionLedgerPath);
+    expect(actions[0]).toMatchObject({
+      actionKind: 'pointer-move',
+      dispatchKind: 'host-pointer-move',
+      hostTargetMonitorX: 1920,
+      hostTargetMonitorY: 360,
+      replayCoordinateSpace: 'source-primary-monitor'
+    });
+    expect(actions[1]).toMatchObject({
+      actionKind: 'pointer-click',
+      dispatchKind: 'host-pointer-click',
+      hostTargetMonitorX: 1920,
+      hostTargetMonitorY: 360
     });
   });
 
@@ -203,7 +295,7 @@ describe('runHostGovernedReplayController script', () => {
         outputDir: controllerOutputDirectory,
         primaryMonitorBoundsJson: '{"x":0,"y":0,"width":320,"height":240}'
       })
-    ).toThrow('inside the governed primary monitor bounds');
+    ).toThrow('inside the governed source monitor bounds');
   });
 
   it('dispatches one retained synthetic proof into the Windows host primary-monitor actuator sink in dry-run mode', { timeout: 20000 }, () => {

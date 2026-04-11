@@ -17,11 +17,13 @@ const script = require(scriptPath) as {
     json: boolean;
     outputPath: string | null;
     receiptPath: string | null;
+    screenBoundsJson: string | null;
   };
   captureWindowsPrimaryMonitorReferenceScreenshot: (
     options: {
       outputPath: string;
       receiptPath?: string;
+      screenBoundsJson?: string;
     },
     deps?: {
       spawnImpl?: (
@@ -40,11 +42,14 @@ describe('captureWindowsPrimaryMonitorReferenceScreenshot', () => {
       '/tmp/example.png',
       '--receipt-path',
       '/tmp/example.json',
+      '--screen-bounds-json',
+      '{"x":1280,"y":0,"width":1280,"height":800}',
       '--json'
     ]);
 
     expect(parsed.outputPath).toBe('/tmp/example.png');
     expect(parsed.receiptPath).toBe('/tmp/example.json');
+    expect(parsed.screenBoundsJson).toBe('{"x":1280,"y":0,"width":1280,"height":800}');
     expect(parsed.json).toBe(true);
   });
 
@@ -53,7 +58,8 @@ describe('captureWindowsPrimaryMonitorReferenceScreenshot', () => {
     const payload = script.captureWindowsPrimaryMonitorReferenceScreenshot(
       {
         outputPath: '/tmp/example.png',
-        receiptPath: '/tmp/example.json'
+        receiptPath: '/tmp/example.json',
+        screenBoundsJson: '{"x":1280,"y":0,"width":1280,"height":800}'
       },
       {
         spawnImpl: (command, args) => {
@@ -78,8 +84,8 @@ describe('captureWindowsPrimaryMonitorReferenceScreenshot', () => {
               capturedAtUtc: '2026-04-10T06:00:00.000Z',
               outputPath: 'C:\\Temp\\example.png',
               sha256: 'c'.repeat(64),
-              screenBounds: { x: 0, y: 0, width: 1280, height: 800 },
-              authority: 'independent-host-screenshot-primary-monitor'
+              screenBounds: { x: 1280, y: 0, width: 1280, height: 800 },
+              authority: 'independent-host-screenshot-explicit-monitor-bounds'
             }),
             stderr: ''
           };
@@ -108,10 +114,14 @@ describe('captureWindowsPrimaryMonitorReferenceScreenshot', () => {
     expect(calls[3]?.command).toBe('powershell.exe');
     expect(calls[3]?.args).toContain('-ExecutionPolicy');
     expect(calls[3]?.args).toContain('Bypass');
+    expect(calls[3]?.args).toEqual(
+      expect.arrayContaining(['-ScreenBoundsJson', '{"x":1280,"y":0,"width":1280,"height":800}'])
+    );
     expect(payload.outputPath).toBe('/tmp/example.png');
     expect(payload.receiptPath).toBe('/tmp/example.json');
     expect(payload.windowsOutputPath).toBe('C:\\Temp\\example.png');
     expect(payload.windowsReceiptPath).toBe('C:\\Temp\\example.json');
+    expect(payload.screenBoundsJson).toBe('{"x":1280,"y":0,"width":1280,"height":800}');
     expect(payload.sha256).toBe('c'.repeat(64));
   });
 });
