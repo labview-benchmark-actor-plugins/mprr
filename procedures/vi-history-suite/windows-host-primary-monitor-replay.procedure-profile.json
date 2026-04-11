@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "mprr-procedure-profile-v1",
+  "procedureId": "vi-history-suite.windows-host-primary-monitor-replay",
+  "procedureLabel": "VI History Suite Windows host primary-monitor replay lane",
+  "procedureKind": "windows-host-primary-monitor-replay-attempt",
+  "description": "First governed VI History Suite procedure lane that drives the Windows-host replay attempt surface through the retained vi-history-suite fixture profile.",
+  "fixtureId": "vi-history-suite",
+  "fixtureProfilePath": "fixtures/vi-history-suite.fixture-profile.json",
+  "attemptIdPrefix": "vihs-host-replay",
+  "acceptedReplaySources": [
+    "fixture-manifest",
+    "segment",
+    "synthetic-proof-receipt"
+  ],
+  "defaults": {
+    "mode": "dry-run",
+    "countdownSeconds": 5,
+    "vmProfileId": "ubuntu-24.04-lts-desktop-amd64",
+    "vmName": "vi-history-suite-ubuntu-24.04.4"
+  },
+  "operatorWorkflow": {
+    "canonicalLiveTarget": "windows-primary-laptop-screen",
+    "operatorObservationSurface": "secondary-monitor",
+    "requiresSecondaryMonitorForObservation": true
+  }
+}

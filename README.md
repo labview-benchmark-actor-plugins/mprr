@@ -26,6 +26,9 @@ compatibility and migration plan before the frozen contract can move.
   fixture is `E:\VI History Suite\vm-review-capture`.
 - The first fixture lane now has one retained machine-readable fixture profile
   at `fixtures/vi-history-suite.fixture-profile.json`.
+- The first replay procedure lane now also has one retained machine-readable
+  procedure profile at
+  `procedures/vi-history-suite/windows-host-primary-monitor-replay.procedure-profile.json`.
 - The first fixture's `mprr`-owned runtime artifact families under that root
   include `vm-review-capture`, `review-capture-stopwatch-surface`,
   `review-capture-calibration-surface`, `review-capture-benchmark`, and
@@ -90,6 +93,9 @@ in the `vi-history-suite` tranche:
   `vi-history-suite` fixture profile instead of duplicated hard-coded replay
   output roots, while replay receipts and bridge envelopes retain fixture
   lineage for future sessions
+- one machine-readable `vi-history-suite` Windows-host replay procedure profile
+  plus one top-level procedure-lane runner so the first real replay lane no
+  longer depends on remembered flag bundles
 - VM review-capture runtime and VirtualBox bootstrap proof surfaces
 
 The current Windows-host replay script and artifact names keep the
@@ -111,6 +117,12 @@ through `fixtures/vi-history-suite.fixture-profile.json`, with the shared
 resolver in `scripts/loadFixtureProfile.js`. That profile governs the default
 replay proof, bridge, controller, plan, actuator, and attempt output roots for
 the first fixture lane.
+
+The first real `vi-history-suite` Windows-host replay lane is now also bound
+through
+`procedures/vi-history-suite/windows-host-primary-monitor-replay.procedure-profile.json`,
+loaded by `scripts/loadProcedureProfile.js` and executed by
+`scripts/runProcedureLane.js`.
 
 ## Agent-Operated Workflow
 
@@ -142,6 +154,7 @@ node scripts/runHostGovernedReplayController.js --synthetic-proof-receipt <path>
 node scripts/runWindowsHostPrimaryMonitorReplayActuator.js --plan-receipt <path> --mode dry-run --json
 node scripts/runWindowsHostPrimaryMonitorReplayAttempt.js --attempt-id <id> --fixture-manifest <path> --mode dry-run --json
 node scripts/runWindowsHostPrimaryMonitorReplayAttempt.js --attempt-id <id> --fixture-manifest <path> --source-monitor-bounds-json '{"x":0,"y":0,"width":1280,"height":800}' --target-monitor-index 1 --mode dry-run --json
+npm run fixture:vihs:procedure:windows-host-replay -- --fixture-manifest <path> --mode dry-run --json
 npm run test:transport
 npm run test:vm-runtime
 npm run review:capture:stopwatch:host

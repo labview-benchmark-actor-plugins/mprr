@@ -43,6 +43,13 @@ describe('MPRR transport docs alignment', () => {
     );
     const normalizedFixtureProfileAdr = normalizeWhitespace(fixtureProfileAdr);
     const fixtureProfile = read('fixtures/vi-history-suite.fixture-profile.json');
+    const procedureProfileAdr = read(
+      'docs/architecture/adr/ADR-0011-machine-readable-vi-history-suite-procedure-lane-profile.md'
+    );
+    const normalizedProcedureProfileAdr = normalizeWhitespace(procedureProfileAdr);
+    const procedureProfile = read(
+      'procedures/vi-history-suite/windows-host-primary-monitor-replay.procedure-profile.json'
+    );
     const mergeRequestTemplate = read('.gitlab/merge_request_templates/Default.md');
     const srs = read('docs/requirements/srs.md');
     const rtm = read('docs/requirements/rtm.csv');
@@ -89,8 +96,12 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain('agent instructions');
     expect(readme).toContain('machine-readable fixture profile');
     expect(readme).toContain('fixtures/vi-history-suite.fixture-profile.json');
+    expect(readme).toContain('procedures/vi-history-suite/windows-host-primary-monitor-replay.procedure-profile.json');
     expect(readme).toContain('scripts/loadFixtureProfile.js');
+    expect(readme).toContain('scripts/loadProcedureProfile.js');
+    expect(readme).toContain('scripts/runProcedureLane.js');
     expect(normalizedReadme).toContain('fixture lineage');
+    expect(readme).toContain('procedure-lane runner');
     expect(readme).toContain('countdown');
     expect(readme).toContain('stop-file');
     expect(readme).toContain('pre/post safety-screenshot');
@@ -202,12 +213,25 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedFixtureProfileAdr).toContain('retain fixture-profile lineage');
     expect(fixtureProfileAdr).toContain('fail closed');
 
+    expect(procedureProfileAdr).toContain('Machine-Readable `vi-history-suite` Procedure-Lane Profile');
+    expect(procedureProfileAdr).toContain('windows-host-primary-monitor-replay.procedure-profile.json');
+    expect(normalizedProcedureProfileAdr).toContain('derives one attempt id when the operator does not provide one');
+    expect(normalizedProcedureProfileAdr).toContain('retains one procedure-lane receipt');
+    expect(procedureProfileAdr).toContain('fail closed');
+
     expect(fixtureProfile).toContain('"fixtureId": "vi-history-suite"');
     expect(fixtureProfile).toContain('"windowsArtifactRoot": "E:\\\\VI History Suite"');
     expect(fixtureProfile).toContain('"syntheticProofRoot": "/mnt/e/VI History Suite/vm-review-capture/replay-proofs"');
     expect(fixtureProfile).toContain('"windowsHostReplayAttemptRoot": "/mnt/e/VI History Suite/vm-review-capture/windows-host-primary-monitor-replay-attempts"');
     expect(fixtureProfile).toContain('"canonicalLiveTarget": "windows-primary-laptop-screen"');
     expect(fixtureProfile).toContain('"operatorObservationSurface": "secondary-monitor"');
+
+    expect(procedureProfile).toContain('"procedureId": "vi-history-suite.windows-host-primary-monitor-replay"');
+    expect(procedureProfile).toContain('"procedureKind": "windows-host-primary-monitor-replay-attempt"');
+    expect(procedureProfile).toContain('"fixtureProfilePath": "fixtures/vi-history-suite.fixture-profile.json"');
+    expect(procedureProfile).toContain('"attemptIdPrefix": "vihs-host-replay"');
+    expect(procedureProfile).toContain('"canonicalLiveTarget": "windows-primary-laptop-screen"');
+    expect(procedureProfile).toContain('"operatorObservationSurface": "secondary-monitor"');
 
     for (const reqId of [
       'MPRR-REQ-001',
@@ -257,7 +281,9 @@ describe('MPRR transport docs alignment', () => {
       'MPRR-REQ-045',
       'MPRR-REQ-046',
       'MPRR-REQ-047',
-      'MPRR-REQ-048'
+      'MPRR-REQ-048',
+      'MPRR-REQ-049',
+      'MPRR-REQ-050'
     ]) {
       expect(srs).toContain(reqId);
       expect(rtm).toContain(reqId);
@@ -286,6 +312,7 @@ describe('MPRR transport docs alignment', () => {
       'TEST-UNIT-019',
       'TEST-UNIT-020',
       'TEST-UNIT-021',
+      'TEST-UNIT-022',
       'TEST-INTEG-001',
       'TEST-INTEG-002'
     ]) {
@@ -311,12 +338,16 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('runWindowsHostPrimaryMonitorReplayActuatorScript.test.ts');
     expect(testPlan).toContain('runWindowsHostPrimaryMonitorReplayAttemptScript.test.ts');
     expect(testPlan).toContain('loadFixtureProfileScript.test.ts');
+    expect(testPlan).toContain('loadProcedureProfileScript.test.ts');
+    expect(testPlan).toContain('runProcedureLaneScript.test.ts');
     expect(testPlan).toContain('ADR-0002');
     expect(testPlan).toContain('ADR-0003');
     expect(testPlan).toContain('ADR-0010');
+    expect(testPlan).toContain('ADR-0011');
     expect(testPlan).toContain('machine-readable');
     expect(testPlan).toContain('fixture profile');
     expect(testPlan).toContain('fixture-profile lineage');
+    expect(testPlan).toContain('procedure-lane receipt');
     expect(testPlan).toContain('shared-folder boundary');
     expect(testPlan).toContain('guest tool commands');
     expect(testPlan).toContain('Windows host primary-monitor planning sink');
@@ -332,5 +363,6 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('VirtualBox VM profile');
     expect(testPlan).toContain('GitLab CI as a');
     expect(testPlan).toContain('non-blocking remote signal');
+    expect(testPlan).toContain('attempt-id prefix');
   });
 });
