@@ -65,4 +65,6 @@ enforce the no-lineage-reuse rule when one failed guest lineage should be
 destroyed before later sessions continue from zero. That readiness probe now
 follows the explicit zero-lineage kickoff lane defined in ADR-0016 and the
 Marketplace-backed guest preparation lane defined in ADR-0017 instead of
-acting as the first place where a previously drifted VM is discovered.
+acting as the first place where a previously drifted VM is discovered. ADR-0018
+now narrows the public live control plane further by treating this probe as a
+diagnostic proof surface instead of the main zero-lineage live entrypoint.

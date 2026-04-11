@@ -47,6 +47,9 @@ compatibility and migration plan before the frozen contract can move.
 - The first explicit VirtualBox VM guest preparation lane now also has one
   retained machine-readable procedure profile at
   `procedures/vi-history-suite/virtualbox-vm-guest-preparation.procedure-profile.json`.
+- The first explicit VirtualBox VM guest ready-from-zero lane now also has one
+  retained machine-readable procedure profile at
+  `procedures/vi-history-suite/virtualbox-vm-guest-ready-from-zero.procedure-profile.json`.
 - The first fixture's `mprr`-owned runtime artifact families under that root
   include `vm-review-capture`, `review-capture-stopwatch-surface`,
   `review-capture-calibration-surface`, `review-capture-benchmark`, and
@@ -226,13 +229,23 @@ loaded by `scripts/loadProcedureProfile.js` and executed by
 guest control and base readiness, installs VS Code through the governed
 `snap-classic` channel, installs the published Marketplace item
 `svelderrainruiz.vi-history-suite`, and retains preparation receipts under
-`E:\VI History Suite\vm-review-capture\guest-preparation-attempts`. The
-downstream readiness proof is then produced by
+`E:\VI History Suite\vm-review-capture\guest-preparation-attempts`, but it now
+requires one authoritative kickoff receipt and is treated as an internal
+helper in the zero-lineage control plane rather than the public live entry
+surface. The public live guest-ready path now runs through
+`procedures/vi-history-suite/virtualbox-vm-guest-ready-from-zero.procedure-profile.json`,
+loaded by `scripts/loadProcedureProfile.js` and executed by
+`scripts/runVirtualBoxVmGuestReadyFromZeroProcedureLane.js`, which creates one
+fresh governed VM lineage, runs kickoff, preparation, and guest-ready proof in
+one chain, and retains one combined ready-from-zero receipt under
+`E:\VI History Suite\vm-review-capture\guest-ready-receipts`. The direct
+downstream readiness proof is still produced by
 `scripts/runVirtualBoxVmGuestReadyProbe.js`, which retains receipts under
 `E:\VI History Suite\vm-review-capture\guest-ready-receipts` and defaults the
 guest credential source to
 `~/.codex/.sandbox-secrets/vihs-linux-vm-rebuild-password.txt` unless the
-operator overrides it explicitly. When the retained receipt is
+operator overrides it explicitly. That direct probe remains a diagnostic proof
+surface, not the public zero-lineage live entrypoint. When the retained receipt is
 non-authoritative, that same probe can destroy the failed VM lineage through
 `--destroy-on-non-authoritative` so the next session does not reuse it.
 
@@ -272,10 +285,10 @@ npm run fixture:vihs:procedure:windows-host-replay -- --fixture-manifest <path> 
 npm run fixture:vihs:procedure:windows-host-capture -- --phase start --attempt-id <id> --json
 npm run fixture:vihs:procedure:windows-host-capture -- --phase stop --session-receipt-path <path> --json
 npm run fixture:vihs:procedure:vm-guest-kickoff -- --json
-npm run fixture:vihs:procedure:vm-guest-prepare -- --json
 npm run fixture:vihs:procedure:vm-guest-ready -- --json
-npm run fixture:vihs:procedure:vm-guest-ready -- --destroy-on-non-authoritative --json
-npm run fixture:vihs:procedure:vm-guest-ready -- --vm-name <name> --json
+npm run fixture:vihs:procedure:vm-guest-ready-probe -- --json
+npm run fixture:vihs:procedure:vm-guest-ready-probe -- --destroy-on-non-authoritative --json
+npm run fixture:vihs:procedure:vm-guest-ready-probe -- --vm-name <name> --json
 npm run fixture:vihs:procedure:vm-guest-capture -- --phase start --guest-ready-receipt-path <path> --json
 npm run fixture:vihs:procedure:vm-guest-capture -- --phase stop --session-receipt-path <path> --json
 node scripts/startVmAttemptOperatorEventRecorder.js --attempt-id <id> --output-directory <path> --capture-session-receipt-path <path> --source-monitor-bounds-json '{"x":0,"y":0,"width":1280,"height":800}' --json
