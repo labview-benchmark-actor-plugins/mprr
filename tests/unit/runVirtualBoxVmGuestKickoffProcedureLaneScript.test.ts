@@ -213,7 +213,8 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
           }
           if (fileName === 'grub-console-ready.png') {
             return {
-              text: 'grub >',
+              text:
+                'GNU GRUB version 2.12 Minimal BASH-like line editing is supported. For the first word, TAB lists possible command completions.',
               width: 1280,
               height: 800,
               lines: []
@@ -221,7 +222,8 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
           }
           if (fileName === 'grub-linux-command-rendered.png') {
             return {
-              text: 'grub> linux /casper/vmlinuz autoinstall ds=nocloud-net;s=http://10.0.2.2:3080/vihs-vm-guest-kickoff-smoke-seed/ --- quiet splash',
+              text:
+                'grub > I inux / casper,vvml i nuz auto install ds=nocloud—net:s=http://1@.@.2.2:3@8@.vvi -kickoff-smoke-seed/ quiet splash',
               width: 1280,
               height: 800,
               lines: []

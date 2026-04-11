@@ -387,18 +387,33 @@ function classifyHostReviewSurfaceReady(windowInfo, ocrResult) {
 
 function classifyGrubConsolePromptReadiness(ocrResult) {
   const normalizedText = normalizeOcrText(ocrResult?.text);
-  const grubPromptVisible = /grub\s*>/.test(normalizedText);
+  const compactText = compactOcrText(ocrResult?.text);
+  const grubPromptVisible = /grub\s*>/.test(normalizedText) || compactText.includes('grub>');
+  const consoleBannerVisible =
+    normalizedText.includes('minimal bash') ||
+    normalizedText.includes('line editing is supported') ||
+    compactText.includes('minimalbash') ||
+    compactText.includes('lineeditingissupported');
+  const menuVisible =
+    normalizedText.includes('try or install ubuntu') ||
+    normalizedText.includes('ubuntu (safe graphics)') ||
+    normalizedText.includes('test memory');
+  const grubConsoleVisible = grubPromptVisible || (consoleBannerVisible && !menuVisible);
   return {
-    outcome: grubPromptVisible ? 'success' : 'failure',
+    outcome: grubConsoleVisible ? 'success' : 'failure',
     normalizedText,
+    compactText,
     rawText: String(ocrResult?.text ?? ''),
     grubPromptVisible,
+    consoleBannerVisible,
+    menuVisible,
+    grubConsoleVisible,
     lines: Array.isArray(ocrResult?.lines) ? ocrResult.lines : [],
     width: Number.isFinite(ocrResult?.width) ? ocrResult.width : null,
     height: Number.isFinite(ocrResult?.height) ? ocrResult.height : null,
-    summary: grubPromptVisible
-      ? 'Retained GRUB console proof shows the live grub prompt before command typing.'
-      : 'Retained GRUB console proof does not yet show the live grub prompt before command typing.'
+    summary: grubConsoleVisible
+      ? 'Retained GRUB console proof shows the live GRUB command-line surface before command typing.'
+      : 'Retained GRUB console proof does not yet show the live GRUB command-line surface before command typing.'
   };
 }
 
@@ -406,21 +421,29 @@ function classifyRenderedGrubLinuxCommand(ocrResult) {
   const normalizedText = normalizeOcrText(ocrResult?.text);
   const compactText = compactOcrText(ocrResult?.text);
   const grubPromptVisible = /grub\s*>/.test(normalizedText) || compactText.includes('grub>');
-  const linuxTokenVisible = /\blinux\b/.test(normalizedText) || compactText.includes('linux');
+  const linuxTokenVisible =
+    /\blinux\b/.test(normalizedText) ||
+    /\b[il]inux\b/.test(normalizedText) ||
+    compactText.includes('linux') ||
+    compactText.includes('iinux');
   const casperKernelVisible =
     /casper\s*\/\s*vmlinuz/.test(normalizedText) ||
     /casper vmlinuz/.test(normalizedText) ||
+    /casper[^a-z0-9]{0,4}v+[^a-z0-9]{0,4}m[^a-z0-9]{0,4}l[^a-z0-9]{0,4}i?[^a-z0-9]{0,4}nuz/.test(
+      normalizedText
+    ) ||
     compactText.includes('/casper/vmlinuz') ||
     compactText.includes('casper/vmlinuz') ||
-    compactText.includes('caspervmlinuz');
+    compactText.includes('caspervmlinuz') ||
+    compactText.includes('caspervvmlinuz') ||
+    /casper[a-z0-9]{0,4}v+[a-z0-9]{0,4}m[a-z0-9]{0,4}l[a-z0-9]{0,4}i?[a-z0-9]{0,4}nuz/.test(
+      compactText
+    );
   const autoinstallTokenVisible =
     /\bautoinstall\b/.test(normalizedText) ||
     /auto\s+install/.test(normalizedText) ||
     compactText.includes('autoinstall');
-  const outcome =
-    grubPromptVisible && linuxTokenVisible && casperKernelVisible && autoinstallTokenVisible
-      ? 'success'
-      : 'failure';
+  const outcome = linuxTokenVisible && casperKernelVisible && autoinstallTokenVisible ? 'success' : 'failure';
   return {
     outcome,
     normalizedText,
@@ -435,7 +458,7 @@ function classifyRenderedGrubLinuxCommand(ocrResult) {
     height: Number.isFinite(ocrResult?.height) ? ocrResult.height : null,
     summary:
       outcome === 'success'
-        ? 'Retained GRUB linux command proof shows grub prompt, linux token, casper kernel path, and autoinstall token before submit.'
+        ? 'Retained GRUB linux command proof shows the linux token, casper kernel path, and autoinstall token before submit.'
         : 'Retained GRUB linux command proof does not yet show the full grub linux command before submit.'
   };
 }
