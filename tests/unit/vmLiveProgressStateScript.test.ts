@@ -110,7 +110,12 @@ describe('vmLiveProgressState helper', () => {
         expect.objectContaining({
           id: 'kickoff',
           status: 'completed',
-          progressPercent: 100
+          progressPercent: 100,
+          startedAt: expect.any(String),
+          lastAdvancedAt: expect.any(String),
+          deadlineAt: null,
+          stalledAfterMilliseconds: null,
+          failureClass: null
         })
       ])
     );
@@ -121,5 +126,95 @@ describe('vmLiveProgressState helper', () => {
       summary: 'Kickoff completed.',
       overallStatus: 'running'
     });
+  });
+
+  it('retains explicit per-stage liveness facts when they are provided', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-live-progress-liveness-'));
+    const statePath = path.join(tempRoot, 'vm-live-progress-state.json');
+
+    const result = script.updateVmLiveProgressState(
+      statePath,
+      (state) => {
+        script.upsertStage(
+          state,
+          'bootstrap-shell',
+          {
+            label: 'VM shell bootstrap',
+            status: 'failed',
+            detail: 'Bootstrap-shell deadline expired.',
+            deadlineAt: '2026-04-11T05:10:00.000Z',
+            stalledAfterMilliseconds: 3000,
+            failureClass: 'bootstrap-shell-deadline-exceeded'
+          },
+          '2026-04-11T05:10:03.000Z'
+        );
+        return state;
+      },
+      {
+        initialState: {
+          attemptId: 'vihs-live-progress-liveness',
+          laneId: 'virtualbox-vm-guest-kickoff',
+          procedureLabel: 'VIHS VirtualBox VM guest kickoff',
+          outputDirectory: tempRoot
+        }
+      }
+    );
+
+    expect(result.stages).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'bootstrap-shell',
+          status: 'failed',
+          startedAt: '2026-04-11T05:10:03.000Z',
+          lastAdvancedAt: '2026-04-11T05:10:03.000Z',
+          deadlineAt: '2026-04-11T05:10:00.000Z',
+          stalledAfterMilliseconds: 3000,
+          failureClass: 'bootstrap-shell-deadline-exceeded'
+        })
+      ])
+    );
+  });
+
+  it('upgrades legacy-shaped stages to the liveness contract on write', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-live-progress-legacy-'));
+    const statePath = path.join(tempRoot, 'vm-live-progress-state.json');
+
+    const result = script.updateVmLiveProgressState(
+      statePath,
+      (state) => {
+        state.stages = [
+          {
+            id: 'cleanup',
+            label: 'Cleanup',
+            status: 'running',
+            detail: 'Legacy cleanup stage without liveness fields.',
+            progressPercent: 80,
+            updatedAt: '2026-04-11T05:12:00.000Z'
+          }
+        ];
+        return state;
+      },
+      {
+        initialState: {
+          attemptId: 'vihs-live-progress-legacy',
+          laneId: 'virtualbox-vm-guest-ready-from-zero',
+          procedureLabel: 'VirtualBox VM guest ready from zero',
+          outputDirectory: tempRoot
+        }
+      }
+    );
+
+    expect(result.stages).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'cleanup',
+          startedAt: '2026-04-11T05:12:00.000Z',
+          lastAdvancedAt: '2026-04-11T05:12:00.000Z',
+          deadlineAt: null,
+          stalledAfterMilliseconds: null,
+          failureClass: null
+        })
+      ])
+    );
   });
 });

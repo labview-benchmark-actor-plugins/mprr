@@ -1201,7 +1201,11 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
           label: 'VM shell bootstrap',
           status: 'running',
           detail: 'Creating the fresh VM shell through governed VirtualBox bootstrap.',
-          progressPercent: 0
+          progressPercent: 0,
+          startedAt: startupWatchdogSession.startedAt ?? null,
+          deadlineAt: startupWatchdogSession.deadlineAt ?? null,
+          stalledAfterMilliseconds: null,
+          failureClass: null
         });
         return state;
       },
@@ -1283,7 +1287,13 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
           label: 'VM shell bootstrap',
           status: 'completed',
           detail: 'Fresh VM shell created from the zero-lineage bootstrap path.',
-          progressPercent: 100
+          progressPercent: 100,
+          deadlineAt:
+            startupWatchdogFinalReceipt?.deadlineAt ??
+            startupWatchdogSession?.deadlineAt ??
+            null,
+          stalledAfterMilliseconds: null,
+          failureClass: null
         });
         upsertStage(state, 'kickoff', {
           label: 'Kickoff',

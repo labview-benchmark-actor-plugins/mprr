@@ -8,6 +8,42 @@ const defaultStateFileName = 'vm-live-progress-state.json';
 const defaultSurfaceSessionFileName = 'vm-live-progress-surface-session.json';
 const maxRetainedEvents = 20;
 
+function hasOwn(value, key) {
+  return Object.prototype.hasOwnProperty.call(value ?? {}, key);
+}
+
+function toIsoStringOrNull(value) {
+  if (value === null || value === undefined || value === '') {
+    return null;
+  }
+  return String(value);
+}
+
+function toNullableInteger(value) {
+  if (value === null || value === undefined || value === '') {
+    return null;
+  }
+
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) {
+    return null;
+  }
+
+  return Math.max(0, Math.trunc(numeric));
+}
+
+function deriveStalledAfterMilliseconds(deadlineAt, lastAdvancedAt) {
+  const deadlineMs = Date.parse(String(deadlineAt ?? ''));
+  const lastAdvancedAtMs = Date.parse(String(lastAdvancedAt ?? ''));
+  if (!Number.isFinite(deadlineMs) || !Number.isFinite(lastAdvancedAtMs)) {
+    return null;
+  }
+
+  return lastAdvancedAtMs > deadlineMs
+    ? Math.max(0, Math.trunc(lastAdvancedAtMs - deadlineMs))
+    : null;
+}
+
 function writeJson(filePath, value, deps = {}) {
   const mkdirSyncImpl = deps.mkdirSyncImpl ?? fs.mkdirSync;
   const writeFileSyncImpl = deps.writeFileSyncImpl ?? fs.writeFileSync;
@@ -40,15 +76,72 @@ function buildVmLiveProgressPaths(attemptOutputDirectory) {
   };
 }
 
-function createStage(id, label, status = 'pending', detail = null, progressPercent = null) {
+function createStage(
+  id,
+  label,
+  status = 'pending',
+  detail = null,
+  progressPercent = null,
+  options = {}
+) {
+  const capturedAt = toIsoStringOrNull(options.capturedAt);
+  const startedAt =
+    hasOwn(options, 'startedAt')
+      ? toIsoStringOrNull(options.startedAt)
+      : (capturedAt && status !== 'pending' ? capturedAt : null);
+  const lastAdvancedAt =
+    hasOwn(options, 'lastAdvancedAt')
+      ? toIsoStringOrNull(options.lastAdvancedAt)
+      : (capturedAt && status !== 'pending' ? capturedAt : null);
+  const deadlineAt = hasOwn(options, 'deadlineAt')
+    ? toIsoStringOrNull(options.deadlineAt)
+    : null;
+  const stalledAfterMilliseconds = hasOwn(options, 'stalledAfterMilliseconds')
+    ? toNullableInteger(options.stalledAfterMilliseconds)
+    : deriveStalledAfterMilliseconds(deadlineAt, lastAdvancedAt);
+  const failureClass = hasOwn(options, 'failureClass')
+    ? toIsoStringOrNull(options.failureClass)
+    : null;
   return {
     id,
     label,
     status,
     detail,
     progressPercent,
-    updatedAt: null
+    startedAt,
+    lastAdvancedAt,
+    deadlineAt,
+    stalledAfterMilliseconds,
+    failureClass,
+    updatedAt: lastAdvancedAt
   };
+}
+
+function normalizeStage(stage = {}) {
+  const normalizedId = stage.id ?? 'unknown-stage';
+  return createStage(
+    normalizedId,
+    stage.label ?? normalizedId,
+    stage.status ?? 'pending',
+    stage.detail ?? null,
+    stage.progressPercent ?? null,
+    {
+      startedAt:
+        hasOwn(stage, 'startedAt')
+          ? stage.startedAt
+          : (stage.status !== 'pending' ? stage.updatedAt ?? null : null),
+      lastAdvancedAt:
+        hasOwn(stage, 'lastAdvancedAt')
+          ? stage.lastAdvancedAt
+          : (stage.updatedAt ?? null),
+      deadlineAt: hasOwn(stage, 'deadlineAt') ? stage.deadlineAt : null,
+      stalledAfterMilliseconds:
+        hasOwn(stage, 'stalledAfterMilliseconds')
+          ? stage.stalledAfterMilliseconds
+          : deriveStalledAfterMilliseconds(stage.deadlineAt ?? null, stage.updatedAt ?? null),
+      failureClass: hasOwn(stage, 'failureClass') ? stage.failureClass : null
+    }
+  );
 }
 
 function pushLiveProgressEvent(
@@ -97,19 +190,44 @@ function upsertStage(
 ) {
   state.stages = Array.isArray(state.stages) ? state.stages : [];
   const existingIndex = state.stages.findIndex((entry) => entry.id === stageId);
+  const existingStage = existingIndex >= 0 ? state.stages[existingIndex] : null;
+  const nextStatus = patch.status ?? existingStage?.status ?? 'pending';
+  const nextStartedAt = hasOwn(patch, 'startedAt')
+    ? toIsoStringOrNull(patch.startedAt)
+    : (existingStage?.startedAt ?? (nextStatus !== 'pending' ? capturedAt : null));
+  const nextLastAdvancedAt = hasOwn(patch, 'lastAdvancedAt')
+    ? toIsoStringOrNull(patch.lastAdvancedAt)
+    : toIsoStringOrNull(capturedAt);
+  const nextDeadlineAt = hasOwn(patch, 'deadlineAt')
+    ? toIsoStringOrNull(patch.deadlineAt)
+    : (existingStage?.deadlineAt ?? null);
+  const nextFailureClass = hasOwn(patch, 'failureClass')
+    ? toIsoStringOrNull(patch.failureClass)
+    : (hasOwn(patch, 'status') && nextStatus !== 'failed'
+        ? null
+        : (existingStage?.failureClass ?? null));
+  const nextStalledAfterMilliseconds = hasOwn(patch, 'stalledAfterMilliseconds')
+    ? toNullableInteger(patch.stalledAfterMilliseconds)
+    : (existingStage?.stalledAfterMilliseconds ??
+        deriveStalledAfterMilliseconds(nextDeadlineAt, nextLastAdvancedAt));
   const nextStage = {
     id: stageId,
-    label: patch.label ?? state.stages[existingIndex]?.label ?? stageId,
-    status: patch.status ?? state.stages[existingIndex]?.status ?? 'pending',
+    label: patch.label ?? existingStage?.label ?? stageId,
+    status: nextStatus,
     detail:
       Object.prototype.hasOwnProperty.call(patch, 'detail')
         ? patch.detail
-        : (state.stages[existingIndex]?.detail ?? null),
+        : (existingStage?.detail ?? null),
     progressPercent:
       Object.prototype.hasOwnProperty.call(patch, 'progressPercent')
         ? patch.progressPercent
-        : (state.stages[existingIndex]?.progressPercent ?? null),
-    updatedAt: capturedAt
+        : (existingStage?.progressPercent ?? null),
+    startedAt: nextStartedAt,
+    lastAdvancedAt: nextLastAdvancedAt,
+    deadlineAt: nextDeadlineAt,
+    stalledAfterMilliseconds: nextStalledAfterMilliseconds,
+    failureClass: nextFailureClass,
+    updatedAt: nextLastAdvancedAt
   };
   if (existingIndex >= 0) {
     state.stages[existingIndex] = nextStage;
@@ -147,16 +265,39 @@ function buildInitialVmLiveProgressState(options = {}) {
         'Wait for the current governed attempt to publish the next operator handoff.'
     },
     stages: Array.isArray(options.stages)
-      ? options.stages
+      ? options.stages.map((stage) => normalizeStage(stage))
       : [
-          createStage('progress-surface', 'Live progress surface', 'running'),
-          createStage('kickoff', 'Kickoff'),
-          createStage('bootstrap-shell', 'VM shell bootstrap'),
-          createStage('preparation', 'Preparation'),
-          createStage('guest-ready', 'Guest-ready proof'),
-          createStage('review-capture-stop', 'Review-capture sealing'),
-          createStage('operator-event-recorder-stop', 'Operator-event transport sealing'),
-          createStage('cleanup', 'Cleanup')
+          createStage('progress-surface', 'Live progress surface', 'running', null, null, {
+            capturedAt: nowIso
+          }),
+          createStage('kickoff', 'Kickoff', 'pending', null, null, {
+            capturedAt: nowIso
+          }),
+          createStage('bootstrap-shell', 'VM shell bootstrap', 'pending', null, null, {
+            capturedAt: nowIso
+          }),
+          createStage('preparation', 'Preparation', 'pending', null, null, {
+            capturedAt: nowIso
+          }),
+          createStage('guest-ready', 'Guest-ready proof', 'pending', null, null, {
+            capturedAt: nowIso
+          }),
+          createStage('review-capture-stop', 'Review-capture sealing', 'pending', null, null, {
+            capturedAt: nowIso
+          }),
+          createStage(
+            'operator-event-recorder-stop',
+            'Operator-event transport sealing',
+            'pending',
+            null,
+            null,
+            {
+              capturedAt: nowIso
+            }
+          ),
+          createStage('cleanup', 'Cleanup', 'pending', null, null, {
+            capturedAt: nowIso
+          })
         ],
     events: [],
     progressSurface: null,
@@ -179,6 +320,9 @@ function updateVmLiveProgressState(statePath, updater, options = {}, deps = {}) 
   const draft = JSON.parse(JSON.stringify(existing));
   const result = typeof updater === 'function' ? updater(draft) ?? draft : draft;
   result.schemaVersion = stateSchemaVersion;
+  if (Array.isArray(result.stages)) {
+    result.stages = result.stages.map((stage) => normalizeStage(stage));
+  }
   result.files = {
     ...(result.files ?? {}),
     statePath
@@ -204,5 +348,6 @@ module.exports = {
   stateSchemaVersion,
   updateVmLiveProgressState,
   upsertStage,
+  normalizeStage,
   writeJson
 };
