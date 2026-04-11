@@ -446,9 +446,11 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedSelfTestRoadmap).toContain('scripts/startReviewCaptureSelfTestSurface.js');
     expect(normalizedSelfTestRoadmap).toContain('scripts/runReviewCaptureSelfTestTransportConformance.js');
     expect(normalizedSelfTestRoadmap).toContain('scripts/runReviewCaptureSelfTestStressProfiles.js');
+    expect(normalizedSelfTestRoadmap).toContain('scripts/runReviewCaptureSelfTestFailClosedGate.js');
     expect(normalizedSelfTestRoadmap).toContain('tools/review-capture-self-test-surface/Program.cs');
     expect(normalizedSelfTestRoadmap).toContain('ground-truth-ledger.json');
     expect(normalizedSelfTestRoadmap).toContain('review:capture:self-test:stress-profiles');
+    expect(normalizedSelfTestRoadmap).toContain('review:capture:self-test:gate');
     expect(normalizedSelfTestRoadmap).toContain('MPRR-REQ-078');
     expect(normalizedSelfTestRoadmap).toContain('MPRR-REQ-082');
     expect(normalizedSelfTestRoadmap).toContain('MPRR-REQ-083');

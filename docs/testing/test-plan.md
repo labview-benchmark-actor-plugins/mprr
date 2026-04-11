@@ -319,10 +319,12 @@
   aggregate receipt for short-run, burst, soak, and resource-pressure profiles
   so the real recorder, writer, and reader stack can be exercised without long
   operator-driven Ubuntu or fixture procedures
-- `TEST-UNIT-043`: run the planned `mprr` self-test fail-closed gate proof and
-  prove missing, stale, or non-authoritative self-test evidence blocks
-  downstream live fixture or operator-heavy procedure promotion instead of
-  letting the `vi-history-suite` fixture lane absorb first-discovery drift
+- `TEST-UNIT-043`: run
+  `tests/unit/runReviewCaptureSelfTestFailClosedGateScript.test.ts` and prove
+  one fail-closed gate proof through
+  `scripts/runReviewCaptureSelfTestFailClosedGate.js` blocks downstream live
+  fixture or operator-heavy procedure promotion when the latest self-test
+  stress evidence is missing, stale, or non-authoritative
 - `TEST-UNIT-044`: run the planned `mprr` self-test fixture-gate proof and
   prove the repo-owned self-test surface remains the lower-layer proving gate
   while the real `vi-history-suite` fixture lane stays the downstream
