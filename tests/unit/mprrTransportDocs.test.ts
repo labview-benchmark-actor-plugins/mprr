@@ -30,6 +30,9 @@ describe('MPRR transport docs alignment', () => {
     const windowsHostActuatorAdr = read(
       'docs/architecture/adr/ADR-0008-windows-host-primary-monitor-sendinput-actuator-with-safety-gates.md'
     );
+    const windowsHostAttemptAdr = read(
+      'docs/architecture/adr/ADR-0009-attempt-scoped-windows-host-replay-runner.md'
+    );
     const mergeRequestTemplate = read('.gitlab/merge_request_templates/Default.md');
     const srs = read('docs/requirements/srs.md');
     const rtm = read('docs/requirements/rtm.csv');
@@ -62,6 +65,7 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain('host-governed replay controller');
     expect(readme).toContain('Windows-host');
     expect(readme).toContain('Windows host primary-monitor actuator');
+    expect(readme).toContain('Windows host primary-monitor replay attempt runner');
     expect(readme).toContain('countdown');
     expect(readme).toContain('stop-file');
     expect(readme).toContain('pre/post safety-screenshot');
@@ -145,6 +149,13 @@ describe('MPRR transport docs alignment', () => {
     expect(windowsHostActuatorAdr).toContain('independent pre/post primary-monitor safety screenshots');
     expect(windowsHostActuatorAdr).toContain('SendInput-based');
 
+    expect(windowsHostAttemptAdr).toContain('Attempt-Scoped Windows Host Replay Runner');
+    expect(windowsHostAttemptAdr).toContain('retained synthetic proof receipt');
+    expect(windowsHostAttemptAdr).toContain('setup profile');
+    expect(windowsHostAttemptAdr).toContain('stop-file path');
+    expect(windowsHostAttemptAdr).toContain('controller receipt');
+    expect(windowsHostAttemptAdr).toContain('actuator receipt');
+
     for (const reqId of [
       'MPRR-REQ-001',
       'MPRR-REQ-002',
@@ -189,7 +200,9 @@ describe('MPRR transport docs alignment', () => {
       'MPRR-REQ-041',
       'MPRR-REQ-042',
       'MPRR-REQ-043',
-      'MPRR-REQ-044'
+      'MPRR-REQ-044',
+      'MPRR-REQ-045',
+      'MPRR-REQ-046'
     ]) {
       expect(srs).toContain(reqId);
       expect(rtm).toContain(reqId);
@@ -216,6 +229,7 @@ describe('MPRR transport docs alignment', () => {
       'TEST-UNIT-017',
       'TEST-UNIT-018',
       'TEST-UNIT-019',
+      'TEST-UNIT-020',
       'TEST-INTEG-001',
       'TEST-INTEG-002'
     ]) {
@@ -239,12 +253,14 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('runHostGovernedReplayControllerScript.test.ts');
     expect(testPlan).toContain('runVirtualBoxGuestReplayAdapterScript.test.ts');
     expect(testPlan).toContain('runWindowsHostPrimaryMonitorReplayActuatorScript.test.ts');
+    expect(testPlan).toContain('runWindowsHostPrimaryMonitorReplayAttemptScript.test.ts');
     expect(testPlan).toContain('ADR-0002');
     expect(testPlan).toContain('ADR-0003');
     expect(testPlan).toContain('shared-folder boundary');
     expect(testPlan).toContain('guest tool commands');
     expect(testPlan).toContain('Windows host primary-monitor planning sink');
     expect(testPlan).toContain('Windows host primary-monitor actuator');
+    expect(testPlan).toContain('attempt-scoped Windows host replay runner');
     expect(testPlan).toContain('default merge request evidence template');
     expect(testPlan).toContain('merged feature');
     expect(testPlan).toContain('VirtualBox VM profile');

@@ -12,7 +12,8 @@
   branches deleted by default unless intentionally retained, GitLab CI as a
   non-blocking remote signal for normal progress, the reader-driven
   normalized replay timeline surface, and the Windows host primary-monitor
-  actuation safety-gate boundary
+  actuation safety-gate boundary plus the attempt-scoped Windows-host replay
+  runner
 - `TEST-UNIT-001`: run `tests/unit/reviewCaptureTransportWriterDotnet.test.ts`
   and prove one writer-emitted packet-catalog fixture retains the governed
   segment header, packet record ordering, packet-kind codes, wire-class codes,
@@ -88,6 +89,16 @@
   actuator receipt, preserves annotation, trigger, and frame-reference actions
   as marker-only dispatch entries, and stops before further actuation when the
   stop file appears
+- `TEST-UNIT-020`: run
+  `tests/unit/runWindowsHostPrimaryMonitorReplayAttemptScript.test.ts` and
+  prove the attempt-scoped Windows host replay runner accepts one retained
+  synthetic proof receipt or one proof-generating fixture input, captures one
+  retained setup profile, creates or records one governed stop-file path,
+  routes replay through the host-governed controller into the Windows host
+  primary-monitor actuator sink, retains one attempt receipt linking setup
+  profile, proof, controller, and actuator lineage, and fails closed when
+  replay-source selection is ambiguous or execute mode starts with a pre-
+  existing stop file
 - `TEST-UNIT-003`: run `tests/unit/reviewCaptureTransportReaderDotnet.test.ts`
   and prove the reader decodes UTF-8 length-prefixed annotation and trigger
   payloads from handcrafted binary fixtures, validates one shared fixture
