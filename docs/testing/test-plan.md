@@ -313,10 +313,12 @@
   stopwatch timing, TDMS short-packet timing slots from `capture-bus.jsonl`,
   and the reader replay projection while retaining jitter and skew metrics in
   one governed conformance receipt
-- `TEST-UNIT-042`: run the planned `mprr` self-test stress-profile proof and
-  prove short-run, burst, soak, and resource-pressure profiles can exercise the
-  writer and reader stack without requiring long operator-driven Ubuntu or
-  fixture procedures
+- `TEST-UNIT-042`: run
+  `tests/unit/runReviewCaptureSelfTestStressProfilesScript.test.ts` and prove
+  `scripts/runReviewCaptureSelfTestStressProfiles.js` retains one governed
+  aggregate receipt for short-run, burst, soak, and resource-pressure profiles
+  so the real recorder, writer, and reader stack can be exercised without long
+  operator-driven Ubuntu or fixture procedures
 - `TEST-UNIT-043`: run the planned `mprr` self-test fail-closed gate proof and
   prove missing, stale, or non-authoritative self-test evidence blocks
   downstream live fixture or operator-heavy procedure promotion instead of
