@@ -41,7 +41,7 @@ describe('runVmCaptureProcedureLane script', () => {
         attemptIdPrefix: 'vihs-vm-capture',
         supportedPhases: ['start', 'stop'],
         defaults: {
-          targetFps: 18,
+          targetFps: 12,
           stopReason: 'attempt-sealed',
           stopWaitMs: 300000
         },
@@ -55,7 +55,7 @@ describe('runVmCaptureProcedureLane script', () => {
 
     expect(options.attemptId).toBe('vihs-vm-capture-20260411-031500z');
     expect(options.outputRoot).toBe('/tmp/vm-review-capture/attempts');
-    expect(options.targetFps).toBe(18);
+    expect(options.targetFps).toBe(12);
     expect(options.sessionReceiptPath).toBe(
       '/tmp/vm-review-capture/sessions/vihs-vm-capture-20260411-031500z-session.json'
     );
@@ -89,7 +89,7 @@ describe('runVmCaptureProcedureLane script', () => {
           attemptIdPrefix: 'vihs-vm-capture',
           supportedPhases: ['start', 'stop'],
           defaults: {
-            targetFps: 18,
+            targetFps: 12,
             stopReason: 'attempt-sealed',
             stopWaitMs: 300000
           },
@@ -103,7 +103,7 @@ describe('runVmCaptureProcedureLane script', () => {
           expect(options).toMatchObject({
             attemptId: 'vihs-vm-capture-smoke',
             outputRoot: '/tmp/vm-review-capture/attempts',
-            targetFps: 18,
+            targetFps: 12,
             sessionReceiptPath:
               '/tmp/vm-review-capture/sessions/vihs-vm-capture-smoke-session.json'
           });
@@ -116,7 +116,7 @@ describe('runVmCaptureProcedureLane script', () => {
             outputDirectory,
             sessionReceiptPath: '/tmp/vm-review-capture/sessions/vihs-vm-capture-smoke-session.json',
             finalReceiptPath: path.join(outputDirectory, 'review-capture-final.json'),
-            targetFps: 18,
+            targetFps: 12,
             surfaceId: 'windows-host-primary-monitor-virtualbox-full-attempt',
             validationSinkId: 'review-capture-attempt-primary-monitor-v1',
             hostSetupProfile: {
@@ -143,7 +143,7 @@ describe('runVmCaptureProcedureLane script', () => {
       attemptId: 'vihs-vm-capture-smoke',
       capture: {
         status: 'running',
-        targetFps: 18,
+        targetFps: 12,
         calibrationOracleAuthorityStatus: 'authoritative',
         independentWitnessStartAuthorityStatus: 'pending'
       }
@@ -186,7 +186,7 @@ describe('runVmCaptureProcedureLane script', () => {
           attemptIdPrefix: 'vihs-vm-capture',
           supportedPhases: ['start', 'stop'],
           defaults: {
-            targetFps: 18,
+            targetFps: 12,
             stopReason: 'attempt-sealed',
             stopWaitMs: 300000
           },
@@ -285,7 +285,7 @@ describe('runVmCaptureProcedureLane script', () => {
             attemptIdPrefix: 'vihs-vm-capture',
             supportedPhases: ['start', 'stop'],
             defaults: {
-              targetFps: 18,
+              targetFps: 12,
               stopReason: 'attempt-sealed',
               stopWaitMs: 300000
             },
@@ -331,7 +331,7 @@ describe('runVmCaptureProcedureLane script', () => {
             attemptIdPrefix: 'vihs-vm-capture',
             supportedPhases: ['start', 'stop'],
             defaults: {
-              targetFps: 18,
+            targetFps: 12,
               stopReason: 'attempt-sealed',
               stopWaitMs: 300000
             },

@@ -470,6 +470,8 @@ describe('VM attempt review capture scripts', () => {
     expect(result.finalStatus).toBe('poisoned');
     expect(result.engineShutdownStatus).toBe('stuck-d-state');
     expect(result.engineShutdownProcessState).toBe('D');
+    expect(result.engineShutdownObservedDState).toBe(true);
+    expect(result.engineShutdownObservedDStateAfterGrace).toBe(true);
     expect(result.engineAuthorityStatus).toBe('non-authoritative');
     expect(result.engineStopFailure?.processStillRunning).toBe(true);
     expect(result.independentWitnessStartComparison.authorityStatus).toBe('unknown');
@@ -617,6 +619,118 @@ describe('VM attempt review capture scripts', () => {
     expect(result.authorityStatus).toBe('authoritative');
     expect(result.finalStatus).toBe('sealed');
     expect(result.engineShutdownStatus).toBe('clean');
+    expect(result.engineStopFailure).toBeNull();
+  });
+
+  it('keeps a sealed result when a transient D state clears before exit', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vihs-vm-attempt-review-stop-transient-d-'));
+    const outputDirectory = path.join(tempRoot, 'output');
+    fs.mkdirSync(outputDirectory, { recursive: true });
+    const stdoutLogPath = path.join(outputDirectory, 'review-capture-engine.stdout.log');
+    const stderrLogPath = path.join(outputDirectory, 'review-capture-engine.stderr.log');
+    const stopFilePath = path.join(outputDirectory, 'stop.json');
+    const finalReceiptPath = path.join(outputDirectory, 'review-capture-final.json');
+    const sessionReceiptPath = path.join(tempRoot, 'review-capture-session.json');
+    const manifestPath = path.join(outputDirectory, 'run-manifest.json');
+
+    fs.writeFileSync(
+      stdoutLogPath,
+      `${JSON.stringify(
+        {
+          outputDirectory,
+          manifestPath,
+          frameCount: 12,
+          firstFramePath: 'frames/frame-000000.png',
+          lastRelativeMilliseconds: 1200,
+          stagingMode: 'ram-spool',
+          authorityStatus: 'authoritative',
+          authoritativeFrameCount: 12,
+          nonAuthoritativeFrameCount: 0,
+          diagnosticOnlyFrameCount: 0,
+          firstNonAuthoritativeFrameIndex: null,
+          firstDiagnosticOnlyFrameIndex: null,
+          bufferTelemetry: {
+            stagingMode: 'ram-spool',
+            sealStartedAtUtc: '2026-04-10T16:00:00.000Z',
+            sealCompletedAtUtc: '2026-04-10T16:00:01.000Z',
+            sealedFrameCount: 12,
+            sealedFrameByteCount: 123456,
+            diskFlushFrameCount: 12,
+            diskFlushByteCount: 123456
+          },
+          videoPath: path.join(outputDirectory, 'review-capture.mp4'),
+          captureMode: 'until-stop-file'
+        },
+        null,
+        2
+      )}\n`,
+      'utf8'
+    );
+    fs.writeFileSync(stderrLogPath, '', 'utf8');
+    fs.writeFileSync(
+      sessionReceiptPath,
+      `${JSON.stringify(
+        {
+          schemaVersion: 'review-capture-attempt-session-v1',
+          attemptId: 'attempt-transient-d',
+          status: 'running',
+          processId: 654322,
+          outputDirectory,
+          stopFilePath,
+          stdoutLogPath,
+          stderrLogPath,
+          manifestPath,
+          expectedVideoPath: path.join(outputDirectory, 'review-capture.mp4'),
+          finalReceiptPath,
+          calibrationOraclePreflight: {
+            schemaVersion: 'review-capture-calibration-preflight-v1',
+            authorityStatus: 'authoritative'
+          },
+          authoritativeHostScreenshotStart: {
+            schemaVersion: 'review-capture-authoritative-host-screenshot-v1',
+            capturedAtUtc: '2026-04-10T16:00:00.000Z',
+            outputPath: path.join(outputDirectory, 'authoritative-host-screenshot-start.png'),
+            receiptPath: path.join(outputDirectory, 'authoritative-host-screenshot-start.json'),
+            sha256: 'd'.repeat(64),
+            screenBounds: { x: 0, y: 0, width: 1280, height: 800 },
+            authority: 'independent-host-screenshot-primary-monitor'
+          },
+          independentWitnessStartComparison: {
+            authorityStatus: 'pending',
+            reason: 'awaiting-sealed-first-frame-materialization',
+            witnessImagePath: path.join(outputDirectory, 'authoritative-host-screenshot-start.png'),
+            witnessGeometry: {
+              widthPixels: 1280,
+              heightPixels: 800
+            }
+          }
+        },
+        null,
+        2
+      )}\n`,
+      'utf8'
+    );
+
+    const runningStates = [true, true, false, false];
+    const processStates = ['D', 'D', null];
+    const result = stopVmAttemptReviewCapture({
+      sessionReceiptPath,
+      reason: 'attempt-completed',
+      waitMs: 1000,
+      stuckProcessGraceMs: 0,
+      isProcessRunningImpl: () => runningStates.shift() ?? false,
+      getProcessStateImpl: () => processStates.shift() ?? null,
+      probeRuntimeImpl: () => ({
+        linuxFfmpeg: { path: '/usr/bin/ffmpeg', source: 'test' },
+        windowsFfmpeg: { path: 'C:\\ffmpeg\\ffmpeg.exe', source: 'test' }
+      })
+    });
+
+    expect(result.authorityStatus).toBe('authoritative');
+    expect(result.finalStatus).toBe('sealed');
+    expect(result.engineShutdownStatus).toBe('clean');
+    expect(result.engineShutdownObservedDState).toBe(true);
+    expect(result.engineShutdownObservedDStateAfterGrace).toBe(true);
     expect(result.engineStopFailure).toBeNull();
   });
 });

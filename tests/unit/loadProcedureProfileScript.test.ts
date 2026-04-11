@@ -68,7 +68,7 @@ describe('loadProcedureProfile helper', () => {
     expect(profile.attemptIdPrefix).toBe('vihs-vm-capture');
     expect(profile.supportedPhases).toEqual(['start', 'stop']);
     expect(profile.defaults).toEqual({
-      targetFps: 18,
+      targetFps: 12,
       stopReason: 'attempt-sealed',
       stopWaitMs: 300000
     });

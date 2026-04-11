@@ -12,7 +12,7 @@
     "stop"
   ],
   "defaults": {
-    "targetFps": 18,
+    "targetFps": 12,
     "stopReason": "attempt-sealed",
     "stopWaitMs": 300000
   },
