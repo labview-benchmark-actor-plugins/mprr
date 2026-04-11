@@ -268,6 +268,7 @@ function updateOperatorRecorderProgressState(
   session,
   status,
   detail,
+  deadlineAt,
   deps = {},
   eventMessage = null
 ) {
@@ -295,7 +296,10 @@ function updateOperatorRecorderProgressState(
         label: 'Operator-event transport sealing',
         status,
         detail,
-        progressPercent: status === 'completed' ? 100 : 0
+        progressPercent: status === 'completed' ? 100 : 0,
+        deadlineAt: deadlineAt ?? null,
+        failureClass:
+          status === 'failed' ? 'operator-event-recorder-stop-failed' : null
       });
       if (eventMessage) {
         pushLiveProgressEvent(state, eventMessage, status === 'failed' ? 'error' : 'info');
@@ -338,18 +342,21 @@ function stopVmAttemptOperatorEventRecorder(options, deps = {}) {
     reason: options.reason
   });
   const progressStatePath = options.progressStatePath ?? session.liveProgressStatePath ?? null;
+  const stopRequestedAtMs = Date.now();
+  const deadline = stopRequestedAtMs + options.waitMs;
+  const deadlineAt = new Date(deadline).toISOString();
   updateOperatorRecorderProgressState(
     progressStatePath,
     session,
     'running',
     'Stop requested and waiting for the detached recorder process to exit.',
+    deadlineAt,
     deps,
     'Operator-event recorder stop requested.'
   );
 
   const isProcessRunningImpl = deps.isProcessRunningImpl ?? isProcessRunning;
   const getProcessStateImpl = deps.getProcessStateImpl ?? getProcessState;
-  const deadline = Date.now() + options.waitMs;
   let shutdownStatus = 'clean';
   let shutdownProcessState = getProcessStateImpl(session.processId, deps);
   while (isProcessRunningImpl(session.processId, deps) && Date.now() <= deadline) {
@@ -433,6 +440,7 @@ function stopVmAttemptOperatorEventRecorder(options, deps = {}) {
     authorityStatus === 'authoritative'
       ? `Transport sealed with ${transportSummary?.packetCount ?? 0} packets.`
       : `Recorder stop remained ${authorityStatus}.`,
+    deadlineAt,
     deps,
     `Operator-event recorder finalized with ${authorityStatus} authority.`
   );

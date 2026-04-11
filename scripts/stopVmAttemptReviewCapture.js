@@ -194,6 +194,10 @@ function updateReviewCaptureStopProgressState(
 
   const safeElapsedMs = Math.max(0, elapsedMs);
   const safeWaitMs = Math.max(1, waitMs);
+  const nowIso = (deps.nowImpl ? deps.nowImpl() : deps.now ?? new Date()).toISOString();
+  const deadlineAt = new Date(
+    Date.parse(nowIso) + Math.max(0, safeWaitMs - safeElapsedMs)
+  ).toISOString();
   const progressPercent = Math.max(
     0,
     Math.min(100, Math.round((safeElapsedMs / safeWaitMs) * 100))
@@ -219,7 +223,13 @@ function updateReviewCaptureStopProgressState(
         label: 'Review-capture sealing',
         status,
         detail,
-        progressPercent
+        progressPercent,
+        deadlineAt,
+        stalledAfterMilliseconds: safeElapsedMs > safeWaitMs ? safeElapsedMs - safeWaitMs : null,
+        failureClass:
+          status === 'failed'
+            ? (processState === 'D' ? 'review-capture-stop-stuck-d-state' : 'review-capture-stop-failed')
+            : null
       });
       if (eventMessage) {
         pushLiveProgressEvent(state, eventMessage, status === 'failed' ? 'error' : 'info');

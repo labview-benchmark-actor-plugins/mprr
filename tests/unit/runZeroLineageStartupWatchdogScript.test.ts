@@ -94,8 +94,15 @@ describe('runZeroLineageStartupWatchdog script', () => {
     expect(updatedState.overallStatus).toBe('poisoned');
     expect(updatedState.operatorAction.status).toBe('restart');
     expect(
-      updatedState.stages.find((entry: { id: string }) => entry.id === 'bootstrap-shell')?.status
-    ).toBe('failed');
+      updatedState.stages.find((entry: { id: string }) => entry.id === 'bootstrap-shell')
+    ).toMatchObject({
+      status: 'failed',
+      deadlineAt: receipt.deadlineAt,
+      failureClass: 'bootstrap-shell-deadline-exceeded',
+      stalledAfterMilliseconds: expect.any(Number),
+      startedAt: expect.any(String),
+      lastAdvancedAt: expect.any(String)
+    });
   });
 
   it('completes supervision when bootstrap-shell is already retained', async () => {
@@ -126,5 +133,42 @@ describe('runZeroLineageStartupWatchdog script', () => {
     expect(receipt.supervisionStatus).toBe('completed');
     expect(receipt.classification.outcome).toBe('completed');
     expect(killImpl).not.toHaveBeenCalled();
+  });
+
+  it('returns one startup session receipt with startedAt and deadlineAt facts', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-startup-watchdog-session-'));
+    const attemptId = 'vihs-vm-guest-kickoff-watchdog-session';
+    const statePath = path.join(tempRoot, 'vm-live-progress-state.json');
+    const watchdogPaths = buildZeroLineageStartupWatchdogPaths(tempRoot);
+    const spawnImpl = vi.fn(() => ({
+      pid: 5151,
+      unref: vi.fn()
+    }));
+
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const { startZeroLineageStartupWatchdog } = require('../../scripts/runZeroLineageStartupWatchdog.js');
+    const session = startZeroLineageStartupWatchdog(
+      {
+        attemptId,
+        statePath,
+        receiptPath: watchdogPaths.receiptPath,
+        stopFilePath: watchdogPaths.stopFilePath,
+        supervisedProcessId: 4242,
+        bootstrapShellDeadlineMs: 60000,
+        pollIntervalMs: 250
+      },
+      {
+        nowImpl: () => new Date('2026-04-11T15:10:00.000Z'),
+        spawnImpl
+      }
+    );
+
+    expect(session).toMatchObject({
+      processId: 5151,
+      startedAt: '2026-04-11T15:10:00.000Z',
+      deadlineAt: '2026-04-11T15:11:00.000Z',
+      bootstrapShellDeadlineMs: 60000,
+      pollIntervalMs: 250
+    });
   });
 });

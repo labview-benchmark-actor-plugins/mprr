@@ -40,10 +40,13 @@ The progress surface:
   the operator-event recorder stop path
 - publishes retained phase, stage, operator-action, and wait-budget facts
   without changing the retained final receipt schemas
-- keeps the same shared state boundary as the authority location for one
-  first startup watchdog slice plus later per-stage liveness timestamp and
-  deadline, and explicit recovery-action facts instead of creating one second
-  late-stage diagnosis channel
+- now retains per-stage `startedAt`, `lastAdvancedAt`, `deadlineAt`,
+  `stalledAfterMilliseconds`, and `failureClass` facts so the same state file
+  can distinguish healthy stage advancement from one stale or failed stage
+  without creating one second late-stage diagnosis channel
+- keeps the same shared state boundary as the authority location for one first
+  startup watchdog slice plus later explicit recovery-action and poisoned-
+  receipt facts instead of moving the governed artifact boundary again
 
 The first retained watchdog slice is
 `scripts/runZeroLineageStartupWatchdog.js`. It launches as one detached
@@ -68,6 +71,8 @@ Positive:
 - the same surface now has one first independent watchdog boundary for early
   kickoff stalls and can evolve toward richer last-completed versus first-
   missing stage diagnosis without moving the governed artifact boundary again
+- future sessions can read one retained stage timeline directly from the shared
+  state file instead of inferring stage liveness from coarse status text only
 
 Negative:
 
@@ -77,5 +82,5 @@ Negative:
   zero-lineage lanes
 - the first watchdog slice only covers the early kickoff boundary before
   `bootstrap-shell-succeeded`; later roadmap branches still need richer
-  per-stage liveness timestamps, explicit recovery-action switching, and
-  poisoned-receipt classification across the wider zero-lineage runtime
+  recovery-action switching and poisoned-receipt classification across the
+  wider zero-lineage runtime

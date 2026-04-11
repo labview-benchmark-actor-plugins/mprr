@@ -118,6 +118,11 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain('vm-live-progress-state.json');
     expect(readme).toContain('watchdog supervision');
     expect(readme).toContain('zero-lineage-watchdog-supervision-roadmap.md');
+    expect(readme).toContain('startedAt');
+    expect(readme).toContain('lastAdvancedAt');
+    expect(readme).toContain('deadlineAt');
+    expect(readme).toContain('stalledAfterMilliseconds');
+    expect(readme).toContain('failureClass');
     expect(readme).toContain('review-capture-stopwatch-surface');
     expect(readme).toContain('review-capture-calibration-surface');
     expect(readme).toContain('review-capture-benchmark');
@@ -391,6 +396,11 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedVmLiveProgressAdr).toContain('operator-event recorder stop path');
     expect(normalizedVmLiveProgressAdr).toContain('runZeroLineageStartupWatchdog.js');
     expect(normalizedVmLiveProgressAdr).toContain('bootstrap-shell-succeeded');
+    expect(normalizedVmLiveProgressAdr).toContain('startedAt');
+    expect(normalizedVmLiveProgressAdr).toContain('lastAdvancedAt');
+    expect(normalizedVmLiveProgressAdr).toContain('deadlineAt');
+    expect(normalizedVmLiveProgressAdr).toContain('stalledAfterMilliseconds');
+    expect(normalizedVmLiveProgressAdr).toContain('failureClass');
     expect(watchdogRoadmap).toContain('Zero-Lineage Watchdog Supervision Roadmap');
     expect(normalizedWatchdogRoadmap).toContain('feature/zero-lineage-watchdog-supervisor');
     expect(normalizedWatchdogRoadmap).toContain('feature/live-progress-liveness-contract');
@@ -694,7 +704,11 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('live progress surface');
     expect(testPlan).toContain('vm-live-progress-state.json');
     expect(testPlan).toContain('last completed stage');
+    expect(testPlan).toContain('startedAt');
+    expect(testPlan).toContain('lastAdvancedAt');
     expect(testPlan).toContain('deadlineAt');
+    expect(testPlan).toContain('stalledAfterMilliseconds');
+    expect(testPlan).toContain('failureClass');
     expect(testPlan).toContain('watchdog heartbeat');
     expect(testPlan).toContain('bootstrap-shell-succeeded');
     expect(testPlan).toContain('guest-preparation-attempts');

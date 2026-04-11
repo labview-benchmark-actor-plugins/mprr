@@ -193,6 +193,13 @@ function isProcessRunning(processId, deps = {}) {
 }
 
 function updateStateForBootstrapStall(options, observedState, deadlineAt, deps = {}) {
+  const nowIso = (deps.nowImpl ? deps.nowImpl() : deps.now ?? new Date()).toISOString();
+  const deadlineMs = Date.parse(String(deadlineAt ?? ''));
+  const nowMs = Date.parse(nowIso);
+  const stalledAfterMilliseconds =
+    Number.isFinite(deadlineMs) && Number.isFinite(nowMs) && nowMs > deadlineMs
+      ? Math.max(0, nowMs - deadlineMs)
+      : null;
   return updateVmLiveProgressState(
     options.statePath,
     (state) => {
@@ -211,7 +218,10 @@ function updateStateForBootstrapStall(options, observedState, deadlineAt, deps =
         label: 'VM shell bootstrap',
         status: 'failed',
         detail: `Bootstrap-shell supervision deadline expired at ${deadlineAt}.`,
-        progressPercent: 0
+        progressPercent: 0,
+        deadlineAt,
+        stalledAfterMilliseconds,
+        failureClass: 'bootstrap-shell-deadline-exceeded'
       });
       setOperatorAction(
         state,
@@ -383,6 +393,13 @@ async function runZeroLineageStartupWatchdog(parsedOptions, deps = {}) {
 function startZeroLineageStartupWatchdog(options, deps = {}) {
   const nodePath = deps.nodePath ?? process.execPath;
   const spawnImpl = deps.spawnImpl ?? spawn;
+  const now = deps.nowImpl ? deps.nowImpl() : deps.now ?? new Date();
+  const startedAt = now.toISOString();
+  const bootstrapShellDeadlineMs =
+    options.bootstrapShellDeadlineMs ?? defaultBootstrapShellDeadlineMs;
+  const deadlineAt = new Date(
+    Date.parse(startedAt) + bootstrapShellDeadlineMs
+  ).toISOString();
   const args = [
     __filename,
     '--attempt-id',
@@ -396,7 +413,7 @@ function startZeroLineageStartupWatchdog(options, deps = {}) {
     '--supervised-process-id',
     String(options.supervisedProcessId),
     '--bootstrap-shell-deadline-ms',
-    String(options.bootstrapShellDeadlineMs ?? defaultBootstrapShellDeadlineMs),
+    String(bootstrapShellDeadlineMs),
     '--poll-interval-ms',
     String(options.pollIntervalMs ?? defaultPollIntervalMs),
     '--json'
@@ -410,9 +427,10 @@ function startZeroLineageStartupWatchdog(options, deps = {}) {
     processId: child.pid,
     receiptPath: options.receiptPath,
     stopFilePath: options.stopFilePath,
-    bootstrapShellDeadlineMs:
-      options.bootstrapShellDeadlineMs ?? defaultBootstrapShellDeadlineMs,
-    pollIntervalMs: options.pollIntervalMs ?? defaultPollIntervalMs
+    bootstrapShellDeadlineMs,
+    pollIntervalMs: options.pollIntervalMs ?? defaultPollIntervalMs,
+    startedAt,
+    deadlineAt
   };
 }
 

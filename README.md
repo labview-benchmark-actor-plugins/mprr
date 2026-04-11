@@ -250,6 +250,10 @@ inspection. The first zero-lineage watchdog supervision slice now launches
 `scripts/runZeroLineageStartupWatchdog.js` during kickoff, retains one
 independent supervisory receipt under `watchdog-supervisor`, and poisons the
 attempt if `bootstrap-shell` does not complete before its governed deadline.
+That same shared state contract now retains per-stage `startedAt`,
+`lastAdvancedAt`, `deadlineAt`, `stalledAfterMilliseconds`, and `failureClass`
+facts so future sessions can distinguish one active stage from one stale or
+failed stage without reverse-engineering timestamps from raw logs.
 The retained roadmap at
 `docs/architecture/roadmaps/zero-lineage-watchdog-supervision-roadmap.md`
 still owns the later liveness-timestamp, recovery-action, and poisoned-receipt

@@ -437,6 +437,26 @@ internal sealed class LiveProgressForm : Form
                 builder.Append("    ");
                 builder.AppendLine(stage.Detail);
             }
+
+            var hasLiveness =
+                !string.IsNullOrWhiteSpace(stage.StartedAt)
+                || !string.IsNullOrWhiteSpace(stage.LastAdvancedAt)
+                || !string.IsNullOrWhiteSpace(stage.DeadlineAt)
+                || stage.StalledAfterMilliseconds is not null
+                || !string.IsNullOrWhiteSpace(stage.FailureClass);
+            if (hasLiveness)
+            {
+                builder.Append("    liveness: startedAt=");
+                builder.Append(stage.StartedAt ?? "null");
+                builder.Append(", lastAdvancedAt=");
+                builder.Append(stage.LastAdvancedAt ?? "null");
+                builder.Append(", deadlineAt=");
+                builder.Append(stage.DeadlineAt ?? "null");
+                builder.Append(", stalledAfterMilliseconds=");
+                builder.Append(stage.StalledAfterMilliseconds?.ToString() ?? "null");
+                builder.Append(", failureClass=");
+                builder.AppendLine(stage.FailureClass ?? "null");
+            }
         }
 
         return builder.ToString().TrimEnd();
@@ -530,6 +550,11 @@ internal sealed class LiveProgressStage
     public string? Status { get; set; }
     public string? Detail { get; set; }
     public int? ProgressPercent { get; set; }
+    public string? StartedAt { get; set; }
+    public string? LastAdvancedAt { get; set; }
+    public string? DeadlineAt { get; set; }
+    public int? StalledAfterMilliseconds { get; set; }
+    public string? FailureClass { get; set; }
 }
 
 internal sealed class LiveProgressEvent
