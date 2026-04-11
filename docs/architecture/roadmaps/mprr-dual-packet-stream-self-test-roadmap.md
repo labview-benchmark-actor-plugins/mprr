@@ -214,6 +214,8 @@ where the architecture is invented.
    TDMS artifact, one merge or verification receipt with start skew, stop
    skew, merge policy, and verification outcome, and one visible
    consolidation phase with ETA instead of a silent long-running seal.
+   Current retained entry point:
+   `npm run review:capture:self-test:dual-packet-consolidate`
 
 10. `feature/mprr-dual-packet-stream-fail-closed-gate`
    Requirements:

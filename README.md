@@ -460,6 +460,15 @@ and `scripts/runReviewCaptureDualPacketOptimizationTelemetry.js`, and it
 retains governed burst, soak, and resource-pressure profile receipts with
 baseline-versus-tuned per-stream buffering telemetry before the post-seal
 consolidation branch starts.
+The post-seal consolidation branch now lives in
+`docs/architecture/adr/ADR-0029-dual-packet-post-seal-consolidation-artifact-and-verification-contract.md`,
+`tools/review-capture-dual-packet-consolidator/Program.cs`, and
+`scripts/runReviewCaptureDualPacketPostSealConsolidation.js`. It preserves
+`short.tdms` and `long.tdms`, emits `consolidated.tdms`,
+`dual-packet-consolidation-receipt.json`, and
+`dual-packet-verification-receipt.json`, and publishes one visible
+`post-seal-consolidation` phase with merge status and ETA through
+`vm-live-progress-state.json`.
 That roadmap now makes branch dependencies and required retained artifacts
 explicit so later timing, trigger, live-capture, and consolidation work cannot
 bypass the earlier packet-contract and bounded-RAM proof surfaces.
@@ -514,6 +523,7 @@ npm run review:capture:self-test:dual-packet-trigger-handshake
 npm run review:capture:self-test:dual-packet-operator-control
 npm run review:capture:self-test:dual-packet-live
 npm run review:capture:self-test:dual-packet-optimization
+npm run review:capture:self-test:dual-packet-consolidate
 node scripts/startVmAttemptOperatorEventRecorder.js --attempt-id <id> --output-directory <path> --capture-session-receipt-path <path> --source-monitor-bounds-json '{"x":0,"y":0,"width":1280,"height":800}' --json
 node scripts/stopVmAttemptOperatorEventRecorder.js --session-receipt-path <path> --capture-final-receipt-path <path> --json
 npm run test:transport

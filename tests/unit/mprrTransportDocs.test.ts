@@ -116,6 +116,12 @@ describe('MPRR transport docs alignment', () => {
       'docs/architecture/adr/ADR-0027-dual-packet-operator-control-session-and-start-stop-contract.md'
     );
     const normalizedDualPacketOperatorControlAdr = normalizeWhitespace(dualPacketOperatorControlAdr);
+    const dualPacketPostSealConsolidationAdr = read(
+      'docs/architecture/adr/ADR-0029-dual-packet-post-seal-consolidation-artifact-and-verification-contract.md'
+    );
+    const normalizedDualPacketPostSealConsolidationAdr = normalizeWhitespace(
+      dualPacketPostSealConsolidationAdr
+    );
     const windowsHostCaptureProcedureProfile = read(
       'procedures/vi-history-suite/windows-host-review-capture.procedure-profile.json'
     );
@@ -171,6 +177,9 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain(
       'ADR-0027-dual-packet-operator-control-session-and-start-stop-contract.md'
     );
+    expect(readme).toContain(
+      'ADR-0029-dual-packet-post-seal-consolidation-artifact-and-verification-contract.md'
+    );
     expect(normalizedReadme).toContain('repo-owned self-test surface');
     expect(normalizedReadme).toContain('dual-packet-stream TDMS architecture');
     expect(readme).toContain('short-packet TDMS stream');
@@ -187,6 +196,11 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain('review:capture:self-test:dual-packet-operator-control');
     expect(readme).toContain('review:capture:self-test:dual-packet-live');
     expect(readme).toContain('review:capture:self-test:dual-packet-optimization');
+    expect(readme).toContain('review:capture:self-test:dual-packet-consolidate');
+    expect(readme).toContain('post-seal-consolidation');
+    expect(readme).toContain('dual-packet-consolidation-receipt.json');
+    expect(readme).toContain('dual-packet-verification-receipt.json');
+    expect(readme).toContain('consolidated.tdms');
     expect(normalizedReadme).toContain('separate packet-structure ADR');
     expect(readme).toContain('fiducial');
     expect(readme).toContain('ground-truth ledger');
@@ -499,6 +513,11 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedDualStreamAdr).toContain('shared memory');
     expect(normalizedDualStreamAdr).toContain('start skew');
     expect(normalizedDualStreamAdr).toContain('stop skew');
+    expect(normalizedDualPacketPostSealConsolidationAdr).toContain('consolidated.tdms');
+    expect(normalizedDualPacketPostSealConsolidationAdr).toContain('authoritative-merge');
+    expect(normalizedDualPacketPostSealConsolidationAdr).toContain('non-authoritative-merge');
+    expect(normalizedDualPacketPostSealConsolidationAdr).toContain('failed-merge');
+    expect(normalizedDualPacketPostSealConsolidationAdr).toContain('vm-live-progress-state.json');
     expect(normalizedDualStreamAdr).toContain('merge policy');
     expect(normalizedDualStreamAdr).toContain('operator-control surface');
     expect(normalizedDualStreamAdr).toContain('control-session receipt');
@@ -946,6 +965,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('runReviewCaptureDualPacketTimingAuthorityContractScript.test.ts');
     expect(testPlan).toContain('runReviewCaptureDualPacketTriggerHandshakeContractScript.test.ts');
     expect(testPlan).toContain('runReviewCaptureDualPacketOperatorControlContractScript.test.ts');
+    expect(testPlan).toContain('runReviewCaptureDualPacketPostSealConsolidationScript.test.ts');
     expect(testPlan).toContain('reviewCaptureTransportWriterReliabilityDotnet.test.ts');
     expect(testPlan).toContain('reviewCaptureTransportReaderDotnet.test.ts');
     expect(testPlan).toContain('vmAttemptReviewCaptureScripts.test.ts');
@@ -1016,6 +1036,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('ADR-0025');
     expect(testPlan).toContain('ADR-0026');
     expect(testPlan).toContain('ADR-0027');
+    expect(testPlan).toContain('ADR-0029');
     expect(testPlan).toContain('machine-readable');
     expect(testPlan).toContain('fixture profile');
     expect(testPlan).toContain('fixture-profile lineage');

@@ -104,6 +104,9 @@ That phase will:
   non-authoritative merge, and failed merge outcomes explicitly
 - publish post-seal consolidation phase and ETA through the live progress
   surface so long merge windows do not look like a stall
+- keep the detailed post-seal artifact, receipt, verification, and progress
+  contract in
+  `docs/architecture/adr/ADR-0029-dual-packet-post-seal-consolidation-artifact-and-verification-contract.md`
 - require one operator-owned start handshake on the target monitor with one
   five-second countdown before live capture begins
 - require the governed start handshake to retain `armed`,
