@@ -16,9 +16,9 @@ const attemptReceiptFileName = 'windows-host-primary-monitor-replay-attempt.json
 function usage() {
   return [
     'Usage:',
-    '  node scripts/runWindowsHostPrimaryMonitorReplayAttempt.js --attempt-id <id> (--fixture-manifest <path> | --segment <path> | --synthetic-proof-receipt <path>) [--output-root <path>] [--mode <dry-run|execute>] [--countdown-seconds <integer>] [--stop-file <path>] [--primary-monitor-bounds-json <json>] [--vm-profile <id>] [--vm-name <name>] [--json]',
+    '  node scripts/runWindowsHostPrimaryMonitorReplayAttempt.js --attempt-id <id> (--fixture-manifest <path> | --segment <path> | --synthetic-proof-receipt <path>) [--output-root <path>] [--mode <dry-run|execute>] [--countdown-seconds <integer>] [--stop-file <path>] [--primary-monitor-bounds-json <json>] [--source-monitor-bounds-json <json>] [--target-monitor-index <integer> | --target-monitor-bounds-json <json>] [--vm-profile <id>] [--vm-name <name>] [--json]',
     '',
-    'Retain one attempt-scoped Windows host primary-monitor replay receipt that captures setup-profile evidence, source replay lineage, and the host-governed actuator outcome.'
+    'Retain one attempt-scoped Windows host replay receipt that captures setup-profile evidence, source replay lineage, and the host-governed actuator outcome.'
   ].join('\n');
 }
 
@@ -67,6 +67,9 @@ function parseArgs(argv) {
     countdownSeconds: defaultCountdownSeconds,
     stopFilePath: null,
     primaryMonitorBoundsJson: null,
+    sourceMonitorBoundsJson: null,
+    targetMonitorBoundsJson: null,
+    targetMonitorIndex: null,
     vmProfile: null,
     vmName: null
   };
@@ -115,6 +118,18 @@ function parseArgs(argv) {
     }
     if (argument === '--primary-monitor-bounds-json') {
       parsed.primaryMonitorBoundsJson = requireValue(argument, argv[++index]);
+      continue;
+    }
+    if (argument === '--source-monitor-bounds-json') {
+      parsed.sourceMonitorBoundsJson = requireValue(argument, argv[++index]);
+      continue;
+    }
+    if (argument === '--target-monitor-bounds-json') {
+      parsed.targetMonitorBoundsJson = requireValue(argument, argv[++index]);
+      continue;
+    }
+    if (argument === '--target-monitor-index') {
+      parsed.targetMonitorIndex = parseInteger(argument, argv[++index]);
       continue;
     }
     if (argument === '--vm-profile') {
@@ -186,6 +201,9 @@ function resolveEffectiveOptions(parsed, deps = {}) {
     countdownSeconds: parsed.countdownSeconds ?? defaultCountdownSeconds,
     stopFilePath,
     primaryMonitorBoundsJson: parsed.primaryMonitorBoundsJson,
+    sourceMonitorBoundsJson: parsed.sourceMonitorBoundsJson,
+    targetMonitorBoundsJson: parsed.targetMonitorBoundsJson,
+    targetMonitorIndex: parsed.targetMonitorIndex,
     vmProfile: parsed.vmProfile,
     vmName: parsed.vmName
   };
@@ -271,6 +289,9 @@ function runWindowsHostPrimaryMonitorReplayAttempt(parsedOptions, deps = {}) {
       sink: 'windows-host-primary-monitor-actuator',
       outputDir: path.join(options.outputDirectory, 'host-governed-controller'),
       primaryMonitorBoundsJson: options.primaryMonitorBoundsJson,
+      sourceMonitorBoundsJson: options.sourceMonitorBoundsJson,
+      targetMonitorBoundsJson: options.targetMonitorBoundsJson,
+      targetMonitorIndex: options.targetMonitorIndex,
       mode: options.mode,
       countdownSeconds: options.countdownSeconds,
       stopFilePath: options.stopFilePath

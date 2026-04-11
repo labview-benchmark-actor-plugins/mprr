@@ -68,8 +68,10 @@
   source proof to sink receipt, supports the VirtualBox shared-folder bridge
   sink plus the Windows host primary-monitor planning sink and the Windows
   host primary-monitor actuator sink, preserves sink-specific replay
-  coordinate spaces, and fails closed when the Windows host sink reaches
-  source cursor coordinates outside the governed primary-monitor bounds
+  coordinate spaces, supports one explicit non-primary target monitor through
+  governed source-monitor and target-monitor bounds, and fails closed when the
+  Windows host sink reaches source cursor coordinates outside the governed
+  source-monitor bounds
 - `TEST-UNIT-018`: run
   `tests/unit/runVirtualBoxGuestReplayAdapterScript.test.ts` and prove the
   VirtualBox guest replay adapter consumes one staged bridge envelope plus one
@@ -85,20 +87,21 @@
   run plan, revalidates the retained plan and action digests, keeps dry-run as
   the default mode, executes supported pointer, click, and keyboard actions
   only behind explicit execute mode, countdown, and stop-file gates, retains
-  independent pre/post safety screenshots plus one dispatch ledger and one
-  actuator receipt, preserves annotation, trigger, and frame-reference actions
-  as marker-only dispatch entries, and stops before further actuation when the
-  stop file appears
+  independent pre/post target-monitor safety screenshots plus one dispatch
+  ledger and one actuator receipt, preserves annotation, trigger, and frame-
+  reference actions as marker-only dispatch entries, supports one explicit
+  non-primary target monitor, and stops before further actuation when the stop
+  file appears
 - `TEST-UNIT-020`: run
   `tests/unit/runWindowsHostPrimaryMonitorReplayAttemptScript.test.ts` and
   prove the attempt-scoped Windows host replay runner accepts one retained
   synthetic proof receipt or one proof-generating fixture input, captures one
   retained setup profile, creates or records one governed stop-file path,
   routes replay through the host-governed controller into the Windows host
-  primary-monitor actuator sink, retains one attempt receipt linking setup
-  profile, proof, controller, and actuator lineage, and fails closed when
-  replay-source selection is ambiguous or execute mode starts with a pre-
-  existing stop file
+  primary-monitor actuator sink, retains explicit source-monitor and target-monitor facts
+  in one attempt receipt linking setup profile, proof, controller, and
+  actuator lineage, and fails closed when replay-source selection is
+  ambiguous or execute mode starts with a pre-existing stop file
 - `TEST-UNIT-003`: run `tests/unit/reviewCaptureTransportReaderDotnet.test.ts`
   and prove the reader decodes UTF-8 length-prefixed annotation and trigger
   payloads from handcrafted binary fixtures, validates one shared fixture

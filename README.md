@@ -71,17 +71,26 @@ in the `vi-history-suite` tranche:
   while retaining markers as no-op evidence entries
 - host-governed replay controller with explicit VM, Windows-host planning,
   and Windows-host actuation sinks so replay governance stays on the host
-  while dispatch methods remain target-specific
+  while dispatch methods remain target-specific and one explicit target monitor
+  can be selected when the host lane should avoid the session display
 - Windows host primary-monitor actuator that consumes the retained dry-run
-  plan, revalidates the plan and action digests, defaults to dry-run, and
-  only injects real host input behind execute mode, countdown, stop-file,
-  and independent pre/post safety-screenshot gates
+  plan, revalidates the plan and action digests plus single-monitor target
+  facts, defaults to dry-run, and only injects real host input behind
+  execute mode, countdown, stop-file, and independent pre/post safety-screenshot
+  gates on the selected target monitor
 - Windows host primary-monitor replay attempt runner that captures one
   attempt-scoped setup profile, accepts retained synthetic proof or proof-
   generating fixture inputs, routes them through the host-governed actuator
-  sink, and retains one attempt receipt linking proof, controller, actuator,
-  and stop-file lineage
+  sink, retains explicit source-monitor and target-monitor selection facts,
+  and retains one attempt receipt linking proof, controller, actuator, and
+  stop-file lineage
 - VM review-capture runtime and VirtualBox bootstrap proof surfaces
+
+The current Windows-host replay script and artifact names keep the
+`primary-monitor` wording for continuity with earlier retained evidence, but
+the governed plan, actuator, and attempt receipts now describe one explicit
+target monitor and default to the primary monitor only when no other target is
+selected.
 
 ## Agent-Operated Workflow
 
@@ -109,8 +118,10 @@ node scripts/runVirtualBoxVmReplayBridge.js --synthetic-proof-receipt <path> --j
 node scripts/runVirtualBoxGuestReplayAdapter.js --bridge-envelope <path> --mode dry-run --json
 node scripts/runHostGovernedReplayController.js --synthetic-proof-receipt <path> --sink windows-host-primary-monitor-plan --json
 node scripts/runHostGovernedReplayController.js --synthetic-proof-receipt <path> --sink windows-host-primary-monitor-actuator --mode dry-run --json
+node scripts/runHostGovernedReplayController.js --synthetic-proof-receipt <path> --sink windows-host-primary-monitor-actuator --source-monitor-bounds-json '{"x":0,"y":0,"width":1280,"height":800}' --target-monitor-index 1 --mode dry-run --json
 node scripts/runWindowsHostPrimaryMonitorReplayActuator.js --plan-receipt <path> --mode dry-run --json
 node scripts/runWindowsHostPrimaryMonitorReplayAttempt.js --attempt-id <id> --fixture-manifest <path> --mode dry-run --json
+node scripts/runWindowsHostPrimaryMonitorReplayAttempt.js --attempt-id <id> --fixture-manifest <path> --source-monitor-bounds-json '{"x":0,"y":0,"width":1280,"height":800}' --target-monitor-index 1 --mode dry-run --json
 npm run test:transport
 npm run test:vm-runtime
 npm run review:capture:stopwatch:host

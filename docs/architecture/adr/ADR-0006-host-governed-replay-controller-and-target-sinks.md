@@ -9,8 +9,11 @@ Accepted
 `mprr` now has a retained replay action model that can already target the VM
 through a shared-folder bridge, but the long-term goal is broader than one VM.
 The same governed replay lineage should later be able to pivot to the Windows
-host primary monitor so a real Windows-host manual procedure can be recorded
-and replayed after the lower layers have already been proven in the VM path.
+host monitor path so a real Windows-host manual procedure can be recorded and
+replayed after the lower layers have already been proven in the VM path. That
+host lane also needs to avoid the session display when replay is being proven
+on a secondary or otherwise non-session monitor, which means the host lane now
+needs one explicit target monitor instead of assuming the primary display.
 
 That means replay governance should live on the host even when the execution
 surface differs by target. The host should own sequencing, sink selection,
@@ -26,14 +29,17 @@ the VM lane and the Windows-host lane.
   choice inside ad hoc scripts
 - the initial governed sinks are the VirtualBox shared-folder bridge, the
   Windows host primary-monitor planning sink, and the Windows host primary-
-  monitor actuator sink
+  monitor actuator sink, with those sink ids retained for continuity even when
+  the selected target monitor is not the primary display
 - the VirtualBox sink continues to use retained mapped VM-client coordinates
   and the governed shared-folder boundary for later guest-side execution
 - the Windows host primary-monitor planning sink uses retained source cursor
-  coordinates and governed primary-monitor bounds to retain one dry-run plan
+  coordinates, governed source-monitor bounds, and one explicit target-monitor
+  selection to retain one dry-run plan that maps source positions into one
+  selected host monitor
 - the Windows host primary-monitor actuator sink consumes the retained dry-run
-  plan and applies its own explicit host-input safety gates rather than
-  bypassing the plan boundary
+  plan, revalidates one single-monitor target boundary, and applies its own
+  explicit host-input safety gates rather than bypassing the plan boundary
 - the controller retains one controller receipt that links the source proof to
   the sink receipt, target controller, replay coordinate space, and action
   counts
@@ -43,5 +49,6 @@ the VM lane and the Windows-host lane.
 Replay is now governed by the host even when the dispatch target differs. The
 same ordered action surface can move across VM and Windows-host sinks without
 redefining packet semantics. The Windows-host lane now has one real actuation
-sink, but it still stays behind the retained plan boundary and explicit host-
-side safety controls.
+sink that can target a non-session monitor without redefining packet
+semantics, but it still stays behind the retained plan boundary and explicit
+host-side safety controls.

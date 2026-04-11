@@ -19,7 +19,7 @@ const SupportedSinks = {
 function usage() {
   return [
     'Usage:',
-    '  node scripts/runHostGovernedReplayController.js --synthetic-proof-receipt <path> --sink <virtualbox-shared-folder-bridge|windows-host-primary-monitor-plan|windows-host-primary-monitor-actuator> [--output-dir <path>] [--shared-folder-root <path>] [--primary-monitor-bounds-json <json>] [--mode <dry-run|execute>] [--countdown-seconds <integer>] [--stop-file <path>] [--json]',
+    '  node scripts/runHostGovernedReplayController.js --synthetic-proof-receipt <path> --sink <virtualbox-shared-folder-bridge|windows-host-primary-monitor-plan|windows-host-primary-monitor-actuator> [--output-dir <path>] [--shared-folder-root <path>] [--primary-monitor-bounds-json <json>] [--source-monitor-bounds-json <json>] [--target-monitor-index <integer> | --target-monitor-bounds-json <json>] [--mode <dry-run|execute>] [--countdown-seconds <integer>] [--stop-file <path>] [--json]',
     '',
     'Host-govern one retained synthetic replay proof into an explicit replay sink while retaining one controller receipt that links source proof to sink delivery.'
   ].join('\n');
@@ -57,6 +57,9 @@ function parseArgs(argv) {
     outputDir: null,
     sharedFolderRoot: null,
     primaryMonitorBoundsJson: null,
+    sourceMonitorBoundsJson: null,
+    targetMonitorBoundsJson: null,
+    targetMonitorIndex: null,
     mode: null,
     countdownSeconds: null,
     stopFilePath: null
@@ -90,6 +93,21 @@ function parseArgs(argv) {
     }
     if (argument === '--primary-monitor-bounds-json') {
       parsed.primaryMonitorBoundsJson = requireValue(argument, argv[++index]);
+      continue;
+    }
+    if (argument === '--source-monitor-bounds-json') {
+      parsed.sourceMonitorBoundsJson = requireValue(argument, argv[++index]);
+      continue;
+    }
+    if (argument === '--target-monitor-bounds-json') {
+      parsed.targetMonitorBoundsJson = requireValue(argument, argv[++index]);
+      continue;
+    }
+    if (argument === '--target-monitor-index') {
+      parsed.targetMonitorIndex = Number.parseInt(requireValue(argument, argv[++index]), 10);
+      if (!Number.isInteger(parsed.targetMonitorIndex)) {
+        throw new Error('--target-monitor-index requires one integer value.');
+      }
       continue;
     }
     if (argument === '--mode') {
@@ -139,6 +157,9 @@ function resolveEffectiveOptions(parsed, deps = {}) {
     outputDir,
     sharedFolderRoot: parsed.sharedFolderRoot,
     primaryMonitorBoundsJson: parsed.primaryMonitorBoundsJson,
+    sourceMonitorBoundsJson: parsed.sourceMonitorBoundsJson,
+    targetMonitorBoundsJson: parsed.targetMonitorBoundsJson,
+    targetMonitorIndex: parsed.targetMonitorIndex,
     mode: parsed.mode,
     countdownSeconds: parsed.countdownSeconds,
     stopFilePath: parsed.stopFilePath
@@ -170,7 +191,10 @@ function dispatchReplaySink(options, deps = {}) {
         {
           syntheticProofReceiptPath: options.syntheticProofReceiptPath,
           outputDir: sinkOutputDir,
-          primaryMonitorBoundsJson: options.primaryMonitorBoundsJson
+          primaryMonitorBoundsJson: options.primaryMonitorBoundsJson,
+          sourceMonitorBoundsJson: options.sourceMonitorBoundsJson,
+          targetMonitorBoundsJson: options.targetMonitorBoundsJson,
+          targetMonitorIndex: options.targetMonitorIndex
         },
         deps
       );
@@ -179,7 +203,10 @@ function dispatchReplaySink(options, deps = {}) {
         {
           syntheticProofReceiptPath: options.syntheticProofReceiptPath,
           outputDir: path.join(sinkOutputDir, 'plan'),
-          primaryMonitorBoundsJson: options.primaryMonitorBoundsJson
+          primaryMonitorBoundsJson: options.primaryMonitorBoundsJson,
+          sourceMonitorBoundsJson: options.sourceMonitorBoundsJson,
+          targetMonitorBoundsJson: options.targetMonitorBoundsJson,
+          targetMonitorIndex: options.targetMonitorIndex
         },
         deps
       );
@@ -235,6 +262,10 @@ function runHostGovernedReplayController(parsedOptions, deps = {}) {
       governedSharedFolderWindowsPath: sinkReceipt.delivery?.governedSharedFolderWindowsPath ?? null,
       sharedFolderInboxRelativePath: sinkReceipt.delivery?.sharedFolderInboxRelativePath ?? null,
       primaryMonitorBounds: sinkReceipt.delivery?.primaryMonitorBounds ?? null,
+      sourceMonitorBounds: sinkReceipt.delivery?.sourceMonitorBounds ?? null,
+      targetMonitorBounds: sinkReceipt.delivery?.targetMonitorBounds ?? null,
+      targetMonitorIndex: sinkReceipt.delivery?.targetMonitorIndex ?? null,
+      targetMonitorIsPrimary: sinkReceipt.delivery?.targetMonitorIsPrimary ?? null,
       actualInputInjected: sinkReceipt.delivery?.actualInputInjected ?? false
     },
     sinkReceiptSchemaVersion: sinkReceipt.schemaVersion,

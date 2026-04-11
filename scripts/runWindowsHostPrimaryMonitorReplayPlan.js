@@ -16,9 +16,9 @@ const actionLedgerFileName = 'windows-host-primary-monitor-replay-action-ledger.
 function usage() {
   return [
     'Usage:',
-    '  node scripts/runWindowsHostPrimaryMonitorReplayPlan.js --synthetic-proof-receipt <path> [--output-dir <path>] [--primary-monitor-bounds-json <json>] [--json]',
+    '  node scripts/runWindowsHostPrimaryMonitorReplayPlan.js --synthetic-proof-receipt <path> [--output-dir <path>] [--primary-monitor-bounds-json <json>] [--source-monitor-bounds-json <json>] [--target-monitor-index <integer> | --target-monitor-bounds-json <json>] [--json]',
     '',
-    'Consume one retained synthetic VM replay proof receipt and retain one governed Windows host primary-monitor replay plan before real host input injection is trusted.'
+    'Consume one retained synthetic VM replay proof receipt and retain one governed Windows host replay plan for one explicit target monitor before real host input injection is trusted.'
   ].join('\n');
 }
 
@@ -45,13 +45,25 @@ function formatUtcPathTimestamp(now) {
     .replace('T', '-');
 }
 
+function parseInteger(flag, value) {
+  const numeric = Number.parseInt(requireValue(flag, value), 10);
+  if (!Number.isInteger(numeric)) {
+    throw new Error(`${flag} requires one integer value.`);
+  }
+
+  return numeric;
+}
+
 function parseArgs(argv) {
   const parsed = {
     helpRequested: false,
     json: false,
     syntheticProofReceiptPath: null,
     outputDir: null,
-    primaryMonitorBoundsJson: null
+    primaryMonitorBoundsJson: null,
+    sourceMonitorBoundsJson: null,
+    targetMonitorBoundsJson: null,
+    targetMonitorIndex: null
   };
 
   for (let index = 0; index < argv.length; index += 1) {
@@ -76,17 +88,39 @@ function parseArgs(argv) {
       parsed.primaryMonitorBoundsJson = requireValue(argument, argv[++index]);
       continue;
     }
+    if (argument === '--source-monitor-bounds-json') {
+      parsed.sourceMonitorBoundsJson = requireValue(argument, argv[++index]);
+      continue;
+    }
+    if (argument === '--target-monitor-bounds-json') {
+      parsed.targetMonitorBoundsJson = requireValue(argument, argv[++index]);
+      continue;
+    }
+    if (argument === '--target-monitor-index') {
+      parsed.targetMonitorIndex = parseInteger(argument, argv[++index]);
+      continue;
+    }
     throw new Error(`Unknown argument: ${argument}`);
   }
 
   if (!parsed.helpRequested && !parsed.syntheticProofReceiptPath) {
     throw new Error(`Windows host replay plan requires --synthetic-proof-receipt.\n\n${usage()}`);
   }
+  if (
+    !parsed.helpRequested &&
+    parsed.targetMonitorBoundsJson &&
+    parsed.targetMonitorIndex != null
+  ) {
+    throw new Error('Windows host replay plan accepts only one explicit target selector: --target-monitor-index or --target-monitor-bounds-json.');
+  }
+  if (!parsed.helpRequested && parsed.targetMonitorIndex != null && parsed.targetMonitorIndex < 0) {
+    throw new Error('Windows host replay plan requires --target-monitor-index >= 0.');
+  }
 
   return parsed;
 }
 
-function validatePrimaryMonitorBounds(bounds) {
+function validateMonitorBounds(bounds, label = 'monitor bounds') {
   if (
     !bounds ||
     !Number.isFinite(bounds.x) ||
@@ -96,7 +130,7 @@ function validatePrimaryMonitorBounds(bounds) {
     bounds.width <= 0 ||
     bounds.height <= 0
   ) {
-    throw new Error('Windows host replay plan requires finite primary monitor bounds with positive width and height.');
+    throw new Error(`Windows host replay plan requires finite ${label} with positive width and height.`);
   }
 
   return {
@@ -107,19 +141,19 @@ function validatePrimaryMonitorBounds(bounds) {
   };
 }
 
-function parsePrimaryMonitorBoundsJson(text) {
+function parseMonitorBoundsJson(text, flag, label) {
   try {
-    return validatePrimaryMonitorBounds(JSON.parse(String(text)));
+    return validateMonitorBounds(JSON.parse(String(text)), label);
   } catch (error) {
     throw new Error(
-      `Windows host replay plan could not parse --primary-monitor-bounds-json: ${error instanceof Error ? error.message : String(error)}`
+      `Windows host replay plan could not parse ${flag}: ${error instanceof Error ? error.message : String(error)}`
     );
   }
 }
 
 function getPrimaryMonitorBounds(deps = {}) {
   if (deps.getPrimaryMonitorBoundsImpl) {
-    return validatePrimaryMonitorBounds(deps.getPrimaryMonitorBoundsImpl());
+    return validateMonitorBounds(deps.getPrimaryMonitorBoundsImpl(), 'primary monitor bounds');
   }
 
   const command =
@@ -139,28 +173,204 @@ function getPrimaryMonitorBounds(deps = {}) {
     );
   }
 
-  return validatePrimaryMonitorBounds(JSON.parse(String(result.stdout ?? '').trim()));
+  return validateMonitorBounds(JSON.parse(String(result.stdout ?? '').trim()), 'primary monitor bounds');
+}
+
+function normalizeDisplayTopology(payload) {
+  const screens = Array.isArray(payload) ? payload : payload ? [payload] : [];
+  if (screens.length === 0) {
+    throw new Error('Windows host replay plan requires one non-empty Windows display topology.');
+  }
+
+  return screens.map((screen, index) => ({
+    monitorIndex:
+      Number.isInteger(screen.monitorIndex) && screen.monitorIndex >= 0
+        ? Number(screen.monitorIndex)
+        : index,
+    deviceName: typeof screen.deviceName === 'string' && screen.deviceName.trim().length > 0
+      ? screen.deviceName
+      : `display-${index}`,
+    isPrimary: screen.isPrimary === true,
+    bounds: validateMonitorBounds(screen.bounds, `display topology bounds at index ${index}`)
+  }));
+}
+
+function getWindowsDisplayTopology(deps = {}) {
+  if (deps.getWindowsDisplayTopologyImpl) {
+    return normalizeDisplayTopology(deps.getWindowsDisplayTopologyImpl());
+  }
+
+  const command = [
+    'Add-Type -AssemblyName System.Windows.Forms;',
+    '$screens=[System.Windows.Forms.Screen]::AllScreens;',
+    '$payload=for($i=0;$i -lt $screens.Length;$i+=1){',
+    '$screen=$screens[$i];',
+    '$b=$screen.Bounds;',
+    '[pscustomobject]@{',
+    'monitorIndex=$i;',
+    'deviceName=$screen.DeviceName;',
+    'isPrimary=[bool]$screen.Primary;',
+    'bounds=[pscustomobject]@{ x=$b.X; y=$b.Y; width=$b.Width; height=$b.Height }',
+    '}',
+    '};',
+    '$payload | ConvertTo-Json -Compress'
+  ].join(' ');
+  const spawnSyncImpl = deps.spawnSyncImpl ?? spawnSync;
+  const result = spawnSyncImpl('powershell.exe', ['-NoProfile', '-Command', command], {
+    cwd: '/mnt/c',
+    encoding: 'utf8',
+    shell: false
+  });
+
+  if ((result.status ?? 1) !== 0) {
+    const stderr = String(result.stderr ?? '').trim();
+    const stdout = String(result.stdout ?? '').trim();
+    throw new Error(
+      `Windows host replay plan could not resolve the Windows display topology: ${stderr || stdout || 'unknown error'}`
+    );
+  }
+
+  return normalizeDisplayTopology(JSON.parse(String(result.stdout ?? '').trim()));
+}
+
+function copyBounds(bounds) {
+  return {
+    x: bounds.x,
+    y: bounds.y,
+    width: bounds.width,
+    height: bounds.height
+  };
+}
+
+function resolvePrimaryDisplay(displayTopology) {
+  const primaryDisplay = displayTopology.find((entry) => entry.isPrimary);
+  if (!primaryDisplay) {
+    throw new Error('Windows host replay plan requires one primary display in the resolved Windows display topology.');
+  }
+
+  return primaryDisplay;
+}
+
+function resolveTargetMonitor(parsed, deps = {}) {
+  const explicitTargetBounds = parsed.targetMonitorBoundsJson
+    ? parseMonitorBoundsJson(parsed.targetMonitorBoundsJson, '--target-monitor-bounds-json', 'target monitor bounds')
+    : null;
+  const legacyPrimaryBounds = parsed.primaryMonitorBoundsJson
+    ? parseMonitorBoundsJson(parsed.primaryMonitorBoundsJson, '--primary-monitor-bounds-json', 'primary monitor bounds')
+    : null;
+
+  if (explicitTargetBounds) {
+    return {
+      targetMonitor: {
+        selection: 'explicit-target-bounds',
+        monitorIndex: null,
+        deviceName: null,
+        isPrimary: false,
+        bounds: explicitTargetBounds
+      },
+      primaryMonitorBounds: legacyPrimaryBounds
+    };
+  }
+
+  if (parsed.targetMonitorIndex != null) {
+    const displayTopology = getWindowsDisplayTopology(deps);
+    const primaryDisplay = resolvePrimaryDisplay(displayTopology);
+    const targetMonitor = displayTopology.find((entry) => entry.monitorIndex === parsed.targetMonitorIndex);
+    if (!targetMonitor) {
+      throw new Error(
+        `Windows host replay plan could not find target monitor index ${parsed.targetMonitorIndex}.`
+      );
+    }
+
+    return {
+      targetMonitor: {
+        selection: 'display-index',
+        monitorIndex: targetMonitor.monitorIndex,
+        deviceName: targetMonitor.deviceName,
+        isPrimary: targetMonitor.isPrimary,
+        bounds: copyBounds(targetMonitor.bounds)
+      },
+      primaryMonitorBounds: copyBounds(primaryDisplay.bounds)
+    };
+  }
+
+  if (legacyPrimaryBounds) {
+    return {
+      targetMonitor: {
+        selection: 'legacy-primary-bounds',
+        monitorIndex: null,
+        deviceName: null,
+        isPrimary: true,
+        bounds: legacyPrimaryBounds
+      },
+      primaryMonitorBounds: legacyPrimaryBounds
+    };
+  }
+
+  const primaryMonitorBounds = getPrimaryMonitorBounds(deps);
+  return {
+    targetMonitor: {
+      selection: 'resolved-primary-display',
+      monitorIndex: null,
+      deviceName: null,
+      isPrimary: true,
+      bounds: primaryMonitorBounds
+    },
+    primaryMonitorBounds
+  };
+}
+
+function resolveSourceMonitorBounds(parsed, targetMonitor, primaryMonitorBounds) {
+  if (parsed.sourceMonitorBoundsJson) {
+    return parseMonitorBoundsJson(parsed.sourceMonitorBoundsJson, '--source-monitor-bounds-json', 'source monitor bounds');
+  }
+
+  if (parsed.primaryMonitorBoundsJson) {
+    return parseMonitorBoundsJson(parsed.primaryMonitorBoundsJson, '--primary-monitor-bounds-json', 'primary monitor bounds');
+  }
+
+  if (targetMonitor.isPrimary && primaryMonitorBounds) {
+    return copyBounds(primaryMonitorBounds);
+  }
+
+  throw new Error(
+    'Windows host replay plan requires --source-monitor-bounds-json or legacy --primary-monitor-bounds-json when targeting a non-primary monitor.'
+  );
 }
 
 function resolveEffectiveOptions(parsed, proofReceipt, deps = {}) {
   const now = deps.now ?? new Date();
-  const primaryMonitorBounds = parsed.primaryMonitorBoundsJson
-    ? parsePrimaryMonitorBoundsJson(parsed.primaryMonitorBoundsJson)
-    : getPrimaryMonitorBounds(deps);
+  const targetResolution = resolveTargetMonitor(parsed, deps);
+  const sourceMonitorBounds = resolveSourceMonitorBounds(
+    parsed,
+    targetResolution.targetMonitor,
+    targetResolution.primaryMonitorBounds
+  );
   const sourceVmName = proofReceipt.vmName ?? 'windows-host-primary-monitor';
   const outputDir =
     parsed.outputDir ??
     path.join(defaultOutputRoot, `${sanitizePathSegment(sourceVmName)}-${formatUtcPathTimestamp(now)}`);
+  const targetSurfaceId = targetResolution.targetMonitor.isPrimary
+    ? 'windows-host-primary-monitor'
+    : 'windows-host-monitor';
+  const targetController = targetResolution.targetMonitor.isPrimary
+    ? 'windows-host-primary-monitor-dry-run'
+    : 'windows-host-monitor-dry-run';
 
   return {
     helpRequested: parsed.helpRequested,
     json: parsed.json,
     syntheticProofReceiptPath: parsed.syntheticProofReceiptPath,
     outputDir,
-    primaryMonitorBounds,
+    primaryMonitorBounds: targetResolution.primaryMonitorBounds ? copyBounds(targetResolution.primaryMonitorBounds) : null,
+    sourceMonitorBounds,
+    targetMonitor: {
+      ...targetResolution.targetMonitor,
+      bounds: copyBounds(targetResolution.targetMonitor.bounds)
+    },
     sinkId: defaultSinkId,
-    targetSurfaceId: 'windows-host-primary-monitor',
-    targetController: 'windows-host-primary-monitor-dry-run',
+    targetSurfaceId,
+    targetController,
     replayCoordinateSpace: 'source-primary-monitor'
   };
 }
@@ -171,12 +381,49 @@ function ensureFiniteCoordinate(value, label) {
   }
 }
 
-function ensureWithinPrimaryMonitorBounds(x, y, bounds, label) {
+function ensureWithinMonitorBounds(x, y, bounds, label, boundsLabel) {
   if (x < bounds.x || y < bounds.y || x >= bounds.x + bounds.width || y >= bounds.y + bounds.height) {
     throw new Error(
-      `Windows host replay plan requires ${label} (${x}, ${y}) to remain inside the governed primary monitor bounds (${bounds.x}, ${bounds.y}, ${bounds.width}, ${bounds.height}).`
+      `Windows host replay plan requires ${label} (${x}, ${y}) to remain inside the governed ${boundsLabel} (${bounds.x}, ${bounds.y}, ${bounds.width}, ${bounds.height}).`
     );
   }
+}
+
+function mapAxisToTarget(value, sourceStart, sourceExtent, targetStart, targetExtent) {
+  const sourceSpan = Math.max(sourceExtent - 1, 1);
+  const targetSpan = Math.max(targetExtent - 1, 1);
+  const normalized = sourceSpan === 0 ? 0 : (value - sourceStart) / sourceSpan;
+  const mapped = targetStart + Math.round(normalized * targetSpan);
+  const minimum = targetStart;
+  const maximum = targetStart + targetExtent - 1;
+  return Math.min(maximum, Math.max(minimum, mapped));
+}
+
+function mapSourcePointToTarget(sourceX, sourceY, options, label) {
+  ensureWithinMonitorBounds(
+    sourceX,
+    sourceY,
+    options.sourceMonitorBounds,
+    label,
+    'source monitor bounds'
+  );
+
+  return {
+    x: mapAxisToTarget(
+      sourceX,
+      options.sourceMonitorBounds.x,
+      options.sourceMonitorBounds.width,
+      options.targetMonitor.bounds.x,
+      options.targetMonitor.bounds.width
+    ),
+    y: mapAxisToTarget(
+      sourceY,
+      options.sourceMonitorBounds.y,
+      options.sourceMonitorBounds.height,
+      options.targetMonitor.bounds.y,
+      options.targetMonitor.bounds.height
+    )
+  };
 }
 
 function resolveDispatchKind(actionKind) {
@@ -218,35 +465,44 @@ function materializeHostPlanActions(actions, options) {
       case 'pointer-click': {
         ensureFiniteCoordinate(action.sourceCursorX, `${action.actionKind}.sourceCursorX`);
         ensureFiniteCoordinate(action.sourceCursorY, `${action.actionKind}.sourceCursorY`);
-        ensureWithinPrimaryMonitorBounds(
+        const mappedTargetPoint = mapSourcePointToTarget(
           action.sourceCursorX,
           action.sourceCursorY,
-          options.primaryMonitorBounds,
+          options,
           `${action.actionKind}.sourceCursor`
         );
 
         return {
           ...common,
           dispatchKind: resolveDispatchKind(action.actionKind),
-          hostPrimaryMonitorX: action.sourceCursorX,
-          hostPrimaryMonitorY: action.sourceCursorY
+          hostPrimaryMonitorX: mappedTargetPoint.x,
+          hostPrimaryMonitorY: mappedTargetPoint.y,
+          hostTargetMonitorX: mappedTargetPoint.x,
+          hostTargetMonitorY: mappedTargetPoint.y
         };
       }
       case 'frame-end-reference': {
         if (Number.isFinite(action.latestSourceCursorX) && Number.isFinite(action.latestSourceCursorY)) {
-          ensureWithinPrimaryMonitorBounds(
+          const mappedTargetPoint = mapSourcePointToTarget(
             action.latestSourceCursorX,
             action.latestSourceCursorY,
-            options.primaryMonitorBounds,
+            options,
             'frame-end-reference.latestSourceCursor'
           );
+
+          return {
+            ...common,
+            dispatchKind: resolveDispatchKind(action.actionKind),
+            latestHostPrimaryMonitorX: mappedTargetPoint.x,
+            latestHostPrimaryMonitorY: mappedTargetPoint.y,
+            latestHostTargetMonitorX: mappedTargetPoint.x,
+            latestHostTargetMonitorY: mappedTargetPoint.y
+          };
         }
 
         return {
           ...common,
-          dispatchKind: resolveDispatchKind(action.actionKind),
-          latestHostPrimaryMonitorX: action.latestSourceCursorX,
-          latestHostPrimaryMonitorY: action.latestSourceCursorY
+          dispatchKind: resolveDispatchKind(action.actionKind)
         };
       }
       default:
@@ -304,8 +560,15 @@ function runWindowsHostPrimaryMonitorReplayPlan(parsedOptions, deps = {}) {
       targetController: options.targetController,
       targetSurfaceId: options.targetSurfaceId,
       replayCoordinateSpace: options.replayCoordinateSpace,
+      sourceMonitorBounds: options.sourceMonitorBounds,
       primaryMonitorBounds: options.primaryMonitorBounds,
-      primaryMonitorOnly: true,
+      targetMonitorBounds: options.targetMonitor.bounds,
+      targetMonitorIndex: options.targetMonitor.monitorIndex,
+      targetMonitorDeviceName: options.targetMonitor.deviceName,
+      targetMonitorIsPrimary: options.targetMonitor.isPrimary,
+      targetMonitorSelection: options.targetMonitor.selection,
+      primaryMonitorOnly: options.targetMonitor.isPrimary,
+      singleMonitorTargetOnly: true,
       actualInputInjected: false
     },
     actionCount: planActions.length,
@@ -348,7 +611,8 @@ function runWindowsHostPrimaryMonitorReplayPlan(parsedOptions, deps = {}) {
     safetyGate: {
       mode: 'dry-run-only',
       actualInputInjected: false,
-      primaryMonitorOnly: true
+      primaryMonitorOnly: options.targetMonitor.isPrimary,
+      singleMonitorTargetOnly: true
     },
     actionDigestSha256,
     planDigestSha256,
@@ -365,9 +629,14 @@ function renderResult(receipt, json) {
   }
 
   return [
-    'Windows host primary-monitor replay plan ready',
+    'Windows host replay plan ready',
     `Source proof VM: ${receipt.sourceVmName}`,
     `Actions: ${receipt.actionCount}`,
+    `Target monitor: ${
+      receipt.delivery.targetMonitorIndex === null || receipt.delivery.targetMonitorIndex === undefined
+        ? receipt.delivery.targetMonitorSelection
+        : `index ${receipt.delivery.targetMonitorIndex}`
+    }`,
     `Plan: ${receipt.files.planPath}`,
     `Ledger: ${receipt.files.actionLedgerPath}`,
     `Receipt: ${receipt.files.receiptPath}`
@@ -400,6 +669,7 @@ module.exports = {
   parseArgs,
   resolveEffectiveOptions,
   getPrimaryMonitorBounds,
+  getWindowsDisplayTopology,
   materializeHostPlanActions,
   runWindowsHostPrimaryMonitorReplayPlan
 };

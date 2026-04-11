@@ -14,7 +14,9 @@ paths, and actuator receipts into one coherent Windows-host replay attempt.
 
 The VM capture lane already uses attempt-scoped orchestration and receipts. The
 first real Windows-host replay lane should keep the same evidence discipline
-instead of leaving the operator to chain lower-level scripts manually.
+instead of leaving the operator to chain lower-level scripts manually. That
+top-level runner also needs to retain which monitor was targeted so future
+sessions do not rediscover why a host replay was safe or unsafe.
 
 ## Decision
 
@@ -29,13 +31,16 @@ instead of leaving the operator to chain lower-level scripts manually.
 - the runner routes replay through the existing host-governed controller into
   the Windows host primary-monitor actuator sink instead of bypassing the
   planning and controller lineage
+- the runner accepts explicit source-monitor bounds and one explicit target-
+  monitor selection when replay should avoid the session display
 - the retained attempt receipt links setup profile, proof receipt, controller receipt,
-  actuator receipt, stop-file path, replay counts, and the final execution outcome
+  actuator receipt, stop-file path, target-monitor facts, replay counts, and
+  the final execution outcome
 
 ## Consequences
 
 The Windows-host lane now has one governed top-level replay attempt surface,
 not just lower-level controller and actuator primitives. Future sessions can
-resume from one retained attempt receipt, while real host execution still
-remains bounded by the actuator's explicit countdown, stop-file, and safety-
-screenshot gates.
+resume from one retained attempt receipt, including which monitor was targeted,
+while real host execution still remains bounded by the actuator's explicit
+countdown, stop-file, and safety-screenshot gates.

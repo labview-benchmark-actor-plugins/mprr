@@ -2,7 +2,9 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$OutputPath,
     [Parameter(Mandatory = $false)]
-    [string]$ReceiptPath
+    [string]$ReceiptPath,
+    [Parameter(Mandatory = $false)]
+    [string]$ScreenBoundsJson
 )
 
 Add-Type -AssemblyName System.Windows.Forms
@@ -16,7 +18,29 @@ public static class Win32Dpi {
 "@
 [Win32Dpi]::SetProcessDPIAware() | Out-Null
 
-$screenBounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+if (-not [string]::IsNullOrWhiteSpace($ScreenBoundsJson)) {
+    try {
+        $parsedBounds = $ScreenBoundsJson | ConvertFrom-Json
+    }
+    catch {
+        throw "ScreenBoundsJson could not be parsed: $($_.Exception.Message)"
+    }
+
+    $x = [int]$parsedBounds.x
+    $y = [int]$parsedBounds.y
+    $width = [int]$parsedBounds.width
+    $height = [int]$parsedBounds.height
+    if ($width -le 0 -or $height -le 0) {
+        throw 'ScreenBoundsJson requires positive width and height.'
+    }
+
+    $screenBounds = New-Object System.Drawing.Rectangle($x, $y, $width, $height)
+    $authority = 'independent-host-screenshot-explicit-monitor-bounds'
+}
+else {
+    $screenBounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $authority = 'independent-host-screenshot-primary-monitor'
+}
 
 $bitmap = New-Object System.Drawing.Bitmap($screenBounds.Width, $screenBounds.Height)
 $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
@@ -64,7 +88,7 @@ $payload = [pscustomobject]@{
         width = $screenBounds.Width
         height = $screenBounds.Height
     }
-    authority = 'independent-host-screenshot-primary-monitor'
+    authority = $authority
 }
 
 if (-not [string]::IsNullOrWhiteSpace($ReceiptPath)) {
