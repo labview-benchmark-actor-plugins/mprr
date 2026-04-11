@@ -108,5 +108,10 @@ or non-authoritative.
   through `npm run review:capture:self-test:stress-profiles`, with one
   aggregate receipt for short-run, burst, soak, and resource-pressure
   profiles.
+- The fifth implementation branch now also retains one governed fail-closed
+  gate at `scripts/runReviewCaptureSelfTestFailClosedGate.js`, exposed through
+  `npm run review:capture:self-test:gate`, which blocks downstream promotion
+  when the latest self-test stress receipt is missing, stale, or
+  non-authoritative.
 - The self-test surface is a lower-layer proving surface, not a replacement for
   the real `vi-history-suite` fixture lane.

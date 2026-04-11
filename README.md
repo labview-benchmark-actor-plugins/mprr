@@ -360,6 +360,13 @@ profiles in one aggregate receipt under
 optimization can exercise the real recorder, writer, and reader stack without
 waiting on long operator-driven Ubuntu or fixture procedures.
 
+The fifth implemented slice now adds one fail-closed lower-layer gate at
+`scripts/runReviewCaptureSelfTestFailClosedGate.js`, exposed through
+`npm run review:capture:self-test:gate`. It evaluates the latest retained
+self-test stress receipt and blocks downstream promotion when the evidence is
+missing, stale, non-authoritative, or missing one of the governed profile
+results.
+
 That planned work is governed by
 `docs/architecture/adr/ADR-0020-mprr-owned-self-test-fiducial-stopwatch-and-ground-truth-ledger.md`
 and the feature-branch roadmap at
