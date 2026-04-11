@@ -31,6 +31,9 @@ The same direction also needs one stronger live-control contract:
   the raw streams and retaining verification evidence
 - one clearer operator handshake so live runs are started and stopped by the
   operator through governed controls instead of relying on chat timing
+- one explicit separation between the operator-control surface and the live
+  progress surface so status observation does not become one ambiguous control
+  channel
 
 This work belongs to `mprr`, not to the `vi-history-suite` fixture repo. The
 first proving surface should be the repo-owned self-test lane, and the
@@ -64,10 +67,11 @@ That phase will:
   labels, triggers, and image-descriptor facts
 - use the long-packet stream for frame or image payload packets plus payload
   hashes
-- require separate bounded RAM buffers or ring buffers for the short-packet and
-  long-packet writers, with explicit per-stream budgets and a governed policy
-  that prefers preserving short-packet continuity before long-packet payload
-  completeness under pressure
+- require separate bounded-RAM ring buffers for the short-packet and
+  long-packet writers, with one explicit per-stream byte budget, one explicit
+  per-stream packet budget, and a governed policy that prefers preserving
+  short-packet continuity before long-packet payload completeness under
+  pressure
 - require retained per-stream buffering evidence that includes at least pending
   bytes, pending packets, overflow events, spill lag, memory watermarks, and
   late-window memory slope so optimization decisions are evidence-driven
@@ -80,11 +84,15 @@ That phase will:
 - require the timing-authority process to expose that common time base through
   one governed low-overhead local boundary, preferably shared memory or one
   comparably thin local boundary, instead of one heavyweight per-packet RPC
+- require the timing-authority process to retain one heartbeat or supervisory
+  receipt that classifies unavailable, late, or non-monotonic faults
 - require one independent trigger coordinator that verifies the timing
   authority is online and both writers are in one retained `ready-for-trigger`
   state before emitting the governed start trigger
-- retain measured trigger-to-writer start skew instead of assuming both live
-  writers started simultaneously
+- retain one trigger-handshake receipt with per-writer readiness evidence,
+  trigger issue time, acknowledgement time, start-observed time, and measured
+  trigger-to-writer start skew instead of assuming both live writers started
+  simultaneously
 - keep the raw short-packet and long-packet TDMS streams after seal and
   produce one consolidated TDMS artifact only through one post-seal C# merge
   step
@@ -92,16 +100,29 @@ That phase will:
   includes at least start skew, stop skew, merge policy, verification outcome,
   and classified missing, late, or mismatched short-packet or long-packet
   correlations instead of silently flattening them
+- require the post-seal consolidator to classify authoritative merge,
+  non-authoritative merge, and failed merge outcomes explicitly
 - publish post-seal consolidation phase and ETA through the live progress
   surface so long merge windows do not look like a stall
 - require one operator-owned start handshake on the target monitor with one
   five-second countdown before live capture begins
+- require the governed start handshake to retain `armed`,
+  `countdown-running`, `start-accepted`, `trigger-issued`, and `capture-live`
+  states and to fail closed when the handshake is cancelled or mistimed
 - require one operator-owned stop control outside the target monitor so the
   operator does not need to ask the agent to stop a run
+- require the off-target stop control and emergency abort path to retain
+  `stop-requested`, `abort-requested`, `stop-acknowledged`, and final stop
+  disposition facts
 - require one emergency abort hotkey as one backup operator stop surface
+- require the operator-control surface to remain separate from the live
+  progress surface and to retain one control-session receipt
 - require the repo-owned self-test lane to exercise and optimize those buffer
   policies before the downstream fixture lane is treated as the next
   defect-discovery surface
+- require the fail-closed gate to enumerate the minimum authoritative proof set
+  instead of treating dual-packet proof failure as one generic missing-evidence
+  condition
 - keep the real `vi-history-suite` fixture lane as the downstream gate after
   the `mprr` self-test lane proves the dual-packet-stream architecture
   authoritatively

@@ -462,6 +462,11 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedDualStreamAdr).toContain('start skew');
     expect(normalizedDualStreamAdr).toContain('stop skew');
     expect(normalizedDualStreamAdr).toContain('merge policy');
+    expect(normalizedDualStreamAdr).toContain('operator-control surface');
+    expect(normalizedDualStreamAdr).toContain('control-session receipt');
+    expect(normalizedDualStreamAdr).toContain('heartbeat or supervisory receipt');
+    expect(normalizedDualStreamAdr).toContain('authoritative merge');
+    expect(normalizedDualStreamAdr).toContain('non-authoritative merge');
     expect(normalizedDualStreamAdr).toContain('frame-start -> long payload -> frame-end');
     expect(normalizedDualStreamAdr).toContain('emergency abort hotkey');
     expect(dualPacketStructureAdr).toContain('Dual-Packet-Stream `v2.0` Packet Header/Footer Structure');
@@ -708,7 +713,17 @@ describe('MPRR transport docs alignment', () => {
       'MPRR-REQ-090',
       'MPRR-REQ-091',
       'MPRR-REQ-092',
-      'MPRR-REQ-093'
+      'MPRR-REQ-093',
+      'MPRR-REQ-094',
+      'MPRR-REQ-095',
+      'MPRR-REQ-096',
+      'MPRR-REQ-097',
+      'MPRR-REQ-098',
+      'MPRR-REQ-099',
+      'MPRR-REQ-100',
+      'MPRR-REQ-101',
+      'MPRR-REQ-102',
+      'MPRR-REQ-103'
     ]) {
       expect(srs).toContain(reqId);
       expect(rtm).toContain(reqId);
@@ -771,6 +786,16 @@ describe('MPRR transport docs alignment', () => {
       'TEST-UNIT-051',
       'TEST-UNIT-052',
       'TEST-UNIT-053',
+      'TEST-UNIT-054',
+      'TEST-UNIT-055',
+      'TEST-UNIT-056',
+      'TEST-UNIT-057',
+      'TEST-UNIT-058',
+      'TEST-UNIT-059',
+      'TEST-UNIT-060',
+      'TEST-UNIT-061',
+      'TEST-UNIT-062',
+      'TEST-UNIT-063',
       'TEST-INTEG-001',
       'TEST-INTEG-002'
     ]) {

@@ -17,6 +17,13 @@ This roadmap covers the next `mprr` self-test transport phase defined by:
 - `MPRR-REQ-094`
 - `MPRR-REQ-095`
 - `MPRR-REQ-096`
+- `MPRR-REQ-097`
+- `MPRR-REQ-098`
+- `MPRR-REQ-099`
+- `MPRR-REQ-100`
+- `MPRR-REQ-101`
+- `MPRR-REQ-102`
+- `MPRR-REQ-103`
 
 It is anchored to
 `docs/architecture/adr/ADR-0021-dual-packet-stream-tdms-timing-trigger-and-post-seal-consolidation.md`
@@ -33,12 +40,14 @@ dual-packet-stream live architecture that it owns directly:
 - one long-packet TDMS stream for heavier frame or image payloads
 - one independent timing authority
 - one independent trigger handshake with measured start skew
-- one explicit bounded-RAM buffer policy for the short-packet and long-packet
-  writers
+- one explicit bounded-RAM ring-buffer policy for the short-packet and
+  long-packet writers
 - one retained per-stream RAM telemetry and optimization surface
 - one post-seal C# consolidator that preserves the raw packet streams and
   emits one final portable TDMS artifact
 - one operator-owned start and stop handshake that reduces live friction
+- one explicit separation between the operator-control surface and the live
+  progress surface
 
 This dual-packet-stream capability remains a repo-owned `mprr` proving surface.
 It is not a `vi-history-suite` fixture feature. The downstream fixture lane
@@ -98,9 +107,8 @@ where the architecture is invented.
    Requirements:
    `MPRR-REQ-094`, `MPRR-REQ-095`
    Goal:
-   Add one explicit bounded-RAM buffer or ring-buffer policy for the
-   short-packet and long-packet writers, plus retained per-stream pressure
-   telemetry.
+   Add one explicit bounded-RAM ring-buffer policy for the short-packet and
+   long-packet writers, plus retained per-stream pressure telemetry.
    Required retained artifacts:
    One bounded-RAM policy receipt or config surface, plus one per-stream
    telemetry receipt shape covering pending bytes, pending packets, overflow,
@@ -112,7 +120,7 @@ where the architecture is invented.
 
 4. `feature/mprr-dual-packet-stream-timing-authority`
    Requirements:
-   `MPRR-REQ-086`
+   `MPRR-REQ-086`, `MPRR-REQ-100`
    Goal:
    Add one independent timing-authority process that exposes one common
    hardware-backed 64-bit time base to both live writers through one
@@ -128,7 +136,7 @@ where the architecture is invented.
 
 5. `feature/mprr-dual-packet-stream-trigger-handshake`
    Requirements:
-   `MPRR-REQ-087`
+   `MPRR-REQ-087`, `MPRR-REQ-101`
    Goal:
    Add one independent trigger coordinator that verifies timing-authority
    availability plus per-writer `ready-for-trigger` state before live capture
@@ -143,15 +151,17 @@ where the architecture is invented.
 
 6. `feature/mprr-self-test-operator-start-stop-handshake`
    Requirements:
-   `MPRR-REQ-091`
+   `MPRR-REQ-091`, `MPRR-REQ-097`, `MPRR-REQ-098`, `MPRR-REQ-099`
    Goal:
    Add one target-monitor start control with one five-second countdown, one
-   separate off-target stop control, and one emergency abort backup for the
-   repo-owned self-test lane.
+   separate off-target stop control, one emergency abort backup, and one
+   separate control-session receipt for the repo-owned self-test lane.
    Required retained artifacts:
    One operator-control receipt or session record showing countdown start,
-   countdown completion, start acceptance, stop activation, and emergency-abort
-   availability.
+   countdown completion, start acceptance, trigger issue, capture-live
+   transition, stop activation, abort activation, and emergency-abort
+   availability without reusing the observational live progress surface as the
+   only control channel.
    Exit criteria:
    The operator can start and stop a governed live run without using chat as
    the only control surface.
@@ -190,7 +200,7 @@ where the architecture is invented.
 
 9. `feature/mprr-self-test-post-seal-consolidation`
    Requirements:
-   `MPRR-REQ-089`, `MPRR-REQ-090`
+   `MPRR-REQ-089`, `MPRR-REQ-090`, `MPRR-REQ-102`
    Goal:
    Add one post-seal C# consolidator plus live-progress integration for merge
    and verification work.
@@ -205,7 +215,7 @@ where the architecture is invented.
 
 10. `feature/mprr-dual-packet-stream-fail-closed-gate`
    Requirements:
-   `MPRR-REQ-092`
+   `MPRR-REQ-092`, `MPRR-REQ-103`
    Goal:
    Extend the repo-owned self-test gate so downstream fixture or operator-heavy
    work is blocked unless the dual-packet-stream proof set is present, recent,
