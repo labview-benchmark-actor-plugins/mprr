@@ -5,19 +5,21 @@ const path = require('node:path');
 
 const { runVirtualBoxVmReplayBridge } = require('./runVirtualBoxVmReplayBridge.js');
 const { runWindowsHostPrimaryMonitorReplayPlan } = require('./runWindowsHostPrimaryMonitorReplayPlan.js');
+const { runWindowsHostPrimaryMonitorReplayActuator } = require('./runWindowsHostPrimaryMonitorReplayActuator.js');
 
 const defaultOutputRoot = '/mnt/e/VI History Suite/vm-review-capture/host-governed-replay-controller';
 const controllerReceiptFileName = 'host-governed-replay-controller-receipt.json';
 
 const SupportedSinks = {
   'virtualbox-shared-folder-bridge': 'virtualbox-shared-folder-bridge',
-  'windows-host-primary-monitor-plan': 'windows-host-primary-monitor-plan'
+  'windows-host-primary-monitor-plan': 'windows-host-primary-monitor-plan',
+  'windows-host-primary-monitor-actuator': 'windows-host-primary-monitor-actuator'
 };
 
 function usage() {
   return [
     'Usage:',
-    '  node scripts/runHostGovernedReplayController.js --synthetic-proof-receipt <path> --sink <virtualbox-shared-folder-bridge|windows-host-primary-monitor-plan> [--output-dir <path>] [--shared-folder-root <path>] [--primary-monitor-bounds-json <json>] [--json]',
+    '  node scripts/runHostGovernedReplayController.js --synthetic-proof-receipt <path> --sink <virtualbox-shared-folder-bridge|windows-host-primary-monitor-plan|windows-host-primary-monitor-actuator> [--output-dir <path>] [--shared-folder-root <path>] [--primary-monitor-bounds-json <json>] [--mode <dry-run|execute>] [--countdown-seconds <integer>] [--stop-file <path>] [--json]',
     '',
     'Host-govern one retained synthetic replay proof into an explicit replay sink while retaining one controller receipt that links source proof to sink delivery.'
   ].join('\n');
@@ -54,7 +56,10 @@ function parseArgs(argv) {
     sink: null,
     outputDir: null,
     sharedFolderRoot: null,
-    primaryMonitorBoundsJson: null
+    primaryMonitorBoundsJson: null,
+    mode: null,
+    countdownSeconds: null,
+    stopFilePath: null
   };
 
   for (let index = 0; index < argv.length; index += 1) {
@@ -85,6 +90,21 @@ function parseArgs(argv) {
     }
     if (argument === '--primary-monitor-bounds-json') {
       parsed.primaryMonitorBoundsJson = requireValue(argument, argv[++index]);
+      continue;
+    }
+    if (argument === '--mode') {
+      parsed.mode = requireValue(argument, argv[++index]);
+      continue;
+    }
+    if (argument === '--countdown-seconds') {
+      parsed.countdownSeconds = Number.parseInt(requireValue(argument, argv[++index]), 10);
+      if (!Number.isInteger(parsed.countdownSeconds)) {
+        throw new Error('--countdown-seconds requires one integer value.');
+      }
+      continue;
+    }
+    if (argument === '--stop-file') {
+      parsed.stopFilePath = path.resolve(requireValue(argument, argv[++index]));
       continue;
     }
     throw new Error(`Unknown argument: ${argument}`);
@@ -118,7 +138,10 @@ function resolveEffectiveOptions(parsed, deps = {}) {
     sink: parsed.sink,
     outputDir,
     sharedFolderRoot: parsed.sharedFolderRoot,
-    primaryMonitorBoundsJson: parsed.primaryMonitorBoundsJson
+    primaryMonitorBoundsJson: parsed.primaryMonitorBoundsJson,
+    mode: parsed.mode,
+    countdownSeconds: parsed.countdownSeconds,
+    stopFilePath: parsed.stopFilePath
   };
 }
 
@@ -151,6 +174,27 @@ function dispatchReplaySink(options, deps = {}) {
         },
         deps
       );
+    case SupportedSinks['windows-host-primary-monitor-actuator']: {
+      const planReceipt = runWindowsHostPrimaryMonitorReplayPlan(
+        {
+          syntheticProofReceiptPath: options.syntheticProofReceiptPath,
+          outputDir: path.join(sinkOutputDir, 'plan'),
+          primaryMonitorBoundsJson: options.primaryMonitorBoundsJson
+        },
+        deps
+      );
+
+      return runWindowsHostPrimaryMonitorReplayActuator(
+        {
+          planReceiptPath: planReceipt.files.receiptPath,
+          outputDir: path.join(sinkOutputDir, 'actuator'),
+          mode: options.mode ?? 'dry-run',
+          countdownSeconds: options.countdownSeconds ?? 5,
+          stopFilePath: options.stopFilePath
+        },
+        deps
+      );
+    }
     default:
       throw new Error(`Unsupported replay sink: ${options.sink}`);
   }

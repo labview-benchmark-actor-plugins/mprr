@@ -27,6 +27,9 @@ describe('MPRR transport docs alignment', () => {
     const guestReplayAdapterAdr = read(
       'docs/architecture/adr/ADR-0007-virtualbox-guest-replay-adapter-from-staged-bridge-artifacts.md'
     );
+    const windowsHostActuatorAdr = read(
+      'docs/architecture/adr/ADR-0008-windows-host-primary-monitor-sendinput-actuator-with-safety-gates.md'
+    );
     const mergeRequestTemplate = read('.gitlab/merge_request_templates/Default.md');
     const srs = read('docs/requirements/srs.md');
     const rtm = read('docs/requirements/rtm.csv');
@@ -58,6 +61,10 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain('shared-folder boundary');
     expect(readme).toContain('host-governed replay controller');
     expect(readme).toContain('Windows-host');
+    expect(readme).toContain('Windows host primary-monitor actuator');
+    expect(readme).toContain('countdown');
+    expect(readme).toContain('stop-file');
+    expect(readme).toContain('pre/post safety-screenshot');
     expect(readme).toContain('develop');
     expect(readme).toContain('Successful local validation is the authoritative gate');
     expect(readme).toContain('Merge requests are retained evidence packets');
@@ -122,13 +129,21 @@ describe('MPRR transport docs alignment', () => {
     expect(hostGovernedReplayAdr).toContain('replay governance should live on the host');
     expect(hostGovernedReplayAdr).toContain('VirtualBox shared-folder bridge');
     expect(hostGovernedReplayAdr).toContain('Windows host primary-monitor planning sink');
-    expect(hostGovernedReplayAdr).toContain('dry-run planning only');
+    expect(hostGovernedReplayAdr).toContain('Windows host primary-monitor actuator sink');
+    expect(hostGovernedReplayAdr).toContain('dry-run plan');
 
     expect(guestReplayAdapterAdr).toContain('VirtualBox Guest Replay Adapter From Staged Bridge Artifacts');
     expect(guestReplayAdapterAdr).toContain('staged replay bridge envelope');
     expect(guestReplayAdapterAdr).toContain('guest-side commands');
     expect(guestReplayAdapterAdr).toContain('dry-run proof as the');
     expect(guestReplayAdapterAdr).toContain('marker-only dispatch entries');
+
+    expect(windowsHostActuatorAdr).toContain('Windows Host Primary-Monitor SendInput Actuator With Safety Gates');
+    expect(windowsHostActuatorAdr).toContain('retained dry-run plan receipt');
+    expect(windowsHostActuatorAdr).toContain('countdown gate');
+    expect(windowsHostActuatorAdr).toContain('stop-file gate');
+    expect(windowsHostActuatorAdr).toContain('independent pre/post primary-monitor safety screenshots');
+    expect(windowsHostActuatorAdr).toContain('SendInput-based');
 
     for (const reqId of [
       'MPRR-REQ-001',
@@ -171,7 +186,10 @@ describe('MPRR transport docs alignment', () => {
       'MPRR-REQ-038',
       'MPRR-REQ-039',
       'MPRR-REQ-040',
-      'MPRR-REQ-041'
+      'MPRR-REQ-041',
+      'MPRR-REQ-042',
+      'MPRR-REQ-043',
+      'MPRR-REQ-044'
     ]) {
       expect(srs).toContain(reqId);
       expect(rtm).toContain(reqId);
@@ -197,6 +215,7 @@ describe('MPRR transport docs alignment', () => {
       'TEST-UNIT-016',
       'TEST-UNIT-017',
       'TEST-UNIT-018',
+      'TEST-UNIT-019',
       'TEST-INTEG-001',
       'TEST-INTEG-002'
     ]) {
@@ -219,11 +238,13 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('runVirtualBoxVmReplayBridgeScript.test.ts');
     expect(testPlan).toContain('runHostGovernedReplayControllerScript.test.ts');
     expect(testPlan).toContain('runVirtualBoxGuestReplayAdapterScript.test.ts');
+    expect(testPlan).toContain('runWindowsHostPrimaryMonitorReplayActuatorScript.test.ts');
     expect(testPlan).toContain('ADR-0002');
     expect(testPlan).toContain('ADR-0003');
     expect(testPlan).toContain('shared-folder boundary');
     expect(testPlan).toContain('guest tool commands');
     expect(testPlan).toContain('Windows host primary-monitor planning sink');
+    expect(testPlan).toContain('Windows host primary-monitor actuator');
     expect(testPlan).toContain('default merge request evidence template');
     expect(testPlan).toContain('merged feature');
     expect(testPlan).toContain('VirtualBox VM profile');

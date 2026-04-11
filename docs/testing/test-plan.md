@@ -10,8 +10,9 @@
   frozen governed `1.0` replay contract, the agent-operated local-validation
   workflow, the default merge request evidence template, merged feature
   branches deleted by default unless intentionally retained, GitLab CI as a
-  non-blocking remote signal for normal progress, and the reader-driven
-  normalized replay timeline surface
+  non-blocking remote signal for normal progress, the reader-driven
+  normalized replay timeline surface, and the Windows host primary-monitor
+  actuation safety-gate boundary
 - `TEST-UNIT-001`: run `tests/unit/reviewCaptureTransportWriterDotnet.test.ts`
   and prove one writer-emitted packet-catalog fixture retains the governed
   segment header, packet record ordering, packet-kind codes, wire-class codes,
@@ -63,11 +64,11 @@
   `tests/unit/runHostGovernedReplayControllerScript.test.ts` and prove the
   host-governed replay controller dispatches one retained synthetic replay
   proof into an explicit replay sink, retains one controller receipt linking
-  source proof to sink receipt, supports both the VirtualBox shared-folder
-  bridge sink and the Windows host primary-monitor planning sink, preserves
-  sink-specific replay coordinate spaces, and fails closed when the Windows
-  host sink reaches source cursor coordinates outside the governed primary-
-  monitor bounds
+  source proof to sink receipt, supports the VirtualBox shared-folder bridge
+  sink plus the Windows host primary-monitor planning sink and the Windows
+  host primary-monitor actuator sink, preserves sink-specific replay
+  coordinate spaces, and fails closed when the Windows host sink reaches
+  source cursor coordinates outside the governed primary-monitor bounds
 - `TEST-UNIT-018`: run
   `tests/unit/runVirtualBoxGuestReplayAdapterScript.test.ts` and prove the
   VirtualBox guest replay adapter consumes one staged bridge envelope plus one
@@ -77,6 +78,16 @@
   reference actions as marker-only dispatch entries, distinguishes dry-run
   from explicit execute mode, and fails closed when the staged bridge ledger
   drifts after the envelope was retained
+- `TEST-UNIT-019`: run
+  `tests/unit/runWindowsHostPrimaryMonitorReplayActuatorScript.test.ts` and
+  prove the Windows host primary-monitor actuator consumes one retained dry-
+  run plan, revalidates the retained plan and action digests, keeps dry-run as
+  the default mode, executes supported pointer, click, and keyboard actions
+  only behind explicit execute mode, countdown, and stop-file gates, retains
+  independent pre/post safety screenshots plus one dispatch ledger and one
+  actuator receipt, preserves annotation, trigger, and frame-reference actions
+  as marker-only dispatch entries, and stops before further actuation when the
+  stop file appears
 - `TEST-UNIT-003`: run `tests/unit/reviewCaptureTransportReaderDotnet.test.ts`
   and prove the reader decodes UTF-8 length-prefixed annotation and trigger
   payloads from handcrafted binary fixtures, validates one shared fixture
