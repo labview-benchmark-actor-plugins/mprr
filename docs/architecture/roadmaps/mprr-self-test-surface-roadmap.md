@@ -98,5 +98,8 @@ or non-authoritative.
 - The initial deterministic rendered self-test surface now lives at
   `tools/review-capture-self-test-surface/Program.cs` and is launched through
   `scripts/startReviewCaptureSelfTestSurface.js`.
+- The second implementation branch now also retains one governed
+  `ground-truth-ledger.json` sidecar for that surface under
+  `E:\MPRR\review-capture-self-test-surface`.
 - The self-test surface is a lower-layer proving surface, not a replacement for
   the real `vi-history-suite` fixture lane.

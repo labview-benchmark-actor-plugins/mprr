@@ -7,6 +7,8 @@ const { spawnSync } = require('node:child_process');
 const repoRoot = path.resolve(path.dirname(fs.realpathSync.native(__filename)), '..');
 const defaultMetadataPath =
   '/mnt/e/MPRR/review-capture-self-test-surface/surface-metadata.json';
+const defaultGroundTruthLedgerPath =
+  '/mnt/e/MPRR/review-capture-self-test-surface/ground-truth-ledger.json';
 const defaultWindowTitle = 'MPRR Self-Test Surface';
 const projectPath = path.join(
   repoRoot,
@@ -26,7 +28,7 @@ const assemblyPath = path.join(
 
 function getUsage() {
   return [
-    'Usage: node scripts/startReviewCaptureSelfTestSurface.js [--metadata-path <path>] [--window-title <title>] [--help]',
+    'Usage: node scripts/startReviewCaptureSelfTestSurface.js [--metadata-path <path>] [--ground-truth-ledger-path <path>] [--window-title <title>] [--help]',
     '',
     'Launch the governed MPRR self-test surface on the Windows primary monitor.'
   ].join('\n');
@@ -36,6 +38,7 @@ function parseArgs(argv) {
   const parsed = {
     helpRequested: false,
     metadataPath: defaultMetadataPath,
+    groundTruthLedgerPath: defaultGroundTruthLedgerPath,
     windowTitle: defaultWindowTitle
   };
 
@@ -62,6 +65,11 @@ function parseArgs(argv) {
 
     if (current === '--window-title') {
       parsed.windowTitle = requireValue('--window-title');
+      continue;
+    }
+
+    if (current === '--ground-truth-ledger-path') {
+      parsed.groundTruthLedgerPath = path.resolve(requireValue('--ground-truth-ledger-path'));
       continue;
     }
 
@@ -120,11 +128,17 @@ function escapePowerShellLiteral(text) {
   return String(text).replace(/'/g, "''");
 }
 
-function buildLaunchCommand(windowsAssemblyPath, windowsMetadataPath, windowTitle = defaultWindowTitle) {
+function buildLaunchCommand(
+  windowsAssemblyPath,
+  windowsMetadataPath,
+  windowsGroundTruthLedgerPath,
+  windowTitle = defaultWindowTitle
+) {
   const escapedAssemblyPath = escapePowerShellLiteral(windowsAssemblyPath);
   const escapedMetadataPath = escapePowerShellLiteral(windowsMetadataPath);
+  const escapedGroundTruthLedgerPath = escapePowerShellLiteral(windowsGroundTruthLedgerPath);
   const escapedWindowTitle = escapePowerShellLiteral(windowTitle);
-  return `$existing = Get-Process dotnet -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq '${escapedWindowTitle}' }; if ($existing) { $existing | Stop-Process -Force; Start-Sleep -Milliseconds 250 }; Start-Process -FilePath 'dotnet' -ArgumentList @('${escapedAssemblyPath}','--metadata-path','${escapedMetadataPath}','--window-title','${escapedWindowTitle}')`;
+  return `$existing = Get-Process dotnet -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq '${escapedWindowTitle}' }; if ($existing) { $existing | Stop-Process -Force; Start-Sleep -Milliseconds 250 }; Start-Process -FilePath 'dotnet' -ArgumentList @('${escapedAssemblyPath}','--metadata-path','${escapedMetadataPath}','--ground-truth-ledger-path','${escapedGroundTruthLedgerPath}','--window-title','${escapedWindowTitle}')`;
 }
 
 function main(argv = process.argv.slice(2), deps = {}) {
@@ -141,12 +155,18 @@ function main(argv = process.argv.slice(2), deps = {}) {
   const builtAssemblyPath = buildSurfaceExecutableImpl();
   const windowsAssemblyPath = toWindowsPathImpl(builtAssemblyPath);
   const windowsMetadataPath = toWindowsPathImpl(parsed.metadataPath);
+  const windowsGroundTruthLedgerPath = toWindowsPathImpl(parsed.groundTruthLedgerPath);
   const result = spawnImpl(
     'powershell.exe',
     [
       '-NoProfile',
       '-Command',
-      buildLaunchCommand(windowsAssemblyPath, windowsMetadataPath, parsed.windowTitle)
+      buildLaunchCommand(
+        windowsAssemblyPath,
+        windowsMetadataPath,
+        windowsGroundTruthLedgerPath,
+        parsed.windowTitle
+      )
     ],
     {
       cwd: '/mnt/c',
@@ -161,7 +181,9 @@ function main(argv = process.argv.slice(2), deps = {}) {
     throw new Error(stderr || stdoutText || 'Failed to launch the MPRR self-test surface.');
   }
 
-  stdout.write(`[mprr-self-test-surface] launched on the Windows primary monitor with metadata at ${parsed.metadataPath}.\n`);
+  stdout.write(
+    `[mprr-self-test-surface] launched on the Windows primary monitor with metadata at ${parsed.metadataPath} and ground-truth ledger at ${parsed.groundTruthLedgerPath}.\n`
+  );
 }
 
 if (require.main === module) {
@@ -177,6 +199,7 @@ module.exports = {
   assemblyPath,
   buildLaunchCommand,
   buildSurfaceExecutable,
+  defaultGroundTruthLedgerPath,
   defaultMetadataPath,
   defaultWindowTitle,
   getUsage,

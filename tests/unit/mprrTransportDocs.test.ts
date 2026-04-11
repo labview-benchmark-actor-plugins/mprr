@@ -445,6 +445,7 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedSelfTestRoadmap).toContain('feature/mprr-self-test-vihs-fixture-gate');
     expect(normalizedSelfTestRoadmap).toContain('scripts/startReviewCaptureSelfTestSurface.js');
     expect(normalizedSelfTestRoadmap).toContain('tools/review-capture-self-test-surface/Program.cs');
+    expect(normalizedSelfTestRoadmap).toContain('ground-truth-ledger.json');
     expect(normalizedSelfTestRoadmap).toContain('MPRR-REQ-078');
     expect(normalizedSelfTestRoadmap).toContain('MPRR-REQ-082');
     expect(normalizedSelfTestRoadmap).toContain('MPRR-REQ-083');
@@ -689,6 +690,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('startReviewCaptureWindowsHostStopwatchSurfaceScript.test.ts');
     expect(testPlan).toContain('runReviewCaptureWindowsHostStopwatchBenchmark.test.ts');
     expect(testPlan).toContain('startReviewCaptureSelfTestSurfaceScript.test.ts');
+    expect(testPlan).toContain('reviewCaptureSelfTestGroundTruthLedgerContract.test.ts');
     expect(testPlan).toContain('reviewCaptureSelfTestSurfaceDotnet.test.ts');
     expect(testPlan).toContain('reviewCaptureTransportSealResilienceDotnet.test.ts');
     expect(testPlan).toContain('reviewCaptureTransportRolloverDotnet.test.ts');
@@ -715,6 +717,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('reviewCaptureTransportOperatorEventRecorderDotnet.test.ts');
     expect(testPlan).toContain('fiducial');
     expect(testPlan).toContain('ground-truth ledger');
+    expect(testPlan).toContain('ground-truth-ledger.json');
     expect(testPlan).toContain('short-packet timing slots');
     expect(testPlan).toContain('jitter and skew metrics');
     expect(testPlan).toContain('E:\\MPRR\\review-capture-self-test-surface\\surface-metadata.json');

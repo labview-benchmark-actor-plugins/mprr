@@ -27,6 +27,8 @@ internal sealed class SelfTestSurfaceOptions
 {
     internal string MetadataPath { get; set; } = string.Empty;
 
+    internal string GroundTruthLedgerPath { get; set; } = string.Empty;
+
     internal string WindowTitle { get; set; } = "MPRR Self-Test Surface";
 
     internal static SelfTestSurfaceOptions Parse(string[] args)
@@ -47,10 +49,16 @@ internal sealed class SelfTestSurfaceOptions
                 continue;
             }
 
+            if (argument is "--ground-truth-ledger-path")
+            {
+                parsed.GroundTruthLedgerPath = RequireValue(argument, args, ref index);
+                continue;
+            }
+
             if (argument is "--help" or "-h")
             {
                 throw new InvalidOperationException(
-                    "Usage: ReviewCaptureSelfTestSurface.dll --metadata-path <path> [--window-title <title>]");
+                    "Usage: ReviewCaptureSelfTestSurface.dll --metadata-path <path> --ground-truth-ledger-path <path> [--window-title <title>]");
             }
 
             throw new InvalidOperationException($"Unknown argument: {argument}");
@@ -59,6 +67,11 @@ internal sealed class SelfTestSurfaceOptions
         if (string.IsNullOrWhiteSpace(parsed.MetadataPath))
         {
             throw new InvalidOperationException("--metadata-path is required.");
+        }
+
+        if (string.IsNullOrWhiteSpace(parsed.GroundTruthLedgerPath))
+        {
+            throw new InvalidOperationException("--ground-truth-ledger-path is required.");
         }
 
         return parsed;
@@ -117,7 +130,7 @@ internal sealed class SelfTestSurfaceForm : Form
 
         Shown += (_, _) =>
         {
-            WriteSurfaceMetadata();
+            WriteSurfaceArtifacts();
             NativeMethods.TimeBeginPeriod(1);
             UpdateStopwatchState();
             timer.Start();
@@ -126,7 +139,7 @@ internal sealed class SelfTestSurfaceForm : Form
 
         Resize += (_, _) =>
         {
-            WriteSurfaceMetadata();
+            WriteSurfaceArtifacts();
             UpdateStopwatchState();
             Refresh();
         };
@@ -235,9 +248,15 @@ internal sealed class SelfTestSurfaceForm : Form
             footerRect);
     }
 
-    private void WriteSurfaceMetadata()
+    private void WriteSurfaceArtifacts()
     {
         var layout = GetLayoutMetrics();
+        WriteSurfaceMetadata(layout);
+        WriteGroundTruthLedger(layout);
+    }
+
+    private void WriteSurfaceMetadata(LayoutMetrics layout)
+    {
         Directory.CreateDirectory(Path.GetDirectoryName(options.MetadataPath)!);
         var payload = new
         {
@@ -245,6 +264,7 @@ internal sealed class SelfTestSurfaceForm : Form
             surfaceId = "mprr-windows-primary-monitor-self-test",
             updatedAtUtc = DateTimeOffset.UtcNow.ToString("o"),
             windowTitle = options.WindowTitle,
+            groundTruthLedgerPath = options.GroundTruthLedgerPath,
             screenBounds = new
             {
                 width = primaryScreen.Bounds.Width,
@@ -285,6 +305,137 @@ internal sealed class SelfTestSurfaceForm : Form
             options.MetadataPath,
             JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true }) + Environment.NewLine);
     }
+
+    private void WriteGroundTruthLedger(LayoutMetrics layout)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(options.GroundTruthLedgerPath)!);
+        var payload = new
+        {
+            schemaVersion = "mprr-self-test-ground-truth-ledger-v1",
+            surfaceId = "mprr-windows-primary-monitor-self-test",
+            updatedAtUtc = DateTimeOffset.UtcNow.ToString("o"),
+            windowTitle = options.WindowTitle,
+            screenBounds = new
+            {
+                width = primaryScreen.Bounds.Width,
+                height = primaryScreen.Bounds.Height,
+                x = primaryScreen.Bounds.X,
+                y = primaryScreen.Bounds.Y
+            },
+            logicalSurface = new
+            {
+                width = layout.Width,
+                height = layout.Height
+            },
+            timingAuthority = new
+            {
+                clockId = "mprr-monotonic-centiseconds",
+                source = "monotonic-stopwatch-centiseconds",
+                unit = "centisecond",
+                displayFormat = "hh:mm:ss.cc",
+                periodicEventId = "stopwatch-tick",
+                tickIntervalMilliseconds = 10
+            },
+            binaryStripEncoding = new
+            {
+                encodingId = "mprr-binary-strip-v1",
+                prefixBits = "10100101",
+                payloadBits = 24,
+                checksumBits = 8,
+                checksumAlgorithm = "xor-byte-checksum",
+                totalBits = 40,
+                renderedRect = ToRectDto(layout.StripRect)
+            },
+            renderedElements = new
+            {
+                title = new
+                {
+                    elementId = "surface-title",
+                    label = "MPRR SELF-TEST SURFACE",
+                    rect = ToRectDto(layout.TitleRect)
+                },
+                stopwatch = new
+                {
+                    elementId = "stopwatch-text",
+                    rect = ToRectDto(layout.StopwatchRect),
+                    format = "hh:mm:ss.cc"
+                },
+                labels = layout.Labels.Select(element => ToElementDto(element)).ToArray(),
+                clickTargets = layout.ClickTargets.Select(element => ToElementDto(element)).ToArray(),
+                triggers = layout.Triggers.Select(element => ToElementDto(element)).ToArray(),
+                cornerMarkers = layout.CornerMarkers.Select(marker => new
+                {
+                    markerId = marker.Id,
+                    rect = ToRectDto(marker.Rect),
+                    insetPixels = marker.InsetPixels
+                }).ToArray(),
+                status = new
+                {
+                    elementId = "status-banner",
+                    initialText = "Waiting for a controlled click target or trigger.",
+                    rect = ToRectDto(layout.StatusRect)
+                }
+            },
+            eventSchedule = new
+            {
+                periodic = new[]
+                {
+                    new
+                    {
+                        eventId = "stopwatch-tick",
+                        cadenceMilliseconds = 10,
+                        renderedFields = new[]
+                        {
+                            "stopwatch.text",
+                            "fiducials.binary-strip"
+                        }
+                    }
+                },
+                inputDriven = new object[]
+                {
+                    BuildInputDrivenEvent("click-target-alpha-press", "pointer-down", "click-target-alpha", "click-target-alpha pressed at {timeText}."),
+                    BuildInputDrivenEvent("click-target-beta-press", "pointer-down", "click-target-beta", "click-target-beta pressed at {timeText}."),
+                    BuildInputDrivenEvent("click-target-gamma-press", "pointer-down", "click-target-gamma", "click-target-gamma pressed at {timeText}."),
+                    BuildInputDrivenEvent("trigger-start-fire", "pointer-down-or-key-down", "trigger-start", "trigger-start fired at {timeText}.", "F1"),
+                    BuildInputDrivenEvent("trigger-mark-fire", "pointer-down-or-key-down", "trigger-mark", "trigger-mark fired at {timeText}.", "F2"),
+                    BuildInputDrivenEvent("trigger-stop-fire", "pointer-down-or-key-down", "trigger-stop", "trigger-stop fired at {timeText}.", "F3"),
+                    new
+                    {
+                        eventId = "close-surface",
+                        inputSource = "key-down",
+                        targetElementId = "surface-window",
+                        keyBinding = "Esc",
+                        statusTemplate = "close",
+                        closesSurface = true
+                    }
+                }
+            },
+            presentationContracts = new
+            {
+                transientHighlightDurationMilliseconds = 450,
+                statusTextTemplate = "{eventId} at {timeText}.",
+                closeHint = "Esc closes this governed self-test surface."
+            }
+        };
+        File.WriteAllText(
+            options.GroundTruthLedgerPath,
+            JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true }) + Environment.NewLine);
+    }
+
+    private static object BuildInputDrivenEvent(
+        string eventId,
+        string inputSource,
+        string targetElementId,
+        string statusTemplate,
+        string? keyBinding = null)
+        => new
+        {
+            eventId,
+            inputSource,
+            targetElementId,
+            keyBinding,
+            statusTemplate
+        };
 
     private static object ToRectDto(Rectangle rectangle)
         => new

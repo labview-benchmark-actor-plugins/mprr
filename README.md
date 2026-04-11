@@ -337,6 +337,13 @@ The first implemented slice of that roadmap now lives at
 surface metadata at
 `E:\MPRR\review-capture-self-test-surface\surface-metadata.json`.
 
+The second implemented slice now also retains one machine-readable
+ground-truth ledger at
+`E:\MPRR\review-capture-self-test-surface\ground-truth-ledger.json`. That
+ledger captures the periodic stopwatch timing authority, binary-strip encoding
+contract, input-driven click/trigger event ids, and status/highlight timing
+contract without depending on OCR alone.
+
 That planned work is governed by
 `docs/architecture/adr/ADR-0020-mprr-owned-self-test-fiducial-stopwatch-and-ground-truth-ledger.md`
 and the feature-branch roadmap at

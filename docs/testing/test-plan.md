@@ -299,9 +299,14 @@
   the governed host entrypoint, and retained to
   `E:\MPRR\review-capture-self-test-surface\surface-metadata.json` instead of
   being borrowed from the `vi-history-suite` fixture lane
-- `TEST-UNIT-040`: run the planned `mprr` self-test ground-truth ledger proof
-  and prove the rendered self-test schedule retains one machine-readable timing
-  and event ledger that does not depend on image extraction alone
+- `TEST-UNIT-040`: run
+  `tests/unit/startReviewCaptureSelfTestSurfaceScript.test.ts` and
+  `tests/unit/reviewCaptureSelfTestGroundTruthLedgerContract.test.ts` and prove
+  the rendered self-test schedule retains one machine-readable timing and event
+  ledger at `E:\MPRR\review-capture-self-test-surface\ground-truth-ledger.json`
+  with periodic stopwatch timing authority, binary-strip encoding facts, and
+  input-driven click/trigger event ids that do not depend on image extraction
+  alone
 - `TEST-UNIT-041`: run the planned `mprr` self-test transport conformance proof
   and prove the harness compares the retained ground-truth ledger,
   image-derived stopwatch timing, TDMS short-packet timing slots, and reader
