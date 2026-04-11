@@ -88,6 +88,14 @@ describe('MPRR transport docs alignment', () => {
       'docs/architecture/adr/ADR-0020-mprr-owned-self-test-fiducial-stopwatch-and-ground-truth-ledger.md'
     );
     const normalizedSelfTestAdr = normalizeWhitespace(selfTestAdr);
+    const dualStreamAdr = read(
+      'docs/architecture/adr/ADR-0021-dual-packet-stream-tdms-timing-trigger-and-post-seal-consolidation.md'
+    );
+    const normalizedDualStreamAdr = normalizeWhitespace(dualStreamAdr);
+    const dualPacketStructureAdr = read(
+      'docs/architecture/adr/ADR-0022-dual-packet-stream-v2-packet-header-footer-structure.md'
+    );
+    const normalizedDualPacketStructureAdr = normalizeWhitespace(dualPacketStructureAdr);
     const windowsHostCaptureProcedureProfile = read(
       'procedures/vi-history-suite/windows-host-review-capture.procedure-profile.json'
     );
@@ -116,6 +124,10 @@ describe('MPRR transport docs alignment', () => {
       'docs/architecture/roadmaps/mprr-self-test-surface-roadmap.md'
     );
     const normalizedSelfTestRoadmap = normalizeWhitespace(selfTestRoadmap);
+    const dualStreamRoadmap = read(
+      'docs/architecture/roadmaps/mprr-dual-packet-stream-self-test-roadmap.md'
+    );
+    const normalizedDualStreamRoadmap = normalizeWhitespace(dualStreamRoadmap);
 
     expect(readme).toContain('Manual Procedure Record and Replay');
     expect(readme).toContain('vi-history-suite');
@@ -127,7 +139,17 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain('watchdog supervision');
     expect(readme).toContain('zero-lineage-watchdog-supervision-roadmap.md');
     expect(readme).toContain('mprr-self-test-surface-roadmap.md');
+    expect(readme).toContain('mprr-dual-packet-stream-self-test-roadmap.md');
     expect(normalizedReadme).toContain('repo-owned self-test surface');
+    expect(normalizedReadme).toContain('dual-packet-stream TDMS architecture');
+    expect(readme).toContain('short-packet TDMS stream');
+    expect(readme).toContain('long-packet TDMS stream');
+    expect(readme).toContain('timing authority');
+    expect(readme).toContain('ready-for-trigger');
+    expect(readme).toContain('five-second');
+    expect(readme).toContain('consolidation phase');
+    expect(readme).toContain('emergency abort');
+    expect(normalizedReadme).toContain('separate packet-structure ADR');
     expect(readme).toContain('fiducial');
     expect(readme).toContain('ground-truth ledger');
     expect(readme).toContain('TDMS short-packet timing slots');
@@ -428,6 +450,31 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedSelfTestAdr).toContain('jitter and skew');
     expect(normalizedSelfTestAdr).toContain('fail closed');
     expect(normalizedSelfTestAdr).toContain('vi-history-suite fixture lane');
+    expect(dualStreamAdr).toContain('Dual-Packet-Stream TDMS');
+    expect(normalizedDualStreamAdr).toContain('independent timing-authority process');
+    expect(normalizedDualStreamAdr).toContain('independent trigger coordinator');
+    expect(normalizedDualStreamAdr).toContain('ready-for-trigger');
+    expect(normalizedDualStreamAdr).toContain('five-second countdown');
+    expect(normalizedDualStreamAdr).toContain('consolidated TDMS artifact');
+    expect(normalizedDualStreamAdr).toContain('frozen transport schema `1.0`');
+    expect(normalizedDualStreamAdr).toContain('separate packet-structure ADR');
+    expect(normalizedDualStreamAdr).toContain('shared memory');
+    expect(normalizedDualStreamAdr).toContain('start skew');
+    expect(normalizedDualStreamAdr).toContain('stop skew');
+    expect(normalizedDualStreamAdr).toContain('merge policy');
+    expect(normalizedDualStreamAdr).toContain('frame-start -> long payload -> frame-end');
+    expect(normalizedDualStreamAdr).toContain('emergency abort hotkey');
+    expect(dualPacketStructureAdr).toContain('Dual-Packet-Stream `v2.0` Packet Header/Footer Structure');
+    expect(normalizedDualPacketStructureAdr).toContain('current governed transport schema `1.0` is frozen');
+    expect(normalizedDualPacketStructureAdr).toContain('common packet header for schema `2.0` is one fixed `64-byte` record');
+    expect(normalizedDualPacketStructureAdr).toContain('short-packet footer for schema `2.0` is one fixed `16-byte` record');
+    expect(normalizedDualPacketStructureAdr).toContain('long-packet footer for schema `2.0` is one fixed `48-byte` record');
+    expect(normalizedDualPacketStructureAdr).toContain('HeaderCrc32C');
+    expect(normalizedDualPacketStructureAdr).toContain('PayloadCrc32C');
+    expect(normalizedDualPacketStructureAdr).toContain('PayloadSha256');
+    expect(normalizedDualPacketStructureAdr).toContain('CRC32C');
+    expect(normalizedDualPacketStructureAdr).toContain('runId`, `triggerId`, `timingAuthorityId`');
+    expect(normalizedDualPacketStructureAdr).toContain('one separate packet-structure ADR');
     expect(watchdogRoadmap).toContain('Zero-Lineage Watchdog Supervision Roadmap');
     expect(normalizedWatchdogRoadmap).toContain('feature/zero-lineage-watchdog-supervisor');
     expect(normalizedWatchdogRoadmap).toContain('feature/live-progress-liveness-contract');
@@ -455,6 +502,24 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedSelfTestRoadmap).toContain('MPRR-REQ-078');
     expect(normalizedSelfTestRoadmap).toContain('MPRR-REQ-082');
     expect(normalizedSelfTestRoadmap).toContain('MPRR-REQ-083');
+    expect(dualStreamRoadmap).toContain('MPRR Dual-Packet-Stream Self-Test Roadmap');
+    expect(normalizedDualStreamRoadmap).toContain('MPRR-REQ-084');
+    expect(normalizedDualStreamRoadmap).toContain('MPRR-REQ-093');
+    expect(normalizedDualStreamRoadmap).toContain('feature/mprr-dual-packet-structure-adr');
+    expect(normalizedDualStreamRoadmap).toContain('feature/mprr-dual-packet-stream-transport-contract');
+    expect(normalizedDualStreamRoadmap).toContain('feature/mprr-dual-packet-stream-buffering-policy');
+    expect(normalizedDualStreamRoadmap).toContain('feature/mprr-dual-packet-stream-timing-authority');
+    expect(normalizedDualStreamRoadmap).toContain('feature/mprr-dual-packet-stream-trigger-handshake');
+    expect(normalizedDualStreamRoadmap).toContain('feature/mprr-dual-packet-stream-optimization-telemetry');
+    expect(normalizedDualStreamRoadmap).toContain('feature/mprr-self-test-post-seal-consolidation');
+    expect(normalizedDualStreamRoadmap).toContain('feature/mprr-dual-packet-stream-fail-closed-gate');
+    expect(normalizedDualStreamRoadmap).toContain('Required retained artifacts');
+    expect(normalizedDualStreamRoadmap).toContain(
+      'Later branches shall not bypass earlier authoritative proof'
+    );
+    expect(normalizedDualStreamRoadmap).toContain('target-monitor start control');
+    expect(normalizedDualStreamRoadmap).toContain('off-target stop control');
+    expect(normalizedDualStreamRoadmap).toContain('packet-structure ADR');
 
     expect(fixtureProfile).toContain('"fixtureId": "vi-history-suite"');
     expect(fixtureProfile).toContain('"windowsArtifactRoot": "E:\\\\VI History Suite"');
@@ -633,7 +698,17 @@ describe('MPRR transport docs alignment', () => {
       'MPRR-REQ-080',
       'MPRR-REQ-081',
       'MPRR-REQ-082',
-      'MPRR-REQ-083'
+      'MPRR-REQ-083',
+      'MPRR-REQ-084',
+      'MPRR-REQ-085',
+      'MPRR-REQ-086',
+      'MPRR-REQ-087',
+      'MPRR-REQ-088',
+      'MPRR-REQ-089',
+      'MPRR-REQ-090',
+      'MPRR-REQ-091',
+      'MPRR-REQ-092',
+      'MPRR-REQ-093'
     ]) {
       expect(srs).toContain(reqId);
       expect(rtm).toContain(reqId);
@@ -687,6 +762,15 @@ describe('MPRR transport docs alignment', () => {
       'TEST-UNIT-042',
       'TEST-UNIT-043',
       'TEST-UNIT-044',
+      'TEST-UNIT-045',
+      'TEST-UNIT-046',
+      'TEST-UNIT-047',
+      'TEST-UNIT-048',
+      'TEST-UNIT-049',
+      'TEST-UNIT-050',
+      'TEST-UNIT-051',
+      'TEST-UNIT-052',
+      'TEST-UNIT-053',
       'TEST-INTEG-001',
       'TEST-INTEG-002'
     ]) {
@@ -733,6 +817,13 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('ground-truth-ledger.json');
     expect(testPlan).toContain('short-packet timing slots');
     expect(testPlan).toContain('jitter and skew metrics');
+    expect(testPlan).toContain('short-packet TDMS artifact');
+    expect(testPlan).toContain('timing-authority process');
+    expect(testPlan).toContain('ready-for-trigger');
+    expect(testPlan).toContain('consolidated TDMS artifact');
+    expect(testPlan).toContain('five-second countdown');
+    expect(testPlan).toContain('emergency abort');
+    expect(testPlan).toContain('separate packet-structure ADR');
     expect(testPlan).toContain('capture-bus.jsonl');
     expect(testPlan).toContain('reader replay projection');
     expect(testPlan).toContain('E:\\MPRR\\review-capture-self-test-surface\\surface-metadata.json');
@@ -750,6 +841,8 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('ADR-0018');
     expect(testPlan).toContain('ADR-0019');
     expect(testPlan).toContain('ADR-0020');
+    expect(testPlan).toContain('ADR-0021');
+    expect(testPlan).toContain('ADR-0022');
     expect(testPlan).toContain('machine-readable');
     expect(testPlan).toContain('fixture profile');
     expect(testPlan).toContain('fixture-profile lineage');

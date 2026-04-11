@@ -3,7 +3,7 @@
 - `TEST-DOC-001`: run `tests/unit/mprrTransportDocs.test.ts` and confirm the
   README, ADR-0001, ADR-0002, ADR-0003, ADR-0010, ADR-0011, ADR-0012,
   ADR-0013, ADR-0014, ADR-0015, ADR-0016, ADR-0017, ADR-0018, ADR-0019,
-  ADR-0020, SRS, RTM, and
+  ADR-0020, ADR-0021, ADR-0022, SRS, RTM, and
   test plan remain aligned on the `mprr` authority boundary, the `vi-history-suite`
   first-fixture designation, the `E:\VI History Suite` fixture output root,
   the TDMS-compatible transport contract, the `vm-review-capture`,
@@ -15,6 +15,12 @@
   non-blocking remote signal for normal progress, the reader-driven
   normalized replay timeline surface, the machine-readable
   `vi-history-suite` fixture profile binding, the machine-readable
+  dual-packet-stream short-packet/long-packet TDMS self-test roadmap, the independent timing-authority
+  and `ready-for-trigger` handshake direction, the post-seal consolidated TDMS
+  artifact plan, the explicit `v2.0` packet header/footer proposal with CRC32C
+  and long-packet SHA-256 retention, the five-second countdown
+  operator-start handshake, and the off-target stop-control plan plus
+  emergency abort backup, the machine-readable
   `vi-history-suite` replay procedure-lane profile, the machine-readable
   `vi-history-suite` Windows-host capture procedure-lane profile, the
   companion operator-event recorder boundary for that Windows-host capture
@@ -331,6 +337,60 @@
   the real `vi-history-suite` fixture lane stays the downstream real-procedure
   gate through enforced binding in the public replay, Windows-host capture, and
   zero-lineage VM kickoff or capture entrypoints
+- `TEST-UNIT-045`: run one dual-packet-stream contract proof and prove the next
+  self-test transport phase freezes one short-packet TDMS artifact, one
+  long-packet TDMS artifact, and one governed cross-stream correlation
+  contract that includes
+  `runId`, `streamId`, `writerLocalSequence`, `frameId`, and payload or
+  descriptor identity facts instead of assuming one monolithic stream
+- `TEST-UNIT-046`: run one timing-authority proof and prove both live writers
+  acquire the retained 64-bit packet timestamp from one independent common
+  timing-authority process through one low-overhead local boundary rather than
+  from separate timing domains or one heavyweight per-packet RPC
+- `TEST-UNIT-047`: run one trigger-handshake proof and prove one independent
+  coordinator verifies timing-authority availability plus per-writer
+  `ready-for-trigger` state and retains measured start skew instead of assuming
+  simultaneous start
+- `TEST-UNIT-048`: run one dual-packet-stream self-test capture proof and prove
+  the short-packet TDMS stream becomes the primary agent-analysis surface while
+  the long-packet TDMS stream remains one correlated payload surface that is
+  resolved by frame reference
+- `TEST-UNIT-049`: run one post-seal consolidation proof and prove the C#
+  merge step preserves the raw short-packet and long-packet TDMS streams,
+  emits one consolidated TDMS artifact, and retains one verification receipt
+  with start skew, stop skew, merge policy, verification outcome, and
+  classified missing, late, or mismatched short-packet or long-packet
+  correlations
+- `TEST-UNIT-050`: run one consolidation-progress proof and prove the governed
+  live progress surface retains explicit consolidation phase, merge status, and
+  ETA instead of leaving long post-seal merge work indistinguishable from a
+  stall
+- `TEST-UNIT-051`: run one operator-control proof and prove the repo-owned
+  dual-packet-stream self-test lane requires one target-monitor start control
+  with one five-second countdown plus one separate off-target stop control and
+  one emergency abort backup before or during live capture
+- `TEST-UNIT-052`: run one fail-closed dual-packet-stream gate proof and prove
+  downstream fixture or operator-heavy procedure work is blocked when the
+  authoritative short-packet stream, long-packet stream, timing-authority
+  evidence, trigger-handshake evidence, bounded-RAM buffering evidence, or
+  consolidation verification evidence is missing, stale, or non-authoritative
+- `TEST-UNIT-053`: run `tests/unit/mprrTransportDocs.test.ts` and prove the
+  dual-packet-stream roadmap does not treat ADR-0021 as implicit permission to
+  mutate the frozen governed transport schema `1.0`, and instead requires one
+  separate packet-structure ADR and one explicit versioned schema decision
+  before packet `v1` changes are implemented
+- `TEST-UNIT-054`: run one bounded-RAM buffer-policy proof and prove the
+  short-packet and long-packet writers use separate bounded RAM buffers or ring
+  buffers with explicit budgets and one governed degradation policy that
+  preserves short-packet continuity before long-packet payload completeness
+- `TEST-UNIT-055`: run one buffering-telemetry proof and prove the
+  dual-packet-stream lane retains per-stream pending bytes, pending packets,
+  overflow counts, spill lag, memory watermarks, and late-window memory slope
+  instead of one combined opaque memory summary
+- `TEST-UNIT-056`: run one optimization-receipt proof and prove the repo-owned
+  self-test burst, soak, and resource-pressure profiles retain comparative
+  buffering findings that support iterative tuning of buffer budgets, spill
+  thresholds, and degradation policy before downstream fixture promotion
 - `TEST-UNIT-003`: run `tests/unit/reviewCaptureTransportReaderDotnet.test.ts`
   and prove the reader decodes UTF-8 length-prefixed annotation and trigger
   payloads from handcrafted binary fixtures, validates one shared fixture
