@@ -331,6 +331,12 @@ The planned self-test capability includes:
   promotion when the governed self-test evidence is missing, stale, or
   non-authoritative
 
+The first implemented slice of that roadmap now lives at
+`tools/review-capture-self-test-surface/Program.cs` and is launched through
+`npm run review:capture:self-test:host`. It retains the first repo-owned
+surface metadata at
+`E:\MPRR\review-capture-self-test-surface\surface-metadata.json`.
+
 That planned work is governed by
 `docs/architecture/adr/ADR-0020-mprr-owned-self-test-fiducial-stopwatch-and-ground-truth-ledger.md`
 and the feature-branch roadmap at
