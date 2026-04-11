@@ -557,6 +557,25 @@ ring-buffer-side mutation.
    block ranges and replay metadata
    Must test:
    replay index coherence, event-to-block mapping, export lineage
+   Implemented surfaces:
+   `tools/review-capture-windows-zero-copy-ring/Program.cs`,
+   `scripts/runReviewCaptureWindowsZeroCopyShortRing.js`,
+   `tests/unit/reviewCaptureWindowsZeroCopyArtifactIndex.test.ts`,
+   `tests/unit/reviewCaptureWindowsZeroCopyShortRingDotnet.test.ts`, and
+   `tests/unit/runReviewCaptureWindowsZeroCopyShortRingScript.test.ts`
+   Retained artifacts:
+   `control/action-log.jsonl`,
+   `control/persisted-range-index.json`,
+   `short.tdms`,
+   `long.tdms`,
+   `dual-packet-manifest.json`,
+   `dual-packet-correlation-receipt.json`,
+   `short-packet-analysis-summary.json`, and
+   `dual-packet-bridge-receipt.json`
+   Note:
+   this branch closes the authoritative replay/export lineage gap for
+   `MPRR-REQ-113` while keeping the ring-buffer proof beneath the current
+   governed dual-packet artifact contracts
 
 7. `feature/windows-zero-copy-pressure-and-gate`
    Objective:

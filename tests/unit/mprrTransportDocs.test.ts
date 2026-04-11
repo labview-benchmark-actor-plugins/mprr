@@ -250,7 +250,7 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedReadme).toContain('dual-packet-correlation-receipt.json');
     expect(normalizedReadme).toContain('short-packet-analysis-summary.json');
     expect(normalizedReadme).toContain('transport schema `1.0`');
-    expect(normalizedReadme).toContain('stays planned until the action-log');
+    expect(normalizedReadme).toContain('promotes `MPRR-REQ-113`');
     expect(readme).toContain('short-packet TDMS stream');
     expect(readme).toContain('long-packet TDMS stream');
     expect(readme).toContain('timing authority');

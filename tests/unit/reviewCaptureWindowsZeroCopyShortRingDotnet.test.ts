@@ -122,6 +122,7 @@ describe('ReviewCaptureWindowsZeroCopyRing dotnet project', () => {
       BlockJournalPath: 'control/block-journal.jsonl',
       EventWindowJournalPath: 'control/event-window-journal.jsonl',
       PersistenceJournalPath: 'control/persistence-journal.jsonl',
+      ActionLogPath: 'control/action-log.jsonl',
       PersistedRangeIndexPath: 'control/persisted-range-index.json',
       RecoveryClassificationPath: 'control/recovery-classification.json',
       SourceShortPacketPath: 'short-packet/source-short.tdms',
@@ -146,6 +147,7 @@ describe('ReviewCaptureWindowsZeroCopyRing dotnet project', () => {
     const blockJournalPath = path.join(outputDirectory, 'control', 'block-journal.jsonl');
     const eventWindowJournalPath = path.join(outputDirectory, 'control', 'event-window-journal.jsonl');
     const persistenceJournalPath = path.join(outputDirectory, 'control', 'persistence-journal.jsonl');
+    const actionLogPath = path.join(outputDirectory, 'control', 'action-log.jsonl');
     const persistedRangeIndexPath = path.join(outputDirectory, 'control', 'persisted-range-index.json');
     const recoveryClassificationPath = path.join(outputDirectory, 'control', 'recovery-classification.json');
     const sourceShortPacketPath = path.join(outputDirectory, 'short-packet', 'source-short.tdms');
@@ -169,6 +171,7 @@ describe('ReviewCaptureWindowsZeroCopyRing dotnet project', () => {
       blockJournalPath,
       eventWindowJournalPath,
       persistenceJournalPath,
+      actionLogPath,
       persistedRangeIndexPath,
       recoveryClassificationPath,
       sourceShortPacketPath,
@@ -243,6 +246,7 @@ describe('ReviewCaptureWindowsZeroCopyRing dotnet project', () => {
       BlockJournalPath: 'control/block-journal.jsonl',
       EventWindowJournalPath: 'control/event-window-journal.jsonl',
       PersistenceJournalPath: 'control/persistence-journal.jsonl',
+      ActionLogPath: 'control/action-log.jsonl',
       PersistedRangeIndexPath: 'control/persisted-range-index.json',
       RecoveryClassificationPath: 'control/recovery-classification.json',
       SourceShortPacketPath: 'short-packet/source-short.tdms',
@@ -313,6 +317,7 @@ describe('ReviewCaptureWindowsZeroCopyRing dotnet project', () => {
       {
         EventWindowId: 'synthetic-event-window-001',
         EventSource: 'synthetic-proof',
+        PersistSetId: 'persist-set-000000-000001',
         CurrentBlockId: 0,
         ReservedNextBlockId: 1,
         TriggerPacketSequence: 2,
@@ -323,10 +328,12 @@ describe('ReviewCaptureWindowsZeroCopyRing dotnet project', () => {
     expect(persistedRangeIndex).toMatchObject({
       SchemaVersion: 'mprr-windows-zero-copy-persisted-range-index-v1',
       AttemptId: 'mprr-windows-zero-copy-short-ring-smoke',
+      ActionLogPath: 'control/action-log.jsonl',
       EventWindows: [
         {
           EventWindowId: 'synthetic-event-window-001',
           EventSource: 'synthetic-proof',
+          PersistSetId: 'persist-set-000000-000001',
           CurrentBlockId: 0,
           ReservedNextBlockId: 1,
           TriggerPacketSequence: 2,

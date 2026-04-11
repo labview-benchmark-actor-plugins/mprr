@@ -69,6 +69,7 @@ const script = require(scriptPath) as {
     blockJournalPath: string;
     eventWindowJournalPath: string;
     persistenceJournalPath: string;
+    actionLogPath: string;
     persistedRangeIndexPath: string;
     recoveryClassificationPath: string;
     sourceShortPacketPath: string;
@@ -191,6 +192,7 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
         BlockJournalPath: 'control/block-journal.jsonl',
         EventWindowJournalPath: 'control/event-window-journal.jsonl',
         PersistenceJournalPath: 'control/persistence-journal.jsonl',
+        ActionLogPath: 'control/action-log.jsonl',
         PersistedRangeIndexPath: 'control/persisted-range-index.json',
         RecoveryClassificationPath: 'control/recovery-classification.json',
         SourceShortPacketPath: 'short-packet/source-short.tdms',
@@ -231,6 +233,7 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
       blockJournalPath: 'control/block-journal.jsonl',
       eventWindowJournalPath: 'control/event-window-journal.jsonl',
       persistenceJournalPath: 'control/persistence-journal.jsonl',
+      actionLogPath: 'control/action-log.jsonl',
       persistedRangeIndexPath: 'control/persisted-range-index.json',
       recoveryClassificationPath: 'control/recovery-classification.json',
       sourceShortPacketPath: 'short-packet/source-short.tdms',
@@ -295,6 +298,7 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
         blockJournalPath: 'control/block-journal.jsonl',
         eventWindowJournalPath: 'control/event-window-journal.jsonl',
         persistenceJournalPath: 'control/persistence-journal.jsonl',
+        actionLogPath: 'control/action-log.jsonl',
         persistedRangeIndexPath: 'control/persisted-range-index.json',
         recoveryClassificationPath: 'control/recovery-classification.json',
         sourceShortPacketPath: 'short-packet/source-short.tdms',
@@ -343,6 +347,7 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
       blockJournalPath: 'control/block-journal.jsonl',
       eventWindowJournalPath: 'control/event-window-journal.jsonl',
       persistenceJournalPath: 'control/persistence-journal.jsonl',
+      actionLogPath: 'control/action-log.jsonl',
       persistedRangeIndexPath: 'control/persisted-range-index.json',
       recoveryClassificationPath: 'control/recovery-classification.json',
       sourceShortPacketPath: 'short-packet/source-short.tdms',
