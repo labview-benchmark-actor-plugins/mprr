@@ -2,7 +2,7 @@
 
 - `TEST-DOC-001`: run `tests/unit/mprrTransportDocs.test.ts` and confirm the
   README, ADR-0001, ADR-0002, ADR-0003, ADR-0010, ADR-0011, ADR-0012,
-  ADR-0013, ADR-0014, ADR-0015, ADR-0016, SRS, RTM, and
+  ADR-0013, ADR-0014, ADR-0015, ADR-0016, ADR-0017, SRS, RTM, and
   test plan remain aligned on the `mprr` authority boundary, the `vi-history-suite`
   first-fixture designation, the `E:\VI History Suite` fixture output root,
   the TDMS-compatible transport contract, the `vm-review-capture`,
@@ -19,7 +19,8 @@
   companion operator-event recorder boundary for that Windows-host capture
   lane, the explicit `vi-history-suite` VirtualBox VM guest capture lane
   boundary, the dedicated VirtualBox VM guest-ready receipt probe, the
-  zero-lineage VirtualBox VM guest kickoff lane and GRUB proof boundary, and
+  zero-lineage VirtualBox VM guest kickoff lane and GRUB proof boundary, the
+  Marketplace-backed VirtualBox VM guest preparation lane, and
   the Windows host primary-monitor actuation safety-gate boundary plus the
   attempt-scoped Windows-host replay runner
 - `TEST-UNIT-001`: run `tests/unit/reviewCaptureTransportWriterDotnet.test.ts`
@@ -201,6 +202,20 @@
   starts seed delivery plus review capture before GUI launch, retains
   host-visible GRUB proof boundaries, and destroys the VM lineage plus
   supporting runtime surfaces when the kickoff becomes non-authoritative
+- `TEST-UNIT-029`: run `tests/unit/loadFixtureProfileScript.test.ts`,
+  `tests/unit/loadProcedureProfileScript.test.ts`, and
+  `tests/unit/runVirtualBoxVmGuestPreparationProcedureLaneScript.test.ts` and
+  prove the retained `vi-history-suite` fixture profile defines the dedicated
+  guest preparation attempt root under
+  `E:\VI History Suite\vm-review-capture\guest-preparation-attempts` plus the
+  governed Marketplace source for the installed
+  `svelderrainruiz.vi-history-suite` extension, while the dedicated VirtualBox
+  VM guest preparation runner derives its default output root from that
+  retained fixture profile, waits for guest-control plus base-ready and Guest
+  Additions markers, installs VS Code through the retained `snap-classic`
+  channel, installs the published Marketplace item, hands off to the
+  guest-ready probe, and destroys the VM lineage when preparation becomes
+  non-authoritative
 - `TEST-UNIT-003`: run `tests/unit/reviewCaptureTransportReaderDotnet.test.ts`
   and prove the reader decodes UTF-8 length-prefixed annotation and trigger
   payloads from handcrafted binary fixtures, validates one shared fixture

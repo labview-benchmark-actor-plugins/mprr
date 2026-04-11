@@ -5,6 +5,7 @@ const {
   defaultViHistorySuiteWindowsHostReplayProcedureProfilePath,
   defaultViHistorySuiteWindowsHostReviewCaptureProcedureProfilePath,
   defaultViHistorySuiteVirtualBoxVmGuestKickoffProcedureProfilePath,
+  defaultViHistorySuiteVirtualBoxVmGuestPreparationProcedureProfilePath,
   defaultViHistorySuiteVirtualBoxVmGuestReviewCaptureProcedureProfilePath,
   loadProcedureProfile,
   summarizeProcedureProfile
@@ -135,6 +136,40 @@ describe('loadProcedureProfile helper', () => {
       guestPlatformId: 'virtualbox-ubuntu-24.04.4-desktop',
       installedExtensionId: 'svelderrainruiz.vi-history-suite',
       reviewCaptureSurfaceId: 'windows-host-primary-monitor-virtualbox-full-attempt'
+    });
+  });
+
+  it('loads the explicit vi-history-suite VirtualBox VM guest preparation procedure profile', () => {
+    const profile = loadProcedureProfile(
+      defaultViHistorySuiteVirtualBoxVmGuestPreparationProcedureProfilePath
+    );
+
+    expect(profile.profilePath).toBe(
+      defaultViHistorySuiteVirtualBoxVmGuestPreparationProcedureProfilePath
+    );
+    expect(profile.procedureId).toBe('vi-history-suite.virtualbox-vm-guest-preparation');
+    expect(profile.procedureKind).toBe('virtualbox-vm-guest-preparation');
+    expect(profile.fixtureId).toBe('vi-history-suite');
+    expect(profile.attemptIdPrefix).toBe('vihs-vm-guest-preparation');
+    expect(profile.defaults).toEqual({
+      vmProfileId: 'ubuntu-24.04-lts-desktop-amd64',
+      vmName: 'vi-history-suite-ubuntu-24.04.4',
+      waitTimeoutMs: 1800000,
+      pollIntervalMs: 15000,
+      installTimeoutMs: 1800000
+    });
+    expect(profile.guestPreparation).toEqual({
+      guestPlatformId: 'virtualbox-ubuntu-24.04.4-desktop',
+      vmProfileId: 'ubuntu-24.04-lts-desktop-amd64',
+      vmName: 'vi-history-suite-ubuntu-24.04.4',
+      installedExtensionId: 'svelderrainruiz.vi-history-suite',
+      readinessReceiptSchema: 'virtualbox-vm-guest-ready-receipt-v1',
+      extensionMarketplaceItemName: 'svelderrainruiz.vi-history-suite',
+      extensionMarketplaceUrl:
+        'https://marketplace.visualstudio.com/items?itemName=svelderrainruiz.vi-history-suite',
+      readyProcedureProfilePath:
+        '/mnt/c/home/sveld/code/standards/mprr/procedures/vi-history-suite/virtualbox-vm-guest-review-capture.procedure-profile.json',
+      codeInstallChannel: 'snap-classic'
     });
   });
 });

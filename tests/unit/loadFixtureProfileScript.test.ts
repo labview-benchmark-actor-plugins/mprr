@@ -19,8 +19,17 @@ describe('loadFixtureProfile helper', () => {
     expect(profile.artifactRoots.vmGuestKickoffAttemptRoot).toBe(
       '/mnt/e/VI History Suite/vm-review-capture/guest-kickoff-attempts'
     );
+    expect(profile.artifactRoots.vmGuestPreparationAttemptRoot).toBe(
+      '/mnt/e/VI History Suite/vm-review-capture/guest-preparation-attempts'
+    );
     expect(profile.artifactRoots.vmGuestReadyReceiptRoot).toBe(
       '/mnt/e/VI History Suite/vm-review-capture/guest-ready-receipts'
+    );
+    expect(profile.governedPackageSources.viHistorySuiteMarketplaceItemName).toBe(
+      'svelderrainruiz.vi-history-suite'
+    );
+    expect(profile.governedPackageSources.viHistorySuiteMarketplaceUrl).toBe(
+      'https://marketplace.visualstudio.com/items?itemName=svelderrainruiz.vi-history-suite'
     );
     expect(profile.replay.syntheticProofRoot).toBe('/mnt/e/VI History Suite/vm-review-capture/replay-proofs');
     expect(profile.replay.hostGovernedControllerRoot).toBe(

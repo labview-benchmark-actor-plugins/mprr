@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "mprr-procedure-profile-v1",
+  "procedureId": "vi-history-suite.virtualbox-vm-guest-preparation",
+  "procedureLabel": "VI History Suite VirtualBox VM guest preparation lane",
+  "procedureKind": "virtualbox-vm-guest-preparation",
+  "description": "Explicit vi-history-suite VirtualBox VM guest preparation lane that waits for guest control and base readiness, installs VS Code inside the governed Ubuntu guest, installs the published vi-history-suite Marketplace extension, and hands off through an authoritative guest-ready receipt.",
+  "fixtureId": "vi-history-suite",
+  "fixtureProfilePath": "fixtures/vi-history-suite.fixture-profile.json",
+  "attemptIdPrefix": "vihs-vm-guest-preparation",
+  "defaults": {
+    "vmProfileId": "ubuntu-24.04-lts-desktop-amd64",
+    "vmName": "vi-history-suite-ubuntu-24.04.4",
+    "waitTimeoutMs": 1800000,
+    "pollIntervalMs": 15000,
+    "installTimeoutMs": 1800000
+  },
+  "guestPreparation": {
+    "guestPlatformId": "virtualbox-ubuntu-24.04.4-desktop",
+    "vmProfileId": "ubuntu-24.04-lts-desktop-amd64",
+    "vmName": "vi-history-suite-ubuntu-24.04.4",
+    "installedExtensionId": "svelderrainruiz.vi-history-suite",
+    "readinessReceiptSchema": "virtualbox-vm-guest-ready-receipt-v1",
+    "extensionMarketplaceItemName": "svelderrainruiz.vi-history-suite",
+    "extensionMarketplaceUrl": "https://marketplace.visualstudio.com/items?itemName=svelderrainruiz.vi-history-suite",
+    "readyProcedureProfilePath": "procedures/vi-history-suite/virtualbox-vm-guest-review-capture.procedure-profile.json",
+    "codeInstallChannel": "snap-classic"
+  },
+  "operatorWorkflow": {
+    "canonicalLiveTarget": "windows-primary-laptop-screen",
+    "operatorObservationSurface": "secondary-monitor",
+    "requiresSecondaryMonitorForObservation": true
+  }
+}
