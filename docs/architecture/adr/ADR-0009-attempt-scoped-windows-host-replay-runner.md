@@ -12,7 +12,7 @@ above that actuator. Future sessions should not need to rediscover how to bind
 fixture inputs, retained proof lineage, setup-profile evidence, stop-file
 paths, and actuator receipts into one coherent Windows-host replay attempt.
 
-The VM capture lane already uses attempt-scoped orchestration and receipts. The
+The Windows-host capture lane already uses attempt-scoped orchestration and receipts. The
 first real Windows-host replay lane should keep the same evidence discipline
 instead of leaving the operator to chain lower-level scripts manually. That
 top-level runner also needs to retain which monitor was targeted so future

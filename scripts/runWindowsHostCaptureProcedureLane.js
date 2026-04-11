@@ -13,15 +13,15 @@ const {
   stopVmAttemptOperatorEventRecorder
 } = require('./stopVmAttemptOperatorEventRecorder.js');
 
-const startProcedureReceiptFileName = 'vm-capture-procedure-lane-start.json';
-const stopProcedureReceiptFileName = 'vm-capture-procedure-lane-stop.json';
+const startProcedureReceiptFileName = 'windows-host-capture-procedure-lane-start.json';
+const stopProcedureReceiptFileName = 'windows-host-capture-procedure-lane-stop.json';
 
 function usage() {
   return [
     'Usage:',
-    '  node scripts/runVmCaptureProcedureLane.js --procedure-profile <path> --phase <start|stop> [--attempt-id <id>] [--session-receipt-path <path>] [--output-root <path>] [--target-fps <integer>] [--reason <text>] [--wait-ms <integer>] [--json]',
+    '  node scripts/runWindowsHostCaptureProcedureLane.js --procedure-profile <path> --phase <start|stop> [--attempt-id <id>] [--session-receipt-path <path>] [--output-root <path>] [--target-fps <integer>] [--reason <text>] [--wait-ms <integer>] [--json]',
     '',
-    'Run one governed VM-capture procedure lane by delegating to the attempt-scoped review-capture start/stop entrypoints and retaining one phase-specific procedure-lane receipt.'
+    'Run one governed Windows-host review-capture procedure lane by delegating to the attempt-scoped review-capture start/stop entrypoints and retaining one phase-specific procedure-lane receipt.'
   ].join('\n');
 }
 
@@ -34,10 +34,10 @@ function requireValue(flag, value) {
 }
 
 function sanitizePathSegment(value) {
-  return String(value ?? 'vm-capture-procedure')
+  return String(value ?? 'windows-host-capture-procedure')
     .replace(/[^a-zA-Z0-9._-]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .toLowerCase() || 'vm-capture-procedure';
+    .toLowerCase() || 'windows-host-capture-procedure';
 }
 
 function formatUtcPathTimestamp(now) {
@@ -117,10 +117,10 @@ function parseArgs(argv) {
   }
 
   if (!parsed.helpRequested && !parsed.procedureProfilePath) {
-    throw new Error(`VM capture procedure lane requires --procedure-profile.\n\n${usage()}`);
+    throw new Error(`Windows-host capture procedure lane requires --procedure-profile.\n\n${usage()}`);
   }
   if (!parsed.helpRequested && !parsed.phase) {
-    throw new Error(`VM capture procedure lane requires --phase.\n\n${usage()}`);
+    throw new Error(`Windows-host capture procedure lane requires --phase.\n\n${usage()}`);
   }
 
   return parsed;
@@ -163,7 +163,7 @@ function resolveEffectiveOptions(parsed, deps = {}) {
   const loadProcedureProfileImpl = deps.loadProcedureProfileImpl ?? loadProcedureProfile;
   const procedureProfile = loadProcedureProfileImpl(parsed.procedureProfilePath, deps);
 
-  if (procedureProfile.procedureKind !== 'vm-attempt-review-capture') {
+  if (procedureProfile.procedureKind !== 'windows-host-review-capture') {
     throw new Error(`Unsupported procedure kind: ${procedureProfile.procedureKind}.`);
   }
   if (!procedureProfile.supportedPhases.includes(parsed.phase)) {
@@ -194,7 +194,7 @@ function resolveEffectiveOptions(parsed, deps = {}) {
   }
 
   if (!parsed.sessionReceiptPath) {
-    throw new Error('VM capture stop phase requires --session-receipt-path.');
+    throw new Error('Windows-host capture stop phase requires --session-receipt-path.');
   }
 
   return {
@@ -210,7 +210,7 @@ function resolveEffectiveOptions(parsed, deps = {}) {
   };
 }
 
-function runVmCaptureProcedureLane(parsed, deps = {}) {
+function runWindowsHostCaptureProcedureLane(parsed, deps = {}) {
   const options = resolveEffectiveOptions(parsed, deps);
   const now = deps.now ?? new Date();
 
@@ -254,7 +254,7 @@ function runVmCaptureProcedureLane(parsed, deps = {}) {
 
     const receiptPath = path.join(sessionReceipt.outputDirectory, startProcedureReceiptFileName);
     const procedureReceipt = {
-      schemaVersion: 'vm-capture-procedure-lane-runner-v1',
+      schemaVersion: 'windows-host-capture-procedure-lane-runner-v1',
       phase: 'start',
       completedAt: now.toISOString(),
       procedure: summarizeProcedureProfile(options.procedureProfile),
@@ -297,7 +297,8 @@ function runVmCaptureProcedureLane(parsed, deps = {}) {
     return procedureReceipt;
   }
 
-  const stopVmAttemptReviewCaptureImpl = deps.stopVmAttemptReviewCaptureImpl ?? stopVmAttemptReviewCapture;
+  const stopVmAttemptReviewCaptureImpl =
+    deps.stopVmAttemptReviewCaptureImpl ?? stopVmAttemptReviewCapture;
   const stopVmAttemptOperatorEventRecorderImpl =
     deps.stopVmAttemptOperatorEventRecorderImpl ?? stopVmAttemptOperatorEventRecorder;
   const captureSessionReceipt = readJson(options.sessionReceiptPath, deps);
@@ -332,7 +333,7 @@ function runVmCaptureProcedureLane(parsed, deps = {}) {
     operatorEventRecorderFinalReceipt?.authorityStatus ?? null
   );
   const procedureReceipt = {
-    schemaVersion: 'vm-capture-procedure-lane-runner-v1',
+    schemaVersion: 'windows-host-capture-procedure-lane-runner-v1',
     phase: 'stop',
     completedAt: now.toISOString(),
     procedure: summarizeProcedureProfile(options.procedureProfile),
@@ -407,7 +408,7 @@ function renderResult(receipt, json) {
   }
 
   return [
-    `VM capture procedure lane ready for ${receipt.procedure.procedureId}`,
+    `Windows-host capture procedure lane ready for ${receipt.procedure.procedureId}`,
     `Phase: ${receipt.phase}`,
     `Attempt: ${receipt.attemptId}`,
     `Receipt: ${receipt.files.receiptPath}`
@@ -421,7 +422,7 @@ function main(argv = process.argv.slice(2)) {
     return;
   }
 
-  const receipt = runVmCaptureProcedureLane(parsed);
+  const receipt = runWindowsHostCaptureProcedureLane(parsed);
   process.stdout.write(`${renderResult(receipt, parsed.json)}\n`);
 }
 
@@ -439,7 +440,7 @@ module.exports = {
   parseArgs,
   renderResult,
   resolveEffectiveOptions,
-  runVmCaptureProcedureLane,
+  runWindowsHostCaptureProcedureLane,
   startProcedureReceiptFileName,
   stopProcedureReceiptFileName
 };
