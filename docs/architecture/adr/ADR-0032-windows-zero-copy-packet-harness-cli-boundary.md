@@ -36,6 +36,9 @@ The repo also now needs one governed answer for the user-approved direction:
   ring tool
 - prerecorded on-disk corpora should be supported as first-class harness input
 - rate profile variation should be retained and replayable
+- real `E:`-volume near-full and full drills should be exercised as lower-layer
+  benchmark and fault surfaces before operator-heavy VM capture work depends on
+  them
 
 ## Decision
 
@@ -75,6 +78,9 @@ least:
 - expected short-packet count and byte totals
 - expected long-packet count and byte totals
 - timing facts needed to reproduce packet placement
+- when the harness targets storage pressure, the target volume id, target root,
+  threshold mode, free-space facts, reserve-file facts, realized byte rate, and
+  first failed persistence stage
 
 The harness output is one internal proof input boundary. It is not one new
 public artifact family for downstream users.
@@ -92,7 +98,7 @@ historical replay, and known-good workload retention.
 
 Both modes shall be reproducible through the retained harness manifest.
 
-## Rate Profiles
+## Rate And Storage-Fault Profiles
 
 The harness CLI shall support governed rate profiles rather than one hard-coded
 packet cadence in the ring tool. The intended profile family includes:
@@ -103,9 +109,23 @@ packet cadence in the ring tool. The intended profile family includes:
 - boundary-crossing
 - reclaim-pressure
 - asymmetric short-vs-long rates
+- real-E-near-full
+- real-E-full
 
 These profiles exist to drive lower-layer ring and persistence proofs. They do
 not reopen the higher-layer packet or export contracts.
+
+The real `E:` storage-fault drills shall:
+
+- target one dedicated self-test root under
+  `E:\MPRR\review-capture-self-test-surface\packet-harness-storage-pressure`
+  instead of the `E:\VI History Suite` fixture roots
+- use one reclaimable reserve-file strategy so the harness can drive the real
+  `E:` volume to governed thresholds and recover quickly
+- default `real-E-near-full` to `100 GB` remaining free space
+- expose one governed sustained benchmark profile at `150 MB/s` so the
+  near-full transition happens in a practical proof window instead of taking
+  most of an hour on the current free-space envelope
 
 ## Integration Boundary
 
@@ -134,6 +154,8 @@ Positive:
   code edits
 - the ring proof tool gets a narrower responsibility boundary
 - prerecorded workloads can be retained as stable lower-layer regression assets
+- real `E:`-volume storage pressure becomes one deliberate benchmark and
+  failure drill instead of a surprise first encountered during live capture
 
 Negative:
 

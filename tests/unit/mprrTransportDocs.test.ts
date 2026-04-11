@@ -1357,6 +1357,11 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedTestPlan).toContain('packet-harness CLI');
     expect(normalizedTestPlan).toContain('prerecorded playback corpora');
     expect(normalizedTestPlan).toContain('asymmetric-short-vs-long');
+    expect(normalizedTestPlan).toContain('real-E-near-full');
+    expect(normalizedTestPlan).toContain('real-E-full');
+    expect(normalizedTestPlan).toContain('100 GB');
+    expect(normalizedTestPlan).toContain('150 MB/s');
+    expect(normalizedTestPlan).toContain('reserve-file');
     expect(normalizedTestPlan).toContain('five-second countdown');
     expect(normalizedTestPlan).toContain('emergency abort');
     expect(testPlan).toContain('separate packet-structure ADR');
@@ -1388,6 +1393,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('ADR-0030');
     expect(testPlan).toContain('ADR-0031');
     expect(testPlan).toContain('ADR-0032');
+    expect(testPlan).toContain('TEST-UNIT-081');
     expect(testPlan).toContain('machine-readable');
     expect(testPlan).toContain('fixture profile');
     expect(testPlan).toContain('fixture-profile lineage');
@@ -1408,6 +1414,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('Task Manager');
     expect(testPlan).toContain('agent instructions');
     expect(testPlan).toContain('canonical laptop/');
+    expect(testPlan).toContain('E:\\MPRR\\review-capture-self-test-surface\\packet-harness-storage-pressure');
     expect(testPlan).toContain('default merge request evidence template');
     expect(testPlan).toContain('merged feature');
     expect(testPlan).toContain('VirtualBox VM profile');
