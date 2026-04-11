@@ -291,10 +291,14 @@
   watchdog heartbeat or supervisory receipt is retained outside the controlled
   kickoff or preparation runner so future sessions can distinguish slow
   subordinate work from control-plane silence, deadlock, or watchdog failure
-- `TEST-UNIT-039`: run the planned `mprr` self-test surface proof and prove one
+- `TEST-UNIT-039`: run
+  `tests/unit/startReviewCaptureSelfTestSurfaceScript.test.ts` and
+  `tests/unit/reviewCaptureSelfTestSurfaceDotnet.test.ts` and prove one
   repo-owned fiducial and stopwatch screen plus controlled click targets,
-  labels, and triggers are retained under `mprr` authority instead of being
-  borrowed from the `vi-history-suite` fixture lane
+  labels, and triggers are retained under `mprr` authority, launched through
+  the governed host entrypoint, and retained to
+  `E:\MPRR\review-capture-self-test-surface\surface-metadata.json` instead of
+  being borrowed from the `vi-history-suite` fixture lane
 - `TEST-UNIT-040`: run the planned `mprr` self-test ground-truth ledger proof
   and prove the rendered self-test schedule retains one machine-readable timing
   and event ledger that does not depend on image extraction alone

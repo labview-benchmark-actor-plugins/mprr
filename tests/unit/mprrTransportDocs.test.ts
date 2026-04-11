@@ -443,6 +443,8 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedSelfTestRoadmap).toContain('feature/mprr-self-test-stress-profiles');
     expect(normalizedSelfTestRoadmap).toContain('feature/mprr-self-test-fail-closed-gate');
     expect(normalizedSelfTestRoadmap).toContain('feature/mprr-self-test-vihs-fixture-gate');
+    expect(normalizedSelfTestRoadmap).toContain('scripts/startReviewCaptureSelfTestSurface.js');
+    expect(normalizedSelfTestRoadmap).toContain('tools/review-capture-self-test-surface/Program.cs');
     expect(normalizedSelfTestRoadmap).toContain('MPRR-REQ-078');
     expect(normalizedSelfTestRoadmap).toContain('MPRR-REQ-082');
     expect(normalizedSelfTestRoadmap).toContain('MPRR-REQ-083');
@@ -686,6 +688,8 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('reviewCaptureEngineDotnet.test.ts');
     expect(testPlan).toContain('startReviewCaptureWindowsHostStopwatchSurfaceScript.test.ts');
     expect(testPlan).toContain('runReviewCaptureWindowsHostStopwatchBenchmark.test.ts');
+    expect(testPlan).toContain('startReviewCaptureSelfTestSurfaceScript.test.ts');
+    expect(testPlan).toContain('reviewCaptureSelfTestSurfaceDotnet.test.ts');
     expect(testPlan).toContain('reviewCaptureTransportSealResilienceDotnet.test.ts');
     expect(testPlan).toContain('reviewCaptureTransportRolloverDotnet.test.ts');
     expect(testPlan).toContain('reviewCaptureTransportWriterSoakDotnet.test.ts');
@@ -713,6 +717,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('ground-truth ledger');
     expect(testPlan).toContain('short-packet timing slots');
     expect(testPlan).toContain('jitter and skew metrics');
+    expect(testPlan).toContain('E:\\MPRR\\review-capture-self-test-surface\\surface-metadata.json');
     expect(normalizedTestPlan).toContain('fail-closed gate proof');
     expect(testPlan).toContain('ADR-0002');
     expect(testPlan).toContain('ADR-0003');
@@ -760,6 +765,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('live progress surface');
     expect(testPlan).toContain('vm-live-progress-state.json');
     expect(testPlan).toContain('poisonedAttemptClassification');
+    expect(testPlan).toContain('governed host entrypoint');
     expect(normalizedTestPlan).toContain('last completed stage');
     expect(normalizedTestPlan).toContain('first missing or failed stage');
     expect(normalizedTestPlan).toContain('cleanup outcome');

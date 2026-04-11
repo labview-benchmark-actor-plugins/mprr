@@ -94,5 +94,9 @@ or non-authoritative.
 - This roadmap is intentionally ordered from rendered surface to ground truth
   to conformance to stress profiles to fail-closed gating to fixture-gate
   integration.
+- The first implementation branch is `feature/mprr-self-test-surface`.
+- The initial deterministic rendered self-test surface now lives at
+  `tools/review-capture-self-test-surface/Program.cs` and is launched through
+  `scripts/startReviewCaptureSelfTestSurface.js`.
 - The self-test surface is a lower-layer proving surface, not a replacement for
   the real `vi-history-suite` fixture lane.
