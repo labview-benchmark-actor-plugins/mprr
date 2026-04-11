@@ -420,6 +420,12 @@ and the feature-branch roadmap at
 `docs/architecture/roadmaps/mprr-dual-packet-stream-self-test-roadmap.md`.
 The first packet-structure ADR for that phase now lives at
 `docs/architecture/adr/ADR-0022-dual-packet-stream-v2-packet-header-footer-structure.md`.
+The raw `short.tdms` / `long.tdms` artifact model, shared manifest contract,
+packet-stream responsibility table, and cross-stream correlation receipt shape
+now live in
+`docs/architecture/adr/ADR-0023-dual-packet-stream-raw-artifact-manifest-and-correlation-contract.md`
+and can be retained through
+`npm run review:capture:self-test:dual-packet-contract`.
 That roadmap now makes branch dependencies and required retained artifacts
 explicit so later timing, trigger, live-capture, and consolidation work cannot
 bypass the earlier packet-contract and bounded-RAM proof surfaces.
@@ -467,6 +473,7 @@ npm run fixture:vihs:procedure:vm-guest-ready-probe -- --destroy-on-non-authorit
 npm run fixture:vihs:procedure:vm-guest-ready-probe -- --vm-name <name> --json
 npm run fixture:vihs:procedure:vm-guest-capture -- --phase start --guest-ready-receipt-path <path> --json
 npm run fixture:vihs:procedure:vm-guest-capture -- --phase stop --session-receipt-path <path> --json
+npm run review:capture:self-test:dual-packet-contract
 node scripts/startVmAttemptOperatorEventRecorder.js --attempt-id <id> --output-directory <path> --capture-session-receipt-path <path> --source-monitor-bounds-json '{"x":0,"y":0,"width":1280,"height":800}' --json
 node scripts/stopVmAttemptOperatorEventRecorder.js --session-receipt-path <path> --capture-final-receipt-path <path> --json
 npm run test:transport
