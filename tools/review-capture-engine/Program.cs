@@ -17,7 +17,7 @@ try
 {
     var engine = new ReviewCaptureEngine();
     var summary = engine.Run(options);
-    Console.WriteLine(JsonSerializer.Serialize(summary, ReviewCaptureEngine.JsonOptions));
+    Console.WriteLine(JsonSerializer.Serialize(CaptureSummaryConsolePayload.From(summary), ReviewCaptureEngine.JsonOptions));
 }
 catch (Exception error)
 {
@@ -458,14 +458,7 @@ internal sealed class ReviewCaptureEngine
         {
             if (staging.RequiresCleanup && Directory.Exists(staging.CaptureFramesDirectory))
             {
-                try
-                {
-                    Directory.Delete(staging.CaptureFramesDirectory, recursive: true);
-                }
-                catch
-                {
-                    // Best effort cleanup.
-                }
+                QueueBestEffortDirectoryCleanup(staging.CaptureFramesDirectory);
             }
         }
     }
@@ -855,16 +848,24 @@ internal sealed class ReviewCaptureEngine
         {
             if (Directory.Exists(emitFramesDirectory))
             {
-                try
-                {
-                    Directory.Delete(emitFramesDirectory, recursive: true);
-                }
-                catch
-                {
-                    // Best effort cleanup.
-                }
+                QueueBestEffortDirectoryCleanup(emitFramesDirectory);
             }
         }
+    }
+
+    private static void QueueBestEffortDirectoryCleanup(string directoryPath)
+    {
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                Directory.Delete(directoryPath, recursive: true);
+            }
+            catch
+            {
+                // Best effort cleanup.
+            }
+        });
     }
 
     private static void PrepareCleanDirectory(string directoryPath)
@@ -1521,6 +1522,116 @@ internal sealed class CaptureSummary
     public string? VideoPath { get; init; }
     public required string CaptureMode { get; init; }
     public required BufferTelemetry BufferTelemetry { get; init; }
+}
+
+internal sealed class CaptureSummaryConsolePayload
+{
+    public required string OutputDirectory { get; init; }
+    public required string ManifestPath { get; init; }
+    public required string AttemptSummaryPath { get; init; }
+    public required string FrameLedgerPath { get; init; }
+    public required string TailIndexPath { get; init; }
+    public string? SetupProfilePath { get; init; }
+    public required int FrameCount { get; init; }
+    public required string FirstFramePath { get; init; }
+    public required double LastRelativeMilliseconds { get; init; }
+    public required string StagingMode { get; init; }
+    public required string AuthorityStatus { get; init; }
+    public required int AuthoritativeFrameCount { get; init; }
+    public required int NonAuthoritativeFrameCount { get; init; }
+    public required int DiagnosticOnlyFrameCount { get; init; }
+    public int? FirstNonAuthoritativeFrameIndex { get; init; }
+    public int? FirstDiagnosticOnlyFrameIndex { get; init; }
+    public string? VideoPath { get; init; }
+    public required string CaptureMode { get; init; }
+    public required CaptureSummaryBufferTelemetry BufferTelemetry { get; init; }
+
+    public static CaptureSummaryConsolePayload From(CaptureSummary summary)
+    {
+        return new CaptureSummaryConsolePayload
+        {
+            OutputDirectory = summary.OutputDirectory,
+            ManifestPath = summary.ManifestPath,
+            AttemptSummaryPath = summary.AttemptSummaryPath,
+            FrameLedgerPath = summary.FrameLedgerPath,
+            TailIndexPath = summary.TailIndexPath,
+            SetupProfilePath = summary.SetupProfilePath,
+            FrameCount = summary.FrameCount,
+            FirstFramePath = summary.FirstFramePath,
+            LastRelativeMilliseconds = summary.LastRelativeMilliseconds,
+            StagingMode = summary.StagingMode,
+            AuthorityStatus = summary.AuthorityStatus,
+            AuthoritativeFrameCount = summary.AuthoritativeFrameCount,
+            NonAuthoritativeFrameCount = summary.NonAuthoritativeFrameCount,
+            DiagnosticOnlyFrameCount = summary.DiagnosticOnlyFrameCount,
+            FirstNonAuthoritativeFrameIndex = summary.FirstNonAuthoritativeFrameIndex,
+            FirstDiagnosticOnlyFrameIndex = summary.FirstDiagnosticOnlyFrameIndex,
+            VideoPath = summary.VideoPath,
+            CaptureMode = summary.CaptureMode,
+            BufferTelemetry = CaptureSummaryBufferTelemetry.From(summary.BufferTelemetry)
+        };
+    }
+}
+
+internal sealed class CaptureSummaryBufferTelemetry
+{
+    public required string StagingMode { get; init; }
+    public required double MaxRamMiB { get; init; }
+    public required long MaxRamBytes { get; init; }
+    public required int TargetTailFrames { get; init; }
+    public required int MinTailFrames { get; init; }
+    public required int EffectiveCapacityFrames { get; init; }
+    public required long TargetTailNominalHorizonUs { get; init; }
+    public required long MinTailNominalHorizonUs { get; init; }
+    public required long EffectiveCapacityNominalHorizonUs { get; init; }
+    public required long GoverningFrameByteCount { get; init; }
+    public required double AverageObservedFrameByteCount { get; init; }
+    public required long MaximumObservedFrameByteCount { get; init; }
+    public required DateTimeOffset SealStartedAtUtc { get; init; }
+    public required DateTimeOffset SealCompletedAtUtc { get; init; }
+    public required int SealedFrameCount { get; init; }
+    public required long SealedFrameByteCount { get; init; }
+    public required int DiskFlushFrameCount { get; init; }
+    public required long DiskFlushByteCount { get; init; }
+    public required int MaximumObservedPendingFrames { get; init; }
+    public required long MaximumObservedPendingBytes { get; init; }
+    public required int BacklogEventCount { get; init; }
+    public required double AverageObservedFlushLatencyMilliseconds { get; init; }
+    public required double MaximumObservedFlushLatencyMilliseconds { get; init; }
+    public required bool TailFloorSatisfied { get; init; }
+    public required int OverflowEventCount { get; init; }
+
+    public static CaptureSummaryBufferTelemetry From(BufferTelemetry telemetry)
+    {
+        return new CaptureSummaryBufferTelemetry
+        {
+            StagingMode = telemetry.StagingMode,
+            MaxRamMiB = telemetry.MaxRamMiB,
+            MaxRamBytes = telemetry.MaxRamBytes,
+            TargetTailFrames = telemetry.TargetTailFrames,
+            MinTailFrames = telemetry.MinTailFrames,
+            EffectiveCapacityFrames = telemetry.EffectiveCapacityFrames,
+            TargetTailNominalHorizonUs = telemetry.TargetTailNominalHorizonUs,
+            MinTailNominalHorizonUs = telemetry.MinTailNominalHorizonUs,
+            EffectiveCapacityNominalHorizonUs = telemetry.EffectiveCapacityNominalHorizonUs,
+            GoverningFrameByteCount = telemetry.GoverningFrameByteCount,
+            AverageObservedFrameByteCount = telemetry.AverageObservedFrameByteCount,
+            MaximumObservedFrameByteCount = telemetry.MaximumObservedFrameByteCount,
+            SealStartedAtUtc = telemetry.SealStartedAtUtc,
+            SealCompletedAtUtc = telemetry.SealCompletedAtUtc,
+            SealedFrameCount = telemetry.SealedFrameCount,
+            SealedFrameByteCount = telemetry.SealedFrameByteCount,
+            DiskFlushFrameCount = telemetry.DiskFlushFrameCount,
+            DiskFlushByteCount = telemetry.DiskFlushByteCount,
+            MaximumObservedPendingFrames = telemetry.MaximumObservedPendingFrames,
+            MaximumObservedPendingBytes = telemetry.MaximumObservedPendingBytes,
+            BacklogEventCount = telemetry.BacklogEventCount,
+            AverageObservedFlushLatencyMilliseconds = telemetry.AverageObservedFlushLatencyMilliseconds,
+            MaximumObservedFlushLatencyMilliseconds = telemetry.MaximumObservedFlushLatencyMilliseconds,
+            TailFloorSatisfied = telemetry.TailFloorSatisfied,
+            OverflowEventCount = telemetry.OverflowEventCount
+        };
+    }
 }
 
 internal sealed class RunManifest

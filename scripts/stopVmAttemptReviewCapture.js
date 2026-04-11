@@ -11,6 +11,8 @@ const {
   verifyReviewCaptureIndependentWitness,
   defaultMaxCandidateFrames
 } = require('./verifyReviewCaptureIndependentWitness.js');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { buildEngineSummary, parseEngineSummary } = require('./reviewCaptureEngineSummary.js');
 
 function getUsage() {
   return [
@@ -140,19 +142,6 @@ function buildWitnessComparisonOrPending(verifyImpl, witness, candidateFramePath
     },
     options
   );
-}
-
-function parseEngineSummary(stdoutLogPath) {
-  const stdout = fs.readFileSync(stdoutLogPath, 'utf8').trim();
-  if (!stdout) {
-    return null;
-  }
-
-  try {
-    return JSON.parse(stdout);
-  } catch {
-    return null;
-  }
 }
 
 function getCandidateFramesFromManifest(manifestPath, outputDirectory, selection = 'last', maxCount = defaultMaxCandidateFrames) {
@@ -291,7 +280,13 @@ function stopVmAttemptReviewCapture(options) {
     engineShutdownProcessState = getProcessStateImpl(session.processId, options);
   }
 
-  const engineSummary = parseEngineSummary(session.stdoutLogPath);
+  const { engineSummary, engineSummarySource } = buildEngineSummary({
+    stdoutLogPath: session.stdoutLogPath,
+    manifestPath: session.manifestPath,
+    attemptSummaryPath:
+      session.expectedAttemptSummaryPath ?? path.join(session.outputDirectory, 'attempt-summary.json'),
+    expectedVideoPath: session.expectedVideoPath ?? path.join(session.outputDirectory, 'review-capture.mp4')
+  });
   const runtime = (options.probeRuntimeImpl ?? probeReviewCaptureRuntime)();
   const resolvedManifestPath = engineSummary?.manifestPath ?? session.manifestPath;
   const verifyIndependentWitnessImpl =
@@ -359,6 +354,7 @@ function stopVmAttemptReviewCapture(options) {
     finalStatus: authorityStatus === 'authoritative' ? 'sealed' : 'poisoned',
     engineShutdownStatus,
     engineShutdownProcessState,
+    engineSummarySource,
     calibrationOraclePreflight: session.calibrationOraclePreflight ?? null,
     engineAuthorityStatus:
       engineShutdownStatus === 'clean' && engineSummary
@@ -380,9 +376,10 @@ function stopVmAttemptReviewCapture(options) {
       engineShutdownStatus === 'clean' && engineSummary
         ? null
         : {
-            message: engineSummary
-              ? null
-              : `Review capture engine did not retain one readable JSON summary. ${stderr || 'See session logs for details.'}`,
+            message:
+              engineShutdownStatus !== 'clean'
+                ? `Review capture engine did not exit cleanly after stop was requested.${engineSummarySource === 'retained-artifacts' ? ' Summary facts were recovered from retained attempt artifacts.' : ''} ${stderr || 'See session logs for details.'}`
+                : `Review capture engine did not retain one readable JSON summary. ${stderr || 'See session logs for details.'}`,
             stderr,
             processStillRunning,
             stopFilePath: session.stopFilePath
