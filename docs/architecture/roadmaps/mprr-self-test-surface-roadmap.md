@@ -103,5 +103,10 @@ or non-authoritative.
   `E:\MPRR\review-capture-self-test-surface`.
 - The third implementation branch now also retains one governed transport
   conformance harness at `scripts/runReviewCaptureSelfTestTransportConformance.js`.
+- The fourth implementation branch now also retains one governed stress-profile
+  runner at `scripts/runReviewCaptureSelfTestStressProfiles.js`, exposed
+  through `npm run review:capture:self-test:stress-profiles`, with one
+  aggregate receipt for short-run, burst, soak, and resource-pressure
+  profiles.
 - The self-test surface is a lower-layer proving surface, not a replacement for
   the real `vi-history-suite` fixture lane.

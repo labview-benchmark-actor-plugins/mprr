@@ -351,6 +351,15 @@ ground-truth ledger, one retained image-derived timing receipt, the TDMS short
 packet timing slots from `capture-bus.jsonl`, and the reader replay plan while
 retaining jitter and skew metrics in one conformance receipt.
 
+The fourth implemented slice now adds one governed stress-profile runner at
+`scripts/runReviewCaptureSelfTestStressProfiles.js`, exposed through
+`npm run review:capture:self-test:stress-profiles`. It retains short-run and
+burst conformance profiles plus soak and resource-pressure writer/reader
+profiles in one aggregate receipt under
+`E:\MPRR\review-capture-self-test-surface\stress-profiles`, so lower-layer
+optimization can exercise the real recorder, writer, and reader stack without
+waiting on long operator-driven Ubuntu or fixture procedures.
+
 That planned work is governed by
 `docs/architecture/adr/ADR-0020-mprr-owned-self-test-fiducial-stopwatch-and-ground-truth-ledger.md`
 and the feature-branch roadmap at
