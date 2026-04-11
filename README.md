@@ -481,6 +481,29 @@ That roadmap now makes branch dependencies and required retained artifacts
 explicit so later timing, trigger, live-capture, and consolidation work cannot
 bypass the earlier packet-contract and bounded-RAM proof surfaces.
 
+The next proposed Windows-first zero-copy ring-buffer phase is governed by
+`docs/architecture/adr/ADR-0031-windows-first-zero-copy-rolling-block-substrate-beneath-dual-packet-path.md`
+and the implementation roadmap at
+`docs/architecture/roadmaps/mprr-windows-zero-copy-ring-buffer-roadmap.md`.
+That design keeps one Windows-first bounded-memory rolling-block substrate
+beneath the current dual-packet short-packet and long-packet export path
+instead of inventing one parallel capture system. The copied research inputs,
+searchable text companions, and tooling note for that phase now live under
+`docs/research/windows/zero-copy-ring-buffer/`. That research package now also
+includes one machine-readable provenance manifest, one page-topic and diagram
+index, one `mprr` concept crosswalk, one design-risk and migration matrix, and
+one future-session workflow note so later sessions can preserve PDF authority
+instead of flattening the material into search text alone. The first slice stays
+intra-process, uses pagefile-backed
+`CreateFileMapping(INVALID_HANDLE_VALUE, ...)` sections with the Windows 11
+placeholder pattern through `VirtualAlloc2` and `MapViewOfFile3`, keeps three
+logical `45-second` block windows over continuous byte rings, pins the current
+block plus the next chronological block on governed operator or automation
+events, uses `CRC32C`-protected staged block artifacts during background
+persistence, and preserves the current governed transport schema `1.0` and
+dual-packet artifact contracts unless one later successor ADR explicitly
+changes them.
+
 ## Agent-Operated Workflow
 
 - `develop` is the forward-progress integration trunk for normal `mprr` work.
