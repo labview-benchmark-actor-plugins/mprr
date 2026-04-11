@@ -436,6 +436,11 @@ shape, and timing fault classes now live in
 `docs/architecture/adr/ADR-0025-dual-packet-stream-timing-authority-interface-and-heartbeat-contract.md`
 and can be retained through
 `npm run review:capture:self-test:dual-packet-timing-authority`.
+The governed trigger-coordinator readiness contract, trigger-handshake receipt
+shape, and start-skew classifications now live in
+`docs/architecture/adr/ADR-0026-dual-packet-stream-trigger-coordinator-and-handshake-contract.md`
+and can be retained through
+`npm run review:capture:self-test:dual-packet-trigger-handshake`.
 That roadmap now makes branch dependencies and required retained artifacts
 explicit so later timing, trigger, live-capture, and consolidation work cannot
 bypass the earlier packet-contract and bounded-RAM proof surfaces.
@@ -486,6 +491,7 @@ npm run fixture:vihs:procedure:vm-guest-capture -- --phase stop --session-receip
 npm run review:capture:self-test:dual-packet-contract
 npm run review:capture:self-test:dual-packet-buffering-policy
 npm run review:capture:self-test:dual-packet-timing-authority
+npm run review:capture:self-test:dual-packet-trigger-handshake
 node scripts/startVmAttemptOperatorEventRecorder.js --attempt-id <id> --output-directory <path> --capture-session-receipt-path <path> --source-monitor-bounds-json '{"x":0,"y":0,"width":1280,"height":800}' --json
 node scripts/stopVmAttemptOperatorEventRecorder.js --session-receipt-path <path> --capture-final-receipt-path <path> --json
 npm run test:transport
