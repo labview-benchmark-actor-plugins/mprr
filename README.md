@@ -273,7 +273,9 @@ non-authoritative, that same probe can destroy the failed VM lineage through
 When one review-capture attempt is sealed, the stop path now emits operator-
 visible wait-budget progress with an ETA bound during derived-video and
 summary post-processing so the operator is not left guessing whether the lane
-is still draining.
+is still draining. The retained implementation roadmap for the proactive
+zero-lineage supervision slice now lives at
+`docs/architecture/roadmaps/zero-lineage-watchdog-supervision-roadmap.md`.
 
 ## Agent-Operated Workflow
 
