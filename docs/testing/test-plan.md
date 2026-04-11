@@ -380,9 +380,10 @@
   separate packet-structure ADR and one explicit versioned schema decision
   before packet `v1` changes are implemented
 - `TEST-UNIT-054`: run one bounded-RAM buffer-policy proof and prove the
-  short-packet and long-packet writers use separate bounded RAM buffers or ring
-  buffers with explicit budgets and one governed degradation policy that
-  preserves short-packet continuity before long-packet payload completeness
+  short-packet and long-packet writers use separate bounded-RAM ring buffers
+  with one explicit byte budget, one explicit packet budget, and one governed
+  degradation policy that preserves short-packet continuity before long-packet
+  payload completeness
 - `TEST-UNIT-055`: run one buffering-telemetry proof and prove the
   dual-packet-stream lane retains per-stream pending bytes, pending packets,
   overflow counts, spill lag, memory watermarks, and late-window memory slope

@@ -40,8 +40,8 @@ dual-packet-stream live architecture that it owns directly:
 - one long-packet TDMS stream for heavier frame or image payloads
 - one independent timing authority
 - one independent trigger handshake with measured start skew
-- one explicit bounded-RAM buffer policy for the short-packet and long-packet
-  writers
+- one explicit bounded-RAM ring-buffer policy for the short-packet and
+  long-packet writers
 - one retained per-stream RAM telemetry and optimization surface
 - one post-seal C# consolidator that preserves the raw packet streams and
   emits one final portable TDMS artifact
@@ -107,9 +107,8 @@ where the architecture is invented.
    Requirements:
    `MPRR-REQ-094`, `MPRR-REQ-095`
    Goal:
-   Add one explicit bounded-RAM buffer or ring-buffer policy for the
-   short-packet and long-packet writers, plus retained per-stream pressure
-   telemetry.
+   Add one explicit bounded-RAM ring-buffer policy for the short-packet and
+   long-packet writers, plus retained per-stream pressure telemetry.
    Required retained artifacts:
    One bounded-RAM policy receipt or config surface, plus one per-stream
    telemetry receipt shape covering pending bytes, pending packets, overflow,

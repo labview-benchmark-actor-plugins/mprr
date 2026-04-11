@@ -385,9 +385,8 @@ moving it into the `vi-history-suite` fixture lane, and it adds:
   with one retained heartbeat or supervisory receipt
 - one independent trigger coordinator with a retained `ready-for-trigger`
   handshake, per-writer acknowledgement facts, and measured start skew
-- one explicit bounded-RAM buffer or ring-buffer policy with separate
-  short-packet and long-packet budgets and short-packet priority under
-  pressure
+- one explicit bounded-RAM ring-buffer policy with separate short-packet and
+  long-packet byte and packet budgets and short-packet priority under pressure
 - one retained per-stream RAM telemetry surface for pending bytes, pending
   packets, overflows, spill lag, and memory watermarks so optimization can be
   driven by evidence instead of guesswork

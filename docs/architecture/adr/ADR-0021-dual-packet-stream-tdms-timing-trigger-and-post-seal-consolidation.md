@@ -67,10 +67,11 @@ That phase will:
   labels, triggers, and image-descriptor facts
 - use the long-packet stream for frame or image payload packets plus payload
   hashes
-- require separate bounded RAM buffers or ring buffers for the short-packet and
-  long-packet writers, with explicit per-stream budgets and a governed policy
-  that prefers preserving short-packet continuity before long-packet payload
-  completeness under pressure
+- require separate bounded-RAM ring buffers for the short-packet and
+  long-packet writers, with one explicit per-stream byte budget, one explicit
+  per-stream packet budget, and a governed policy that prefers preserving
+  short-packet continuity before long-packet payload completeness under
+  pressure
 - require retained per-stream buffering evidence that includes at least pending
   bytes, pending packets, overflow events, spill lag, memory watermarks, and
   late-window memory slope so optimization decisions are evidence-driven
