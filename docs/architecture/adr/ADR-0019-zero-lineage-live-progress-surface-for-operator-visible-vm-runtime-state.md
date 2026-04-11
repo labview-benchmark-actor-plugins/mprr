@@ -40,6 +40,9 @@ The progress surface:
   the operator-event recorder stop path
 - publishes retained phase, stage, operator-action, and wait-budget facts
   without changing the retained final receipt schemas
+- keeps the same shared state boundary as the authority location for future
+  watchdog, per-stage liveness timestamp and deadline, and explicit recovery-
+  action facts instead of creating one second late-stage diagnosis channel
 
 The governed shared state file is `vm-live-progress-state.json`, and the
 surface session receipt is retained under the attempt-scoped
@@ -55,6 +58,9 @@ Positive:
   required
 - the wait-budget progress from review-capture sealing is now visible in the
   same operator surface as the rest of the zero-lineage VM runtime
+- the same surface can evolve toward proactive stall classification and
+  retained last-completed versus first-missing stage diagnosis without moving
+  the governed artifact boundary again
 
 Negative:
 
@@ -62,3 +68,6 @@ Negative:
   surface
 - docs and tests must keep the live progress state contract aligned with the
   zero-lineage lanes
+- the zero-lineage lanes still need one future independent watchdog and one
+  calibrated startup deadline model so the operator is not left at one silent
+  `5%` kickoff state when the control plane itself stops advancing

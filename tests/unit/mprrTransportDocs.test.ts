@@ -112,6 +112,7 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain('E:\\VI History Suite\\vm-review-capture\\guest-kickoff-attempts');
     expect(readme).toContain('E:\\VI History Suite\\vm-review-capture\\guest-preparation-attempts');
     expect(readme).toContain('vm-live-progress-state.json');
+    expect(readme).toContain('watchdog supervision');
     expect(readme).toContain('review-capture-stopwatch-surface');
     expect(readme).toContain('review-capture-calibration-surface');
     expect(readme).toContain('review-capture-benchmark');
@@ -379,6 +380,8 @@ describe('MPRR transport docs alignment', () => {
     expect(vmLiveProgressAdr).toContain('Zero-Lineage Live Progress Surface');
     expect(normalizedVmLiveProgressAdr).toContain('secondary monitor');
     expect(normalizedVmLiveProgressAdr).toContain('vm-live-progress-state.json');
+    expect(normalizedVmLiveProgressAdr).toContain('watchdog');
+    expect(normalizedVmLiveProgressAdr).toContain('recovery-action');
     expect(normalizedVmLiveProgressAdr).toContain('review-capture stop path');
     expect(normalizedVmLiveProgressAdr).toContain('operator-event recorder stop path');
 
@@ -542,7 +545,12 @@ describe('MPRR transport docs alignment', () => {
       'MPRR-REQ-069',
       'MPRR-REQ-070',
       'MPRR-REQ-071',
-      'MPRR-REQ-072'
+      'MPRR-REQ-072',
+      'MPRR-REQ-073',
+      'MPRR-REQ-074',
+      'MPRR-REQ-075',
+      'MPRR-REQ-076',
+      'MPRR-REQ-077'
     ]) {
       expect(srs).toContain(reqId);
       expect(rtm).toContain(reqId);
@@ -583,6 +591,13 @@ describe('MPRR transport docs alignment', () => {
       'TEST-UNIT-029',
       'TEST-UNIT-030',
       'TEST-UNIT-031',
+      'TEST-UNIT-032',
+      'TEST-UNIT-033',
+      'TEST-UNIT-034',
+      'TEST-UNIT-035',
+      'TEST-UNIT-036',
+      'TEST-UNIT-037',
+      'TEST-UNIT-038',
       'TEST-INTEG-001',
       'TEST-INTEG-002'
     ]) {
@@ -662,6 +677,9 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('guest-kickoff-attempts');
     expect(testPlan).toContain('live progress surface');
     expect(testPlan).toContain('vm-live-progress-state.json');
+    expect(testPlan).toContain('last completed stage');
+    expect(testPlan).toContain('deadlineAt');
+    expect(testPlan).toContain('watchdog heartbeat');
     expect(testPlan).toContain('guest-preparation-attempts');
     expect(testPlan).toContain('GRUB proof boundaries');
     expect(testPlan).toContain('Marketplace');
