@@ -16,6 +16,7 @@ const recoveryManagedStageIds = new Set([
   'operator-event-recorder',
   'vm-frontend',
   'grub-route',
+  'post-seal-consolidation',
   'review-capture-stop',
   'operator-event-recorder-stop',
   'cleanup'
@@ -394,6 +395,9 @@ function buildInitialVmLiveProgressState(options = {}) {
             capturedAt: nowIso
           }),
           createStage('guest-ready', 'Guest-ready proof', 'pending', null, null, {
+            capturedAt: nowIso
+          }),
+          createStage('post-seal-consolidation', 'Post-seal consolidation', 'pending', null, null, {
             capturedAt: nowIso
           }),
           createStage('review-capture-stop', 'Review-capture sealing', 'pending', null, null, {

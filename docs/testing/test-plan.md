@@ -4,7 +4,7 @@
   README, ADR-0001, ADR-0002, ADR-0003, ADR-0010, ADR-0011, ADR-0012,
   ADR-0013, ADR-0014, ADR-0015, ADR-0016, ADR-0017, ADR-0018, ADR-0019,
   ADR-0020, ADR-0021, ADR-0022, ADR-0023, ADR-0024, ADR-0025, ADR-0026,
-  ADR-0027, SRS, RTM, and
+  ADR-0027, ADR-0029, SRS, RTM, and
   test plan remain aligned on the `mprr` authority boundary, the `vi-history-suite`
   first-fixture designation, the `E:\VI History Suite` fixture output root,
   the TDMS-compatible transport contract, the `vm-review-capture`,
@@ -365,16 +365,18 @@
   correlation receipt while keeping the short-packet TDMS stream as the primary
   agent-analysis surface and the long-packet TDMS stream as the correlated
   payload surface resolved by frame reference
-- `TEST-UNIT-049`: run one post-seal consolidation proof and prove the C#
-  merge step preserves the raw short-packet and long-packet TDMS streams,
-  emits one consolidated TDMS artifact, and retains one verification receipt
-  with start skew, stop skew, merge policy, verification outcome, and
-  classified missing, late, or mismatched short-packet or long-packet
-  correlations
-- `TEST-UNIT-050`: run one consolidation-progress proof and prove the governed
-  live progress surface retains explicit consolidation phase, merge status, and
-  ETA instead of leaving long post-seal merge work indistinguishable from a
-  stall
+- `TEST-UNIT-049`: run
+  `tests/unit/runReviewCaptureDualPacketPostSealConsolidationScript.test.ts`
+  and prove the C# merge step preserves the raw short-packet and long-packet
+  TDMS streams, emits one consolidated TDMS artifact, and retains one
+  verification receipt with start skew, stop skew, merge policy, verification
+  outcome, and classified missing, late, or mismatched short-packet or
+  long-packet correlations
+- `TEST-UNIT-050`: run
+  `tests/unit/runReviewCaptureDualPacketPostSealConsolidationScript.test.ts`
+  and prove the governed live progress surface retains explicit consolidation
+  phase, merge status, and ETA instead of leaving long post-seal merge work
+  indistinguishable from a stall
 - `TEST-UNIT-051`: run
   `tests/unit/runReviewCaptureDualPacketOperatorControlContractScript.test.ts`
   and prove the repo-owned dual-packet-stream self-test lane requires one
@@ -439,11 +441,12 @@
   trigger issue time, acknowledgement time, start-observed time, and explicit
   skew or readiness classification for both the short-packet and long-packet
   writers
-- `TEST-UNIT-062`: run one consolidation-authority proof and prove the
-  post-seal consolidator classifies authoritative merge, non-authoritative
-  merge, and failed merge outcomes from raw-stream presence, manifest
-  coherence, CRC or SHA verification, correlation completeness, and measured
-  skew or drift classes
+- `TEST-UNIT-062`: run
+  `tests/unit/runReviewCaptureDualPacketPostSealConsolidationScript.test.ts`
+  and prove the post-seal consolidator classifies authoritative merge,
+  non-authoritative merge, and failed merge outcomes from raw-stream presence,
+  manifest coherence, CRC or SHA verification, correlation completeness, and
+  measured skew or drift classes
 - `TEST-UNIT-063`: run one fail-closed proof-set enumeration proof and prove
   the dual-packet-stream gate requires at least `short.tdms`, `long.tdms`, the
   shared manifest, the control-session receipt, the timing-authority receipt,
