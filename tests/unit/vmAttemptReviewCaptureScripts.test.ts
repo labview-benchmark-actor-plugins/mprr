@@ -405,6 +405,7 @@ describe('VM attempt review capture scripts', () => {
     const stopFilePath = path.join(outputDirectory, 'stop.json');
     const finalReceiptPath = path.join(outputDirectory, 'review-capture-final.json');
     const sessionReceiptPath = path.join(tempRoot, 'review-capture-session.json');
+    const progressStatePath = path.join(tempRoot, 'vm-live-progress-state.json');
 
     fs.writeFileSync(stdoutLogPath, '', 'utf8');
     fs.writeFileSync(stderrLogPath, '', 'utf8');
@@ -417,6 +418,7 @@ describe('VM attempt review capture scripts', () => {
           status: 'running',
           processId: 654321,
           outputDirectory,
+          liveProgressStatePath: progressStatePath,
           stopFilePath,
           stdoutLogPath,
           stderrLogPath,
@@ -481,6 +483,11 @@ describe('VM attempt review capture scripts', () => {
     const updatedSession = JSON.parse(fs.readFileSync(sessionReceiptPath, 'utf8'));
     expect(updatedSession.status).toBe('poisoned');
     expect(updatedSession.poisonReason).toBe('review-capture-engine-stuck-d-state-d');
+    const progressState = JSON.parse(fs.readFileSync(progressStatePath, 'utf8'));
+    expect(progressState.operatorAction.status).toBe('blocked');
+    expect(progressState.operatorAction.message).toContain('Review-capture sealing');
+    expect(progressState.operatorAction.message).toMatch(/\d+ ms lateness budget/);
+    expect(progressState.operatorAction.message).toContain('start a fresh attempt');
   });
 
   it('recovers retained engine facts from attempt artifacts when stdout summary is unreadable after a clean exit', () => {

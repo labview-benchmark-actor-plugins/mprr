@@ -223,11 +223,6 @@ function updateStateForBootstrapStall(options, observedState, deadlineAt, deps =
         stalledAfterMilliseconds,
         failureClass: 'bootstrap-shell-deadline-exceeded'
       });
-      setOperatorAction(
-        state,
-        'restart',
-        'Stop waiting. The zero-lineage startup stalled before fresh VM shell bootstrap completed; restart the attempt.'
-      );
       pushLiveProgressEvent(
         state,
         'Zero-lineage startup watchdog classified the kickoff as stalled before bootstrap-shell-succeeded.',

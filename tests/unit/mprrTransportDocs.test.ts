@@ -123,6 +123,7 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain('deadlineAt');
     expect(readme).toContain('stalledAfterMilliseconds');
     expect(readme).toContain('failureClass');
+    expect(normalizedReadme).toContain('explicit `restart` or `blocked` recovery instruction');
     expect(readme).toContain('review-capture-stopwatch-surface');
     expect(readme).toContain('review-capture-calibration-surface');
     expect(readme).toContain('review-capture-benchmark');
@@ -401,6 +402,8 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedVmLiveProgressAdr).toContain('deadlineAt');
     expect(normalizedVmLiveProgressAdr).toContain('stalledAfterMilliseconds');
     expect(normalizedVmLiveProgressAdr).toContain('failureClass');
+    expect(normalizedVmLiveProgressAdr).toContain('restart');
+    expect(normalizedVmLiveProgressAdr).toContain('blocked');
     expect(watchdogRoadmap).toContain('Zero-Lineage Watchdog Supervision Roadmap');
     expect(normalizedWatchdogRoadmap).toContain('feature/zero-lineage-watchdog-supervisor');
     expect(normalizedWatchdogRoadmap).toContain('feature/live-progress-liveness-contract');
@@ -709,6 +712,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('deadlineAt');
     expect(testPlan).toContain('stalledAfterMilliseconds');
     expect(testPlan).toContain('failureClass');
+    expect(normalizedTestPlan).toContain('consumed lateness budget');
     expect(testPlan).toContain('watchdog heartbeat');
     expect(testPlan).toContain('bootstrap-shell-succeeded');
     expect(testPlan).toContain('guest-preparation-attempts');

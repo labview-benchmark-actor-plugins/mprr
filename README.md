@@ -254,11 +254,17 @@ That same shared state contract now retains per-stage `startedAt`,
 `lastAdvancedAt`, `deadlineAt`, `stalledAfterMilliseconds`, and `failureClass`
 facts so future sessions can distinguish one active stage from one stale or
 failed stage without reverse-engineering timestamps from raw logs.
+When one managed startup or sealing stage becomes late or failed, the retained
+operator action now switches from passive `wait` to one explicit `restart` or
+`blocked` recovery instruction that names the offending stage, the lateness
+budget, and the next advised action.
 The retained roadmap at
 `docs/architecture/roadmaps/zero-lineage-watchdog-supervision-roadmap.md`
 still owns the later liveness-timestamp, recovery-action, and poisoned-receipt
-branches so the operator is not left guessing whether one silent `5%` start is
-slow or dead. The public live guest-ready path now runs through
+branches for richer receipt-side diagnosis, but the live progress surface no
+longer leaves the operator at one silent `wait` state when the retained stage
+facts already show a late or stalled boundary. The public live guest-ready path
+now runs through
 `procedures/vi-history-suite/virtualbox-vm-guest-ready-from-zero.procedure-profile.json`,
 loaded by `scripts/loadProcedureProfile.js` and executed by
 `scripts/runVirtualBoxVmGuestReadyFromZeroProcedureLane.js`, which creates one

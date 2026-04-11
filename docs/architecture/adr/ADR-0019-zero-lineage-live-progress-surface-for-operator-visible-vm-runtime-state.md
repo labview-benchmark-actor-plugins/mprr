@@ -44,6 +44,10 @@ The progress surface:
   `stalledAfterMilliseconds`, and `failureClass` facts so the same state file
   can distinguish healthy stage advancement from one stale or failed stage
   without creating one second late-stage diagnosis channel
+- now switches the retained operator action from passive `wait` to one
+  explicit stage-aware `restart` or `blocked` recovery instruction when the
+  retained stage facts show one managed startup, cleanup, or sealing stage is
+  late or failed
 - keeps the same shared state boundary as the authority location for one first
   startup watchdog slice plus later explicit recovery-action and poisoned-
   receipt facts instead of moving the governed artifact boundary again
@@ -73,6 +77,8 @@ Positive:
   missing stage diagnosis without moving the governed artifact boundary again
 - future sessions can read one retained stage timeline directly from the shared
   state file instead of inferring stage liveness from coarse status text only
+- the operator no longer has to infer whether to keep waiting after the stage
+  facts already show one managed late or failed boundary
 
 Negative:
 
@@ -82,5 +88,4 @@ Negative:
   zero-lineage lanes
 - the first watchdog slice only covers the early kickoff boundary before
   `bootstrap-shell-succeeded`; later roadmap branches still need richer
-  recovery-action switching and poisoned-receipt classification across the
-  wider zero-lineage runtime
+  poisoned-receipt classification across the wider zero-lineage runtime
