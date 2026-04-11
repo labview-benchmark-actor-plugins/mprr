@@ -77,7 +77,8 @@ next, and fail closed with cleanup evidence.
    Exit criteria:
    The governed runtime auto-classifies, auto-poisons, retains cleanup facts,
    and changes the operator instruction surface without requiring manual
-   interpretation.
+   interpretation. The retained proof surface is
+   `tests/unit/zeroLineageStalledKickoffProof.test.ts`.
 
 ## Notes
 
@@ -85,3 +86,5 @@ next, and fail closed with cleanup evidence.
   contract to operator guidance to retained failure evidence.
 - The first implementation branch is
   `feature/zero-lineage-watchdog-supervisor`.
+- The combined stalled-kickoff proof now lives at
+  `tests/unit/zeroLineageStalledKickoffProof.test.ts`.

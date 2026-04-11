@@ -94,6 +94,6 @@ Negative:
 - docs and tests must keep the live progress state contract aligned with the
   zero-lineage lanes
 - the first watchdog slice only covers the early kickoff boundary before
-  `bootstrap-shell-succeeded`; the remaining roadmap work is now the combined
-  stalled-kickoff end-to-end proof rather than another missing receipt-side
-  classifier
+  `bootstrap-shell-succeeded`; the retained combined stalled-kickoff proof now
+  has to stay aligned with the same watchdog, liveness, recovery-action, and
+  poisoned-receipt contract instead of drifting into one ad hoc proof shape

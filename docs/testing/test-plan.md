@@ -256,36 +256,40 @@
 - `TEST-UNIT-034`: run
   `tests/unit/runVirtualBoxVmGuestKickoffProcedureLaneScript.test.ts`,
   `tests/unit/runVirtualBoxVmGuestReadyFromZeroProcedureLaneScript.test.ts`,
-  `tests/unit/runZeroLineageStartupWatchdogScript.test.ts`, and prove one
+  `tests/unit/runZeroLineageStartupWatchdogScript.test.ts`, and
+  `tests/unit/zeroLineageStalledKickoffProof.test.ts`, and prove one
   out-of-band startup watchdog classifies no-progress before
   `bootstrap-shell-succeeded`, retains the offending startup stage, and poisons
   the governed attempt instead of leaving kickoff at one silent `wait` state
 - `TEST-UNIT-035`: run `tests/unit/vmLiveProgressStateScript.test.ts`,
   `tests/unit/startVmAttemptLiveProgressSurfaceScript.test.ts`, and
-  `tests/unit/reviewCaptureLiveProgressSurfaceDotnet.test.ts` and prove the
-  shared `vm-live-progress-state.json` contract retains per-stage `startedAt`,
+  `tests/unit/reviewCaptureLiveProgressSurfaceDotnet.test.ts`, and
+  `tests/unit/zeroLineageStalledKickoffProof.test.ts` and prove the shared
+  `vm-live-progress-state.json` contract retains per-stage `startedAt`,
   `lastAdvancedAt`, `deadlineAt`, `stalledAfterMilliseconds`, and
   `failureClass` facts for kickoff, preparation, guest-ready, cleanup, and
   sealing stages, upgrades retained legacy-shaped stage entries to the same
   schema on write, and does not break the existing operator-visible surface
 - `TEST-UNIT-036`: run the governed live-progress surface proof and one
-  zero-lineage watchdog proof plus one sealing proof and prove the retained
+  zero-lineage watchdog proof plus one sealing proof plus
+  `tests/unit/zeroLineageStalledKickoffProof.test.ts` and prove the retained
   operator action changes from passive `wait` to one explicit recovery
   instruction that identifies the late or stalled stage, the consumed
   lateness budget, and the next advised operator action
 - `TEST-UNIT-037`: run
   `tests/unit/runVirtualBoxVmGuestKickoffProcedureLaneScript.test.ts` and
   `tests/unit/runVirtualBoxVmGuestReadyFromZeroProcedureLaneScript.test.ts`
-  against poisoned startup fixtures and prove the retained poisoned receipts
-  retain one `poisonedAttemptClassification` block that classifies the last
-  completed stage, the first missing or failed stage, the missing or late
-  evidence boundary, and the cleanup outcome instead of one generic running or
-  poisoned summary only
+  against poisoned startup fixtures plus
+  `tests/unit/zeroLineageStalledKickoffProof.test.ts` and prove the retained
+  poisoned receipts retain one `poisonedAttemptClassification` block that
+  classifies the last completed stage, the first missing or failed stage, the
+  missing or late evidence boundary, and the cleanup outcome instead of one
+  generic running or poisoned summary only
 - `TEST-UNIT-038`: run `tests/unit/runZeroLineageStartupWatchdogScript.test.ts`
-  and prove the watchdog heartbeat or supervisory receipt is retained outside
-  the controlled kickoff or preparation runner so future sessions can
-  distinguish slow subordinate work from control-plane silence, deadlock, or
-  watchdog failure
+  and `tests/unit/zeroLineageStalledKickoffProof.test.ts` and prove the
+  watchdog heartbeat or supervisory receipt is retained outside the controlled
+  kickoff or preparation runner so future sessions can distinguish slow
+  subordinate work from control-plane silence, deadlock, or watchdog failure
 - `TEST-UNIT-003`: run `tests/unit/reviewCaptureTransportReaderDotnet.test.ts`
   and prove the reader decodes UTF-8 length-prefixed annotation and trigger
   payloads from handcrafted binary fixtures, validates one shared fixture
