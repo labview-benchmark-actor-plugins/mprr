@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Accepted
 
 ## Context
 
@@ -210,3 +210,18 @@ Negative:
   the current retained TDMS artifacts
 - later expansion to inter-process or multi-producer topologies will require
   fresh retained proof instead of one casual extension
+
+## Implementation Note
+
+The first roadmap slice is now retained in:
+
+- `tools/review-capture-windows-zero-copy-ring/Program.cs`
+- `scripts/runReviewCaptureWindowsZeroCopyShortRing.js`
+- `tests/unit/runReviewCaptureWindowsZeroCopyShortRingScript.test.ts`
+- `tests/unit/reviewCaptureWindowsZeroCopyShortRingDotnet.test.ts`
+
+That slice proves one Windows-hosted short-packet `SPSC` ring using
+pagefile-backed placeholder double mapping, three logical block descriptors,
+one synthetic current-plus-next pinning window, one background journaled block
+flush path with staged partial files plus `CRC32C` footer, and one retained
+receipt that stays beneath the current dual-packet artifact contracts.

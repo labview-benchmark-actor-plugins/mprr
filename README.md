@@ -503,6 +503,16 @@ events, uses `CRC32C`-protected staged block artifacts during background
 persistence, and preserves the current governed transport schema `1.0` and
 dual-packet artifact contracts unless one later successor ADR explicitly
 changes them.
+The first implemented slice of that roadmap now lives in
+`tools/review-capture-windows-zero-copy-ring/Program.cs` and
+`scripts/runReviewCaptureWindowsZeroCopyShortRing.js`. It proves one
+Windows-hosted short-packet `SPSC` ring over one pagefile-backed placeholder
+double map, retains three logical block descriptors over the continuous ring,
+pins the current block plus the next chronological block on one synthetic
+governed event, writes background journaled block artifacts with `CRC32C`
+footers, and keeps the retained proof beneath the current dual-packet export
+contracts. Run it with
+`npm run review:capture:self-test:windows-zero-copy-short-ring`.
 
 ## Agent-Operated Workflow
 

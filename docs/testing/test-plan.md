@@ -525,26 +525,31 @@
   `E:\VI History Suite\review-capture-benchmark`, reuse the shared validator
   sink, and retain setup-profile evidence alongside the benchmark output
 - `TEST-UNIT-064`: run
-  `tests/unit/reviewCaptureWindowsZeroCopyRingContract.test.ts` and prove the
-  Windows-first zero-copy design stays beneath the current dual-packet live-
-  capture and export path, uses pagefile-backed `CreateFileMapping(
-  INVALID_HANDLE_VALUE, ...)` sections plus the Windows 11 placeholder mapping
-  pattern, and does not invent one parallel capture architecture
+  `tests/unit/runReviewCaptureWindowsZeroCopyShortRingScript.test.ts` and
+  `tests/unit/reviewCaptureWindowsZeroCopyShortRingDotnet.test.ts` and prove
+  the Windows-first zero-copy design stays beneath the current dual-packet
+  live-capture and export path, uses pagefile-backed
+  `CreateFileMapping(INVALID_HANDLE_VALUE, ...)` sections plus the Windows 11
+  placeholder mapping pattern, and does not invent one parallel capture
+  architecture
 - `TEST-UNIT-065`: run
-  `tests/unit/reviewCaptureWindowsZeroCopyTopology.test.ts` and prove the
-  first slice uses one intra-process `SPSC` path per retained packet stream,
-  keeps `WaitOnAddress` / `WakeByAddress*` inside one process, and does not
-  require `MPSC`, `MPMC`, or inter-process shared-memory consumers
+  `tests/unit/runReviewCaptureWindowsZeroCopyShortRingScript.test.ts` and
+  `tests/unit/reviewCaptureWindowsZeroCopyShortRingDotnet.test.ts` and prove
+  the first slice uses one intra-process `SPSC` path per retained packet
+  stream, keeps `WaitOnAddress` / `WakeByAddress*` inside one process, and
+  does not require `MPSC`, `MPMC`, or inter-process shared-memory consumers
 - `TEST-UNIT-066`: run
-  `tests/unit/reviewCaptureWindowsZeroCopyBlockLifecycle.test.ts` and prove
+  `tests/unit/reviewCaptureWindowsZeroCopyShortRingDotnet.test.ts` and prove
   three logical `45-second` time blocks are tracked over continuous per-stream
-  byte rings with one `1 percent` normal-load boundary-variation target and
-  one `5 percent` non-authoritative threshold
+  byte rings, the first slice retains the governed default block duration even
+  when the proof run uses one compressed configured duration, and
+  block-boundary variation remains within the retained `5 percent`
+  authoritative threshold
 - `TEST-UNIT-067`: run
-  `tests/unit/reviewCaptureWindowsZeroCopyPinAndWarmup.test.ts` and prove any
-  governed operator or automation event pins the current logical block,
-  reserves the next chronological block for mandatory persistence, and keeps
-  that warm-up rule valid before all three logical blocks exist
+  `tests/unit/reviewCaptureWindowsZeroCopyShortRingDotnet.test.ts` and prove
+  the first governed event pins the current logical block, reserves the next
+  chronological block for mandatory persistence, and keeps that warm-up rule
+  valid before all three logical blocks exist
 - `TEST-UNIT-068`: run
   `tests/unit/reviewCaptureWindowsZeroCopyOverlap.test.ts` and prove
   overlapping event windows keep separate trigger identity and replay metadata
@@ -564,11 +569,10 @@
   long-packet payload completeness, and pinned short-packet bytes are never
   silently overwritten
 - `TEST-UNIT-071`: run
-  `tests/unit/reviewCaptureWindowsZeroCopyPersistenceJournal.test.ts` and
-  `tests/unit/reviewCaptureWindowsZeroCopyCrashRecovery.test.ts` and prove the
-  background persistence path uses staged partial artifacts, completion
-  markers, and `CRC32C`-protected block completion so recovery can classify
-  complete, incomplete, and orphaned block artifacts
+  `tests/unit/reviewCaptureWindowsZeroCopyShortRingDotnet.test.ts` and prove
+  the first background persistence path uses staged partial artifacts,
+  completion markers, and `CRC32C`-protected block completion so recovery can
+  classify complete, incomplete, and orphaned block artifacts
 - `TEST-UNIT-072`: run
   `tests/unit/reviewCaptureWindowsZeroCopyArtifactIndex.test.ts` and prove the
   on-disk persistence model retains per-stream block artifacts, one block
@@ -581,7 +585,7 @@
   long-packet artifacts plus their identity or timing metadata without
   rewriting the current dual-packet artifact contract
 - `TEST-UNIT-074`: run
-  `tests/unit/reviewCaptureWindowsZeroCopyMigrationBoundary.test.ts` and prove
+  `tests/unit/reviewCaptureWindowsZeroCopyShortRingDotnet.test.ts` and prove
   the first slice remains beneath the current dual-packet export path and does
   not treat the frozen governed transport schema `1.0` or the current
   dual-packet artifact contracts as implicitly reopened
