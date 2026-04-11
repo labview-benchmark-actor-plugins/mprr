@@ -202,6 +202,7 @@ function summarizeKickoffReceipt(receipt) {
     vmName: receipt.vmName ?? null,
     outputDirectory: receipt.outputDirectory ?? null,
     kickoffDirectory: receipt.kickoffDirectory ?? null,
+    startupWatchdog: receipt.startupWatchdog ?? null,
     operatorEventRecorder: receipt.operatorEventRecorder ?? null
   };
 }

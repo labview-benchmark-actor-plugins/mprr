@@ -256,7 +256,7 @@
 - `TEST-UNIT-034`: run
   `tests/unit/runVirtualBoxVmGuestKickoffProcedureLaneScript.test.ts`,
   `tests/unit/runVirtualBoxVmGuestReadyFromZeroProcedureLaneScript.test.ts`,
-  and one dedicated zero-lineage watchdog proof surface and prove one
+  `tests/unit/runZeroLineageStartupWatchdogScript.test.ts`, and prove one
   out-of-band startup watchdog classifies no-progress before
   `bootstrap-shell-succeeded`, retains the offending startup stage, and poisons
   the governed attempt instead of leaving kickoff at one silent `wait` state
@@ -279,11 +279,11 @@
   classify the last completed stage, the first missing or failed stage, the
   missing or late evidence boundary, and the cleanup outcome instead of one
   generic running or poisoned summary only
-- `TEST-UNIT-038`: run one independent live-supervision proof surface and prove
-  the watchdog heartbeat or supervisory receipt is retained outside the
-  controlled kickoff or preparation runner so future sessions can distinguish
-  slow subordinate work from control-plane silence, deadlock, or watchdog
-  failure
+- `TEST-UNIT-038`: run `tests/unit/runZeroLineageStartupWatchdogScript.test.ts`
+  and prove the watchdog heartbeat or supervisory receipt is retained outside
+  the controlled kickoff or preparation runner so future sessions can
+  distinguish slow subordinate work from control-plane silence, deadlock, or
+  watchdog failure
 - `TEST-UNIT-003`: run `tests/unit/reviewCaptureTransportReaderDotnet.test.ts`
   and prove the reader decodes UTF-8 length-prefixed annotation and trigger
   payloads from handcrafted binary fixtures, validates one shared fixture
