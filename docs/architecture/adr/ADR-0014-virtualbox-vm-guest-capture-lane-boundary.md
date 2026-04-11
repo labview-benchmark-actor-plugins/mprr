@@ -61,4 +61,7 @@ receipt producer now lives at `scripts/runVirtualBoxVmGuestReadyProbe.js` and
 retains its evidence under the fixture-governed guest-ready receipt root. The
 fresh-attempt kickoff that precedes that readiness probe now lives at
 `scripts/runVirtualBoxVmGuestKickoffProcedureLane.js` and owns the zero-lineage
-VM creation plus GRUB proof boundary.
+VM creation plus GRUB proof boundary. The Marketplace-backed guest preparation
+lane that sits between kickoff and readiness now lives at
+`scripts/runVirtualBoxVmGuestPreparationProcedureLane.js` and owns the governed
+VS Code plus installed-extension handoff into the guest-ready probe.

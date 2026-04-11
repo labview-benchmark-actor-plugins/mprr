@@ -26,6 +26,8 @@ compatibility and migration plan before the frozen contract can move.
   fixture is `E:\VI History Suite\vm-review-capture`.
 - The canonical VM guest kickoff attempt root for the `vi-history-suite`
   fixture is `E:\VI History Suite\vm-review-capture\guest-kickoff-attempts`.
+- The canonical VM guest preparation attempt root for the `vi-history-suite`
+  fixture is `E:\VI History Suite\vm-review-capture\guest-preparation-attempts`.
 - The canonical VM guest-ready receipt root for the `vi-history-suite`
   fixture is `E:\VI History Suite\vm-review-capture\guest-ready-receipts`.
 - The first fixture lane now has one retained machine-readable fixture profile
@@ -42,6 +44,9 @@ compatibility and migration plan before the frozen contract can move.
 - The first explicit VirtualBox VM guest kickoff lane now also has one
   retained machine-readable procedure profile at
   `procedures/vi-history-suite/virtualbox-vm-guest-kickoff.procedure-profile.json`.
+- The first explicit VirtualBox VM guest preparation lane now also has one
+  retained machine-readable procedure profile at
+  `procedures/vi-history-suite/virtualbox-vm-guest-preparation.procedure-profile.json`.
 - The first fixture's `mprr`-owned runtime artifact families under that root
   include `vm-review-capture`, `review-capture-stopwatch-surface`,
   `review-capture-calibration-surface`, `review-capture-benchmark`, and
@@ -130,6 +135,11 @@ in the `vi-history-suite` tranche:
   and keeps authority only when the governed VM name, running VM state,
   guest-control access, base-ready marker, Guest Additions marker, and
   installed `vi-history-suite` extension all hold
+- one dedicated VirtualBox VM guest preparation procedure lane that waits for
+  guest control and governed base readiness, installs VS Code in the Ubuntu
+  guest, installs the published Marketplace item
+  `svelderrainruiz.vi-history-suite`, and then hands off to the same guest-
+  ready receipt probe under `E:\VI History Suite\vm-review-capture\guest-preparation-attempts`
 - one attempt-scoped host operator-event recorder companion plus one governed
   C# operator-event transport packager so the authoritative Windows-host
   capture lane can retain replay-ready cursor, click, replay-compatible
@@ -155,7 +165,9 @@ The replay stack now binds those artifact-root and monitor-policy defaults
 through `fixtures/vi-history-suite.fixture-profile.json`, with the shared
 resolver in `scripts/loadFixtureProfile.js`. That profile governs the default
 replay proof, bridge, controller, plan, actuator, and attempt output roots for
-the first fixture lane.
+the first fixture lane. It also retains the governed guest-preparation artifact
+root and the published Marketplace source for the installed
+`svelderrainruiz.vi-history-suite` extension.
 
 The first real `vi-history-suite` Windows-host replay lane is now also bound
 through
@@ -206,7 +218,16 @@ starts autoinstall seed delivery and review capture before GUI launch, and
 retains host-window plus GRUB proof boundaries under
 `E:\VI History Suite\vm-review-capture\guest-kickoff-attempts`. When one
 kickoff becomes poisoned, the runner destroys that VM lineage instead of
-repairing it in place. The downstream readiness proof is then produced by
+repairing it in place. The next governed step after kickoff is now the
+Marketplace-based guest-preparation lane at
+`procedures/vi-history-suite/virtualbox-vm-guest-preparation.procedure-profile.json`,
+loaded by `scripts/loadProcedureProfile.js` and executed by
+`scripts/runVirtualBoxVmGuestPreparationProcedureLane.js`. That lane waits for
+guest control and base readiness, installs VS Code through the governed
+`snap-classic` channel, installs the published Marketplace item
+`svelderrainruiz.vi-history-suite`, and retains preparation receipts under
+`E:\VI History Suite\vm-review-capture\guest-preparation-attempts`. The
+downstream readiness proof is then produced by
 `scripts/runVirtualBoxVmGuestReadyProbe.js`, which retains receipts under
 `E:\VI History Suite\vm-review-capture\guest-ready-receipts` and defaults the
 guest credential source to
@@ -251,6 +272,7 @@ npm run fixture:vihs:procedure:windows-host-replay -- --fixture-manifest <path> 
 npm run fixture:vihs:procedure:windows-host-capture -- --phase start --attempt-id <id> --json
 npm run fixture:vihs:procedure:windows-host-capture -- --phase stop --session-receipt-path <path> --json
 npm run fixture:vihs:procedure:vm-guest-kickoff -- --json
+npm run fixture:vihs:procedure:vm-guest-prepare -- --json
 npm run fixture:vihs:procedure:vm-guest-ready -- --json
 npm run fixture:vihs:procedure:vm-guest-ready -- --destroy-on-non-authoritative --json
 npm run fixture:vihs:procedure:vm-guest-ready -- --vm-name <name> --json

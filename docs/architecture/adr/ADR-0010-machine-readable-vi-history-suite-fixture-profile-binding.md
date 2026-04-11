@@ -37,8 +37,10 @@ The same first-fixture lane also now has one governed live-monitor policy:
   `fixtures/vi-history-suite.fixture-profile.json`
 - that profile shall define the canonical Linux and Windows artifact roots for
   the first fixture lane, including the dedicated guest kickoff attempt root,
-  the dedicated guest-ready receipt root, the governed replay output roots,
-  and the governed Windows-host monitor policy
+  the dedicated guest preparation attempt root, the dedicated guest-ready
+  receipt root, the governed replay output roots, the governed Windows-host
+  monitor policy, and the published Marketplace source for the installed
+  `svelderrainruiz.vi-history-suite` extension
 - the replay stack shall resolve its default output roots from that retained
   fixture profile rather than from duplicated hard-coded path literals
 - replay receipts and staged replay envelopes shall retain fixture-profile
@@ -56,7 +58,9 @@ synthetic proof, VirtualBox bridge, VirtualBox guest adapter, host-governed
 controller, Windows-host plan, Windows-host actuator, and attempt runner all
 derive their default replay roots from the same retained profile. The same
 profile now also governs the dedicated guest kickoff attempt root for the first
-fresh-VM GRUB kickoff lane.
+fresh-VM GRUB kickoff lane, the guest preparation attempt root for the first
+Marketplace-backed guest preparation lane, and the published extension source
+those guest receipts are expected to install.
 
 Future fixture lanes can add their own governed profiles without redefining the
 replay scripts one path literal at a time. Future sessions also inherit one

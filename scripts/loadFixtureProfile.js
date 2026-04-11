@@ -27,6 +27,22 @@ function requireAbsoluteLinuxPath(value, label) {
   return resolved;
 }
 
+function requireHttpsUrl(value, label) {
+  const candidate = requireNonEmptyString(value, label);
+  let parsed;
+  try {
+    parsed = new URL(candidate);
+  } catch (error) {
+    throw new Error(`Fixture profile requires ${label} to be one valid https URL.`);
+  }
+
+  if (parsed.protocol !== 'https:') {
+    throw new Error(`Fixture profile requires ${label} to use https.`);
+  }
+
+  return parsed.toString();
+}
+
 function requireBoolean(value, label) {
   if (typeof value !== 'boolean') {
     throw new Error(`Fixture profile requires ${label} to be one boolean value.`);
@@ -47,6 +63,7 @@ function normalizeFixtureProfile(payload, profilePath) {
   }
 
   const artifactRoots = payload.artifactRoots ?? {};
+  const governedPackageSources = payload.governedPackageSources ?? {};
   const replay = payload.replay ?? {};
   const monitorPolicy = payload.monitorPolicy ?? {};
 
@@ -77,6 +94,10 @@ function normalizeFixtureProfile(payload, profilePath) {
         artifactRoots.vmGuestKickoffAttemptRoot,
         'artifactRoots.vmGuestKickoffAttemptRoot'
       ),
+      vmGuestPreparationAttemptRoot: requireAbsoluteLinuxPath(
+        artifactRoots.vmGuestPreparationAttemptRoot,
+        'artifactRoots.vmGuestPreparationAttemptRoot'
+      ),
       vmGuestReadyReceiptRoot: requireAbsoluteLinuxPath(
         artifactRoots.vmGuestReadyReceiptRoot,
         'artifactRoots.vmGuestReadyReceiptRoot'
@@ -100,6 +121,16 @@ function normalizeFixtureProfile(payload, profilePath) {
       vmAutoinstallSeedRoot: requireAbsoluteLinuxPath(
         artifactRoots.vmAutoinstallSeedRoot,
         'artifactRoots.vmAutoinstallSeedRoot'
+      )
+    },
+    governedPackageSources: {
+      viHistorySuiteMarketplaceItemName: requireNonEmptyString(
+        governedPackageSources.viHistorySuiteMarketplaceItemName,
+        'governedPackageSources.viHistorySuiteMarketplaceItemName'
+      ),
+      viHistorySuiteMarketplaceUrl: requireHttpsUrl(
+        governedPackageSources.viHistorySuiteMarketplaceUrl,
+        'governedPackageSources.viHistorySuiteMarketplaceUrl'
       )
     },
     replay: {

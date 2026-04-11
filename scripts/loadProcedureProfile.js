@@ -30,6 +30,12 @@ const defaultViHistorySuiteVirtualBoxVmGuestKickoffProcedureProfilePath = path.j
   'vi-history-suite',
   'virtualbox-vm-guest-kickoff.procedure-profile.json'
 );
+const defaultViHistorySuiteVirtualBoxVmGuestPreparationProcedureProfilePath = path.join(
+  repoRoot,
+  'procedures',
+  'vi-history-suite',
+  'virtualbox-vm-guest-preparation.procedure-profile.json'
+);
 
 function requireNonEmptyString(value, label) {
   if (typeof value !== 'string' || value.trim().length === 0) {
@@ -53,6 +59,22 @@ function requireInteger(value, label, minimum = 0) {
   }
 
   return value;
+}
+
+function requireHttpsUrl(value, label) {
+  const candidate = requireNonEmptyString(value, label);
+  let parsed;
+  try {
+    parsed = new URL(candidate);
+  } catch (error) {
+    throw new Error(`Procedure profile requires ${label} to be one valid https URL.`);
+  }
+
+  if (parsed.protocol !== 'https:') {
+    throw new Error(`Procedure profile requires ${label} to use https.`);
+  }
+
+  return parsed.toString();
 }
 
 function resolveRepoRelativePath(candidate, label) {
@@ -196,6 +218,57 @@ function normalizeVmGuestKickoffProfile(base, payload) {
   };
 }
 
+function normalizeVmGuestPreparationProfile(base, payload) {
+  const defaults = payload.defaults ?? {};
+  const guestPreparation = payload.guestPreparation ?? {};
+
+  return {
+    ...base,
+    defaults: {
+      vmProfileId: requireNonEmptyString(defaults.vmProfileId, 'defaults.vmProfileId'),
+      vmName: requireNonEmptyString(defaults.vmName, 'defaults.vmName'),
+      waitTimeoutMs: requireInteger(defaults.waitTimeoutMs, 'defaults.waitTimeoutMs', 1),
+      pollIntervalMs: requireInteger(defaults.pollIntervalMs, 'defaults.pollIntervalMs', 1),
+      installTimeoutMs: requireInteger(defaults.installTimeoutMs, 'defaults.installTimeoutMs', 1)
+    },
+    guestPreparation: {
+      guestPlatformId: requireNonEmptyString(
+        guestPreparation.guestPlatformId,
+        'guestPreparation.guestPlatformId'
+      ),
+      vmProfileId: requireNonEmptyString(
+        guestPreparation.vmProfileId,
+        'guestPreparation.vmProfileId'
+      ),
+      vmName: requireNonEmptyString(guestPreparation.vmName, 'guestPreparation.vmName'),
+      installedExtensionId: requireNonEmptyString(
+        guestPreparation.installedExtensionId,
+        'guestPreparation.installedExtensionId'
+      ),
+      readinessReceiptSchema: requireNonEmptyString(
+        guestPreparation.readinessReceiptSchema,
+        'guestPreparation.readinessReceiptSchema'
+      ),
+      extensionMarketplaceItemName: requireNonEmptyString(
+        guestPreparation.extensionMarketplaceItemName,
+        'guestPreparation.extensionMarketplaceItemName'
+      ),
+      extensionMarketplaceUrl: requireHttpsUrl(
+        guestPreparation.extensionMarketplaceUrl,
+        'guestPreparation.extensionMarketplaceUrl'
+      ),
+      readyProcedureProfilePath: resolveRepoRelativePath(
+        guestPreparation.readyProcedureProfilePath,
+        'guestPreparation.readyProcedureProfilePath'
+      ),
+      codeInstallChannel: requireNonEmptyString(
+        guestPreparation.codeInstallChannel,
+        'guestPreparation.codeInstallChannel'
+      )
+    }
+  };
+}
+
 function normalizeProcedureProfile(payload, profilePath, deps = {}) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     throw new Error('Procedure profile root must be one JSON object.');
@@ -256,6 +329,8 @@ function normalizeProcedureProfile(payload, profilePath, deps = {}) {
       return normalizeVmGuestCaptureProfile(base, payload);
     case 'virtualbox-vm-guest-kickoff':
       return normalizeVmGuestKickoffProfile(base, payload);
+    case 'virtualbox-vm-guest-preparation':
+      return normalizeVmGuestPreparationProfile(base, payload);
     default:
       throw new Error(`Unsupported procedure kind in profile: ${base.procedureKind}.`);
   }
@@ -301,6 +376,7 @@ module.exports = {
   defaultViHistorySuiteWindowsHostReplayProcedureProfilePath,
   defaultViHistorySuiteWindowsHostReviewCaptureProcedureProfilePath,
   defaultViHistorySuiteVirtualBoxVmGuestKickoffProcedureProfilePath,
+  defaultViHistorySuiteVirtualBoxVmGuestPreparationProcedureProfilePath,
   defaultViHistorySuiteVirtualBoxVmGuestReviewCaptureProcedureProfilePath,
   loadProcedureProfile,
   summarizeProcedureProfile

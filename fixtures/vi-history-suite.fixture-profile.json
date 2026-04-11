@@ -9,12 +9,17 @@
     "vmReviewCaptureRoot": "/mnt/e/VI History Suite/vm-review-capture",
     "vmAttemptReviewCaptureRoot": "/mnt/e/VI History Suite/vm-review-capture/attempts",
     "vmGuestKickoffAttemptRoot": "/mnt/e/VI History Suite/vm-review-capture/guest-kickoff-attempts",
+    "vmGuestPreparationAttemptRoot": "/mnt/e/VI History Suite/vm-review-capture/guest-preparation-attempts",
     "vmGuestReadyReceiptRoot": "/mnt/e/VI History Suite/vm-review-capture/guest-ready-receipts",
     "reviewCaptureStopwatchSurfaceRoot": "/mnt/e/VI History Suite/review-capture-stopwatch-surface",
     "reviewCaptureCalibrationSurfaceRoot": "/mnt/e/VI History Suite/review-capture-calibration-surface",
     "reviewCaptureBenchmarkRoot": "/mnt/e/VI History Suite/review-capture-benchmark",
     "dockerDiagnosticsRoot": "/mnt/e/VI History Suite/docker-diagnostics",
     "vmAutoinstallSeedRoot": "/mnt/e/VI History Suite/vm-autoinstall-seeds"
+  },
+  "governedPackageSources": {
+    "viHistorySuiteMarketplaceItemName": "svelderrainruiz.vi-history-suite",
+    "viHistorySuiteMarketplaceUrl": "https://marketplace.visualstudio.com/items?itemName=svelderrainruiz.vi-history-suite"
   },
   "replay": {
     "syntheticProofRoot": "/mnt/e/VI History Suite/vm-review-capture/replay-proofs",

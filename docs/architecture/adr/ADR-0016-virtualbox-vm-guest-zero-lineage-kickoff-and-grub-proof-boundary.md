@@ -63,4 +63,6 @@ keeps failed VM lineage out of later sessions.
 The readiness probe also becomes cleaner. `scripts/runVirtualBoxVmGuestReadyProbe.js`
 is now a downstream gate that checks whether a fresh kickoff eventually reached
 an authoritative guest-ready state, rather than a tool that normalizes reuse of
-one previously poisoned VM attempt.
+one previously poisoned VM attempt. The governed preparation step that turns
+that fresh VM into an installed-extension candidate now lives separately in
+ADR-0017 instead of being implied by kickoff alone.
