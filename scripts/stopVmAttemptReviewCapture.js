@@ -261,22 +261,23 @@ function stopVmAttemptReviewCapture(options) {
   const deadline = Date.now() + options.waitMs;
   let engineShutdownStatus = 'clean';
   let engineShutdownProcessState = getProcessStateImpl(session.processId, options);
+  let engineShutdownObservedDState = false;
+  let engineShutdownObservedDStateAfterGrace = false;
   const stopRequestedAtMs = Date.now();
   while (isProcessRunningImpl(session.processId, options) && Date.now() <= deadline) {
     engineShutdownProcessState = getProcessStateImpl(session.processId, options);
-    if (
-      engineShutdownProcessState === 'D' &&
-      Date.now() - stopRequestedAtMs >= stuckProcessGraceMs
-    ) {
-      engineShutdownStatus = 'stuck-d-state';
-      break;
+    if (engineShutdownProcessState === 'D') {
+      engineShutdownObservedDState = true;
+      if (Date.now() - stopRequestedAtMs >= stuckProcessGraceMs) {
+        engineShutdownObservedDStateAfterGrace = true;
+      }
     }
     sleepMs(250);
   }
 
   const processStillRunning = isProcessRunningImpl(session.processId, options);
-  if (processStillRunning && engineShutdownStatus === 'clean') {
-    engineShutdownStatus = 'stop-timeout';
+  if (processStillRunning) {
+    engineShutdownStatus = engineShutdownObservedDStateAfterGrace ? 'stuck-d-state' : 'stop-timeout';
     engineShutdownProcessState = getProcessStateImpl(session.processId, options);
   }
 
@@ -354,6 +355,8 @@ function stopVmAttemptReviewCapture(options) {
     finalStatus: authorityStatus === 'authoritative' ? 'sealed' : 'poisoned',
     engineShutdownStatus,
     engineShutdownProcessState,
+    engineShutdownObservedDState,
+    engineShutdownObservedDStateAfterGrace,
     engineSummarySource,
     calibrationOraclePreflight: session.calibrationOraclePreflight ?? null,
     engineAuthorityStatus:

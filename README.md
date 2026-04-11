@@ -140,7 +140,10 @@ loaded by `scripts/loadProcedureProfile.js` and executed by
 `startVmAttemptReviewCapture` and `stopVmAttemptReviewCapture` surfaces so the
 retained capture attempts and session receipts under `E:\VI History Suite\vm-review-capture`
 stay machine-readable and keep calibration-oracle preflight plus
-independent-witness authority in the same procedure lineage.
+independent-witness authority in the same procedure lineage. The current
+governed full-screen live-capture envelope for that first fixture lane now
+defaults to `12 fps` rather than `18 fps`, because the earlier `18 fps`
+operator attempts exceeded the bounded-resource envelope on the observed host.
 
 ## Agent-Operated Workflow
 

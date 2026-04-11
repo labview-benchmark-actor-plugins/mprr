@@ -258,7 +258,7 @@ describe('MPRR transport docs alignment', () => {
     expect(vmCaptureProcedureProfile).toContain('"fixtureProfilePath": "fixtures/vi-history-suite.fixture-profile.json"');
     expect(vmCaptureProcedureProfile).toContain('"attemptIdPrefix": "vihs-vm-capture"');
     expect(vmCaptureProcedureProfile).toContain('"supportedPhases"');
-    expect(vmCaptureProcedureProfile).toContain('"targetFps": 18');
+    expect(vmCaptureProcedureProfile).toContain('"targetFps": 12');
     expect(vmCaptureProcedureProfile).toContain('"operatorObservationSurface": "secondary-monitor"');
 
     for (const reqId of [
