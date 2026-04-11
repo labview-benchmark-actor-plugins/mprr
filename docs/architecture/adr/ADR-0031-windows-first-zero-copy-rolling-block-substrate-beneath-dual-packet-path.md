@@ -264,7 +264,16 @@ artifacts beneath `dual-packet-bridge/short-packet/blocks/` and
 lives in `tests/unit/reviewCaptureWindowsZeroCopyDualPacketBridge.test.ts`
 and proves one shared block clock across both bridge streams without mutating
 the frozen transport schema `1.0` or the current dual-packet artifact
-contracts. `MPRR-REQ-113` remains open after this slice because the later
-replay-index/export branch still has to prove one authoritative link from the
-action-log and persisted-range-index surfaces into the exported dual-packet
-artifacts.
+contracts.
+The sixth roadmap slice keeps the same proof executable and now promotes the
+retained replay/export lineage boundary into the authoritative proof set.
+`tools/review-capture-windows-zero-copy-ring/Program.cs` now emits one
+replay-oriented `control/action-log.jsonl` plus one enriched
+`control/persisted-range-index.json` that links governed event windows,
+persisted short-packet and long-packet block spans, and the exported
+`short.tdms`, `long.tdms`, `dual-packet-manifest.json`,
+`dual-packet-correlation-receipt.json`, `short-packet-analysis-summary.json`,
+and `dual-packet-bridge-receipt.json` artifacts. The focused proof for that
+slice lives in `tests/unit/reviewCaptureWindowsZeroCopyArtifactIndex.test.ts`
+and closes `MPRR-REQ-113` without mutating the frozen transport schema `1.0`
+or the current dual-packet artifact contracts.

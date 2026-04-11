@@ -254,6 +254,7 @@ internal static class WindowsZeroCopyShortRingProof
     private const string BlockJournalSchema = "mprr-windows-zero-copy-block-journal-v1";
     private const string EventWindowJournalSchema = "mprr-windows-zero-copy-event-window-journal-v1";
     private const string PersistenceJournalSchema = "mprr-windows-zero-copy-persistence-journal-v1";
+    private const string ActionLogSchema = "mprr-windows-zero-copy-action-log-v1";
     private const string PersistedRangeIndexSchema = "mprr-windows-zero-copy-persisted-range-index-v1";
     private const string RecoveryClassificationSchema = "mprr-windows-zero-copy-recovery-classification-v1";
     private const string ReceiptSchema = "mprr-windows-zero-copy-short-ring-proof-v1";
@@ -293,6 +294,7 @@ internal static class WindowsZeroCopyShortRingProof
         var blockJournalPath = Path.Combine(controlDirectory, "block-journal.jsonl");
         var eventWindowJournalPath = Path.Combine(controlDirectory, "event-window-journal.jsonl");
         var persistenceJournalPath = Path.Combine(controlDirectory, "persistence-journal.jsonl");
+        var actionLogPath = Path.Combine(controlDirectory, "action-log.jsonl");
         var persistedRangeIndexPath = Path.Combine(controlDirectory, "persisted-range-index.json");
         var recoveryClassificationPath = Path.Combine(controlDirectory, "recovery-classification.json");
         var sourceShortPacketPath = Path.Combine(shortPacketDirectory, "source-short.tdms");
@@ -397,8 +399,6 @@ internal static class WindowsZeroCopyShortRingProof
         }
 
         InjectRecoveryFixtures(state, options.RecoveryFixtureMode);
-        var persistedRangeIndex = state.BuildPersistedRangeIndex();
-        WriteJson(persistedRangeIndexPath, persistedRangeIndex);
         var recoveryClassification = BuildRecoveryClassification(state, persistenceJournalPath, blockJournalPath);
         WriteJson(recoveryClassificationPath, recoveryClassification);
         var dualPacketBridge = BuildDualPacketBridgeArtifacts(
@@ -408,6 +408,10 @@ internal static class WindowsZeroCopyShortRingProof
             blockDurationTicks,
             options.OutputDirectory,
             EventWindowResolvedBlockIds(state));
+        var actionLogEntries = state.BuildActionLogEntries(dualPacketBridge);
+        WriteJsonLines(actionLogPath, actionLogEntries);
+        var persistedRangeIndex = state.BuildPersistedRangeIndex(actionLogPath, dualPacketBridge, actionLogEntries);
+        WriteJson(persistedRangeIndexPath, persistedRangeIndex);
 
         var blockVariationPercentObserved = state.ComputeBoundaryVariationPercent(blockDurationTicks);
         var blockClockSummary = state.BuildBlockClockSummary(
@@ -416,13 +420,16 @@ internal static class WindowsZeroCopyShortRingProof
             GovernedDefaultBlockDurationMilliseconds);
         WriteJson(blockClockSummaryPath, blockClockSummary);
         var scenarioSatisfied = state.ValidateScenario(persistedRangeIndex);
+        var exportLineageSatisfied = actionLogEntries.Length == state.EventWindows.Count
+            && persistedRangeIndex.EventWindows.All(window => window.ActionIds.Length > 0 && window.PersistedBlocks.Length > 0)
+            && string.Equals(dualPacketBridge.Receipt.AuthoritativeOutcome, "authoritative", StringComparison.Ordinal);
         var authoritativeOutcome = aliasCheckPassed
             && state.WrapObserved
             && ring.ConsumerWaitCount > 0
             && ring.ProducerWaitCount > 0
             && blockVariationPercentObserved <= 5.0
             && string.Equals(recoveryClassification.AuthoritativeOutcome, "authoritative", StringComparison.Ordinal)
-            && string.Equals(dualPacketBridge.AuthoritativeOutcome, "authoritative", StringComparison.Ordinal)
+            && exportLineageSatisfied
             && scenarioSatisfied
                 ? "authoritative"
                 : "non-authoritative";
@@ -436,6 +443,7 @@ internal static class WindowsZeroCopyShortRingProof
             blockJournalPath,
             eventWindowJournalPath,
             persistenceJournalPath,
+            actionLogPath,
             persistedRangeIndexPath,
             recoveryClassificationPath,
             sourceShortPacketPath,
@@ -832,7 +840,7 @@ internal static class WindowsZeroCopyShortRingProof
         return resolved.Length > 0 ? resolved : new[] { 0L, 1L };
     }
 
-    private static WindowsZeroCopyDualPacketBridgeReceipt BuildDualPacketBridgeArtifacts(
+    private static WindowsZeroCopyDualPacketBridgeRuntime BuildDualPacketBridgeArtifacts(
         CliOptions options,
         SelfTestSurfaceMetadata metadata,
         SelfTestGroundTruthLedger ledger,
@@ -949,10 +957,18 @@ internal static class WindowsZeroCopyShortRingProof
             LongStreamSummary = BuildBridgeStreamSummary(longRead, longStreamResult)
         };
         var receiptPath = Path.Combine(outputDirectory, "dual-packet-bridge-receipt.json");
-        WriteJson(receiptPath, receipt);
-        return receipt with
+        var finalizedReceipt = receipt with
         {
             BridgeReceiptPath = Path.GetRelativePath(outputDirectory, receiptPath).Replace('\\', '/')
+        };
+        WriteJson(receiptPath, finalizedReceipt);
+        return new WindowsZeroCopyDualPacketBridgeRuntime
+        {
+            Receipt = finalizedReceipt,
+            Manifest = manifest,
+            CorrelationReceipt = correlationReceipt,
+            AnalysisSummary = analysisSummary,
+            Frames = frames
         };
     }
 
@@ -1519,6 +1535,13 @@ internal static class WindowsZeroCopyShortRingProof
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(filePath))!);
         File.WriteAllText(filePath, JsonSerializer.Serialize(value, JsonOptions.Default), new UTF8Encoding(false));
     }
+
+    private static void WriteJsonLines<T>(string filePath, IEnumerable<T> entries)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(filePath))!);
+        var lines = entries.Select(entry => JsonSerializer.Serialize(entry, JsonOptions.Compact));
+        File.WriteAllText(filePath, string.Join('\n', lines) + '\n', new UTF8Encoding(false));
+    }
 }
 
 internal sealed class ProofState
@@ -1814,37 +1837,154 @@ internal sealed class ProofState
         }
     }
 
-    public PersistedRangeIndex BuildPersistedRangeIndex()
-        => new()
+    public WindowsZeroCopyActionLogEntry[] BuildActionLogEntries(WindowsZeroCopyDualPacketBridgeRuntime bridgeRuntime)
+    {
+        var correlationsByFrameId = bridgeRuntime.CorrelationReceipt.FrameCorrelations
+            .ToDictionary(entry => entry.FrameId, entry => entry);
+        return EventWindows
+            .Select((window, index) =>
+            {
+                var relatedFrames = bridgeRuntime.Frames
+                    .Where(frame => window.ResolvedBlockIds.Contains(frame.BlockId))
+                    .OrderBy(frame => frame.FrameId)
+                    .ToArray();
+                var relatedCorrelations = relatedFrames
+                    .Select(frame => correlationsByFrameId.TryGetValue(frame.FrameId, out var correlation) ? correlation : null)
+                    .Where(correlation => correlation is not null)
+                    .Cast<WindowsZeroCopyDualPacketFrameCorrelation>()
+                    .ToArray();
+                return new WindowsZeroCopyActionLogEntry
+                {
+                    SchemaVersion = "mprr-windows-zero-copy-action-log-v1",
+                    ActionId = $"action-{index + 1:D4}",
+                    EventWindowId = window.EventWindowId,
+                    EventSource = window.EventSource,
+                    ActionKind = "synthetic-current-plus-next-trigger",
+                    PersistSetId = window.PersistSetId,
+                    CurrentBlockId = window.CurrentBlockId,
+                    ReservedNextBlockId = window.ReservedNextBlockId,
+                    TriggerPacketSequence = window.TriggerPacketSequence,
+                    TriggerTick64 = window.TriggerTick64,
+                    ResolvedBlockIds = window.ResolvedBlockIds.OrderBy(id => id).ToArray(),
+                    FrameIds = relatedFrames.Select(frame => frame.FrameId).ToArray(),
+                    PayloadDescriptorIds = relatedFrames.Select(frame => frame.PayloadDescriptorId).ToArray(),
+                    ManifestPath = bridgeRuntime.Receipt.ManifestPath,
+                    CorrelationReceiptPath = bridgeRuntime.Receipt.CorrelationReceiptPath,
+                    ShortPacketPath = bridgeRuntime.Receipt.ShortPacketPath,
+                    LongPacketPath = bridgeRuntime.Receipt.LongPacketPath,
+                    ShortPacketAnalysisSummaryPath = bridgeRuntime.Receipt.ShortPacketAnalysisSummaryPath,
+                    BridgeReceiptPath = bridgeRuntime.Receipt.BridgeReceiptPath,
+                    PrimaryAnalysisSurface = bridgeRuntime.Manifest.PrimaryAnalysisSurface,
+                    AuthoritativeOutcome = relatedFrames.Length > 0
+                        && relatedFrames.Length == relatedCorrelations.Length
+                        && relatedCorrelations.All(entry => string.Equals(entry.CorrelationOutcome, "authoritative", StringComparison.Ordinal))
+                            ? "authoritative"
+                            : "non-authoritative"
+                };
+            })
+            .ToArray();
+    }
+
+    public PersistedRangeIndex BuildPersistedRangeIndex(
+        string actionLogPath,
+        WindowsZeroCopyDualPacketBridgeRuntime bridgeRuntime,
+        WindowsZeroCopyActionLogEntry[] actionLogEntries)
+    {
+        var sharedBlocksById = bridgeRuntime.Receipt.SharedBlockDescriptors
+            .ToDictionary(entry => entry.BlockId, entry => entry);
+        var correlationsByFrameId = bridgeRuntime.CorrelationReceipt.FrameCorrelations
+            .ToDictionary(entry => entry.FrameId, entry => entry);
+        var actionIdsByEventWindow = actionLogEntries
+            .GroupBy(entry => entry.EventWindowId, StringComparer.Ordinal)
+            .ToDictionary(
+                group => group.Key,
+                group => group.Select(entry => entry.ActionId).ToArray(),
+                StringComparer.Ordinal);
+        return new PersistedRangeIndex
         {
             SchemaVersion = "mprr-windows-zero-copy-persisted-range-index-v1",
             AttemptId = AttemptId,
+            ActionLogPath = Path.GetRelativePath(OutputDirectory, actionLogPath).Replace('\\', '/'),
+            ActionLogEntryCount = actionLogEntries.Length,
+            ExportedArtifacts = new PersistedRangeExportedArtifacts
+            {
+                ShortPacketPath = bridgeRuntime.Receipt.ShortPacketPath,
+                LongPacketPath = bridgeRuntime.Receipt.LongPacketPath,
+                ManifestPath = bridgeRuntime.Receipt.ManifestPath,
+                CorrelationReceiptPath = bridgeRuntime.Receipt.CorrelationReceiptPath,
+                ShortPacketAnalysisSummaryPath = bridgeRuntime.Receipt.ShortPacketAnalysisSummaryPath,
+                BridgeReceiptPath = bridgeRuntime.Receipt.BridgeReceiptPath,
+                PrimaryAnalysisSurface = bridgeRuntime.Manifest.PrimaryAnalysisSurface
+            },
             EventWindows = EventWindows.Select(window =>
             {
+                var relatedFrames = bridgeRuntime.Frames
+                    .Where(frame => window.ResolvedBlockIds.Contains(frame.BlockId))
+                    .OrderBy(frame => frame.FrameId)
+                    .ToArray();
                 var persistedBlocks = Blocks
                     .Where(block => window.ResolvedBlockIds.Contains(block.BlockId) && !string.IsNullOrWhiteSpace(block.RelativeBlockPath))
                     .OrderBy(block => block.BlockId)
-                    .Select(block => new PersistedRangeBlock
+                    .Select(block =>
                     {
-                        BlockId = block.BlockId,
-                        RelativeBlockPath = block.RelativeBlockPath!,
-                        StartOffset = block.StartOffset,
-                        EndOffset = block.EndOffset,
-                        PayloadBytes = block.PayloadBytes,
-                        PayloadVerifiedAgainstSource = block.PayloadVerifiedAgainstSource
+                        sharedBlocksById.TryGetValue(block.BlockId, out var sharedBlock);
+                        var blockFrames = relatedFrames
+                            .Where(frame => frame.BlockId == block.BlockId)
+                            .OrderBy(frame => frame.FrameId)
+                            .ToArray();
+                        return new PersistedRangeBlock
+                        {
+                            BlockId = block.BlockId,
+                            RelativeBlockPath = block.RelativeBlockPath!,
+                            ShortPacketRelativeBlockPath = block.RelativeBlockPath!,
+                            LongPacketRelativeBlockPath = sharedBlock?.LongPacketRelativeBlockPath,
+                            StartOffset = block.StartOffset,
+                            EndOffset = block.EndOffset,
+                            PayloadBytes = block.PayloadBytes,
+                            PayloadVerifiedAgainstSource = block.PayloadVerifiedAgainstSource,
+                            LongPacketPayloadBytes = sharedBlock?.LongPacketPayloadBytes ?? 0,
+                            PersistedAcrossBothStreams = sharedBlock?.PersistedAcrossBothStreams ?? false,
+                            ExportedFrameIds = blockFrames.Select(frame => frame.FrameId).ToArray(),
+                            PayloadDescriptorIds = blockFrames.Select(frame => frame.PayloadDescriptorId).ToArray()
+                        };
                     })
                     .ToArray();
                 return new PersistedRangeEventWindow
                 {
                     EventWindowId = window.EventWindowId,
                     EventSource = window.EventSource,
+                    PersistSetId = window.PersistSetId,
                     CurrentBlockId = window.CurrentBlockId,
                     ReservedNextBlockId = window.ReservedNextBlockId,
                     TriggerPacketSequence = window.TriggerPacketSequence,
-                    PersistedBlocks = persistedBlocks
+                    TriggerTick64 = window.TriggerTick64,
+                    ResolvedBlockIds = window.ResolvedBlockIds.OrderBy(id => id).ToArray(),
+                    ActionIds = actionIdsByEventWindow.TryGetValue(window.EventWindowId, out var actionIds)
+                        ? actionIds
+                        : Array.Empty<string>(),
+                    PersistedBlocks = persistedBlocks,
+                    ExportedFrames = relatedFrames
+                        .Select(frame =>
+                        {
+                            correlationsByFrameId.TryGetValue(frame.FrameId, out var correlation);
+                            return new PersistedRangeExportedFrame
+                            {
+                                FrameId = frame.FrameId,
+                                BlockId = frame.BlockId,
+                                PayloadDescriptorId = frame.PayloadDescriptorId,
+                                TimingTicks64 = frame.TimingTicks64,
+                                ShortFrameStartPacketSequence = correlation?.ShortFrameStartPacketSequence ?? 0,
+                                LongPayloadPacketSequences = correlation?.LongPayloadPacketSequences ?? Array.Empty<ulong>(),
+                                ShortFrameEndPacketSequence = correlation?.ShortFrameEndPacketSequence ?? 0,
+                                CorrelationOutcome = correlation?.CorrelationOutcome ?? "missing",
+                                DriftClass = correlation?.DriftClass ?? "missing-correlation"
+                            };
+                        })
+                        .ToArray()
                 };
             }).ToArray()
         };
+    }
 
     public double ComputeBoundaryVariationPercent(long expectedBlockDurationTicks)
     {
@@ -1878,12 +2018,13 @@ internal sealed class ProofState
         string blockJournalPath,
         string eventWindowJournalPath,
         string persistenceJournalPath,
+        string actionLogPath,
         string persistedRangeIndexPath,
         string recoveryClassificationPath,
         string sourceShortPacketPath,
         string receiptPath,
         WindowsZeroCopyRecoveryClassification recoveryClassification,
-        WindowsZeroCopyDualPacketBridgeReceipt dualPacketBridge,
+        WindowsZeroCopyDualPacketBridgeRuntime dualPacketBridge,
         double blockBoundaryVariationPercent,
         int governingDefaultBlockDurationMilliseconds,
         string authoritativeOutcome)
@@ -1931,6 +2072,7 @@ internal sealed class ProofState
             BlockJournalPath = Path.GetRelativePath(OutputDirectory, blockJournalPath).Replace('\\', '/'),
             EventWindowJournalPath = Path.GetRelativePath(OutputDirectory, eventWindowJournalPath).Replace('\\', '/'),
             PersistenceJournalPath = Path.GetRelativePath(OutputDirectory, persistenceJournalPath).Replace('\\', '/'),
+            ActionLogPath = Path.GetRelativePath(OutputDirectory, actionLogPath).Replace('\\', '/'),
             PersistedRangeIndexPath = Path.GetRelativePath(OutputDirectory, persistedRangeIndexPath).Replace('\\', '/'),
             RecoveryClassificationPath = Path.GetRelativePath(OutputDirectory, recoveryClassificationPath).Replace('\\', '/'),
             SourceShortPacketPath = Path.GetRelativePath(OutputDirectory, sourceShortPacketPath).Replace('\\', '/'),
@@ -1945,13 +2087,13 @@ internal sealed class ProofState
             },
             DualPacketBridgeSummary = new WindowsZeroCopyDualPacketBridgeSummary
             {
-                AuthoritativeOutcome = dualPacketBridge.AuthoritativeOutcome,
-                SharedBlockClock = dualPacketBridge.SharedBlockClock,
-                ManifestPath = dualPacketBridge.ManifestPath,
-                CorrelationReceiptPath = dualPacketBridge.CorrelationReceiptPath,
-                ShortPacketPath = dualPacketBridge.ShortPacketPath,
-                LongPacketPath = dualPacketBridge.LongPacketPath,
-                SharedPersistedBlockIds = dualPacketBridge.SharedBlockDescriptors
+                AuthoritativeOutcome = dualPacketBridge.Receipt.AuthoritativeOutcome,
+                SharedBlockClock = dualPacketBridge.Receipt.SharedBlockClock,
+                ManifestPath = dualPacketBridge.Receipt.ManifestPath,
+                CorrelationReceiptPath = dualPacketBridge.Receipt.CorrelationReceiptPath,
+                ShortPacketPath = dualPacketBridge.Receipt.ShortPacketPath,
+                LongPacketPath = dualPacketBridge.Receipt.LongPacketPath,
+                SharedPersistedBlockIds = dualPacketBridge.Receipt.SharedBlockDescriptors
                     .Where(entry => entry.PersistedAcrossBothStreams)
                     .Select(entry => entry.BlockId)
                     .ToArray()
@@ -1979,6 +2121,7 @@ internal sealed class ProofState
             {
                 EventWindowId = window.EventWindowId,
                 EventSource = window.EventSource,
+                PersistSetId = window.PersistSetId,
                 CurrentBlockId = window.CurrentBlockId,
                 ReservedNextBlockId = window.ReservedNextBlockId,
                 TriggerPacketSequence = window.TriggerPacketSequence,
@@ -2004,6 +2147,7 @@ internal sealed class ProofState
                 BlockJournalPath = "control/block-journal.jsonl",
                 EventWindowJournalPath = "control/event-window-journal.jsonl",
                 PersistenceJournalPath = "control/persistence-journal.jsonl",
+                ActionLogPath = "control/action-log.jsonl",
                 PersistedRangeIndexPath = "control/persisted-range-index.json",
                 RecoveryClassificationPath = "control/recovery-classification.json",
                 SourceShortPacketPath = "short-packet/source-short.tdms",
@@ -2017,13 +2161,13 @@ internal sealed class ProofState
                 },
                 DualPacketBridgeSummary = new WindowsZeroCopyDualPacketBridgeSummary
                 {
-                    AuthoritativeOutcome = dualPacketBridge.AuthoritativeOutcome,
-                    SharedBlockClock = dualPacketBridge.SharedBlockClock,
-                    ManifestPath = dualPacketBridge.ManifestPath,
-                    CorrelationReceiptPath = dualPacketBridge.CorrelationReceiptPath,
-                    ShortPacketPath = dualPacketBridge.ShortPacketPath,
-                    LongPacketPath = dualPacketBridge.LongPacketPath,
-                    SharedPersistedBlockIds = dualPacketBridge.SharedBlockDescriptors
+                    AuthoritativeOutcome = dualPacketBridge.Receipt.AuthoritativeOutcome,
+                    SharedBlockClock = dualPacketBridge.Receipt.SharedBlockClock,
+                    ManifestPath = dualPacketBridge.Receipt.ManifestPath,
+                    CorrelationReceiptPath = dualPacketBridge.Receipt.CorrelationReceiptPath,
+                    ShortPacketPath = dualPacketBridge.Receipt.ShortPacketPath,
+                    LongPacketPath = dualPacketBridge.Receipt.LongPacketPath,
+                    SharedPersistedBlockIds = dualPacketBridge.Receipt.SharedBlockDescriptors
                         .Where(entry => entry.PersistedAcrossBothStreams)
                         .Select(entry => entry.BlockId)
                         .ToArray()
@@ -2216,6 +2360,7 @@ internal sealed class EventWindowRuntime
         EventSource = eventSource;
         CurrentBlockId = currentBlockId;
         ReservedNextBlockId = reservedNextBlockId;
+        PersistSetId = $"persist-set-{currentBlockId:D6}-{reservedNextBlockId:D6}";
         TriggerPacketSequence = triggerPacketSequence;
         TriggerTick64 = triggerTick64;
         ResolvedBlockIds.Add(currentBlockId);
@@ -2225,6 +2370,7 @@ internal sealed class EventWindowRuntime
     public string EventSource { get; }
     public long CurrentBlockId { get; }
     public long ReservedNextBlockId { get; }
+    public string PersistSetId { get; }
     public ulong TriggerPacketSequence { get; }
     public ulong TriggerTick64 { get; }
     public List<long> ResolvedBlockIds { get; } = new();
@@ -2794,6 +2940,7 @@ internal sealed record WindowsZeroCopyShortRingReceipt
     public string BlockJournalPath { get; init; } = string.Empty;
     public string EventWindowJournalPath { get; init; } = string.Empty;
     public string PersistenceJournalPath { get; init; } = string.Empty;
+    public string ActionLogPath { get; init; } = string.Empty;
     public string PersistedRangeIndexPath { get; init; } = string.Empty;
     public string RecoveryClassificationPath { get; init; } = string.Empty;
     public string SourceShortPacketPath { get; init; } = string.Empty;
@@ -2826,6 +2973,7 @@ internal sealed record WindowsZeroCopyShortRingConsoleSummary
     public string BlockJournalPath { get; init; } = string.Empty;
     public string EventWindowJournalPath { get; init; } = string.Empty;
     public string PersistenceJournalPath { get; init; } = string.Empty;
+    public string ActionLogPath { get; init; } = string.Empty;
     public string PersistedRangeIndexPath { get; init; } = string.Empty;
     public string RecoveryClassificationPath { get; init; } = string.Empty;
     public string SourceShortPacketPath { get; init; } = string.Empty;
@@ -2911,6 +3059,7 @@ internal sealed record WindowsZeroCopyEventWindowSummary
 {
     public string EventWindowId { get; init; } = string.Empty;
     public string EventSource { get; init; } = string.Empty;
+    public string PersistSetId { get; init; } = string.Empty;
     public long CurrentBlockId { get; init; }
     public long ReservedNextBlockId { get; init; }
     public ulong TriggerPacketSequence { get; init; }
@@ -2970,6 +3119,9 @@ internal sealed record PersistedRangeIndex
 {
     public string SchemaVersion { get; init; } = string.Empty;
     public string AttemptId { get; init; } = string.Empty;
+    public string ActionLogPath { get; init; } = string.Empty;
+    public int ActionLogEntryCount { get; init; }
+    public PersistedRangeExportedArtifacts ExportedArtifacts { get; init; } = new();
     public PersistedRangeEventWindow[] EventWindows { get; init; } = Array.Empty<PersistedRangeEventWindow>();
 }
 
@@ -2977,20 +3129,55 @@ internal sealed record PersistedRangeEventWindow
 {
     public string EventWindowId { get; init; } = string.Empty;
     public string EventSource { get; init; } = string.Empty;
+    public string PersistSetId { get; init; } = string.Empty;
     public long CurrentBlockId { get; init; }
     public long ReservedNextBlockId { get; init; }
     public ulong TriggerPacketSequence { get; init; }
+    public ulong TriggerTick64 { get; init; }
+    public long[] ResolvedBlockIds { get; init; } = Array.Empty<long>();
+    public string[] ActionIds { get; init; } = Array.Empty<string>();
     public PersistedRangeBlock[] PersistedBlocks { get; init; } = Array.Empty<PersistedRangeBlock>();
+    public PersistedRangeExportedFrame[] ExportedFrames { get; init; } = Array.Empty<PersistedRangeExportedFrame>();
 }
 
 internal sealed record PersistedRangeBlock
 {
     public long BlockId { get; init; }
     public string RelativeBlockPath { get; init; } = string.Empty;
+    public string ShortPacketRelativeBlockPath { get; init; } = string.Empty;
+    public string? LongPacketRelativeBlockPath { get; init; }
     public long StartOffset { get; init; }
     public long EndOffset { get; init; }
     public int PayloadBytes { get; init; }
     public bool PayloadVerifiedAgainstSource { get; init; }
+    public int LongPacketPayloadBytes { get; init; }
+    public bool PersistedAcrossBothStreams { get; init; }
+    public ulong[] ExportedFrameIds { get; init; } = Array.Empty<ulong>();
+    public ulong[] PayloadDescriptorIds { get; init; } = Array.Empty<ulong>();
+}
+
+internal sealed record PersistedRangeExportedArtifacts
+{
+    public string ShortPacketPath { get; init; } = string.Empty;
+    public string LongPacketPath { get; init; } = string.Empty;
+    public string ManifestPath { get; init; } = string.Empty;
+    public string CorrelationReceiptPath { get; init; } = string.Empty;
+    public string ShortPacketAnalysisSummaryPath { get; init; } = string.Empty;
+    public string BridgeReceiptPath { get; init; } = string.Empty;
+    public string PrimaryAnalysisSurface { get; init; } = string.Empty;
+}
+
+internal sealed record PersistedRangeExportedFrame
+{
+    public ulong FrameId { get; init; }
+    public long BlockId { get; init; }
+    public ulong PayloadDescriptorId { get; init; }
+    public ulong TimingTicks64 { get; init; }
+    public ulong ShortFrameStartPacketSequence { get; init; }
+    public ulong[] LongPayloadPacketSequences { get; init; } = Array.Empty<ulong>();
+    public ulong ShortFrameEndPacketSequence { get; init; }
+    public string CorrelationOutcome { get; init; } = string.Empty;
+    public string DriftClass { get; init; } = string.Empty;
 }
 
 internal sealed record WindowsZeroCopyRecoveryClassification
@@ -3033,6 +3220,40 @@ internal sealed class BlockArtifactInspection
     public bool CompletionMarkerValid { get; set; }
     public uint PayloadCrc32C { get; set; }
     public bool PayloadCrc32CValid { get; set; }
+}
+
+internal sealed record WindowsZeroCopyActionLogEntry
+{
+    public string SchemaVersion { get; init; } = string.Empty;
+    public string ActionId { get; init; } = string.Empty;
+    public string EventWindowId { get; init; } = string.Empty;
+    public string EventSource { get; init; } = string.Empty;
+    public string ActionKind { get; init; } = string.Empty;
+    public string PersistSetId { get; init; } = string.Empty;
+    public long CurrentBlockId { get; init; }
+    public long ReservedNextBlockId { get; init; }
+    public ulong TriggerPacketSequence { get; init; }
+    public ulong TriggerTick64 { get; init; }
+    public long[] ResolvedBlockIds { get; init; } = Array.Empty<long>();
+    public ulong[] FrameIds { get; init; } = Array.Empty<ulong>();
+    public ulong[] PayloadDescriptorIds { get; init; } = Array.Empty<ulong>();
+    public string ManifestPath { get; init; } = string.Empty;
+    public string CorrelationReceiptPath { get; init; } = string.Empty;
+    public string ShortPacketPath { get; init; } = string.Empty;
+    public string LongPacketPath { get; init; } = string.Empty;
+    public string ShortPacketAnalysisSummaryPath { get; init; } = string.Empty;
+    public string BridgeReceiptPath { get; init; } = string.Empty;
+    public string PrimaryAnalysisSurface { get; init; } = string.Empty;
+    public string AuthoritativeOutcome { get; init; } = string.Empty;
+}
+
+internal sealed record WindowsZeroCopyDualPacketBridgeRuntime
+{
+    public WindowsZeroCopyDualPacketBridgeReceipt Receipt { get; init; } = new();
+    public WindowsZeroCopyDualPacketManifest Manifest { get; init; } = new();
+    public WindowsZeroCopyDualPacketCorrelationReceipt CorrelationReceipt { get; init; } = new();
+    public WindowsZeroCopyDualPacketAnalysisSummary AnalysisSummary { get; init; } = new();
+    public BridgeFrame[] Frames { get; init; } = Array.Empty<BridgeFrame>();
 }
 
 internal sealed record BridgeFrame

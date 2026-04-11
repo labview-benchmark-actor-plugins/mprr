@@ -544,10 +544,16 @@ and now exports `short.tdms`, `long.tdms`, `dual-packet-manifest.json`,
 path while retaining shared per-block bridge artifacts under
 `dual-packet-bridge/`. That slice proves one shared block clock across the
 short-packet and long-packet bridge streams without mutating the frozen
-transport schema `1.0` or the current dual-packet artifact contracts. The
-later replay-index and export-lineage branch still remains open, so
-`MPRR-REQ-113` stays planned until the action-log and persisted-range-index
-surfaces are linked into one exported authoritative proof.
+transport schema `1.0` or the current dual-packet artifact contracts.
+The replay-index and export-lineage slice now closes that gap in the same
+Windows zero-copy proof path. Each authoritative export now retains
+`control/action-log.jsonl` plus an enriched
+`control/persisted-range-index.json` that links governed event windows and
+persisted block spans to the exported `short.tdms`, `long.tdms`,
+`dual-packet-manifest.json`, `dual-packet-correlation-receipt.json`,
+`short-packet-analysis-summary.json`, and `dual-packet-bridge-receipt.json`
+surfaces. That retained lineage is the branch that promotes `MPRR-REQ-113`
+from planned to implemented.
 
 ## Agent-Operated Workflow
 

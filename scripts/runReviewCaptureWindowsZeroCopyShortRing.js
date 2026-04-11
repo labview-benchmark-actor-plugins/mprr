@@ -31,7 +31,7 @@ function usage() {
   return [
     'Usage: node scripts/runReviewCaptureWindowsZeroCopyShortRing.js [--surface-metadata-path <path>] [--ground-truth-ledger-path <path>] [--output-dir <path>] [--attempt-id <id>] [--scenario <id>] [--recovery-fixture-mode <none|mixed>] [--configured-capacity-bytes <n>] [--block-duration-milliseconds <n>] [--packet-count <n>] [--packet-spacing-milliseconds <n>] [--packet-payload-bytes <n>] [--json] [--help]',
     '',
-    'Retain one Windows-hosted short-packet zero-copy ring proof with governed lifecycle scenarios, logical block descriptors, current-plus-next pinning, staged spool artifacts, persistence-journal receipts, recovery classification, and the branch-5 dual-packet export bridge.'
+    'Retain one Windows-hosted short-packet zero-copy ring proof with governed lifecycle scenarios, logical block descriptors, current-plus-next pinning, staged spool artifacts, persistence-journal receipts, recovery classification, replay-oriented action-log retention, and the governed dual-packet export bridge.'
   ].join('\n');
 }
 
@@ -244,6 +244,7 @@ function normalizeProofSummary(rawSummary) {
     blockJournalPath: rawSummary.BlockJournalPath,
     eventWindowJournalPath: rawSummary.EventWindowJournalPath,
     persistenceJournalPath: rawSummary.PersistenceJournalPath,
+    actionLogPath: rawSummary.ActionLogPath,
     persistedRangeIndexPath: rawSummary.PersistedRangeIndexPath,
     recoveryClassificationPath: rawSummary.RecoveryClassificationPath,
     sourceShortPacketPath: rawSummary.SourceShortPacketPath,
