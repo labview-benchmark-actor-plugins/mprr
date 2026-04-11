@@ -3,7 +3,7 @@
 - `TEST-DOC-001`: run `tests/unit/mprrTransportDocs.test.ts` and confirm the
   README, ADR-0001, ADR-0002, ADR-0003, ADR-0010, ADR-0011, ADR-0012,
   ADR-0013, ADR-0014, ADR-0015, ADR-0016, ADR-0017, ADR-0018, ADR-0019,
-  ADR-0020, ADR-0021, ADR-0022, ADR-0023, SRS, RTM, and
+  ADR-0020, ADR-0021, ADR-0022, ADR-0023, ADR-0024, SRS, RTM, and
   test plan remain aligned on the `mprr` authority boundary, the `vi-history-suite`
   first-fixture designation, the `E:\VI History Suite` fixture output root,
   the TDMS-compatible transport contract, the `vm-review-capture`,
@@ -381,15 +381,18 @@
   mutate the frozen governed transport schema `1.0`, and instead requires one
   separate packet-structure ADR and one explicit versioned schema decision
   before packet `v1` changes are implemented
-- `TEST-UNIT-054`: run one bounded-RAM buffer-policy proof and prove the
-  short-packet and long-packet writers use separate bounded-RAM ring buffers
-  with one explicit byte budget, one explicit packet budget, and one governed
-  degradation policy that preserves short-packet continuity before long-packet
-  payload completeness
-- `TEST-UNIT-055`: run one buffering-telemetry proof and prove the
-  dual-packet-stream lane retains per-stream pending bytes, pending packets,
-  overflow counts, spill lag, memory watermarks, and late-window memory slope
-  instead of one combined opaque memory summary
+- `TEST-UNIT-054`: run
+  `tests/unit/runReviewCaptureDualPacketBufferingPolicyScript.test.ts` and
+  prove the short-packet and long-packet writers use separate bounded-RAM ring
+  buffers with one explicit byte budget, one explicit packet budget, and one
+  governed degradation policy that preserves short-packet continuity before
+  long-packet payload completeness
+- `TEST-UNIT-055`: run
+  `tests/unit/runReviewCaptureDualPacketBufferingPolicyScript.test.ts` and
+  prove the dual-packet-stream lane retains per-stream pending bytes, pending
+  packets, overflow counts, spill lag, memory watermarks, late-window memory
+  slope, degradation state, and authoritative outcome instead of one combined
+  opaque memory summary
 - `TEST-UNIT-056`: run one optimization-receipt proof and prove the repo-owned
   self-test burst, soak, and resource-pressure profiles retain comparative
   buffering findings that support iterative tuning of buffer budgets, spill

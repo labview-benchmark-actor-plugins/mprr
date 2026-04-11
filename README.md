@@ -426,6 +426,11 @@ now live in
 `docs/architecture/adr/ADR-0023-dual-packet-stream-raw-artifact-manifest-and-correlation-contract.md`
 and can be retained through
 `npm run review:capture:self-test:dual-packet-contract`.
+The governed bounded-RAM ring-buffer policy, starting per-stream byte and
+packet budgets, and the per-stream buffering telemetry contract now live in
+`docs/architecture/adr/ADR-0024-dual-packet-stream-buffering-policy-and-telemetry-contract.md`
+and can be retained through
+`npm run review:capture:self-test:dual-packet-buffering-policy`.
 That roadmap now makes branch dependencies and required retained artifacts
 explicit so later timing, trigger, live-capture, and consolidation work cannot
 bypass the earlier packet-contract and bounded-RAM proof surfaces.
@@ -474,6 +479,7 @@ npm run fixture:vihs:procedure:vm-guest-ready-probe -- --vm-name <name> --json
 npm run fixture:vihs:procedure:vm-guest-capture -- --phase start --guest-ready-receipt-path <path> --json
 npm run fixture:vihs:procedure:vm-guest-capture -- --phase stop --session-receipt-path <path> --json
 npm run review:capture:self-test:dual-packet-contract
+npm run review:capture:self-test:dual-packet-buffering-policy
 node scripts/startVmAttemptOperatorEventRecorder.js --attempt-id <id> --output-directory <path> --capture-session-receipt-path <path> --source-monitor-bounds-json '{"x":0,"y":0,"width":1280,"height":800}' --json
 node scripts/stopVmAttemptOperatorEventRecorder.js --session-receipt-path <path> --capture-final-receipt-path <path> --json
 npm run test:transport
