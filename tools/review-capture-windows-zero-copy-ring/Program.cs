@@ -32,6 +32,7 @@ internal sealed record CliOptions
     public string OutputDirectory { get; init; } = string.Empty;
     public string AttemptId { get; init; } = string.Empty;
     public string ScenarioId { get; init; } = ProofScenarioDefinition.WarmupCurrentPlusNextId;
+    public string RecoveryFixtureMode { get; init; } = RecoveryFixtureModes.None;
     public int ConfiguredCapacityBytes { get; init; } = 58_000;
     public int BlockDurationMilliseconds { get; init; } = 45_000;
     public int PacketCount { get; init; } = 12;
@@ -41,9 +42,9 @@ internal sealed record CliOptions
     public static string GetUsage()
         => string.Join(
             Environment.NewLine,
-            "Usage: dotnet ReviewCaptureWindowsZeroCopyRing.dll --surface-metadata-path <path> --ground-truth-ledger-path <path> --output-dir <path> --attempt-id <id> [--scenario <id>] [--configured-capacity-bytes <n>] [--block-duration-milliseconds <n>] [--packet-count <n>] [--packet-spacing-milliseconds <n>] [--packet-payload-bytes <n>] [--help]",
+            "Usage: dotnet ReviewCaptureWindowsZeroCopyRing.dll --surface-metadata-path <path> --ground-truth-ledger-path <path> --output-dir <path> --attempt-id <id> [--scenario <id>] [--recovery-fixture-mode <none|mixed>] [--configured-capacity-bytes <n>] [--block-duration-milliseconds <n>] [--packet-count <n>] [--packet-spacing-milliseconds <n>] [--packet-payload-bytes <n>] [--help]",
             string.Empty,
-            "Retain one Windows-hosted short-packet zero-copy ring proof with governed lifecycle scenarios, logical block descriptors, current-plus-next pinning, staged block artifacts, and journal receipts.");
+            "Retain one Windows-hosted short-packet zero-copy ring proof with governed lifecycle scenarios, logical block descriptors, current-plus-next pinning, staged block artifacts, persistence-journal receipts, and recovery classification.");
 
     public static CliOptions Parse(string[] args)
     {
@@ -83,6 +84,9 @@ internal sealed record CliOptions
                     break;
                 case "--scenario":
                     parsed = parsed with { ScenarioId = RequireValue("--scenario") };
+                    break;
+                case "--recovery-fixture-mode":
+                    parsed = parsed with { RecoveryFixtureMode = RecoveryFixtureModes.Normalize(RequireValue("--recovery-fixture-mode")) };
                     break;
                 case "--configured-capacity-bytes":
                     parsed = parsed with { ConfiguredCapacityBytes = int.Parse(RequireValue("--configured-capacity-bytes")) };
@@ -163,6 +167,21 @@ internal sealed record CliOptions
     }
 }
 
+internal static class RecoveryFixtureModes
+{
+    public const string None = "none";
+    public const string Mixed = "mixed";
+
+    public static string Normalize(string value)
+        => value switch
+        {
+            None => None,
+            Mixed => Mixed,
+            _ => throw new ArgumentException(
+                $"Unsupported recovery fixture mode '{value}'. Supported modes: {None}, {Mixed}.")
+        };
+}
+
 internal sealed record ProofScenarioDefinition
 {
     public const string WarmupCurrentPlusNextId = "warmup-current-plus-next";
@@ -234,7 +253,9 @@ internal static class WindowsZeroCopyShortRingProof
     private const string ExpectedLedgerSchema = "mprr-self-test-ground-truth-ledger-v1";
     private const string BlockJournalSchema = "mprr-windows-zero-copy-block-journal-v1";
     private const string EventWindowJournalSchema = "mprr-windows-zero-copy-event-window-journal-v1";
+    private const string PersistenceJournalSchema = "mprr-windows-zero-copy-persistence-journal-v1";
     private const string PersistedRangeIndexSchema = "mprr-windows-zero-copy-persisted-range-index-v1";
+    private const string RecoveryClassificationSchema = "mprr-windows-zero-copy-recovery-classification-v1";
     private const string ReceiptSchema = "mprr-windows-zero-copy-short-ring-proof-v1";
     private const string BlockFileMagic = "MPRRBLK1";
     private const string BlockFooterMagic = "MPRRBEND";
@@ -271,7 +292,9 @@ internal static class WindowsZeroCopyShortRingProof
         var blockClockSummaryPath = Path.Combine(controlDirectory, "block-clock-summary.json");
         var blockJournalPath = Path.Combine(controlDirectory, "block-journal.jsonl");
         var eventWindowJournalPath = Path.Combine(controlDirectory, "event-window-journal.jsonl");
+        var persistenceJournalPath = Path.Combine(controlDirectory, "persistence-journal.jsonl");
         var persistedRangeIndexPath = Path.Combine(controlDirectory, "persisted-range-index.json");
+        var recoveryClassificationPath = Path.Combine(controlDirectory, "recovery-classification.json");
         var sourceShortPacketPath = Path.Combine(shortPacketDirectory, "source-short.tdms");
         var receiptPath = Path.Combine(options.OutputDirectory, "windows-zero-copy-short-ring-receipt.json");
 
@@ -326,6 +349,7 @@ internal static class WindowsZeroCopyShortRingProof
 
         var blockJournal = new JsonlJournalWriter(blockJournalPath);
         var eventJournal = new JsonlJournalWriter(eventWindowJournalPath);
+        var persistenceJournal = new JsonlJournalWriter(persistenceJournalPath);
         var state = new ProofState(
             options.AttemptId,
             options.OutputDirectory,
@@ -334,7 +358,9 @@ internal static class WindowsZeroCopyShortRingProof
             shortPacketBlockDirectory,
             blockJournal,
             eventJournal,
-            scenario);
+            persistenceJournal,
+            scenario,
+            options.RecoveryFixtureMode);
 
         state.BeginInitialBlock(0, 0);
 
@@ -370,8 +396,11 @@ internal static class WindowsZeroCopyShortRingProof
             consumerThread.Join();
         }
 
+        InjectRecoveryFixtures(state, options.RecoveryFixtureMode);
         var persistedRangeIndex = state.BuildPersistedRangeIndex();
         WriteJson(persistedRangeIndexPath, persistedRangeIndex);
+        var recoveryClassification = BuildRecoveryClassification(state, persistenceJournalPath, blockJournalPath);
+        WriteJson(recoveryClassificationPath, recoveryClassification);
 
         var blockVariationPercentObserved = state.ComputeBoundaryVariationPercent(blockDurationTicks);
         var blockClockSummary = state.BuildBlockClockSummary(
@@ -385,6 +414,7 @@ internal static class WindowsZeroCopyShortRingProof
             && ring.ConsumerWaitCount > 0
             && ring.ProducerWaitCount > 0
             && blockVariationPercentObserved <= 5.0
+            && string.Equals(recoveryClassification.AuthoritativeOutcome, "authoritative", StringComparison.Ordinal)
             && scenarioSatisfied
                 ? "authoritative"
                 : "non-authoritative";
@@ -397,9 +427,12 @@ internal static class WindowsZeroCopyShortRingProof
             blockClockSummaryPath,
             blockJournalPath,
             eventWindowJournalPath,
+            persistenceJournalPath,
             persistedRangeIndexPath,
+            recoveryClassificationPath,
             sourceShortPacketPath,
             receiptPath,
+            recoveryClassification,
             blockVariationPercentObserved,
             GovernedDefaultBlockDurationMilliseconds,
             authoritativeOutcome);
@@ -441,10 +474,28 @@ internal static class WindowsZeroCopyShortRingProof
         var payloadBytes = ring.CopyAbsoluteRange(block.StartOffset, payloadLength);
         var expectedBytes = state.SourceShortPacketBytes.AsSpan(checked((int)block.StartOffset), payloadLength).ToArray();
         var payloadVerified = payloadBytes.AsSpan().SequenceEqual(expectedBytes);
+        var payloadCrc32C = Crc32CProof.Compute(payloadBytes);
         var fileName = $"block-{block.BlockId:D6}-{block.StartTick64:D20}-short.bin";
         var partialPath = Path.Combine(state.ShortPacketBlockDirectory, $"{fileName}.partial");
         var finalPath = Path.Combine(state.ShortPacketBlockDirectory, fileName);
+        var relativePartialPath = Path.GetRelativePath(state.OutputDirectory, partialPath).Replace('\\', '/');
+        var relativeFinalPath = Path.GetRelativePath(state.OutputDirectory, finalPath).Replace('\\', '/');
         Directory.CreateDirectory(state.ShortPacketBlockDirectory);
+
+        state.PersistenceJournal.Write(new PersistenceJournalEntry
+        {
+            SchemaVersion = PersistenceJournalSchema,
+            EntryKind = "persist-begin",
+            EntrySource = "runtime",
+            AttemptId = state.AttemptId,
+            BlockId = block.BlockId,
+            RelativePartialPath = relativePartialPath,
+            RelativeFinalPath = relativeFinalPath,
+            StartTick64 = block.StartTick64,
+            EndTick64 = block.EndTick64,
+            PayloadBytes = payloadBytes.Length,
+            PayloadCrc32C = payloadCrc32C
+        });
 
         using (var stream = File.Create(partialPath))
         {
@@ -456,6 +507,22 @@ internal static class WindowsZeroCopyShortRingProof
             stream.Flush(true);
         }
 
+        state.PersistenceJournal.Write(new PersistenceJournalEntry
+        {
+            SchemaVersion = PersistenceJournalSchema,
+            EntryKind = "partial-written",
+            EntrySource = "runtime",
+            AttemptId = state.AttemptId,
+            BlockId = block.BlockId,
+            RelativePartialPath = relativePartialPath,
+            RelativeFinalPath = relativeFinalPath,
+            StartTick64 = block.StartTick64,
+            EndTick64 = block.EndTick64,
+            PayloadBytes = payloadBytes.Length,
+            PayloadCrc32C = payloadCrc32C,
+            FooterMagic = BlockFooterMagic
+        });
+
         if (File.Exists(finalPath))
         {
             File.Delete(finalPath);
@@ -463,6 +530,21 @@ internal static class WindowsZeroCopyShortRingProof
 
         File.Move(partialPath, finalPath);
         var relativePath = Path.GetRelativePath(state.OutputDirectory, finalPath).Replace('\\', '/');
+        state.PersistenceJournal.Write(new PersistenceJournalEntry
+        {
+            SchemaVersion = PersistenceJournalSchema,
+            EntryKind = "promoted-final",
+            EntrySource = "runtime",
+            AttemptId = state.AttemptId,
+            BlockId = block.BlockId,
+            RelativePartialPath = relativePartialPath,
+            RelativeFinalPath = relativePath,
+            StartTick64 = block.StartTick64,
+            EndTick64 = block.EndTick64,
+            PayloadBytes = payloadBytes.Length,
+            PayloadCrc32C = payloadCrc32C,
+            FooterMagic = BlockFooterMagic
+        });
 
         lock (state.SyncRoot)
         {
@@ -488,14 +570,118 @@ internal static class WindowsZeroCopyShortRingProof
         }
     }
 
+    private static void InjectRecoveryFixtures(ProofState state, string recoveryFixtureMode)
+    {
+        if (string.Equals(recoveryFixtureMode, RecoveryFixtureModes.None, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        if (!string.Equals(recoveryFixtureMode, RecoveryFixtureModes.Mixed, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException($"Unsupported recovery fixture mode '{recoveryFixtureMode}'.");
+        }
+
+        var referenceBlock = state.Blocks
+            .Where(block => block.PayloadBytes > 0 && !string.IsNullOrWhiteSpace(block.RelativeBlockPath))
+            .OrderBy(block => block.BlockId)
+            .FirstOrDefault();
+        if (referenceBlock is null)
+        {
+            throw new InvalidOperationException("Recovery fixture injection requires one persisted reference block.");
+        }
+
+        var payloadBytes = state.SourceShortPacketBytes
+            .AsSpan(checked((int)referenceBlock.StartOffset), referenceBlock.PayloadBytes)
+            .ToArray();
+        var orphanBlockId = 900001L;
+        var orphanStartTick64 = checked((orphanBlockId + 1) * state.BlockDurationTicks);
+        var orphanEndTick64 = checked(orphanStartTick64 + state.BlockDurationTicks);
+        var orphanStartOffset = checked(referenceBlock.EndOffset + payloadBytes.Length);
+        var orphanFileName = $"block-{orphanBlockId:D6}-{orphanStartTick64:D20}-short.bin";
+        var orphanPartialPath = Path.Combine(state.ShortPacketBlockDirectory, $"{orphanFileName}.partial");
+        var orphanFinalPath = Path.Combine(state.ShortPacketBlockDirectory, orphanFileName);
+        var orphanRelativePartialPath = Path.GetRelativePath(state.OutputDirectory, orphanPartialPath).Replace('\\', '/');
+        var orphanRelativeFinalPath = Path.GetRelativePath(state.OutputDirectory, orphanFinalPath).Replace('\\', '/');
+        var payloadCrc32C = Crc32CProof.Compute(payloadBytes);
+        state.PersistenceJournal.Write(new PersistenceJournalEntry
+        {
+            SchemaVersion = PersistenceJournalSchema,
+            EntryKind = "persist-begin",
+            EntrySource = "recovery-fixture",
+            AttemptId = state.AttemptId,
+            BlockId = orphanBlockId,
+            RelativePartialPath = orphanRelativePartialPath,
+            RelativeFinalPath = orphanRelativeFinalPath,
+            StartTick64 = orphanStartTick64,
+            EndTick64 = orphanEndTick64,
+            PayloadBytes = payloadBytes.Length,
+            PayloadCrc32C = payloadCrc32C
+        });
+        WriteBlockArtifact(orphanPartialPath, orphanBlockId, orphanStartTick64, orphanEndTick64, orphanStartOffset, payloadBytes, true);
+        state.PersistenceJournal.Write(new PersistenceJournalEntry
+        {
+            SchemaVersion = PersistenceJournalSchema,
+            EntryKind = "partial-written",
+            EntrySource = "recovery-fixture",
+            AttemptId = state.AttemptId,
+            BlockId = orphanBlockId,
+            RelativePartialPath = orphanRelativePartialPath,
+            RelativeFinalPath = orphanRelativeFinalPath,
+            StartTick64 = orphanStartTick64,
+            EndTick64 = orphanEndTick64,
+            PayloadBytes = payloadBytes.Length,
+            PayloadCrc32C = payloadCrc32C,
+            FooterMagic = BlockFooterMagic
+        });
+        if (File.Exists(orphanFinalPath))
+        {
+            File.Delete(orphanFinalPath);
+        }
+
+        File.Move(orphanPartialPath, orphanFinalPath);
+
+        var incompleteBlockId = 900002L;
+        var incompleteStartTick64 = checked((incompleteBlockId + 1) * state.BlockDurationTicks);
+        var incompleteEndTick64 = checked(incompleteStartTick64 + state.BlockDurationTicks);
+        var incompleteStartOffset = checked(orphanStartOffset + payloadBytes.Length);
+        var incompleteFileName = $"block-{incompleteBlockId:D6}-{incompleteStartTick64:D20}-short.bin";
+        var incompletePartialPath = Path.Combine(state.ShortPacketBlockDirectory, $"{incompleteFileName}.partial");
+        var incompleteRelativePartialPath = Path.GetRelativePath(state.OutputDirectory, incompletePartialPath).Replace('\\', '/');
+        state.PersistenceJournal.Write(new PersistenceJournalEntry
+        {
+            SchemaVersion = PersistenceJournalSchema,
+            EntryKind = "persist-begin",
+            EntrySource = "recovery-fixture",
+            AttemptId = state.AttemptId,
+            BlockId = incompleteBlockId,
+            RelativePartialPath = incompleteRelativePartialPath,
+            RelativeFinalPath = Path.GetRelativePath(state.OutputDirectory, Path.Combine(state.ShortPacketBlockDirectory, incompleteFileName)).Replace('\\', '/'),
+            StartTick64 = incompleteStartTick64,
+            EndTick64 = incompleteEndTick64,
+            PayloadBytes = payloadBytes.Length,
+            PayloadCrc32C = payloadCrc32C
+        });
+        WriteTruncatedPartialArtifact(
+            incompletePartialPath,
+            incompleteBlockId,
+            incompleteStartTick64,
+            incompleteEndTick64,
+            incompleteStartOffset,
+            payloadBytes);
+    }
+
     private static byte[] BuildBlockFileHeader(LogicalBlockRuntime block, int payloadBytes)
+        => BuildBlockFileHeader(block.BlockId, block.StartTick64, block.EndTick64, block.StartOffset, payloadBytes);
+
+    private static byte[] BuildBlockFileHeader(long blockId, long startTick64, long endTick64, long startOffset, int payloadBytes)
     {
         var header = new byte[BlockFileHeaderByteLength];
         Encoding.ASCII.GetBytes(BlockFileMagic).CopyTo(header, 0);
-        BinaryPrimitives.WriteInt64LittleEndian(header.AsSpan(8, 8), block.BlockId);
-        BinaryPrimitives.WriteInt64LittleEndian(header.AsSpan(16, 8), block.StartTick64);
-        BinaryPrimitives.WriteInt64LittleEndian(header.AsSpan(24, 8), block.EndTick64);
-        BinaryPrimitives.WriteInt64LittleEndian(header.AsSpan(32, 8), block.StartOffset);
+        BinaryPrimitives.WriteInt64LittleEndian(header.AsSpan(8, 8), blockId);
+        BinaryPrimitives.WriteInt64LittleEndian(header.AsSpan(16, 8), startTick64);
+        BinaryPrimitives.WriteInt64LittleEndian(header.AsSpan(24, 8), endTick64);
+        BinaryPrimitives.WriteInt64LittleEndian(header.AsSpan(32, 8), startOffset);
         BinaryPrimitives.WriteInt64LittleEndian(header.AsSpan(40, 8), payloadBytes);
         return header;
     }
@@ -508,6 +694,162 @@ internal static class WindowsZeroCopyShortRingProof
         BinaryPrimitives.WriteInt64LittleEndian(footer.AsSpan(12, 8), payloadBytes.Length);
         BinaryPrimitives.WriteInt32LittleEndian(footer.AsSpan(20, 4), checked((int)blockId));
         return footer;
+    }
+
+    private static void WriteBlockArtifact(
+        string filePath,
+        long blockId,
+        long startTick64,
+        long endTick64,
+        long startOffset,
+        byte[] payloadBytes,
+        bool includeFooter)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(filePath))!);
+        using var stream = File.Create(filePath);
+        var header = BuildBlockFileHeader(blockId, startTick64, endTick64, startOffset, payloadBytes.Length);
+        stream.Write(header);
+        stream.Write(payloadBytes);
+        if (includeFooter)
+        {
+            var footer = BuildBlockFileFooter(blockId, payloadBytes);
+            stream.Write(footer);
+        }
+
+        stream.Flush(true);
+    }
+
+    private static void WriteTruncatedPartialArtifact(
+        string filePath,
+        long blockId,
+        long startTick64,
+        long endTick64,
+        long startOffset,
+        byte[] payloadBytes)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(filePath))!);
+        using var stream = File.Create(filePath);
+        var header = BuildBlockFileHeader(blockId, startTick64, endTick64, startOffset, payloadBytes.Length);
+        stream.Write(header);
+        var truncatedLength = Math.Max(1, payloadBytes.Length / 2);
+        stream.Write(payloadBytes.AsSpan(0, truncatedLength));
+        stream.Flush(true);
+    }
+
+    private static WindowsZeroCopyRecoveryClassification BuildRecoveryClassification(
+        ProofState state,
+        string persistenceJournalPath,
+        string blockJournalPath)
+    {
+        var persistenceEntries = ReadJsonl<PersistenceJournalEntry>(persistenceJournalPath);
+        var blockEntries = ReadJsonl<BlockJournalEntry>(blockJournalPath);
+        var promotedFinalPaths = persistenceEntries
+            .Where(entry => string.Equals(entry.EntryKind, "promoted-final", StringComparison.Ordinal)
+                && !string.IsNullOrWhiteSpace(entry.RelativeFinalPath))
+            .ToDictionary(entry => entry.RelativeFinalPath!, entry => entry, StringComparer.Ordinal);
+        var blockPersistedPaths = blockEntries
+            .Where(entry => string.Equals(entry.EntryKind, "block-persisted", StringComparison.Ordinal)
+                && !string.IsNullOrWhiteSpace(entry.RelativeBlockPath))
+            .ToDictionary(entry => entry.RelativeBlockPath!, entry => entry, StringComparer.Ordinal);
+        var artifactFiles = Directory
+            .GetFiles(state.ShortPacketBlockDirectory, "block-*", SearchOption.TopDirectoryOnly)
+            .OrderBy(filePath => filePath, StringComparer.Ordinal)
+            .ToArray();
+        var artifacts = artifactFiles
+            .Select(filePath =>
+            {
+                var relativePath = Path.GetRelativePath(state.OutputDirectory, filePath).Replace('\\', '/');
+                var bytes = File.ReadAllBytes(filePath);
+                var inspection = InspectBlockArtifact(bytes);
+                var isPartial = relativePath.EndsWith(".partial", StringComparison.Ordinal);
+                var promotedFinalObserved = promotedFinalPaths.ContainsKey(relativePath);
+                var blockPersistedObserved = blockPersistedPaths.ContainsKey(relativePath);
+                var classification = isPartial
+                    ? "incomplete"
+                    : promotedFinalObserved && blockPersistedObserved && inspection.CompletionMarkerValid
+                        ? "complete"
+                        : inspection.CompletionMarkerValid
+                            ? "orphaned"
+                            : "incomplete";
+                return new WindowsZeroCopyRecoveryArtifactSummary
+                {
+                    RelativePath = relativePath,
+                    FileKind = isPartial ? "partial" : "final",
+                    BlockId = inspection.BlockId,
+                    Classification = classification,
+                    FileBytes = bytes.Length,
+                    HeaderMagicValid = inspection.HeaderMagicValid,
+                    FooterMagicValid = inspection.FooterMagicValid,
+                    CompletionMarkerValid = inspection.CompletionMarkerValid,
+                    PayloadCrc32C = inspection.PayloadCrc32C,
+                    PayloadCrc32CValid = inspection.PayloadCrc32CValid,
+                    JournalPromotedFinalObserved = promotedFinalObserved,
+                    BlockPersistedObserved = blockPersistedObserved
+                };
+            })
+            .ToArray();
+        var missingCommittedArtifactPaths = promotedFinalPaths.Keys
+            .Where(relativePath => artifacts.All(artifact => !string.Equals(artifact.RelativePath, relativePath, StringComparison.Ordinal)))
+            .OrderBy(value => value, StringComparer.Ordinal)
+            .ToArray();
+        var authoritativeOutcome = missingCommittedArtifactPaths.Length == 0
+            && artifacts.All(artifact => !string.IsNullOrWhiteSpace(artifact.Classification))
+                ? "authoritative"
+                : "non-authoritative";
+        return new WindowsZeroCopyRecoveryClassification
+        {
+            SchemaVersion = RecoveryClassificationSchema,
+            AttemptId = state.AttemptId,
+            RecoveryFixtureMode = state.RecoveryFixtureMode,
+            ArtifactDirectory = Path.GetRelativePath(state.OutputDirectory, state.ShortPacketBlockDirectory).Replace('\\', '/'),
+            PersistenceJournalPath = Path.GetRelativePath(state.OutputDirectory, persistenceJournalPath).Replace('\\', '/'),
+            BlockJournalPath = Path.GetRelativePath(state.OutputDirectory, blockJournalPath).Replace('\\', '/'),
+            AuthoritativeOutcome = authoritativeOutcome,
+            CompleteArtifactCount = artifacts.Count(artifact => string.Equals(artifact.Classification, "complete", StringComparison.Ordinal)),
+            IncompleteArtifactCount = artifacts.Count(artifact => string.Equals(artifact.Classification, "incomplete", StringComparison.Ordinal)),
+            OrphanedArtifactCount = artifacts.Count(artifact => string.Equals(artifact.Classification, "orphaned", StringComparison.Ordinal)),
+            MissingCommittedArtifactPaths = missingCommittedArtifactPaths,
+            Artifacts = artifacts
+        };
+    }
+
+    private static T[] ReadJsonl<T>(string filePath)
+        => File.ReadLines(filePath)
+            .Where(line => !string.IsNullOrWhiteSpace(line))
+            .Select(line => JsonSerializer.Deserialize<T>(line, JsonOptions.Default)
+                ?? throw new InvalidOperationException($"Failed to deserialize {typeof(T).Name} from {filePath}."))
+            .ToArray();
+
+    private static BlockArtifactInspection InspectBlockArtifact(byte[] bytes)
+    {
+        var inspection = new BlockArtifactInspection
+        {
+            HeaderMagicValid = bytes.Length >= BlockFileHeaderByteLength
+                && Encoding.ASCII.GetString(bytes.AsSpan(0, 8)) == BlockFileMagic
+        };
+        if (inspection.HeaderMagicValid)
+        {
+            inspection.BlockId = BinaryPrimitives.ReadInt64LittleEndian(bytes.AsSpan(8, 8));
+        }
+
+        if (bytes.Length >= BlockFileFooterByteLength)
+        {
+            var footerOffset = bytes.Length - BlockFileFooterByteLength;
+            inspection.FooterMagicValid = Encoding.ASCII.GetString(bytes.AsSpan(footerOffset, 8)) == BlockFooterMagic;
+            if (inspection.FooterMagicValid && bytes.Length >= BlockFileHeaderByteLength + BlockFileFooterByteLength)
+            {
+                inspection.PayloadCrc32C = BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(footerOffset + 8, 4));
+                var declaredPayloadLength = checked((int)BinaryPrimitives.ReadInt64LittleEndian(bytes.AsSpan(footerOffset + 12, 8)));
+                if (declaredPayloadLength >= 0 && BlockFileHeaderByteLength + declaredPayloadLength + BlockFileFooterByteLength <= bytes.Length)
+                {
+                    var payloadSpan = bytes.AsSpan(BlockFileHeaderByteLength, declaredPayloadLength);
+                    inspection.PayloadCrc32CValid = Crc32CProof.Compute(payloadSpan) == inspection.PayloadCrc32C;
+                    inspection.CompletionMarkerValid = inspection.PayloadCrc32CValid;
+                }
+            }
+        }
+
+        return inspection;
     }
 
     private static SyntheticShortPacket[] BuildSyntheticShortPackets(
@@ -586,7 +928,9 @@ internal sealed class ProofState
         string shortPacketBlockDirectory,
         JsonlJournalWriter blockJournal,
         JsonlJournalWriter eventWindowJournal,
-        ProofScenarioDefinition scenario)
+        JsonlJournalWriter persistenceJournal,
+        ProofScenarioDefinition scenario,
+        string recoveryFixtureMode = RecoveryFixtureModes.None)
     {
         AttemptId = attemptId;
         OutputDirectory = outputDirectory;
@@ -595,7 +939,9 @@ internal sealed class ProofState
         ShortPacketBlockDirectory = shortPacketBlockDirectory;
         BlockJournal = blockJournal;
         EventWindowJournal = eventWindowJournal;
+        PersistenceJournal = persistenceJournal;
         Scenario = scenario;
+        RecoveryFixtureMode = recoveryFixtureMode;
     }
 
     public object SyncRoot { get; } = new();
@@ -606,7 +952,9 @@ internal sealed class ProofState
     public string ShortPacketBlockDirectory { get; }
     public JsonlJournalWriter BlockJournal { get; }
     public JsonlJournalWriter EventWindowJournal { get; }
+    public JsonlJournalWriter PersistenceJournal { get; }
     public ProofScenarioDefinition Scenario { get; }
+    public string RecoveryFixtureMode { get; }
     public List<LogicalBlockRuntime> Blocks { get; } = new();
     public List<EventWindowRuntime> EventWindows { get; } = new();
     public bool WrapObserved { get; private set; }
@@ -923,9 +1271,12 @@ internal sealed class ProofState
         string blockClockSummaryPath,
         string blockJournalPath,
         string eventWindowJournalPath,
+        string persistenceJournalPath,
         string persistedRangeIndexPath,
+        string recoveryClassificationPath,
         string sourceShortPacketPath,
         string receiptPath,
+        WindowsZeroCopyRecoveryClassification recoveryClassification,
         double blockBoundaryVariationPercent,
         int governingDefaultBlockDurationMilliseconds,
         string authoritativeOutcome)
@@ -966,14 +1317,25 @@ internal sealed class ProofState
             CurrentPlusNextPinApplied = EventWindows.Count == 1
                 && EventWindows[0].ResolvedBlockIds.Contains(EventWindows[0].CurrentBlockId)
                 && EventWindows[0].ResolvedBlockIds.Contains(EventWindows[0].ReservedNextBlockId),
+            RecoveryFixtureMode = options.RecoveryFixtureMode,
             AuthoritativeOutcome = authoritativeOutcome,
             ConfigPath = Path.GetRelativePath(OutputDirectory, configPath).Replace('\\', '/'),
             BlockClockSummaryPath = Path.GetRelativePath(OutputDirectory, blockClockSummaryPath).Replace('\\', '/'),
             BlockJournalPath = Path.GetRelativePath(OutputDirectory, blockJournalPath).Replace('\\', '/'),
             EventWindowJournalPath = Path.GetRelativePath(OutputDirectory, eventWindowJournalPath).Replace('\\', '/'),
+            PersistenceJournalPath = Path.GetRelativePath(OutputDirectory, persistenceJournalPath).Replace('\\', '/'),
             PersistedRangeIndexPath = Path.GetRelativePath(OutputDirectory, persistedRangeIndexPath).Replace('\\', '/'),
+            RecoveryClassificationPath = Path.GetRelativePath(OutputDirectory, recoveryClassificationPath).Replace('\\', '/'),
             SourceShortPacketPath = Path.GetRelativePath(OutputDirectory, sourceShortPacketPath).Replace('\\', '/'),
             ReceiptPath = Path.GetRelativePath(OutputDirectory, receiptPath).Replace('\\', '/'),
+            RecoveryClassificationSummary = new WindowsZeroCopyRecoveryClassificationSummary
+            {
+                AuthoritativeOutcome = recoveryClassification.AuthoritativeOutcome,
+                CompleteArtifactCount = recoveryClassification.CompleteArtifactCount,
+                IncompleteArtifactCount = recoveryClassification.IncompleteArtifactCount,
+                OrphanedArtifactCount = recoveryClassification.OrphanedArtifactCount,
+                MissingCommittedArtifactCount = recoveryClassification.MissingCommittedArtifactPaths.Length
+            },
             BlockSummaries = Blocks
                 .OrderBy(block => block.BlockId)
                 .Select(block => new WindowsZeroCopyBlockSummary
@@ -1021,8 +1383,18 @@ internal sealed class ProofState
                 BlockClockSummaryPath = "control/block-clock-summary.json",
                 BlockJournalPath = "control/block-journal.jsonl",
                 EventWindowJournalPath = "control/event-window-journal.jsonl",
+                PersistenceJournalPath = "control/persistence-journal.jsonl",
                 PersistedRangeIndexPath = "control/persisted-range-index.json",
+                RecoveryClassificationPath = "control/recovery-classification.json",
                 SourceShortPacketPath = "short-packet/source-short.tdms",
+                RecoveryClassificationSummary = new WindowsZeroCopyRecoveryClassificationSummary
+                {
+                    AuthoritativeOutcome = recoveryClassification.AuthoritativeOutcome,
+                    CompleteArtifactCount = recoveryClassification.CompleteArtifactCount,
+                    IncompleteArtifactCount = recoveryClassification.IncompleteArtifactCount,
+                    OrphanedArtifactCount = recoveryClassification.OrphanedArtifactCount,
+                    MissingCommittedArtifactCount = recoveryClassification.MissingCommittedArtifactPaths.Length
+                },
                 BlockArtifactPaths = persistedBlocks.Select(block => block.RelativeBlockPath!).ToArray()
             }
         };
@@ -1782,14 +2154,18 @@ internal sealed record WindowsZeroCopyShortRingReceipt
     public bool BoundaryTriggerPlacementObserved { get; init; }
     public int RolloverCount { get; init; }
     public bool CurrentPlusNextPinApplied { get; init; }
+    public string RecoveryFixtureMode { get; init; } = string.Empty;
     public string AuthoritativeOutcome { get; init; } = string.Empty;
     public string ConfigPath { get; init; } = string.Empty;
     public string BlockClockSummaryPath { get; init; } = string.Empty;
     public string BlockJournalPath { get; init; } = string.Empty;
     public string EventWindowJournalPath { get; init; } = string.Empty;
+    public string PersistenceJournalPath { get; init; } = string.Empty;
     public string PersistedRangeIndexPath { get; init; } = string.Empty;
+    public string RecoveryClassificationPath { get; init; } = string.Empty;
     public string SourceShortPacketPath { get; init; } = string.Empty;
     public string ReceiptPath { get; init; } = string.Empty;
+    public WindowsZeroCopyRecoveryClassificationSummary RecoveryClassificationSummary { get; init; } = new();
     public WindowsZeroCopyBlockSummary[] BlockSummaries { get; init; } = Array.Empty<WindowsZeroCopyBlockSummary>();
     public WindowsZeroCopyEventWindowSummary[] EventWindowSummaries { get; init; } = Array.Empty<WindowsZeroCopyEventWindowSummary>();
     public string[] BlockArtifactPaths { get; init; } = Array.Empty<string>();
@@ -1815,9 +2191,21 @@ internal sealed record WindowsZeroCopyShortRingConsoleSummary
     public string BlockClockSummaryPath { get; init; } = string.Empty;
     public string BlockJournalPath { get; init; } = string.Empty;
     public string EventWindowJournalPath { get; init; } = string.Empty;
+    public string PersistenceJournalPath { get; init; } = string.Empty;
     public string PersistedRangeIndexPath { get; init; } = string.Empty;
+    public string RecoveryClassificationPath { get; init; } = string.Empty;
     public string SourceShortPacketPath { get; init; } = string.Empty;
+    public WindowsZeroCopyRecoveryClassificationSummary RecoveryClassificationSummary { get; init; } = new();
     public string[] BlockArtifactPaths { get; init; } = Array.Empty<string>();
+}
+
+internal sealed record WindowsZeroCopyRecoveryClassificationSummary
+{
+    public string AuthoritativeOutcome { get; init; } = string.Empty;
+    public int CompleteArtifactCount { get; init; }
+    public int IncompleteArtifactCount { get; init; }
+    public int OrphanedArtifactCount { get; init; }
+    public int MissingCommittedArtifactCount { get; init; }
 }
 
 internal sealed record WindowsZeroCopyBlockClockSummary
@@ -1916,6 +2304,22 @@ internal sealed record EventWindowJournalEntry
     public ulong TriggerTick64 { get; init; }
 }
 
+internal sealed record PersistenceJournalEntry
+{
+    public string SchemaVersion { get; init; } = string.Empty;
+    public string EntryKind { get; init; } = string.Empty;
+    public string EntrySource { get; init; } = string.Empty;
+    public string AttemptId { get; init; } = string.Empty;
+    public long BlockId { get; init; }
+    public string? RelativePartialPath { get; init; }
+    public string? RelativeFinalPath { get; init; }
+    public long StartTick64 { get; init; }
+    public long EndTick64 { get; init; }
+    public int PayloadBytes { get; init; }
+    public uint PayloadCrc32C { get; init; }
+    public string? FooterMagic { get; init; }
+}
+
 internal sealed record PersistedRangeIndex
 {
     public string SchemaVersion { get; init; } = string.Empty;
@@ -1941,6 +2345,48 @@ internal sealed record PersistedRangeBlock
     public long EndOffset { get; init; }
     public int PayloadBytes { get; init; }
     public bool PayloadVerifiedAgainstSource { get; init; }
+}
+
+internal sealed record WindowsZeroCopyRecoveryClassification
+{
+    public string SchemaVersion { get; init; } = string.Empty;
+    public string AttemptId { get; init; } = string.Empty;
+    public string RecoveryFixtureMode { get; init; } = string.Empty;
+    public string ArtifactDirectory { get; init; } = string.Empty;
+    public string PersistenceJournalPath { get; init; } = string.Empty;
+    public string BlockJournalPath { get; init; } = string.Empty;
+    public string AuthoritativeOutcome { get; init; } = string.Empty;
+    public int CompleteArtifactCount { get; init; }
+    public int IncompleteArtifactCount { get; init; }
+    public int OrphanedArtifactCount { get; init; }
+    public string[] MissingCommittedArtifactPaths { get; init; } = Array.Empty<string>();
+    public WindowsZeroCopyRecoveryArtifactSummary[] Artifacts { get; init; } = Array.Empty<WindowsZeroCopyRecoveryArtifactSummary>();
+}
+
+internal sealed record WindowsZeroCopyRecoveryArtifactSummary
+{
+    public string RelativePath { get; init; } = string.Empty;
+    public string FileKind { get; init; } = string.Empty;
+    public long? BlockId { get; init; }
+    public string Classification { get; init; } = string.Empty;
+    public int FileBytes { get; init; }
+    public bool HeaderMagicValid { get; init; }
+    public bool FooterMagicValid { get; init; }
+    public bool CompletionMarkerValid { get; init; }
+    public uint PayloadCrc32C { get; init; }
+    public bool PayloadCrc32CValid { get; init; }
+    public bool JournalPromotedFinalObserved { get; init; }
+    public bool BlockPersistedObserved { get; init; }
+}
+
+internal sealed class BlockArtifactInspection
+{
+    public long? BlockId { get; set; }
+    public bool HeaderMagicValid { get; set; }
+    public bool FooterMagicValid { get; set; }
+    public bool CompletionMarkerValid { get; set; }
+    public uint PayloadCrc32C { get; set; }
+    public bool PayloadCrc32CValid { get; set; }
 }
 
 internal static class JsonOptions

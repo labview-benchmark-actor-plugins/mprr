@@ -577,10 +577,12 @@
   long-packet payload completeness, and pinned short-packet bytes are never
   silently overwritten
 - `TEST-UNIT-071`: run
-  `tests/unit/reviewCaptureWindowsZeroCopyShortRingDotnet.test.ts` and prove
-  the first background persistence path uses staged partial artifacts,
-  completion markers, and `CRC32C`-protected block completion so recovery can
-  classify complete, incomplete, and orphaned block artifacts
+  `tests/unit/reviewCaptureWindowsZeroCopyShortRingDotnet.test.ts` and
+  `tests/unit/reviewCaptureWindowsZeroCopyPersistenceJournal.test.ts` and
+  prove the first background persistence path uses staged partial artifacts,
+  explicit persistence-journal lifecycle entries, completion markers, and
+  `CRC32C`-protected block completion so recovery can classify complete,
+  incomplete, and orphaned block artifacts
 - `TEST-UNIT-072`: run
   `tests/unit/reviewCaptureWindowsZeroCopyArtifactIndex.test.ts` and prove the
   on-disk persistence model retains per-stream block artifacts, one block

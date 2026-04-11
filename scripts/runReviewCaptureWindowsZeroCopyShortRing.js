@@ -29,9 +29,9 @@ const defaultOutputRoot = '/mnt/e/MPRR/review-capture-self-test-surface/windows-
 
 function usage() {
   return [
-    'Usage: node scripts/runReviewCaptureWindowsZeroCopyShortRing.js [--surface-metadata-path <path>] [--ground-truth-ledger-path <path>] [--output-dir <path>] [--attempt-id <id>] [--scenario <id>] [--configured-capacity-bytes <n>] [--block-duration-milliseconds <n>] [--packet-count <n>] [--packet-spacing-milliseconds <n>] [--packet-payload-bytes <n>] [--json] [--help]',
+    'Usage: node scripts/runReviewCaptureWindowsZeroCopyShortRing.js [--surface-metadata-path <path>] [--ground-truth-ledger-path <path>] [--output-dir <path>] [--attempt-id <id>] [--scenario <id>] [--recovery-fixture-mode <none|mixed>] [--configured-capacity-bytes <n>] [--block-duration-milliseconds <n>] [--packet-count <n>] [--packet-spacing-milliseconds <n>] [--packet-payload-bytes <n>] [--json] [--help]',
     '',
-    'Retain one Windows-hosted short-packet zero-copy ring proof with governed lifecycle scenarios, logical block descriptors, current-plus-next pinning, and staged spool artifacts.'
+    'Retain one Windows-hosted short-packet zero-copy ring proof with governed lifecycle scenarios, logical block descriptors, current-plus-next pinning, staged spool artifacts, persistence-journal receipts, and recovery classification.'
   ].join('\n');
 }
 
@@ -44,6 +44,7 @@ function parseArgs(argv) {
     outputDirectory: null,
     attemptId: null,
     scenarioId: 'warmup-current-plus-next',
+    recoveryFixtureMode: 'none',
     configuredCapacityBytes: 58_000,
     blockDurationMilliseconds: 120,
     packetCount: 12,
@@ -89,6 +90,10 @@ function parseArgs(argv) {
     }
     if (current === '--scenario') {
       parsed.scenarioId = requireValue('--scenario');
+      continue;
+    }
+    if (current === '--recovery-fixture-mode') {
+      parsed.recoveryFixtureMode = requireValue('--recovery-fixture-mode');
       continue;
     }
     if (current === '--configured-capacity-bytes') {
@@ -238,8 +243,11 @@ function normalizeProofSummary(rawSummary) {
     blockClockSummaryPath: rawSummary.BlockClockSummaryPath,
     blockJournalPath: rawSummary.BlockJournalPath,
     eventWindowJournalPath: rawSummary.EventWindowJournalPath,
+    persistenceJournalPath: rawSummary.PersistenceJournalPath,
     persistedRangeIndexPath: rawSummary.PersistedRangeIndexPath,
+    recoveryClassificationPath: rawSummary.RecoveryClassificationPath,
     sourceShortPacketPath: rawSummary.SourceShortPacketPath,
+    recoveryClassificationSummary: rawSummary.RecoveryClassificationSummary ?? null,
     blockArtifactPaths: Array.isArray(rawSummary.BlockArtifactPaths)
       ? rawSummary.BlockArtifactPaths
       : []
@@ -267,6 +275,8 @@ function runWindowsProof(parsed, attemptId, outputDirectory, deps = {}) {
     attemptId,
     '--scenario',
     parsed.scenarioId,
+    '--recovery-fixture-mode',
+    parsed.recoveryFixtureMode,
     '--configured-capacity-bytes',
     String(parsed.configuredCapacityBytes),
     '--block-duration-milliseconds',
