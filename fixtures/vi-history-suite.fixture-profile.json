@@ -1,0 +1,32 @@
+{
+  "schemaVersion": "mprr-fixture-profile-v1",
+  "fixtureId": "vi-history-suite",
+  "fixtureRepoSlug": "svelderrainruiz/vi-history-suite",
+  "fixtureRepoUrl": "https://gitlab.com/svelderrainruiz/vi-history-suite.git",
+  "artifactRoots": {
+    "linuxArtifactRoot": "/mnt/e/VI History Suite",
+    "windowsArtifactRoot": "E:\\VI History Suite",
+    "vmReviewCaptureRoot": "/mnt/e/VI History Suite/vm-review-capture",
+    "vmAttemptReviewCaptureRoot": "/mnt/e/VI History Suite/vm-review-capture/attempts",
+    "reviewCaptureStopwatchSurfaceRoot": "/mnt/e/VI History Suite/review-capture-stopwatch-surface",
+    "reviewCaptureCalibrationSurfaceRoot": "/mnt/e/VI History Suite/review-capture-calibration-surface",
+    "reviewCaptureBenchmarkRoot": "/mnt/e/VI History Suite/review-capture-benchmark",
+    "dockerDiagnosticsRoot": "/mnt/e/VI History Suite/docker-diagnostics",
+    "vmAutoinstallSeedRoot": "/mnt/e/VI History Suite/vm-autoinstall-seeds"
+  },
+  "replay": {
+    "syntheticProofRoot": "/mnt/e/VI History Suite/vm-review-capture/replay-proofs",
+    "hostGovernedControllerRoot": "/mnt/e/VI History Suite/vm-review-capture/host-governed-replay-controller",
+    "virtualBoxSharedFolderBridgeRoot": "/mnt/e/VI History Suite/vm-review-capture/replay-bridges",
+    "virtualBoxGuestReplayRoot": "/mnt/e/VI History Suite/vm-review-capture/vm-guest-replay-runs",
+    "windowsHostReplayPlanRoot": "/mnt/e/VI History Suite/vm-review-capture/windows-host-primary-monitor-replay-plans",
+    "windowsHostReplayRunRoot": "/mnt/e/VI History Suite/vm-review-capture/windows-host-primary-monitor-replay-runs",
+    "windowsHostReplayAttemptRoot": "/mnt/e/VI History Suite/vm-review-capture/windows-host-primary-monitor-replay-attempts"
+  },
+  "monitorPolicy": {
+    "canonicalLiveTarget": "windows-primary-laptop-screen",
+    "operatorObservationSurface": "secondary-monitor",
+    "requiresSecondaryMonitorForObservation": true,
+    "allowExplicitNonPrimaryOverride": true
+  }
+}

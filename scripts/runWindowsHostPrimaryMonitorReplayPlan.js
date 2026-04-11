@@ -6,8 +6,8 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const { loadSyntheticProofReceipt } = require('./runVirtualBoxVmReplayBridge.js');
+const { loadFixtureProfile, summarizeFixtureProfile } = require('./loadFixtureProfile.js');
 
-const defaultOutputRoot = '/mnt/e/VI History Suite/vm-review-capture/windows-host-primary-monitor-replay-plans';
 const defaultSinkId = 'windows-host-primary-monitor-plan-v1';
 const planReceiptFileName = 'windows-host-primary-monitor-replay-plan-receipt.json';
 const planFileName = 'windows-host-primary-monitor-replay-plan.json';
@@ -16,7 +16,7 @@ const actionLedgerFileName = 'windows-host-primary-monitor-replay-action-ledger.
 function usage() {
   return [
     'Usage:',
-    '  node scripts/runWindowsHostPrimaryMonitorReplayPlan.js --synthetic-proof-receipt <path> [--output-dir <path>] [--primary-monitor-bounds-json <json>] [--source-monitor-bounds-json <json>] [--target-monitor-index <integer> | --target-monitor-bounds-json <json>] [--json]',
+    '  node scripts/runWindowsHostPrimaryMonitorReplayPlan.js --synthetic-proof-receipt <path> [--fixture-profile <path>] [--output-dir <path>] [--primary-monitor-bounds-json <json>] [--source-monitor-bounds-json <json>] [--target-monitor-index <integer> | --target-monitor-bounds-json <json>] [--json]',
     '',
     'Consume one retained synthetic VM replay proof receipt and retain one governed Windows host replay plan for one explicit target monitor before real host input injection is trusted.'
   ].join('\n');
@@ -59,6 +59,7 @@ function parseArgs(argv) {
     helpRequested: false,
     json: false,
     syntheticProofReceiptPath: null,
+    fixtureProfilePath: null,
     outputDir: null,
     primaryMonitorBoundsJson: null,
     sourceMonitorBoundsJson: null,
@@ -78,6 +79,10 @@ function parseArgs(argv) {
     }
     if (argument === '--synthetic-proof-receipt') {
       parsed.syntheticProofReceiptPath = path.resolve(requireValue(argument, argv[++index]));
+      continue;
+    }
+    if (argument === '--fixture-profile') {
+      parsed.fixtureProfilePath = path.resolve(requireValue(argument, argv[++index]));
       continue;
     }
     if (argument === '--output-dir') {
@@ -340,6 +345,13 @@ function resolveSourceMonitorBounds(parsed, targetMonitor, primaryMonitorBounds)
 
 function resolveEffectiveOptions(parsed, proofReceipt, deps = {}) {
   const now = deps.now ?? new Date();
+  const loadFixtureProfileImpl = deps.loadFixtureProfileImpl ?? loadFixtureProfile;
+  const fixtureProfile = loadFixtureProfileImpl(parsed.fixtureProfilePath, deps);
+  if (proofReceipt.fixture?.fixtureId && proofReceipt.fixture.fixtureId !== fixtureProfile.fixtureId) {
+    throw new Error(
+      `Windows host replay plan fixture mismatch: proof receipt targets ${proofReceipt.fixture.fixtureId}, not ${fixtureProfile.fixtureId}.`
+    );
+  }
   const targetResolution = resolveTargetMonitor(parsed, deps);
   const sourceMonitorBounds = resolveSourceMonitorBounds(
     parsed,
@@ -349,7 +361,10 @@ function resolveEffectiveOptions(parsed, proofReceipt, deps = {}) {
   const sourceVmName = proofReceipt.vmName ?? 'windows-host-primary-monitor';
   const outputDir =
     parsed.outputDir ??
-    path.join(defaultOutputRoot, `${sanitizePathSegment(sourceVmName)}-${formatUtcPathTimestamp(now)}`);
+    path.join(
+      fixtureProfile.replay.windowsHostReplayPlanRoot,
+      `${sanitizePathSegment(sourceVmName)}-${formatUtcPathTimestamp(now)}`
+    );
   const targetSurfaceId = targetResolution.targetMonitor.isPrimary
     ? 'windows-host-primary-monitor'
     : 'windows-host-monitor';
@@ -361,6 +376,8 @@ function resolveEffectiveOptions(parsed, proofReceipt, deps = {}) {
     helpRequested: parsed.helpRequested,
     json: parsed.json,
     syntheticProofReceiptPath: parsed.syntheticProofReceiptPath,
+    fixtureProfilePath: fixtureProfile.profilePath,
+    fixtureProfile,
     outputDir,
     primaryMonitorBounds: targetResolution.primaryMonitorBounds ? copyBounds(targetResolution.primaryMonitorBounds) : null,
     sourceMonitorBounds,
@@ -548,6 +565,7 @@ function runWindowsHostPrimaryMonitorReplayPlan(parsedOptions, deps = {}) {
   const plan = {
     schemaVersion: 'windows-host-primary-monitor-replay-plan-v1',
     sinkId: options.sinkId,
+    fixture: summarizeFixtureProfile(options.fixtureProfile),
     source: {
       syntheticProofReceiptPath: options.syntheticProofReceiptPath,
       syntheticActionLedgerPath: proof.proofReceipt.files.actionLedgerPath,
@@ -601,6 +619,7 @@ function runWindowsHostPrimaryMonitorReplayPlan(parsedOptions, deps = {}) {
     lastLogicalReplayTimestamp: plan.lastLogicalReplayTimestamp,
     replayViewCounts: proof.proofReceipt.replayViewCounts,
     outputDirectory: options.outputDir,
+    fixture: plan.fixture,
     files: {
       actionLedgerPath,
       planPath,
@@ -664,7 +683,7 @@ if (require.main === module) {
 }
 
 module.exports = {
-  defaultOutputRoot,
+  defaultOutputRoot: loadFixtureProfile().replay.windowsHostReplayPlanRoot,
   defaultSinkId,
   parseArgs,
   resolveEffectiveOptions,

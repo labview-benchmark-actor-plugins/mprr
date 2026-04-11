@@ -6,8 +6,8 @@ const path = require('node:path');
 const { runVirtualBoxVmReplayBridge } = require('./runVirtualBoxVmReplayBridge.js');
 const { runWindowsHostPrimaryMonitorReplayPlan } = require('./runWindowsHostPrimaryMonitorReplayPlan.js');
 const { runWindowsHostPrimaryMonitorReplayActuator } = require('./runWindowsHostPrimaryMonitorReplayActuator.js');
+const { loadFixtureProfile, summarizeFixtureProfile } = require('./loadFixtureProfile.js');
 
-const defaultOutputRoot = '/mnt/e/VI History Suite/vm-review-capture/host-governed-replay-controller';
 const controllerReceiptFileName = 'host-governed-replay-controller-receipt.json';
 
 const SupportedSinks = {
@@ -19,7 +19,7 @@ const SupportedSinks = {
 function usage() {
   return [
     'Usage:',
-    '  node scripts/runHostGovernedReplayController.js --synthetic-proof-receipt <path> --sink <virtualbox-shared-folder-bridge|windows-host-primary-monitor-plan|windows-host-primary-monitor-actuator> [--output-dir <path>] [--shared-folder-root <path>] [--primary-monitor-bounds-json <json>] [--source-monitor-bounds-json <json>] [--target-monitor-index <integer> | --target-monitor-bounds-json <json>] [--mode <dry-run|execute>] [--countdown-seconds <integer>] [--stop-file <path>] [--json]',
+    '  node scripts/runHostGovernedReplayController.js --synthetic-proof-receipt <path> --sink <virtualbox-shared-folder-bridge|windows-host-primary-monitor-plan|windows-host-primary-monitor-actuator> [--fixture-profile <path>] [--output-dir <path>] [--shared-folder-root <path>] [--primary-monitor-bounds-json <json>] [--source-monitor-bounds-json <json>] [--target-monitor-index <integer> | --target-monitor-bounds-json <json>] [--mode <dry-run|execute>] [--countdown-seconds <integer>] [--stop-file <path>] [--json]',
     '',
     'Host-govern one retained synthetic replay proof into an explicit replay sink while retaining one controller receipt that links source proof to sink delivery.'
   ].join('\n');
@@ -54,6 +54,7 @@ function parseArgs(argv) {
     json: false,
     syntheticProofReceiptPath: null,
     sink: null,
+    fixtureProfilePath: null,
     outputDir: null,
     sharedFolderRoot: null,
     primaryMonitorBoundsJson: null,
@@ -81,6 +82,10 @@ function parseArgs(argv) {
     }
     if (argument === '--sink') {
       parsed.sink = requireValue(argument, argv[++index]);
+      continue;
+    }
+    if (argument === '--fixture-profile') {
+      parsed.fixtureProfilePath = path.resolve(requireValue(argument, argv[++index]));
       continue;
     }
     if (argument === '--output-dir') {
@@ -142,10 +147,12 @@ function parseArgs(argv) {
 
 function resolveEffectiveOptions(parsed, deps = {}) {
   const now = deps.now ?? new Date();
+  const loadFixtureProfileImpl = deps.loadFixtureProfileImpl ?? loadFixtureProfile;
+  const fixtureProfile = loadFixtureProfileImpl(parsed.fixtureProfilePath, deps);
   const outputDir =
     parsed.outputDir ??
     path.join(
-      defaultOutputRoot,
+      fixtureProfile.replay.hostGovernedControllerRoot,
       `${sanitizePathSegment(parsed.sink)}-${formatUtcPathTimestamp(now)}`
     );
 
@@ -154,6 +161,8 @@ function resolveEffectiveOptions(parsed, deps = {}) {
     json: parsed.json,
     syntheticProofReceiptPath: parsed.syntheticProofReceiptPath,
     sink: parsed.sink,
+    fixtureProfilePath: fixtureProfile.profilePath,
+    fixtureProfile,
     outputDir,
     sharedFolderRoot: parsed.sharedFolderRoot,
     primaryMonitorBoundsJson: parsed.primaryMonitorBoundsJson,
@@ -181,6 +190,7 @@ function dispatchReplaySink(options, deps = {}) {
       return runVirtualBoxVmReplayBridge(
         {
           syntheticProofReceiptPath: options.syntheticProofReceiptPath,
+          fixtureProfilePath: options.fixtureProfilePath,
           outputDir: sinkOutputDir,
           sharedFolderRoot: options.sharedFolderRoot
         },
@@ -190,6 +200,7 @@ function dispatchReplaySink(options, deps = {}) {
       return runWindowsHostPrimaryMonitorReplayPlan(
         {
           syntheticProofReceiptPath: options.syntheticProofReceiptPath,
+          fixtureProfilePath: options.fixtureProfilePath,
           outputDir: sinkOutputDir,
           primaryMonitorBoundsJson: options.primaryMonitorBoundsJson,
           sourceMonitorBoundsJson: options.sourceMonitorBoundsJson,
@@ -202,6 +213,7 @@ function dispatchReplaySink(options, deps = {}) {
       const planReceipt = runWindowsHostPrimaryMonitorReplayPlan(
         {
           syntheticProofReceiptPath: options.syntheticProofReceiptPath,
+          fixtureProfilePath: options.fixtureProfilePath,
           outputDir: path.join(sinkOutputDir, 'plan'),
           primaryMonitorBoundsJson: options.primaryMonitorBoundsJson,
           sourceMonitorBoundsJson: options.sourceMonitorBoundsJson,
@@ -214,6 +226,7 @@ function dispatchReplaySink(options, deps = {}) {
       return runWindowsHostPrimaryMonitorReplayActuator(
         {
           planReceiptPath: planReceipt.files.receiptPath,
+          fixtureProfilePath: options.fixtureProfilePath,
           outputDir: path.join(sinkOutputDir, 'actuator'),
           mode: options.mode ?? 'dry-run',
           countdownSeconds: options.countdownSeconds ?? 5,
@@ -246,6 +259,7 @@ function runHostGovernedReplayController(parsedOptions, deps = {}) {
     firstLogicalReplayTimestamp: sinkReceipt.firstLogicalReplayTimestamp,
     lastLogicalReplayTimestamp: sinkReceipt.lastLogicalReplayTimestamp,
     outputDirectory: options.outputDir,
+    fixture: summarizeFixtureProfile(options.fixtureProfile),
     files: {
       receiptPath,
       sinkReceiptPath: sinkReceipt.files?.receiptPath ?? null
@@ -312,7 +326,7 @@ if (require.main === module) {
 }
 
 module.exports = {
-  defaultOutputRoot,
+  defaultOutputRoot: loadFixtureProfile().replay.hostGovernedControllerRoot,
   SupportedSinks,
   parseArgs,
   resolveEffectiveOptions,

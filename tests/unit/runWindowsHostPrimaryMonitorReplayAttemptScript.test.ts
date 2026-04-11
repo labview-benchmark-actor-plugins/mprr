@@ -91,6 +91,33 @@ describe('runWindowsHostPrimaryMonitorReplayAttempt script', () => {
     expect(options.vmName).toBe('fixture-vm');
   });
 
+  it('derives the default attempt output root from the governed fixture profile when none is supplied', () => {
+    const parsed = parseArgs([
+      '--attempt-id',
+      'attempt-123',
+      '--fixture-manifest',
+      '/tmp/fixture/fixture-manifest.json',
+      '--fixture-profile',
+      '/tmp/vihs-fixture-profile.json'
+    ]);
+
+    const options = resolveEffectiveOptions(parsed, {
+      now: new Date('2026-04-10T23:15:00.000Z'),
+      loadFixtureProfileImpl: () => ({
+        profilePath: '/tmp/vihs-fixture-profile.json',
+        replay: {
+          windowsHostReplayAttemptRoot: '/tmp/vihs-attempts'
+        }
+      })
+    });
+
+    expect(options.fixtureProfilePath).toBe('/tmp/vihs-fixture-profile.json');
+    expect(options.outputRoot).toBe('/tmp/vihs-attempts');
+    expect(options.outputDirectory).toContain(
+      '/tmp/vihs-attempts/attempt-123/host-replay-attempt-20260410-231500z'
+    );
+  });
+
   it('retains one dry-run attempt receipt with setup-profile, proof lineage, and controller linkage', { timeout: 20000 }, () => {
     const fixtureDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-host-attempt-fixture-'));
     const outputRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-host-attempt-out-'));

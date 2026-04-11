@@ -9,6 +9,7 @@ const {
   captureWindowsPrimaryMonitorReferenceScreenshot,
   translateLinuxPathToWindows
 } = require('./captureWindowsPrimaryMonitorReferenceScreenshot.js');
+const { loadFixtureProfile, summarizeFixtureProfile } = require('./loadFixtureProfile.js');
 
 const repoRoot = path.resolve(path.dirname(fs.realpathSync.native(__filename)), '..');
 const powershellActionScriptPath = path.join(
@@ -17,7 +18,6 @@ const powershellActionScriptPath = path.join(
   'invokeWindowsHostPrimaryMonitorReplayAction.ps1'
 );
 
-const defaultOutputRoot = '/mnt/e/VI History Suite/vm-review-capture/windows-host-primary-monitor-replay-runs';
 const defaultMode = 'dry-run';
 const defaultCountdownSeconds = 5;
 const actuatorReceiptFileName = 'windows-host-primary-monitor-replay-actuator-receipt.json';
@@ -29,7 +29,7 @@ const stopFileOutcome = 'stopped-by-stop-file';
 function usage() {
   return [
     'Usage:',
-    '  node scripts/runWindowsHostPrimaryMonitorReplayActuator.js --plan-receipt <path> [--output-dir <path>] [--mode <dry-run|execute>] [--countdown-seconds <integer>] [--stop-file <path>] [--json]',
+    '  node scripts/runWindowsHostPrimaryMonitorReplayActuator.js --plan-receipt <path> [--fixture-profile <path>] [--output-dir <path>] [--mode <dry-run|execute>] [--countdown-seconds <integer>] [--stop-file <path>] [--json]',
     '',
     'Consume one retained Windows host replay plan, enforce explicit safety gates, and optionally actuate ordered host replay actions on the governed selected monitor.'
   ].join('\n');
@@ -72,6 +72,7 @@ function parseArgs(argv) {
     helpRequested: false,
     json: false,
     planReceiptPath: null,
+    fixtureProfilePath: null,
     outputDir: null,
     mode: defaultMode,
     countdownSeconds: defaultCountdownSeconds,
@@ -90,6 +91,10 @@ function parseArgs(argv) {
     }
     if (argument === '--plan-receipt') {
       parsed.planReceiptPath = path.resolve(requireValue(argument, argv[++index]));
+      continue;
+    }
+    if (argument === '--fixture-profile') {
+      parsed.fixtureProfilePath = path.resolve(requireValue(argument, argv[++index]));
       continue;
     }
     if (argument === '--output-dir') {
@@ -174,10 +179,20 @@ function validateMonitorBounds(bounds, label = 'monitor bounds') {
 
 function resolveEffectiveOptions(parsed, planReceipt, deps = {}) {
   const now = deps.now ?? new Date();
+  const loadFixtureProfileImpl = deps.loadFixtureProfileImpl ?? loadFixtureProfile;
+  const fixtureProfile = loadFixtureProfileImpl(parsed.fixtureProfilePath, deps);
+  if (planReceipt.fixture?.fixtureId && planReceipt.fixture.fixtureId !== fixtureProfile.fixtureId) {
+    throw new Error(
+      `Windows host replay actuator fixture mismatch: replay plan targets ${planReceipt.fixture.fixtureId}, not ${fixtureProfile.fixtureId}.`
+    );
+  }
   const sourceVmName = planReceipt.sourceVmName ?? planReceipt.source?.syntheticVmName ?? 'windows-host-primary-monitor';
   const outputDir =
     parsed.outputDir ??
-    path.join(defaultOutputRoot, `${sanitizePathSegment(sourceVmName)}-${formatUtcPathTimestamp(now)}`);
+    path.join(
+      fixtureProfile.replay.windowsHostReplayRunRoot,
+      `${sanitizePathSegment(sourceVmName)}-${formatUtcPathTimestamp(now)}`
+    );
 
   const mode = parsed.mode ?? defaultMode;
   const countdownSeconds = parsed.countdownSeconds ?? defaultCountdownSeconds;
@@ -195,6 +210,8 @@ function resolveEffectiveOptions(parsed, planReceipt, deps = {}) {
     helpRequested: parsed.helpRequested,
     json: parsed.json,
     planReceiptPath: parsed.planReceiptPath,
+    fixtureProfilePath: fixtureProfile.profilePath,
+    fixtureProfile,
     outputDir,
     mode,
     countdownSeconds,
@@ -800,6 +817,7 @@ function runWindowsHostPrimaryMonitorReplayActuator(parsedOptions, deps = {}) {
     lastLogicalReplayTimestamp: planReceipt.lastLogicalReplayTimestamp,
     replayViewCounts: planReceipt.replayViewCounts,
     outputDirectory: options.outputDir,
+    fixture: summarizeFixtureProfile(options.fixtureProfile),
     files: {
       planReceiptPath: parsedOptions.planReceiptPath,
       planPath,
@@ -888,7 +906,7 @@ if (require.main === module) {
 }
 
 module.exports = {
-  defaultOutputRoot,
+  defaultOutputRoot: loadFixtureProfile().replay.windowsHostReplayRunRoot,
   parseArgs,
   resolveEffectiveOptions,
   materializeHostExecutionEntries,
