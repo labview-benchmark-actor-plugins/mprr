@@ -76,6 +76,11 @@ in the `vi-history-suite` tranche:
   plan, revalidates the plan and action digests, defaults to dry-run, and
   only injects real host input behind execute mode, countdown, stop-file,
   and independent pre/post safety-screenshot gates
+- Windows host primary-monitor replay attempt runner that captures one
+  attempt-scoped setup profile, accepts retained synthetic proof or proof-
+  generating fixture inputs, routes them through the host-governed actuator
+  sink, and retains one attempt receipt linking proof, controller, actuator,
+  and stop-file lineage
 - VM review-capture runtime and VirtualBox bootstrap proof surfaces
 
 ## Agent-Operated Workflow
@@ -105,6 +110,7 @@ node scripts/runVirtualBoxGuestReplayAdapter.js --bridge-envelope <path> --mode 
 node scripts/runHostGovernedReplayController.js --synthetic-proof-receipt <path> --sink windows-host-primary-monitor-plan --json
 node scripts/runHostGovernedReplayController.js --synthetic-proof-receipt <path> --sink windows-host-primary-monitor-actuator --mode dry-run --json
 node scripts/runWindowsHostPrimaryMonitorReplayActuator.js --plan-receipt <path> --mode dry-run --json
+node scripts/runWindowsHostPrimaryMonitorReplayAttempt.js --attempt-id <id> --fixture-manifest <path> --mode dry-run --json
 npm run test:transport
 npm run test:vm-runtime
 npm run review:capture:stopwatch:host
