@@ -1,8 +1,8 @@
 # MPRR Test Plan
 
 - `TEST-DOC-001`: run `tests/unit/mprrTransportDocs.test.ts` and confirm the
-  README, ADR-0001, ADR-0002, ADR-0003, ADR-0010, SRS, RTM, and test plan
-  remain aligned on the `mprr` authority boundary, the `vi-history-suite`
+  README, ADR-0001, ADR-0002, ADR-0003, ADR-0010, ADR-0011, SRS, RTM, and
+  test plan remain aligned on the `mprr` authority boundary, the `vi-history-suite`
   first-fixture designation, the `E:\VI History Suite` fixture output root,
   the TDMS-compatible transport contract, the `vm-review-capture`,
   `review-capture-stopwatch-surface`, `review-capture-calibration-surface`,
@@ -12,7 +12,8 @@
   branches deleted by default unless intentionally retained, GitLab CI as a
   non-blocking remote signal for normal progress, the reader-driven
   normalized replay timeline surface, the machine-readable
-  `vi-history-suite` fixture profile binding, and the Windows host
+  `vi-history-suite` fixture profile binding, the machine-readable
+  `vi-history-suite` procedure-lane profile, and the Windows host
   primary-monitor actuation safety-gate boundary plus the attempt-scoped
   Windows-host replay runner
 - `TEST-UNIT-001`: run `tests/unit/reviewCaptureTransportWriterDotnet.test.ts`
@@ -122,6 +123,14 @@
   lane, while the replay stack derives default replay output roots from that
   profile, retains fixture-profile lineage in replay evidence, and fails
   closed on explicit retained fixture-id mismatches
+- `TEST-UNIT-022`: run `tests/unit/loadProcedureProfileScript.test.ts` and
+  `tests/unit/runProcedureLaneScript.test.ts` and prove the first
+  `vi-history-suite` Windows-host replay procedure profile retains accepted
+  replay sources, attempt-id prefix, VM defaults, and operator workflow
+  expectations, while the procedure-lane runner derives one attempt id when
+  omitted, delegates to the governed Windows-host replay attempt surface
+  through the retained fixture profile boundary, retains one procedure-lane receipt,
+  and fails closed on unsupported procedure kinds or replay sources
 - `TEST-UNIT-003`: run `tests/unit/reviewCaptureTransportReaderDotnet.test.ts`
   and prove the reader decodes UTF-8 length-prefixed annotation and trigger
   payloads from handcrafted binary fixtures, validates one shared fixture
