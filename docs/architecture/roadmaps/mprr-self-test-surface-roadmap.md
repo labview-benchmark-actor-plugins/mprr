@@ -101,5 +101,7 @@ or non-authoritative.
 - The second implementation branch now also retains one governed
   `ground-truth-ledger.json` sidecar for that surface under
   `E:\MPRR\review-capture-self-test-surface`.
+- The third implementation branch now also retains one governed transport
+  conformance harness at `scripts/runReviewCaptureSelfTestTransportConformance.js`.
 - The self-test surface is a lower-layer proving surface, not a replacement for
   the real `vi-history-suite` fixture lane.

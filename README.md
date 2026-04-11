@@ -344,6 +344,13 @@ ledger captures the periodic stopwatch timing authority, binary-strip encoding
 contract, input-driven click/trigger event ids, and status/highlight timing
 contract without depending on OCR alone.
 
+The third implemented slice now adds one governed conformance harness at
+`scripts/runReviewCaptureSelfTestTransportConformance.js`, exposed through
+`npm run review:capture:self-test:conformance`. It compares the retained
+ground-truth ledger, one retained image-derived timing receipt, the TDMS short
+packet timing slots from `capture-bus.jsonl`, and the reader replay plan while
+retaining jitter and skew metrics in one conformance receipt.
+
 That planned work is governed by
 `docs/architecture/adr/ADR-0020-mprr-owned-self-test-fiducial-stopwatch-and-ground-truth-ledger.md`
 and the feature-branch roadmap at
