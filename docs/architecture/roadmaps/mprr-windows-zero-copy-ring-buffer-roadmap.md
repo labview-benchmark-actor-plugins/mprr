@@ -19,6 +19,8 @@ by:
 
 It is anchored to
 `docs/architecture/adr/ADR-0031-windows-first-zero-copy-rolling-block-substrate-beneath-dual-packet-path.md`
+and
+`docs/architecture/adr/ADR-0032-windows-zero-copy-packet-harness-cli-boundary.md`
 and uses the research set copied into
 `docs/research/windows/zero-copy-ring-buffer/`.
 
@@ -48,6 +50,8 @@ The new design must stay coupled to these existing repo authorities:
   `docs/architecture/adr/ADR-0027-dual-packet-operator-control-session-and-start-stop-contract.md`
   and
   `docs/architecture/adr/ADR-0030-dual-packet-fail-closed-gate-and-fixture-enforcement.md`
+- internal packet-harness boundary for future zero-copy inputs:
+  `docs/architecture/adr/ADR-0032-windows-zero-copy-packet-harness-cli-boundary.md`
 - current live-capture surfaces:
   `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`,
   `tools/review-capture-dual-packet-self-test-writer/Program.cs`, and

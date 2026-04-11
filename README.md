@@ -483,7 +483,9 @@ bypass the earlier packet-contract and bounded-RAM proof surfaces.
 
 The next proposed Windows-first zero-copy ring-buffer phase is governed by
 `docs/architecture/adr/ADR-0031-windows-first-zero-copy-rolling-block-substrate-beneath-dual-packet-path.md`
-and the implementation roadmap at
+and the packet-harness companion decision at
+`docs/architecture/adr/ADR-0032-windows-zero-copy-packet-harness-cli-boundary.md`,
+plus the implementation roadmap at
 `docs/architecture/roadmaps/mprr-windows-zero-copy-ring-buffer-roadmap.md`.
 That design keeps one Windows-first bounded-memory rolling-block substrate
 beneath the current dual-packet short-packet and long-packet export path

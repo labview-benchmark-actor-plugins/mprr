@@ -610,5 +610,5 @@
   both proof families remain authoritative
 
 The Windows-first rolling-block verification package is anchored to
-`ADR-0031` and the roadmap at
+`ADR-0031`, `ADR-0032`, and the roadmap at
 `docs/architecture/roadmaps/mprr-windows-zero-copy-ring-buffer-roadmap.md`.
