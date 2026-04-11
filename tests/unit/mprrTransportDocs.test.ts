@@ -104,6 +104,10 @@ describe('MPRR transport docs alignment', () => {
     const rtm = read('docs/requirements/rtm.csv');
     const testPlan = read('docs/testing/test-plan.md');
     const normalizedTestPlan = normalizeWhitespace(testPlan);
+    const watchdogRoadmap = read(
+      'docs/architecture/roadmaps/zero-lineage-watchdog-supervision-roadmap.md'
+    );
+    const normalizedWatchdogRoadmap = normalizeWhitespace(watchdogRoadmap);
 
     expect(readme).toContain('Manual Procedure Record and Replay');
     expect(readme).toContain('vi-history-suite');
@@ -113,6 +117,7 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain('E:\\VI History Suite\\vm-review-capture\\guest-preparation-attempts');
     expect(readme).toContain('vm-live-progress-state.json');
     expect(readme).toContain('watchdog supervision');
+    expect(readme).toContain('zero-lineage-watchdog-supervision-roadmap.md');
     expect(readme).toContain('review-capture-stopwatch-surface');
     expect(readme).toContain('review-capture-calibration-surface');
     expect(readme).toContain('review-capture-benchmark');
@@ -384,6 +389,14 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedVmLiveProgressAdr).toContain('recovery-action');
     expect(normalizedVmLiveProgressAdr).toContain('review-capture stop path');
     expect(normalizedVmLiveProgressAdr).toContain('operator-event recorder stop path');
+    expect(watchdogRoadmap).toContain('Zero-Lineage Watchdog Supervision Roadmap');
+    expect(normalizedWatchdogRoadmap).toContain('feature/zero-lineage-watchdog-supervisor');
+    expect(normalizedWatchdogRoadmap).toContain('feature/live-progress-liveness-contract');
+    expect(normalizedWatchdogRoadmap).toContain('feature/live-progress-recovery-actions');
+    expect(normalizedWatchdogRoadmap).toContain('feature/zero-lineage-poisoned-receipt-classifier');
+    expect(normalizedWatchdogRoadmap).toContain('TEST-UNIT-034');
+    expect(normalizedWatchdogRoadmap).toContain('MPRR-REQ-073');
+    expect(normalizedWatchdogRoadmap).toContain('MPRR-REQ-077');
 
     expect(fixtureProfile).toContain('"fixtureId": "vi-history-suite"');
     expect(fixtureProfile).toContain('"windowsArtifactRoot": "E:\\\\VI History Suite"');
