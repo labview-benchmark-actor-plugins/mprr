@@ -94,6 +94,10 @@ describe('VM attempt operator-event recorder scripts', () => {
         stderrLogPath: paths.stderrLogPath,
         transportOutputDirectory: paths.transportOutputDirectory,
         expectedTransportReceiptPath: paths.transportReceiptPath,
+        expectedClassifierReceiptPath: paths.classifierReceiptPath,
+        expectedEventWindowJournalPath: paths.eventWindowJournalPath,
+        expectedActionLogPath: paths.actionLogPath,
+        expectedPersistedRangeIntentsPath: paths.persistedRangeIntentsPath,
         expectedFixtureManifestPath: paths.fixtureManifestPath,
         expectedCaptureBusPath: paths.captureBusPath,
         finalReceiptPath: paths.finalReceiptPath
@@ -128,6 +132,18 @@ describe('VM attempt operator-event recorder scripts', () => {
       {
         isProcessRunningImpl: () => false,
         getProcessStateImpl: () => null,
+        classifyRawOperatorEventLogImpl: () => ({
+          classifierReceiptPath: paths.classifierReceiptPath,
+          eventWindowJournalPath: paths.eventWindowJournalPath,
+          actionLogPath: paths.actionLogPath,
+          persistedRangeIntentsPath: paths.persistedRangeIntentsPath,
+          eventWindowCount: 1,
+          sustainedMouseDownCount: 0,
+          sustainedMouseDragCount: 1,
+          sustainedMouseDragWithKeystrokesCount: 0,
+          persistIntentCount: 1,
+          sharedPersistIntentCount: 0
+        }),
         buildTransportRecorderAssemblyImpl: () => '/tmp/ReviewCaptureTransportRecorder.dll',
         spawnSyncImpl: () => ({
           status: 0,
@@ -148,9 +164,15 @@ describe('VM attempt operator-event recorder scripts', () => {
 
     expect(receipt.authorityStatus).toBe('authoritative');
     expect(receipt.status).toBe('sealed');
+    expect(receipt.classifier.eventWindowCount).toBe(1);
+    expect(receipt.classifier.persistIntentCount).toBe(1);
     expect(receipt.transport.packetCount).toBe(5);
     expect(receipt.transport.governedTriggerCount).toBe(2);
     expect(receipt.summary.totalCapturedInputEventCount).toBe(3);
+    expect(receipt.files.classifierReceiptPath).toBe(paths.classifierReceiptPath);
+    expect(receipt.files.eventWindowJournalPath).toBe(paths.eventWindowJournalPath);
+    expect(receipt.files.actionLogPath).toBe(paths.actionLogPath);
+    expect(receipt.files.persistedRangeIntentsPath).toBe(paths.persistedRangeIntentsPath);
     expect(fs.existsSync(paths.finalReceiptPath)).toBe(true);
   });
 });

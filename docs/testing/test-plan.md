@@ -559,15 +559,17 @@
 - `TEST-UNIT-068`: run
   `tests/unit/reviewCaptureWindowsZeroCopyOverlap.test.ts` and prove
   overlapping event windows keep separate trigger identity and replay metadata
-  while sharing one persisted block-range set when they resolve to the same
-  current-plus-next block pair
+  while sharing one current-plus-next persisted-range intent set when they
+  resolve to the same block pair, which is the governed branch-3 precursor to
+  the later byte-backed persisted block-range layer
 - `TEST-UNIT-069`: run
   `tests/unit/reviewCaptureWindowsZeroCopyEventWindowClassifier.test.ts` and
-  prove the governed event model classifies `sustained-mouse-down`,
+  `tests/unit/vmAttemptOperatorEventRecorderScripts.test.ts` and prove the
+  governed event model classifies `sustained-mouse-down`,
   `sustained-mouse-drag`, and `sustained-mouse-drag-with-keystrokes` using the
   retained `50 millisecond` debounce, `100 millisecond` hold threshold,
-  `6-pixel` drag threshold, `75 millisecond` quiet window, and keyboard-
-  association rules
+  `6-pixel` drag threshold, `75 millisecond` quiet window, keyboard-
+  association rules, and retained classifier artifacts
 - `TEST-UNIT-070`: run
   `tests/unit/reviewCaptureWindowsZeroCopyCapacityAndPressure.test.ts` and
   prove startup admission control rejects insufficient configured ring

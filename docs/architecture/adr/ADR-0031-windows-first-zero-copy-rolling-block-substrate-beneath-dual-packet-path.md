@@ -232,3 +232,14 @@ The second roadmap slice now extends that proof with retained
 `control/block-clock-summary.json` artifact that records rollover count,
 steady-state attainment, reclaim eligibility, reclaimed block ids, and
 boundary-trigger placement facts.
+The third roadmap slice now adds
+`scripts/reviewCaptureWindowsZeroCopyEventWindowClassifier.js` plus recorder
+path integration in `scripts/stopVmAttemptOperatorEventRecorder.js`, so raw
+Windows operator input is classified into `sustained-mouse-down`,
+`sustained-mouse-drag`, and `sustained-mouse-drag-with-keystrokes` windows
+using the governed debounce, hold, drag, and quiet-window thresholds. That
+slice retains `event-window-journal.jsonl`, `action-log.jsonl`,
+`persisted-range-intents.json`, and `event-window-classifier-receipt.json`.
+Its overlap proof is intentionally scoped to one shared current-plus-next
+persisted-range intent identity; later persistence-journal work still has to
+prove the byte-backed persisted block-range layer beneath that identity.

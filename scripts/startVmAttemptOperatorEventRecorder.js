@@ -129,6 +129,26 @@ function buildOperatorEventRecorderPaths(outputDirectory) {
       'operator-event-transport',
       'operator-event-transport-receipt.json'
     ),
+    classifierReceiptPath: path.join(
+      path.resolve(outputDirectory),
+      'operator-event-transport',
+      'event-window-classifier-receipt.json'
+    ),
+    eventWindowJournalPath: path.join(
+      path.resolve(outputDirectory),
+      'operator-event-transport',
+      'event-window-journal.jsonl'
+    ),
+    actionLogPath: path.join(
+      path.resolve(outputDirectory),
+      'operator-event-transport',
+      'action-log.jsonl'
+    ),
+    persistedRangeIntentsPath: path.join(
+      path.resolve(outputDirectory),
+      'operator-event-transport',
+      'persisted-range-intents.json'
+    ),
     fixtureManifestPath: path.join(
       path.resolve(outputDirectory),
       'operator-event-transport',
@@ -218,6 +238,10 @@ function startVmAttemptOperatorEventRecorder(options, deps = {}) {
     stderrLogPath: paths.stderrLogPath,
     transportOutputDirectory: paths.transportOutputDirectory,
     expectedTransportReceiptPath: paths.transportReceiptPath,
+    expectedClassifierReceiptPath: paths.classifierReceiptPath,
+    expectedEventWindowJournalPath: paths.eventWindowJournalPath,
+    expectedActionLogPath: paths.actionLogPath,
+    expectedPersistedRangeIntentsPath: paths.persistedRangeIntentsPath,
     expectedFixtureManifestPath: paths.fixtureManifestPath,
     expectedCaptureBusPath: paths.captureBusPath,
     finalReceiptPath: paths.finalReceiptPath
