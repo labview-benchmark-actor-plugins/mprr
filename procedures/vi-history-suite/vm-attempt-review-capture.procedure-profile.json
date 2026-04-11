@@ -1,0 +1,24 @@
+{
+  "schemaVersion": "mprr-procedure-profile-v1",
+  "procedureId": "vi-history-suite.vm-attempt-review-capture",
+  "procedureLabel": "VI History Suite VM attempt review-capture lane",
+  "procedureKind": "vm-attempt-review-capture",
+  "description": "Governed vi-history-suite VM review-capture start/stop lane with calibration-oracle preflight and independent-witness authority under E:\\VI History Suite\\vm-review-capture.",
+  "fixtureId": "vi-history-suite",
+  "fixtureProfilePath": "fixtures/vi-history-suite.fixture-profile.json",
+  "attemptIdPrefix": "vihs-vm-capture",
+  "supportedPhases": [
+    "start",
+    "stop"
+  ],
+  "defaults": {
+    "targetFps": 18,
+    "stopReason": "attempt-sealed",
+    "stopWaitMs": 300000
+  },
+  "operatorWorkflow": {
+    "canonicalLiveTarget": "windows-primary-laptop-screen",
+    "operatorObservationSurface": "secondary-monitor",
+    "requiresSecondaryMonitorForObservation": true
+  }
+}
