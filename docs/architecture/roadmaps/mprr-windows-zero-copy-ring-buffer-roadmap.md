@@ -413,6 +413,8 @@ ring-buffer-side mutation.
 ## Implementation Phases
 
 1. `feature/windows-zero-copy-short-ring-core`
+   Status:
+   Implemented
    Objective:
    prove one Windows-native pagefile-backed placeholder double-mapped short-
    packet ring with one control block and one `SPSC` reserve or publish path
@@ -428,6 +430,11 @@ ring-buffer-side mutation.
    behavior
    Must test:
    map creation, wrap correctness, `WaitOnAddress` wake behavior, and cleanup
+   Implemented surfaces:
+   `tools/review-capture-windows-zero-copy-ring/Program.cs`,
+   `scripts/runReviewCaptureWindowsZeroCopyShortRing.js`,
+   `tests/unit/runReviewCaptureWindowsZeroCopyShortRingScript.test.ts`, and
+   `tests/unit/reviewCaptureWindowsZeroCopyShortRingDotnet.test.ts`
 
 2. `feature/windows-zero-copy-block-clock-and-descriptors`
    Objective:
