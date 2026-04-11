@@ -447,6 +447,7 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedSelfTestRoadmap).toContain('scripts/runReviewCaptureSelfTestTransportConformance.js');
     expect(normalizedSelfTestRoadmap).toContain('scripts/runReviewCaptureSelfTestStressProfiles.js');
     expect(normalizedSelfTestRoadmap).toContain('scripts/runReviewCaptureSelfTestFailClosedGate.js');
+    expect(normalizedSelfTestRoadmap).toContain('scripts/enforceFixtureSelfTestGate.js');
     expect(normalizedSelfTestRoadmap).toContain('tools/review-capture-self-test-surface/Program.cs');
     expect(normalizedSelfTestRoadmap).toContain('ground-truth-ledger.json');
     expect(normalizedSelfTestRoadmap).toContain('review:capture:self-test:stress-profiles');
@@ -474,11 +475,14 @@ describe('MPRR transport docs alignment', () => {
     expect(fixtureProfile).toContain('"windowsHostReplayAttemptRoot": "/mnt/e/VI History Suite/vm-review-capture/windows-host-primary-monitor-replay-attempts"');
     expect(fixtureProfile).toContain('"canonicalLiveTarget": "windows-primary-laptop-screen"');
     expect(fixtureProfile).toContain('"operatorObservationSurface": "secondary-monitor"');
+    expect(fixtureProfile).toContain('"stressEvidenceRoot": "/mnt/e/MPRR/review-capture-self-test-surface/stress-profiles"');
+    expect(fixtureProfile).toContain('"fixtureGateReceiptRoot": "/mnt/e/VI History Suite/vm-review-capture/self-test-gate"');
 
     expect(procedureProfile).toContain('"procedureId": "vi-history-suite.windows-host-primary-monitor-replay"');
     expect(procedureProfile).toContain('"procedureKind": "windows-host-primary-monitor-replay-attempt"');
     expect(procedureProfile).toContain('"fixtureProfilePath": "fixtures/vi-history-suite.fixture-profile.json"');
     expect(procedureProfile).toContain('"attemptIdPrefix": "vihs-host-replay"');
+    expect(procedureProfile).toContain('"requiresLowerLayerSelfTestGate": true');
     expect(procedureProfile).toContain('"canonicalLiveTarget": "windows-primary-laptop-screen"');
     expect(procedureProfile).toContain('"operatorObservationSurface": "secondary-monitor"');
 
@@ -492,6 +496,7 @@ describe('MPRR transport docs alignment', () => {
       '"fixtureProfilePath": "fixtures/vi-history-suite.fixture-profile.json"'
     );
     expect(windowsHostCaptureProcedureProfile).toContain('"attemptIdPrefix": "vihs-windows-host-capture"');
+    expect(windowsHostCaptureProcedureProfile).toContain('"requiresLowerLayerSelfTestGate": true');
     expect(windowsHostCaptureProcedureProfile).toContain('"supportedPhases"');
     expect(windowsHostCaptureProcedureProfile).toContain('"targetFps": 12');
     expect(windowsHostCaptureProcedureProfile).toContain(
@@ -501,6 +506,7 @@ describe('MPRR transport docs alignment', () => {
     expect(vmGuestCaptureProcedureProfile).toContain(
       '"procedureId": "vi-history-suite.virtualbox-vm-guest-review-capture"'
     );
+    expect(vmGuestCaptureProcedureProfile).toContain('"requiresLowerLayerSelfTestGate": true');
     expect(vmGuestCaptureProcedureProfile).toContain(
       '"procedureKind": "virtualbox-vm-guest-review-capture"'
     );
@@ -516,6 +522,7 @@ describe('MPRR transport docs alignment', () => {
       '"procedureKind": "virtualbox-vm-guest-kickoff"'
     );
     expect(vmGuestKickoffProcedureProfile).toContain('"attemptIdPrefix": "vihs-vm-guest-kickoff"');
+    expect(vmGuestKickoffProcedureProfile).toContain('"requiresLowerLayerSelfTestGate": true');
     expect(vmGuestKickoffProcedureProfile).toContain('"guestPlatformId": "virtualbox-ubuntu-24.04.4-desktop"');
     expect(vmGuestKickoffProcedureProfile).toContain(
       '"installedExtensionId": "svelderrainruiz.vi-history-suite"'

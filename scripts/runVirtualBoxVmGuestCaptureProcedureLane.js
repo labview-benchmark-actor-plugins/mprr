@@ -12,6 +12,10 @@ const {
 const {
   stopVmAttemptOperatorEventRecorder
 } = require('./stopVmAttemptOperatorEventRecorder.js');
+const {
+  enforceFixtureSelfTestGate,
+  summarizeFixtureSelfTestGate
+} = require('./enforceFixtureSelfTestGate.js');
 
 const startProcedureReceiptFileName = 'virtualbox-vm-guest-capture-procedure-lane-start.json';
 const stopProcedureReceiptFileName = 'virtualbox-vm-guest-capture-procedure-lane-stop.json';
@@ -274,6 +278,16 @@ function runVirtualBoxVmGuestCaptureProcedureLane(parsed, deps = {}) {
   const now = deps.now ?? new Date();
 
   if (options.phase === 'start') {
+    const enforceFixtureSelfTestGateImpl =
+      deps.enforceFixtureSelfTestGateImpl ?? enforceFixtureSelfTestGate;
+    const fixtureSelfTestGateReceipt = enforceFixtureSelfTestGateImpl(
+      options.procedureProfile,
+      {
+        attemptId: options.attemptId,
+        phase: 'start',
+        now
+      }
+    );
     const guestReadyReceipt = readJson(options.guestReadyReceiptPath, deps);
     assertGuestReadyReceipt(guestReadyReceipt, options.procedureProfile);
 
@@ -339,6 +353,7 @@ function runVirtualBoxVmGuestCaptureProcedureLane(parsed, deps = {}) {
         finalReceiptPath: sessionReceipt.finalReceiptPath
       },
       operatorWorkflow: options.procedureProfile.operatorWorkflow,
+      lowerLayerSelfTestGate: summarizeFixtureSelfTestGate(fixtureSelfTestGateReceipt),
       guestReadiness,
       capture: {
         status: sessionReceipt.status,
@@ -436,6 +451,7 @@ function runVirtualBoxVmGuestCaptureProcedureLane(parsed, deps = {}) {
         operatorEventRecorderFinalReceipt?.files?.fixtureManifestPath ?? null
     },
     operatorWorkflow: options.procedureProfile.operatorWorkflow,
+    lowerLayerSelfTestGate: null,
     guestReadiness,
     authorityStatus,
     finalStatus: authorityStatus === 'authoritative' ? 'sealed' : 'non-authoritative',

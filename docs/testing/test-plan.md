@@ -325,10 +325,12 @@
   `scripts/runReviewCaptureSelfTestFailClosedGate.js` blocks downstream live
   fixture or operator-heavy procedure promotion when the latest self-test
   stress evidence is missing, stale, or non-authoritative
-- `TEST-UNIT-044`: run the planned `mprr` self-test fixture-gate proof and
-  prove the repo-owned self-test surface remains the lower-layer proving gate
-  while the real `vi-history-suite` fixture lane stays the downstream
-  real-procedure gate
+- `TEST-UNIT-044`: run
+  `tests/unit/runViHistorySuiteFixtureSelfTestGateBinding.test.ts` and prove
+  the repo-owned self-test surface remains the lower-layer proving gate while
+  the real `vi-history-suite` fixture lane stays the downstream real-procedure
+  gate through enforced binding in the public replay, Windows-host capture, and
+  zero-lineage VM kickoff or capture entrypoints
 - `TEST-UNIT-003`: run `tests/unit/reviewCaptureTransportReaderDotnet.test.ts`
   and prove the reader decodes UTF-8 length-prefixed annotation and trigger
   payloads from handcrafted binary fixtures, validates one shared fixture

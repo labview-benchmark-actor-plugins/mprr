@@ -35,5 +35,11 @@
     "operatorObservationSurface": "secondary-monitor",
     "requiresSecondaryMonitorForObservation": true,
     "allowExplicitNonPrimaryOverride": true
+  },
+  "lowerLayerSelfTestGate": {
+    "requiredForFixtureProcedures": true,
+    "stressEvidenceRoot": "/mnt/e/MPRR/review-capture-self-test-surface/stress-profiles",
+    "fixtureGateReceiptRoot": "/mnt/e/VI History Suite/vm-review-capture/self-test-gate",
+    "maxAgeHours": 24
   }
 }

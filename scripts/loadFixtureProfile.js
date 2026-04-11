@@ -51,6 +51,14 @@ function requireBoolean(value, label) {
   return value;
 }
 
+function requirePositiveInteger(value, label) {
+  if (!Number.isInteger(value) || value < 1) {
+    throw new Error(`Fixture profile requires ${label} to be one integer >= 1.`);
+  }
+
+  return value;
+}
+
 function normalizeFixtureProfile(payload, profilePath) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     throw new Error('Fixture profile root must be one JSON object.');
@@ -66,6 +74,7 @@ function normalizeFixtureProfile(payload, profilePath) {
   const governedPackageSources = payload.governedPackageSources ?? {};
   const replay = payload.replay ?? {};
   const monitorPolicy = payload.monitorPolicy ?? {};
+  const lowerLayerSelfTestGate = payload.lowerLayerSelfTestGate ?? {};
 
   return {
     profilePath,
@@ -180,6 +189,24 @@ function normalizeFixtureProfile(payload, profilePath) {
         monitorPolicy.allowExplicitNonPrimaryOverride,
         'monitorPolicy.allowExplicitNonPrimaryOverride'
       )
+    },
+    lowerLayerSelfTestGate: {
+      requiredForFixtureProcedures: requireBoolean(
+        lowerLayerSelfTestGate.requiredForFixtureProcedures,
+        'lowerLayerSelfTestGate.requiredForFixtureProcedures'
+      ),
+      stressEvidenceRoot: requireAbsoluteLinuxPath(
+        lowerLayerSelfTestGate.stressEvidenceRoot,
+        'lowerLayerSelfTestGate.stressEvidenceRoot'
+      ),
+      fixtureGateReceiptRoot: requireAbsoluteLinuxPath(
+        lowerLayerSelfTestGate.fixtureGateReceiptRoot,
+        'lowerLayerSelfTestGate.fixtureGateReceiptRoot'
+      ),
+      maxAgeHours: requirePositiveInteger(
+        Number(lowerLayerSelfTestGate.maxAgeHours),
+        'lowerLayerSelfTestGate.maxAgeHours'
+      )
     }
   };
 }
@@ -210,7 +237,9 @@ function summarizeFixtureProfile(profile) {
     operatorObservationSurface: profile.monitorPolicy.operatorObservationSurface,
     requiresSecondaryMonitorForObservation:
       profile.monitorPolicy.requiresSecondaryMonitorForObservation,
-    allowExplicitNonPrimaryOverride: profile.monitorPolicy.allowExplicitNonPrimaryOverride
+    allowExplicitNonPrimaryOverride: profile.monitorPolicy.allowExplicitNonPrimaryOverride,
+    lowerLayerSelfTestGateRequired:
+      profile.lowerLayerSelfTestGate.requiredForFixtureProcedures
   };
 }
 

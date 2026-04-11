@@ -22,6 +22,7 @@ describe('loadProcedureProfile helper', () => {
     expect(profile.fixtureId).toBe('vi-history-suite');
     expect(profile.fixtureProfilePath).toContain('fixtures/vi-history-suite.fixture-profile.json');
     expect(profile.attemptIdPrefix).toBe('vihs-host-replay');
+    expect(profile.requiresLowerLayerSelfTestGate).toBe(true);
     expect(profile.acceptedReplaySources).toEqual([
       'fixture-manifest',
       'segment',
@@ -51,6 +52,7 @@ describe('loadProcedureProfile helper', () => {
       fixtureId: 'vi-history-suite',
       fixtureProfilePath: expect.stringContaining('fixtures/vi-history-suite.fixture-profile.json'),
       attemptIdPrefix: 'vihs-host-replay',
+      requiresLowerLayerSelfTestGate: true,
       canonicalLiveTarget: 'windows-primary-laptop-screen',
       operatorObservationSurface: 'secondary-monitor',
       requiresSecondaryMonitorForObservation: true
@@ -70,6 +72,7 @@ describe('loadProcedureProfile helper', () => {
     expect(profile.fixtureId).toBe('vi-history-suite');
     expect(profile.fixtureProfilePath).toContain('fixtures/vi-history-suite.fixture-profile.json');
     expect(profile.attemptIdPrefix).toBe('vihs-windows-host-capture');
+    expect(profile.requiresLowerLayerSelfTestGate).toBe(true);
     expect(profile.supportedPhases).toEqual(['start', 'stop']);
     expect(profile.defaults).toEqual({
       targetFps: 12,
@@ -95,6 +98,7 @@ describe('loadProcedureProfile helper', () => {
     expect(profile.procedureKind).toBe('virtualbox-vm-guest-review-capture');
     expect(profile.fixtureId).toBe('vi-history-suite');
     expect(profile.attemptIdPrefix).toBe('vihs-vm-guest-capture');
+    expect(profile.requiresLowerLayerSelfTestGate).toBe(true);
     expect(profile.supportedPhases).toEqual(['start', 'stop']);
     expect(profile.defaults).toEqual({
       targetFps: 12,
@@ -124,6 +128,7 @@ describe('loadProcedureProfile helper', () => {
     expect(profile.procedureKind).toBe('virtualbox-vm-guest-kickoff');
     expect(profile.fixtureId).toBe('vi-history-suite');
     expect(profile.attemptIdPrefix).toBe('vihs-vm-guest-kickoff');
+    expect(profile.requiresLowerLayerSelfTestGate).toBe(true);
     expect(profile.defaults).toEqual({
       targetFps: 12,
       vmProfileId: 'ubuntu-24.04-lts-desktop-amd64',
@@ -152,6 +157,7 @@ describe('loadProcedureProfile helper', () => {
     expect(profile.procedureKind).toBe('virtualbox-vm-guest-preparation');
     expect(profile.fixtureId).toBe('vi-history-suite');
     expect(profile.attemptIdPrefix).toBe('vihs-vm-guest-preparation');
+    expect(profile.requiresLowerLayerSelfTestGate).toBe(false);
     expect(profile.defaults).toEqual({
       vmProfileId: 'ubuntu-24.04-lts-desktop-amd64',
       vmName: 'vi-history-suite-ubuntu-24.04.4',
@@ -186,6 +192,7 @@ describe('loadProcedureProfile helper', () => {
     expect(profile.procedureKind).toBe('virtualbox-vm-guest-ready-from-zero');
     expect(profile.fixtureId).toBe('vi-history-suite');
     expect(profile.attemptIdPrefix).toBe('vihs-vm-guest-ready-from-zero');
+    expect(profile.requiresLowerLayerSelfTestGate).toBe(false);
     expect(profile.defaults).toEqual({
       targetFps: 12,
       vmProfileId: 'ubuntu-24.04-lts-desktop-amd64',

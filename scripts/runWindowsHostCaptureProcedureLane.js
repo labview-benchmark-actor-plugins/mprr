@@ -12,6 +12,10 @@ const {
 const {
   stopVmAttemptOperatorEventRecorder
 } = require('./stopVmAttemptOperatorEventRecorder.js');
+const {
+  enforceFixtureSelfTestGate,
+  summarizeFixtureSelfTestGate
+} = require('./enforceFixtureSelfTestGate.js');
 
 const startProcedureReceiptFileName = 'windows-host-capture-procedure-lane-start.json';
 const stopProcedureReceiptFileName = 'windows-host-capture-procedure-lane-stop.json';
@@ -215,6 +219,16 @@ function runWindowsHostCaptureProcedureLane(parsed, deps = {}) {
   const now = deps.now ?? new Date();
 
   if (options.phase === 'start') {
+    const enforceFixtureSelfTestGateImpl =
+      deps.enforceFixtureSelfTestGateImpl ?? enforceFixtureSelfTestGate;
+    const fixtureSelfTestGateReceipt = enforceFixtureSelfTestGateImpl(
+      options.procedureProfile,
+      {
+        attemptId: options.attemptId,
+        phase: 'start',
+        now
+      }
+    );
     const startVmAttemptReviewCaptureImpl =
       deps.startVmAttemptReviewCaptureImpl ?? startVmAttemptReviewCapture;
     const startVmAttemptOperatorEventRecorderImpl =
@@ -271,6 +285,7 @@ function runWindowsHostCaptureProcedureLane(parsed, deps = {}) {
         finalReceiptPath: sessionReceipt.finalReceiptPath
       },
       operatorWorkflow: options.procedureProfile.operatorWorkflow,
+      lowerLayerSelfTestGate: summarizeFixtureSelfTestGate(fixtureSelfTestGateReceipt),
       capture: {
         status: sessionReceipt.status,
         authorityStatus: sessionReceipt.authorityStatus,
@@ -359,6 +374,7 @@ function runWindowsHostCaptureProcedureLane(parsed, deps = {}) {
         operatorEventRecorderFinalReceipt?.files?.fixtureManifestPath ?? null
     },
     operatorWorkflow: options.procedureProfile.operatorWorkflow,
+    lowerLayerSelfTestGate: null,
     authorityStatus,
     finalStatus: authorityStatus === 'authoritative' ? 'sealed' : 'non-authoritative',
     capture: {
