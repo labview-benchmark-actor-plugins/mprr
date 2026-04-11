@@ -197,6 +197,8 @@ where the architecture is invented.
    The self-test lane retains comparative optimization receipts that show how
    short-packet and long-packet buffering behaved under governed pressure
    profiles, rather than leaving tuning as ad hoc judgment.
+   Current retained entry point:
+   `npm run review:capture:self-test:dual-packet-optimization`
 
 9. `feature/mprr-self-test-post-seal-consolidation`
    Requirements:

@@ -403,10 +403,12 @@
   packets, overflow counts, spill lag, memory watermarks, late-window memory
   slope, degradation state, and authoritative outcome instead of one combined
   opaque memory summary
-- `TEST-UNIT-056`: run one optimization-receipt proof and prove the repo-owned
-  self-test burst, soak, and resource-pressure profiles retain comparative
-  buffering findings that support iterative tuning of buffer budgets, spill
-  thresholds, and degradation policy before downstream fixture promotion
+- `TEST-UNIT-056`: run
+  `tests/unit/runReviewCaptureDualPacketOptimizationTelemetryScript.test.ts`
+  and prove the repo-owned self-test burst, soak, and resource-pressure
+  profiles retain comparative buffering findings that support iterative tuning
+  of buffer budgets, spill thresholds, and degradation policy before
+  downstream fixture promotion
 - `TEST-UNIT-057`: run
   `tests/unit/runReviewCaptureDualPacketOperatorControlContractScript.test.ts`
   and prove the dual-packet-stream self-test lane keeps the operator-control
