@@ -186,6 +186,7 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain('review:capture:self-test:dual-packet-trigger-handshake');
     expect(readme).toContain('review:capture:self-test:dual-packet-operator-control');
     expect(readme).toContain('review:capture:self-test:dual-packet-live');
+    expect(readme).toContain('review:capture:self-test:dual-packet-optimization');
     expect(normalizedReadme).toContain('separate packet-structure ADR');
     expect(readme).toContain('fiducial');
     expect(readme).toContain('ground-truth ledger');

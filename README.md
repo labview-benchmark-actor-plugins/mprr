@@ -335,14 +335,14 @@ The first implemented slice of that roadmap now lives at
 `tools/review-capture-self-test-surface/Program.cs` and is launched through
 `npm run review:capture:self-test:host`. It retains the first repo-owned
 surface metadata at
-`E:\MPRR\review-capture-self-test-surface\surface-metadata.json`.
+`E:\MPRR\review-capture-self-test-surface\dual-packet-live-inputs\surface-metadata.json`.
 
 The second implemented slice now also retains one machine-readable
 ground-truth ledger at
-`E:\MPRR\review-capture-self-test-surface\ground-truth-ledger.json`. That
-ledger captures the periodic stopwatch timing authority, binary-strip encoding
-contract, input-driven click/trigger event ids, and status/highlight timing
-contract without depending on OCR alone.
+`E:\MPRR\review-capture-self-test-surface\dual-packet-live-inputs\ground-truth-ledger.json`.
+That ledger captures the periodic stopwatch timing authority, binary-strip
+encoding contract, input-driven click/trigger event ids, and status/highlight
+timing contract without depending on OCR alone.
 
 The third implemented slice now adds one governed conformance harness at
 `scripts/runReviewCaptureSelfTestTransportConformance.js`, exposed through
@@ -454,6 +454,12 @@ governed self-test run with `short.tdms`, `long.tdms`,
 `dual-packet-manifest.json`, `dual-packet-correlation-receipt.json`, and one
 `short-packet-analysis-summary.json` that keeps the short-packet stream as the
 primary agent-analysis surface.
+The comparative optimization branch now lives in
+`docs/architecture/adr/ADR-0028-dual-packet-optimization-telemetry-and-comparative-tuning-receipts.md`
+and `scripts/runReviewCaptureDualPacketOptimizationTelemetry.js`, and it
+retains governed burst, soak, and resource-pressure profile receipts with
+baseline-versus-tuned per-stream buffering telemetry before the post-seal
+consolidation branch starts.
 That roadmap now makes branch dependencies and required retained artifacts
 explicit so later timing, trigger, live-capture, and consolidation work cannot
 bypass the earlier packet-contract and bounded-RAM proof surfaces.
@@ -507,6 +513,7 @@ npm run review:capture:self-test:dual-packet-timing-authority
 npm run review:capture:self-test:dual-packet-trigger-handshake
 npm run review:capture:self-test:dual-packet-operator-control
 npm run review:capture:self-test:dual-packet-live
+npm run review:capture:self-test:dual-packet-optimization
 node scripts/startVmAttemptOperatorEventRecorder.js --attempt-id <id> --output-directory <path> --capture-session-receipt-path <path> --source-monitor-bounds-json '{"x":0,"y":0,"width":1280,"height":800}' --json
 node scripts/stopVmAttemptOperatorEventRecorder.js --session-receipt-path <path> --capture-final-receipt-path <path> --json
 npm run test:transport

@@ -170,7 +170,7 @@ function buildReceipt(outputDirectory) {
     authoritativeOutcome: 'authoritative',
     outputDirectory,
     implementedRequirements: ['MPRR-REQ-094', 'MPRR-REQ-095'],
-    deferredRequirement: 'MPRR-REQ-096',
+    optimizationTelemetryCommand: 'npm run review:capture:self-test:dual-packet-optimization',
     policyContractPath,
     shortTelemetryContractPath,
     longTelemetryContractPath,

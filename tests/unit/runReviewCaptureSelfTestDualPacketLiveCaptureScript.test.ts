@@ -82,8 +82,10 @@ describe('runReviewCaptureSelfTestDualPacketLiveCapture script', () => {
 
     const result = script.ensureSurfaceArtifacts(
       {
-        surfaceMetadataPath: '/mnt/e/MPRR/review-capture-self-test-surface/surface-metadata.json',
-        groundTruthLedgerPath: '/mnt/e/MPRR/review-capture-self-test-surface/ground-truth-ledger.json'
+        surfaceMetadataPath:
+          '/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-live-inputs/surface-metadata.json',
+        groundTruthLedgerPath:
+          '/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-live-inputs/ground-truth-ledger.json'
       },
       {
         existsImpl,
@@ -98,9 +100,9 @@ describe('runReviewCaptureSelfTestDualPacketLiveCapture script', () => {
       [
         expect.stringContaining('startReviewCaptureSelfTestSurface.js'),
         '--metadata-path',
-        '/mnt/e/MPRR/review-capture-self-test-surface/surface-metadata.json',
+        '/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-live-inputs/surface-metadata.json',
         '--ground-truth-ledger-path',
-        '/mnt/e/MPRR/review-capture-self-test-surface/ground-truth-ledger.json'
+        '/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-live-inputs/ground-truth-ledger.json'
       ],
       expect.objectContaining({ shell: false })
     );
