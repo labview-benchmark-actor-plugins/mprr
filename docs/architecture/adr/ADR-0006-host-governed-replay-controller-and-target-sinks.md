@@ -24,13 +24,16 @@ the VM lane and the Windows-host lane.
 - the controller consumes one retained synthetic VM replay proof receipt and
   dispatches to one explicit replay sink at a time rather than hiding target
   choice inside ad hoc scripts
-- the initial governed sinks are the VirtualBox shared-folder bridge and the
-  Windows host primary-monitor planning sink
+- the initial governed sinks are the VirtualBox shared-folder bridge, the
+  Windows host primary-monitor planning sink, and the Windows host primary-
+  monitor actuator sink
 - the VirtualBox sink continues to use retained mapped VM-client coordinates
   and the governed shared-folder boundary for later guest-side execution
-- the Windows host primary-monitor sink uses retained source cursor coordinates
-  and governed primary-monitor bounds, but remains dry-run planning only until
-  a later host-input actuation slice is explicitly accepted
+- the Windows host primary-monitor planning sink uses retained source cursor
+  coordinates and governed primary-monitor bounds to retain one dry-run plan
+- the Windows host primary-monitor actuator sink consumes the retained dry-run
+  plan and applies its own explicit host-input safety gates rather than
+  bypassing the plan boundary
 - the controller retains one controller receipt that links the source proof to
   the sink receipt, target controller, replay coordinate space, and action
   counts
@@ -39,5 +42,6 @@ the VM lane and the Windows-host lane.
 
 Replay is now governed by the host even when the dispatch target differs. The
 same ordered action surface can move across VM and Windows-host sinks without
-redefining packet semantics, while the repo still keeps a safe gate between
-planning and real host-side pointer injection.
+redefining packet semantics. The Windows-host lane now has one real actuation
+sink, but it still stays behind the retained plan boundary and explicit host-
+side safety controls.

@@ -54,6 +54,12 @@ describe('runHostGovernedReplayController script', () => {
       '/tmp/controller',
       '--primary-monitor-bounds-json',
       '{"x":0,"y":0,"width":1280,"height":800}',
+      '--mode',
+      'execute',
+      '--countdown-seconds',
+      '5',
+      '--stop-file',
+      '/tmp/stop.flag',
       '--json'
     ]);
 
@@ -65,6 +71,9 @@ describe('runHostGovernedReplayController script', () => {
     expect(options.sink).toBe('windows-host-primary-monitor-plan');
     expect(options.outputDir).toBe('/tmp/controller');
     expect(options.primaryMonitorBoundsJson).toBe('{"x":0,"y":0,"width":1280,"height":800}');
+    expect(options.mode).toBe('execute');
+    expect(options.countdownSeconds).toBe(5);
+    expect(options.stopFilePath).toBe('/tmp/stop.flag');
   });
 
   it('dispatches one retained synthetic proof into the VirtualBox shared-folder bridge sink', { timeout: 20000 }, () => {
@@ -195,5 +204,46 @@ describe('runHostGovernedReplayController script', () => {
         primaryMonitorBoundsJson: '{"x":0,"y":0,"width":320,"height":240}'
       })
     ).toThrow('inside the governed primary monitor bounds');
+  });
+
+  it('dispatches one retained synthetic proof into the Windows host primary-monitor actuator sink in dry-run mode', { timeout: 20000 }, () => {
+    const fixtureDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-host-controller-actuator-fixture-'));
+    const proofDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-host-controller-actuator-proof-'));
+    const controllerOutputDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-host-controller-actuator-out-'));
+    runWriterFixture(fixtureDirectory, ['--fixture-id', 'packet-catalog-v1']);
+
+    const proofReceipt = runSyntheticVmReplayProof({
+      fixtureManifestPath: path.join(fixtureDirectory, 'fixture-manifest.json'),
+      outputDir: proofDirectory,
+      vmProfile: 'ubuntu-24.04-lts-desktop-amd64',
+      vmName: 'fixture-vm'
+    });
+
+    const controllerReceipt = runHostGovernedReplayController({
+      syntheticProofReceiptPath: proofReceipt.files.receiptPath,
+      sink: 'windows-host-primary-monitor-actuator',
+      outputDir: controllerOutputDirectory,
+      primaryMonitorBoundsJson: '{"x":0,"y":0,"width":1280,"height":800}',
+      mode: 'dry-run'
+    });
+
+    expect(controllerReceipt).toMatchObject({
+      sinkId: 'windows-host-primary-monitor-actuator',
+      actionCount: 8,
+      delivery: {
+        targetController: 'windows-host-primary-monitor-actuator-dry-run',
+        targetSurfaceId: 'windows-host-primary-monitor',
+        replayCoordinateSpace: 'source-primary-monitor',
+        actualInputInjected: false
+      },
+      sinkReceiptSchemaVersion: 'windows-host-primary-monitor-replay-actuator-v1'
+    });
+
+    const sinkReceipt = JSON.parse(fs.readFileSync(String(controllerReceipt.files.sinkReceiptPath), 'utf8'));
+    expect(sinkReceipt.safetyGate).toMatchObject({
+      mode: 'dry-run-only',
+      actualInputInjected: false,
+      primaryMonitorOnly: true
+    });
   });
 });

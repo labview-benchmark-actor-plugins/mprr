@@ -69,9 +69,13 @@ in the `vi-history-suite` tranche:
 - VirtualBox guest replay adapter that consumes the staged bridge artifacts,
   validates them, and maps actuation actions into guest-side command dispatch
   while retaining markers as no-op evidence entries
-- host-governed replay controller with explicit VM and Windows-host sinks so
-  replay governance stays on the host while dispatch methods remain target-
-  specific
+- host-governed replay controller with explicit VM, Windows-host planning,
+  and Windows-host actuation sinks so replay governance stays on the host
+  while dispatch methods remain target-specific
+- Windows host primary-monitor actuator that consumes the retained dry-run
+  plan, revalidates the plan and action digests, defaults to dry-run, and
+  only injects real host input behind execute mode, countdown, stop-file,
+  and independent pre/post safety-screenshot gates
 - VM review-capture runtime and VirtualBox bootstrap proof surfaces
 
 ## Agent-Operated Workflow
@@ -99,6 +103,8 @@ node scripts/runSyntheticVmReplayProof.js --fixture-manifest <path> --output-dir
 node scripts/runVirtualBoxVmReplayBridge.js --synthetic-proof-receipt <path> --json
 node scripts/runVirtualBoxGuestReplayAdapter.js --bridge-envelope <path> --mode dry-run --json
 node scripts/runHostGovernedReplayController.js --synthetic-proof-receipt <path> --sink windows-host-primary-monitor-plan --json
+node scripts/runHostGovernedReplayController.js --synthetic-proof-receipt <path> --sink windows-host-primary-monitor-actuator --mode dry-run --json
+node scripts/runWindowsHostPrimaryMonitorReplayActuator.js --plan-receipt <path> --mode dry-run --json
 npm run test:transport
 npm run test:vm-runtime
 npm run review:capture:stopwatch:host
