@@ -107,13 +107,18 @@ describe('ReviewCaptureWindowsZeroCopyRing dotnet project', () => {
     expect(summary).toMatchObject({
       AttemptId: 'mprr-windows-zero-copy-short-ring-smoke',
       AuthoritativeOutcome: 'authoritative',
+      ScenarioId: 'warmup-current-plus-next',
       StreamId: 'short-packet',
       Topology: 'SPSC',
       MappingMode: 'pagefile-backed-placeholder-double-map',
       WrapObserved: true,
       ProducerWaitObserved: true,
       ConsumerWaitObserved: true,
+      SteadyStateReached: true,
+      RolloverCount: 3,
+      BoundaryTriggerPlacementObserved: false,
       ConfigPath: 'ring-buffer-config.json',
+      BlockClockSummaryPath: 'control/block-clock-summary.json',
       BlockJournalPath: 'control/block-journal.jsonl',
       EventWindowJournalPath: 'control/event-window-journal.jsonl',
       PersistedRangeIndexPath: 'control/persisted-range-index.json',
@@ -126,6 +131,7 @@ describe('ReviewCaptureWindowsZeroCopyRing dotnet project', () => {
 
     const receiptPath = path.join(outputDirectory, 'windows-zero-copy-short-ring-receipt.json');
     const configPath = path.join(outputDirectory, 'ring-buffer-config.json');
+    const blockClockSummaryPath = path.join(outputDirectory, 'control', 'block-clock-summary.json');
     const blockJournalPath = path.join(outputDirectory, 'control', 'block-journal.jsonl');
     const eventWindowJournalPath = path.join(outputDirectory, 'control', 'event-window-journal.jsonl');
     const persistedRangeIndexPath = path.join(outputDirectory, 'control', 'persisted-range-index.json');
@@ -146,6 +152,7 @@ describe('ReviewCaptureWindowsZeroCopyRing dotnet project', () => {
     for (const filePath of [
       receiptPath,
       configPath,
+      blockClockSummaryPath,
       blockJournalPath,
       eventWindowJournalPath,
       persistedRangeIndexPath,
@@ -159,6 +166,7 @@ describe('ReviewCaptureWindowsZeroCopyRing dotnet project', () => {
 
     const receipt = readJson(receiptPath);
     const config = readJson(configPath);
+    const blockClockSummary = readJson(blockClockSummaryPath);
     const persistedRangeIndex = readJson(persistedRangeIndexPath);
     const blockJournalEntries = fs
       .readFileSync(blockJournalPath, 'utf8')
@@ -176,6 +184,7 @@ describe('ReviewCaptureWindowsZeroCopyRing dotnet project', () => {
     expect(config).toMatchObject({
       SchemaVersion: 'mprr-windows-zero-copy-ring-config-v1',
       AttemptId: 'mprr-windows-zero-copy-short-ring-smoke',
+      ScenarioId: 'warmup-current-plus-next',
       GoverningDefaultBlockDurationMilliseconds: 45000,
       ConfiguredBlockDurationMilliseconds: 120,
       ConfiguredCapacityBytes: 58000,
@@ -191,6 +200,7 @@ describe('ReviewCaptureWindowsZeroCopyRing dotnet project', () => {
     expect(receipt).toMatchObject({
       SchemaVersion: 'mprr-windows-zero-copy-short-ring-proof-v1',
       AttemptId: 'mprr-windows-zero-copy-short-ring-smoke',
+      ScenarioId: 'warmup-current-plus-next',
       StreamId: 'short-packet',
       PacketSchemaId: '2.0',
       Topology: 'SPSC',
@@ -199,9 +209,14 @@ describe('ReviewCaptureWindowsZeroCopyRing dotnet project', () => {
       WrapObserved: true,
       ProducerWaitObserved: true,
       ConsumerWaitObserved: true,
+      SteadyStateReached: true,
+      SteadyStateReachedAtBlockId: 2,
+      BoundaryTriggerPlacementObserved: false,
+      RolloverCount: 3,
       CurrentPlusNextPinApplied: true,
       AuthoritativeOutcome: 'authoritative',
       ConfigPath: 'ring-buffer-config.json',
+      BlockClockSummaryPath: 'control/block-clock-summary.json',
       BlockJournalPath: 'control/block-journal.jsonl',
       EventWindowJournalPath: 'control/event-window-journal.jsonl',
       PersistedRangeIndexPath: 'control/persisted-range-index.json',
@@ -212,6 +227,22 @@ describe('ReviewCaptureWindowsZeroCopyRing dotnet project', () => {
       'short-packet/blocks/block-000000-00000000000000000000-short.bin',
       'short-packet/blocks/block-000001-00000000000001200000-short.bin'
     ]);
+    expect(blockClockSummary).toMatchObject({
+      SchemaVersion: 'mprr-windows-zero-copy-block-clock-summary-v1',
+      AttemptId: 'mprr-windows-zero-copy-short-ring-smoke',
+      ScenarioId: 'warmup-current-plus-next',
+      TriggerPacketIndex: 1,
+      TriggerBlockId: 0,
+      BoundaryTriggerPlacementObserved: false,
+      SteadyStateReached: true,
+      SteadyStateReachedAtBlockId: 2,
+      RolloverCount: 3,
+      TotalBlocksStarted: 4,
+      LiveBlockHighWatermark: 4,
+      ReclaimEligibleBlockIds: [0],
+      ReclaimedBlockIds: [0],
+      ResolvedEventWindowBlockIds: [0, 1]
+    });
 
     expect(receipt.BlockSummaries).toMatchObject([
       {

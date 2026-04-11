@@ -539,17 +539,23 @@
   stream, keeps `WaitOnAddress` / `WakeByAddress*` inside one process, and
   does not require `MPSC`, `MPMC`, or inter-process shared-memory consumers
 - `TEST-UNIT-066`: run
-  `tests/unit/reviewCaptureWindowsZeroCopyShortRingDotnet.test.ts` and prove
+  `tests/unit/reviewCaptureWindowsZeroCopyShortRingDotnet.test.ts` and
+  `tests/unit/reviewCaptureWindowsZeroCopyBlockLifecycle.test.ts` and prove
   three logical `45-second` time blocks are tracked over continuous per-stream
   byte rings, the first slice retains the governed default block duration even
-  when the proof run uses one compressed configured duration, and
-  block-boundary variation remains within the retained `5 percent`
-  authoritative threshold
+  when the proof run uses one compressed configured duration, one retained
+  `control/block-clock-summary.json` artifact records rollover and reclaim
+  state, and block-boundary variation remains within the retained `5 percent`
+  authoritative threshold in warm-up, steady state, and boundary-crossing
+  lifecycle scenarios
 - `TEST-UNIT-067`: run
-  `tests/unit/reviewCaptureWindowsZeroCopyShortRingDotnet.test.ts` and prove
+  `tests/unit/reviewCaptureWindowsZeroCopyShortRingDotnet.test.ts` and
+  `tests/unit/reviewCaptureWindowsZeroCopyBlockLifecycle.test.ts` and prove
   the first governed event pins the current logical block, reserves the next
-  chronological block for mandatory persistence, and keeps that warm-up rule
-  valid before all three logical blocks exist
+  chronological block for mandatory persistence, keeps that warm-up rule valid
+  before all three logical blocks exist, and preserves the same
+  current-plus-next resolution after steady-state rollover and near-boundary
+  trigger placement
 - `TEST-UNIT-068`: run
   `tests/unit/reviewCaptureWindowsZeroCopyOverlap.test.ts` and prove
   overlapping event windows keep separate trigger identity and replay metadata

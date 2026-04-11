@@ -31,6 +31,7 @@ internal sealed record CliOptions
     public string GroundTruthLedgerPath { get; init; } = string.Empty;
     public string OutputDirectory { get; init; } = string.Empty;
     public string AttemptId { get; init; } = string.Empty;
+    public string ScenarioId { get; init; } = ProofScenarioDefinition.WarmupCurrentPlusNextId;
     public int ConfiguredCapacityBytes { get; init; } = 58_000;
     public int BlockDurationMilliseconds { get; init; } = 45_000;
     public int PacketCount { get; init; } = 12;
@@ -40,9 +41,9 @@ internal sealed record CliOptions
     public static string GetUsage()
         => string.Join(
             Environment.NewLine,
-            "Usage: dotnet ReviewCaptureWindowsZeroCopyRing.dll --surface-metadata-path <path> --ground-truth-ledger-path <path> --output-dir <path> --attempt-id <id> [--configured-capacity-bytes <n>] [--block-duration-milliseconds <n>] [--packet-count <n>] [--packet-spacing-milliseconds <n>] [--packet-payload-bytes <n>] [--help]",
+            "Usage: dotnet ReviewCaptureWindowsZeroCopyRing.dll --surface-metadata-path <path> --ground-truth-ledger-path <path> --output-dir <path> --attempt-id <id> [--scenario <id>] [--configured-capacity-bytes <n>] [--block-duration-milliseconds <n>] [--packet-count <n>] [--packet-spacing-milliseconds <n>] [--packet-payload-bytes <n>] [--help]",
             string.Empty,
-            "Retain one Windows-hosted short-packet zero-copy ring proof with logical block descriptors, current-plus-next pinning, staged block artifacts, and journal receipts.");
+            "Retain one Windows-hosted short-packet zero-copy ring proof with governed lifecycle scenarios, logical block descriptors, current-plus-next pinning, staged block artifacts, and journal receipts.");
 
     public static CliOptions Parse(string[] args)
     {
@@ -79,6 +80,9 @@ internal sealed record CliOptions
                     break;
                 case "--attempt-id":
                     parsed = parsed with { AttemptId = RequireValue("--attempt-id") };
+                    break;
+                case "--scenario":
+                    parsed = parsed with { ScenarioId = RequireValue("--scenario") };
                     break;
                 case "--configured-capacity-bytes":
                     parsed = parsed with { ConfiguredCapacityBytes = int.Parse(RequireValue("--configured-capacity-bytes")) };
@@ -159,6 +163,70 @@ internal sealed record CliOptions
     }
 }
 
+internal sealed record ProofScenarioDefinition
+{
+    public const string WarmupCurrentPlusNextId = "warmup-current-plus-next";
+    public const string SteadyStateCurrentPlusNextId = "steady-state-current-plus-next";
+    public const string BoundaryCrossingCurrentPlusNextId = "boundary-crossing-current-plus-next";
+
+    public required string ScenarioId { get; init; }
+    public required string Description { get; init; }
+    public required int TriggerPacketIndex { get; init; }
+    public required int MinimumPacketCount { get; init; }
+    public required bool RequiresSteadyState { get; init; }
+    public required bool RequiresBoundaryTriggerPlacement { get; init; }
+
+    public long ExpectedCurrentBlockId
+        => TriggerPacketIndex / WindowsZeroCopyShortRingProof.PacketsPerLogicalBlock;
+
+    public long ExpectedReservedNextBlockId
+        => ExpectedCurrentBlockId + 1;
+
+    public static ProofScenarioDefinition Resolve(string scenarioId, int packetCount)
+    {
+        var scenario = scenarioId switch
+        {
+            WarmupCurrentPlusNextId => new ProofScenarioDefinition
+            {
+                ScenarioId = WarmupCurrentPlusNextId,
+                Description = "Trigger during warm-up before the three-block horizon is fully populated.",
+                TriggerPacketIndex = 1,
+                MinimumPacketCount = 12,
+                RequiresSteadyState = false,
+                RequiresBoundaryTriggerPlacement = false
+            },
+            SteadyStateCurrentPlusNextId => new ProofScenarioDefinition
+            {
+                ScenarioId = SteadyStateCurrentPlusNextId,
+                Description = "Trigger in steady state after the three-block horizon is fully populated.",
+                TriggerPacketIndex = 7,
+                MinimumPacketCount = 15,
+                RequiresSteadyState = true,
+                RequiresBoundaryTriggerPlacement = false
+            },
+            BoundaryCrossingCurrentPlusNextId => new ProofScenarioDefinition
+            {
+                ScenarioId = BoundaryCrossingCurrentPlusNextId,
+                Description = "Trigger at the end of one steady-state block so the reserved-next block must attach across the rollover boundary.",
+                TriggerPacketIndex = 8,
+                MinimumPacketCount = 15,
+                RequiresSteadyState = true,
+                RequiresBoundaryTriggerPlacement = true
+            },
+            _ => throw new ArgumentException(
+                $"Unsupported proof scenario '{scenarioId}'. Supported scenarios: {WarmupCurrentPlusNextId}, {SteadyStateCurrentPlusNextId}, {BoundaryCrossingCurrentPlusNextId}.")
+        };
+
+        if (packetCount < scenario.MinimumPacketCount)
+        {
+            throw new ArgumentException(
+                $"Scenario '{scenario.ScenarioId}' requires packet-count >= {scenario.MinimumPacketCount}, got {packetCount}.");
+        }
+
+        return scenario;
+    }
+}
+
 internal static class WindowsZeroCopyShortRingProof
 {
     private const int GovernedDefaultBlockDurationMilliseconds = 45_000;
@@ -172,13 +240,13 @@ internal static class WindowsZeroCopyShortRingProof
     private const string BlockFooterMagic = "MPRRBEND";
     private const int BlockFileHeaderByteLength = 48;
     private const int BlockFileFooterByteLength = 24;
-    private const int TriggerPacketIndex = 1;
-    private const int PacketsPerLogicalBlock = 3;
+    public const int PacketsPerLogicalBlock = 3;
 
     public static WindowsZeroCopyShortRingReceipt Run(CliOptions options)
     {
         var metadata = SelfTestSurfaceMetadata.Load(options.SurfaceMetadataPath);
         var ledger = SelfTestGroundTruthLedger.Load(options.GroundTruthLedgerPath);
+        var scenario = ProofScenarioDefinition.Resolve(options.ScenarioId, options.PacketCount);
         if (!string.Equals(metadata.SchemaVersion, ExpectedSurfaceSchema, StringComparison.Ordinal))
         {
             throw new InvalidOperationException(
@@ -200,6 +268,7 @@ internal static class WindowsZeroCopyShortRingProof
         Directory.CreateDirectory(controlDirectory);
 
         var configPath = Path.Combine(options.OutputDirectory, "ring-buffer-config.json");
+        var blockClockSummaryPath = Path.Combine(controlDirectory, "block-clock-summary.json");
         var blockJournalPath = Path.Combine(controlDirectory, "block-journal.jsonl");
         var eventWindowJournalPath = Path.Combine(controlDirectory, "event-window-journal.jsonl");
         var persistedRangeIndexPath = Path.Combine(controlDirectory, "persisted-range-index.json");
@@ -209,7 +278,7 @@ internal static class WindowsZeroCopyShortRingProof
         var packetSpacingTicks = ConvertMillisecondsToTicks(options.PacketSpacingMilliseconds);
         var blockDurationTicks = ConvertMillisecondsToTicks(options.BlockDurationMilliseconds);
 
-        var packets = BuildSyntheticShortPackets(options, metadata, ledger, packetSpacingTicks);
+        var packets = BuildSyntheticShortPackets(options, metadata, ledger, packetSpacingTicks, scenario);
         var writer = new DualPacketStreamWriter();
         var writeResult = writer.WritePackets(sourceShortPacketPath, DualPacketStreamId.ShortPacket, packets.Select(entry => entry.Spec).ToArray());
         var sourceShortPacketBytes = File.ReadAllBytes(sourceShortPacketPath);
@@ -233,6 +302,7 @@ internal static class WindowsZeroCopyShortRingProof
         {
             SchemaVersion = "mprr-windows-zero-copy-ring-config-v1",
             AttemptId = options.AttemptId,
+            ScenarioId = scenario.ScenarioId,
             SurfaceId = metadata.SurfaceId,
             GroundTruthSchemaVersion = ledger.SchemaVersion,
             GoverningDefaultBlockDurationMilliseconds = GovernedDefaultBlockDurationMilliseconds,
@@ -263,7 +333,8 @@ internal static class WindowsZeroCopyShortRingProof
             sourceShortPacketBytes,
             shortPacketBlockDirectory,
             blockJournal,
-            eventJournal);
+            eventJournal,
+            scenario);
 
         state.BeginInitialBlock(0, 0);
 
@@ -279,7 +350,7 @@ internal static class WindowsZeroCopyShortRingProof
             foreach (var packet in packetBuffers)
             {
                 state.AdvanceBlocksToTick(packet.LogicalTick64, ring.HeadPublished);
-                if (packet.PacketIndex == TriggerPacketIndex)
+                if (packet.PacketIndex == scenario.TriggerPacketIndex)
                 {
                     state.TriggerSyntheticEvent(packet);
                 }
@@ -303,14 +374,18 @@ internal static class WindowsZeroCopyShortRingProof
         WriteJson(persistedRangeIndexPath, persistedRangeIndex);
 
         var blockVariationPercentObserved = state.ComputeBoundaryVariationPercent(blockDurationTicks);
+        var blockClockSummary = state.BuildBlockClockSummary(
+            options,
+            blockVariationPercentObserved,
+            GovernedDefaultBlockDurationMilliseconds);
+        WriteJson(blockClockSummaryPath, blockClockSummary);
+        var scenarioSatisfied = state.ValidateScenario(persistedRangeIndex);
         var authoritativeOutcome = aliasCheckPassed
             && state.WrapObserved
             && ring.ConsumerWaitCount > 0
             && ring.ProducerWaitCount > 0
             && blockVariationPercentObserved <= 5.0
-            && persistedRangeIndex.EventWindows.Length == 1
-            && persistedRangeIndex.EventWindows[0].PersistedBlocks.Length == 2
-            && state.Blocks.Any(block => block.State == LogicalBlockStateKind.Reclaimed)
+            && scenarioSatisfied
                 ? "authoritative"
                 : "non-authoritative";
 
@@ -319,6 +394,7 @@ internal static class WindowsZeroCopyShortRingProof
             ring,
             aliasCheckPassed,
             configPath,
+            blockClockSummaryPath,
             blockJournalPath,
             eventWindowJournalPath,
             persistedRangeIndexPath,
@@ -438,12 +514,13 @@ internal static class WindowsZeroCopyShortRingProof
         CliOptions options,
         SelfTestSurfaceMetadata metadata,
         SelfTestGroundTruthLedger ledger,
-        long packetSpacingTicks)
+        long packetSpacingTicks,
+        ProofScenarioDefinition scenario)
     {
         var packets = new List<SyntheticShortPacket>(options.PacketCount);
         for (var index = 0; index < options.PacketCount; index += 1)
         {
-            var packetKind = index == TriggerPacketIndex
+            var packetKind = index == scenario.TriggerPacketIndex
                 ? DualPacketKind.GovernedTrigger
                 : DualPacketKind.OperatorAnnotation;
             var logicalTick64 = checked((ulong)(index * packetSpacingTicks));
@@ -508,7 +585,8 @@ internal sealed class ProofState
         byte[] sourceShortPacketBytes,
         string shortPacketBlockDirectory,
         JsonlJournalWriter blockJournal,
-        JsonlJournalWriter eventWindowJournal)
+        JsonlJournalWriter eventWindowJournal,
+        ProofScenarioDefinition scenario)
     {
         AttemptId = attemptId;
         OutputDirectory = outputDirectory;
@@ -517,6 +595,7 @@ internal sealed class ProofState
         ShortPacketBlockDirectory = shortPacketBlockDirectory;
         BlockJournal = blockJournal;
         EventWindowJournal = eventWindowJournal;
+        Scenario = scenario;
     }
 
     public object SyncRoot { get; } = new();
@@ -527,10 +606,22 @@ internal sealed class ProofState
     public string ShortPacketBlockDirectory { get; }
     public JsonlJournalWriter BlockJournal { get; }
     public JsonlJournalWriter EventWindowJournal { get; }
+    public ProofScenarioDefinition Scenario { get; }
     public List<LogicalBlockRuntime> Blocks { get; } = new();
     public List<EventWindowRuntime> EventWindows { get; } = new();
     public bool WrapObserved { get; private set; }
     public bool ProducerCompleted { get; private set; }
+    public bool SteadyStateReached { get; private set; }
+    public long? SteadyStateReachedAtBlockId { get; private set; }
+    public bool BoundaryTriggerPlacementObserved { get; private set; }
+    public long? TriggerBlockId { get; private set; }
+    public ulong? TriggerTick64 { get; private set; }
+    public long? TriggerTicksIntoBlock { get; private set; }
+    public long? TriggerTicksUntilBoundary { get; private set; }
+    public int LiveBlockHighWatermark { get; private set; }
+    public int RolloverCount { get; private set; }
+    public List<long> ReclaimEligibleBlockIds { get; } = new();
+    public List<long> ReclaimedBlockIds { get; } = new();
     private long _activeBlockId;
 
     public void BeginInitialBlock(long blockId, long startOffset)
@@ -538,6 +629,7 @@ internal sealed class ProofState
         var block = new LogicalBlockRuntime(blockId, blockId * BlockDurationTicks, startOffset);
         Blocks.Add(block);
         _activeBlockId = blockId;
+        UpdateLiveBlockHighWatermark();
         BlockJournal.Write(new BlockJournalEntry
         {
             SchemaVersion = "mprr-windows-zero-copy-block-journal-v1",
@@ -578,6 +670,7 @@ internal sealed class ProofState
             });
 
             _activeBlockId += 1;
+            RolloverCount += 1;
             var created = new LogicalBlockRuntime(_activeBlockId, _activeBlockId * BlockDurationTicks, currentHeadOffset);
             var reservation = EventWindows.FirstOrDefault(window => window.ReservedNextBlockId == created.BlockId);
             if (reservation is not null)
@@ -599,6 +692,12 @@ internal sealed class ProofState
             }
 
             Blocks.Add(created);
+            UpdateLiveBlockHighWatermark();
+            if (!SteadyStateReached && GetLiveBlockCount() >= 3)
+            {
+                SteadyStateReached = true;
+                SteadyStateReachedAtBlockId = created.BlockId;
+            }
             BlockJournal.Write(new BlockJournalEntry
             {
                 SchemaVersion = "mprr-windows-zero-copy-block-journal-v1",
@@ -624,6 +723,13 @@ internal sealed class ProofState
         }
 
         var current = GetBlock(_activeBlockId);
+        TriggerBlockId = current.BlockId;
+        TriggerTick64 = packet.LogicalTick64;
+        var ticksIntoBlock = checked((long)packet.LogicalTick64 - current.StartTick64);
+        TriggerTicksIntoBlock = ticksIntoBlock;
+        TriggerTicksUntilBoundary = BlockDurationTicks - ticksIntoBlock;
+        BoundaryTriggerPlacementObserved = Scenario.RequiresBoundaryTriggerPlacement
+            && TriggerTicksUntilBoundary <= BlockDurationTicks / WindowsZeroCopyShortRingProof.PacketsPerLogicalBlock;
         current.Pin(SyntheticEventWindowId, "current-block-pinned");
         var window = new EventWindowRuntime(
             SyntheticEventWindowId,
@@ -729,7 +835,12 @@ internal sealed class ProofState
                 return;
             }
 
+            if (!ReclaimEligibleBlockIds.Contains(oldest.BlockId))
+            {
+                ReclaimEligibleBlockIds.Add(oldest.BlockId);
+            }
             oldest.MarkReclaimed();
+            ReclaimedBlockIds.Add(oldest.BlockId);
             ring.AdvanceTail(oldest.EndOffset);
             BlockJournal.Write(new BlockJournalEntry
             {
@@ -809,6 +920,7 @@ internal sealed class ProofState
         WindowsPlaceholderMappedRing ring,
         bool aliasCheckPassed,
         string configPath,
+        string blockClockSummaryPath,
         string blockJournalPath,
         string eventWindowJournalPath,
         string persistedRangeIndexPath,
@@ -827,6 +939,7 @@ internal sealed class ProofState
             OutputDirectory = OutputDirectory,
             SurfaceMetadataPath = options.SurfaceMetadataPath,
             GroundTruthLedgerPath = options.GroundTruthLedgerPath,
+            ScenarioId = Scenario.ScenarioId,
             StreamId = "short-packet",
             PacketSchemaId = DualPacketTransportSchema.Current.ToString(),
             Topology = "SPSC",
@@ -846,11 +959,16 @@ internal sealed class ProofState
             HeadWakeCount = ring.HeadWakeCount,
             TailWakeCount = ring.TailWakeCount,
             BlockBoundaryVariationPercent = blockBoundaryVariationPercent,
+            SteadyStateReached = SteadyStateReached,
+            SteadyStateReachedAtBlockId = SteadyStateReachedAtBlockId,
+            BoundaryTriggerPlacementObserved = BoundaryTriggerPlacementObserved,
+            RolloverCount = RolloverCount,
             CurrentPlusNextPinApplied = EventWindows.Count == 1
                 && EventWindows[0].ResolvedBlockIds.Contains(EventWindows[0].CurrentBlockId)
                 && EventWindows[0].ResolvedBlockIds.Contains(EventWindows[0].ReservedNextBlockId),
             AuthoritativeOutcome = authoritativeOutcome,
             ConfigPath = Path.GetRelativePath(OutputDirectory, configPath).Replace('\\', '/'),
+            BlockClockSummaryPath = Path.GetRelativePath(OutputDirectory, blockClockSummaryPath).Replace('\\', '/'),
             BlockJournalPath = Path.GetRelativePath(OutputDirectory, blockJournalPath).Replace('\\', '/'),
             EventWindowJournalPath = Path.GetRelativePath(OutputDirectory, eventWindowJournalPath).Replace('\\', '/'),
             PersistedRangeIndexPath = Path.GetRelativePath(OutputDirectory, persistedRangeIndexPath).Replace('\\', '/'),
@@ -889,13 +1007,18 @@ internal sealed class ProofState
                 AttemptId = options.AttemptId,
                 AuthoritativeOutcome = authoritativeOutcome,
                 OutputDirectory = OutputDirectory,
+                ScenarioId = Scenario.ScenarioId,
                 StreamId = "short-packet",
                 Topology = "SPSC",
                 MappingMode = "pagefile-backed-placeholder-double-map",
                 WrapObserved = WrapObserved,
                 ProducerWaitObserved = ring.ProducerWaitCount > 0,
                 ConsumerWaitObserved = ring.ConsumerWaitCount > 0,
+                SteadyStateReached = SteadyStateReached,
+                RolloverCount = RolloverCount,
+                BoundaryTriggerPlacementObserved = BoundaryTriggerPlacementObserved,
                 ConfigPath = "ring-buffer-config.json",
+                BlockClockSummaryPath = "control/block-clock-summary.json",
                 BlockJournalPath = "control/block-journal.jsonl",
                 EventWindowJournalPath = "control/event-window-journal.jsonl",
                 PersistedRangeIndexPath = "control/persisted-range-index.json",
@@ -905,8 +1028,96 @@ internal sealed class ProofState
         };
     }
 
+    public WindowsZeroCopyBlockClockSummary BuildBlockClockSummary(
+        CliOptions options,
+        double blockBoundaryVariationPercent,
+        int governingDefaultBlockDurationMilliseconds)
+        => new()
+        {
+            SchemaVersion = "mprr-windows-zero-copy-block-clock-summary-v1",
+            AttemptId = AttemptId,
+            ScenarioId = Scenario.ScenarioId,
+            ScenarioDescription = Scenario.Description,
+            GoverningDefaultBlockDurationMilliseconds = governingDefaultBlockDurationMilliseconds,
+            ConfiguredBlockDurationMilliseconds = options.BlockDurationMilliseconds,
+            BlockDurationTicks = BlockDurationTicks,
+            TriggerPacketIndex = Scenario.TriggerPacketIndex,
+            TriggerBlockId = TriggerBlockId,
+            TriggerTick64 = TriggerTick64,
+            TriggerTicksIntoBlock = TriggerTicksIntoBlock,
+            TriggerTicksUntilBoundary = TriggerTicksUntilBoundary,
+            BoundaryTriggerPlacementObserved = BoundaryTriggerPlacementObserved,
+            SteadyStateReached = SteadyStateReached,
+            SteadyStateReachedAtBlockId = SteadyStateReachedAtBlockId,
+            RolloverCount = RolloverCount,
+            TotalBlocksStarted = Blocks.Count,
+            LiveBlockHighWatermark = LiveBlockHighWatermark,
+            BlockBoundaryVariationPercent = blockBoundaryVariationPercent,
+            ReclaimEligibleBlockIds = ReclaimEligibleBlockIds.ToArray(),
+            ReclaimedBlockIds = ReclaimedBlockIds.ToArray(),
+            ResolvedEventWindowBlockIds = EventWindows.SelectMany(window => window.ResolvedBlockIds).Distinct().OrderBy(id => id).ToArray(),
+            FinalBlockStates = Blocks
+                .OrderBy(block => block.BlockId)
+                .Select(block => new WindowsZeroCopyBlockClockStateSummary
+                {
+                    BlockId = block.BlockId,
+                    State = block.State.ToStringName(),
+                    StartTick64 = block.StartTick64,
+                    EndTick64 = block.EndTick64,
+                    StartOffset = block.StartOffset,
+                    EndOffset = block.EndOffset
+                })
+                .ToArray()
+        };
+
+    public bool ValidateScenario(PersistedRangeIndex persistedRangeIndex)
+    {
+        if (persistedRangeIndex.EventWindows.Length != 1)
+        {
+            return false;
+        }
+
+        var eventWindow = persistedRangeIndex.EventWindows[0];
+        var persistedBlockIds = eventWindow.PersistedBlocks.Select(block => block.BlockId).OrderBy(id => id).ToArray();
+        var expectedPersistedBlockIds = new[] { Scenario.ExpectedCurrentBlockId, Scenario.ExpectedReservedNextBlockId };
+        if (!persistedBlockIds.SequenceEqual(expectedPersistedBlockIds))
+        {
+            return false;
+        }
+
+        if (eventWindow.CurrentBlockId != Scenario.ExpectedCurrentBlockId
+            || eventWindow.ReservedNextBlockId != Scenario.ExpectedReservedNextBlockId)
+        {
+            return false;
+        }
+
+        if (Scenario.RequiresSteadyState && !SteadyStateReached)
+        {
+            return false;
+        }
+
+        if (Scenario.RequiresBoundaryTriggerPlacement && !BoundaryTriggerPlacementObserved)
+        {
+            return false;
+        }
+
+        return ReclaimedBlockIds.Count > 0;
+    }
+
     private LogicalBlockRuntime GetBlock(long blockId)
         => Blocks.First(block => block.BlockId == blockId);
+
+    private int GetLiveBlockCount()
+        => Blocks.Count(block => block.State != LogicalBlockStateKind.Reclaimed);
+
+    private void UpdateLiveBlockHighWatermark()
+    {
+        var liveBlocks = GetLiveBlockCount();
+        if (liveBlocks > LiveBlockHighWatermark)
+        {
+            LiveBlockHighWatermark = liveBlocks;
+        }
+    }
 }
 
 internal sealed class LogicalBlockRuntime
@@ -1517,6 +1728,7 @@ internal sealed record WindowsZeroCopyRingConfig
 {
     public string SchemaVersion { get; init; } = string.Empty;
     public string AttemptId { get; init; } = string.Empty;
+    public string ScenarioId { get; init; } = string.Empty;
     public string SurfaceId { get; init; } = string.Empty;
     public string GroundTruthSchemaVersion { get; init; } = string.Empty;
     public int GoverningDefaultBlockDurationMilliseconds { get; init; }
@@ -1545,6 +1757,7 @@ internal sealed record WindowsZeroCopyShortRingReceipt
     public string OutputDirectory { get; init; } = string.Empty;
     public string SurfaceMetadataPath { get; init; } = string.Empty;
     public string GroundTruthLedgerPath { get; init; } = string.Empty;
+    public string ScenarioId { get; init; } = string.Empty;
     public string StreamId { get; init; } = string.Empty;
     public string PacketSchemaId { get; init; } = string.Empty;
     public string Topology { get; init; } = string.Empty;
@@ -1564,9 +1777,14 @@ internal sealed record WindowsZeroCopyShortRingReceipt
     public long HeadWakeCount { get; init; }
     public long TailWakeCount { get; init; }
     public double BlockBoundaryVariationPercent { get; init; }
+    public bool SteadyStateReached { get; init; }
+    public long? SteadyStateReachedAtBlockId { get; init; }
+    public bool BoundaryTriggerPlacementObserved { get; init; }
+    public int RolloverCount { get; init; }
     public bool CurrentPlusNextPinApplied { get; init; }
     public string AuthoritativeOutcome { get; init; } = string.Empty;
     public string ConfigPath { get; init; } = string.Empty;
+    public string BlockClockSummaryPath { get; init; } = string.Empty;
     public string BlockJournalPath { get; init; } = string.Empty;
     public string EventWindowJournalPath { get; init; } = string.Empty;
     public string PersistedRangeIndexPath { get; init; } = string.Empty;
@@ -1583,18 +1801,60 @@ internal sealed record WindowsZeroCopyShortRingConsoleSummary
     public string AttemptId { get; init; } = string.Empty;
     public string AuthoritativeOutcome { get; init; } = string.Empty;
     public string OutputDirectory { get; init; } = string.Empty;
+    public string ScenarioId { get; init; } = string.Empty;
     public string StreamId { get; init; } = string.Empty;
     public string Topology { get; init; } = string.Empty;
     public string MappingMode { get; init; } = string.Empty;
     public bool WrapObserved { get; init; }
     public bool ProducerWaitObserved { get; init; }
     public bool ConsumerWaitObserved { get; init; }
+    public bool SteadyStateReached { get; init; }
+    public int RolloverCount { get; init; }
+    public bool BoundaryTriggerPlacementObserved { get; init; }
     public string ConfigPath { get; init; } = string.Empty;
+    public string BlockClockSummaryPath { get; init; } = string.Empty;
     public string BlockJournalPath { get; init; } = string.Empty;
     public string EventWindowJournalPath { get; init; } = string.Empty;
     public string PersistedRangeIndexPath { get; init; } = string.Empty;
     public string SourceShortPacketPath { get; init; } = string.Empty;
     public string[] BlockArtifactPaths { get; init; } = Array.Empty<string>();
+}
+
+internal sealed record WindowsZeroCopyBlockClockSummary
+{
+    public string SchemaVersion { get; init; } = string.Empty;
+    public string AttemptId { get; init; } = string.Empty;
+    public string ScenarioId { get; init; } = string.Empty;
+    public string ScenarioDescription { get; init; } = string.Empty;
+    public int GoverningDefaultBlockDurationMilliseconds { get; init; }
+    public int ConfiguredBlockDurationMilliseconds { get; init; }
+    public long BlockDurationTicks { get; init; }
+    public int TriggerPacketIndex { get; init; }
+    public long? TriggerBlockId { get; init; }
+    public ulong? TriggerTick64 { get; init; }
+    public long? TriggerTicksIntoBlock { get; init; }
+    public long? TriggerTicksUntilBoundary { get; init; }
+    public bool BoundaryTriggerPlacementObserved { get; init; }
+    public bool SteadyStateReached { get; init; }
+    public long? SteadyStateReachedAtBlockId { get; init; }
+    public int RolloverCount { get; init; }
+    public int TotalBlocksStarted { get; init; }
+    public int LiveBlockHighWatermark { get; init; }
+    public double BlockBoundaryVariationPercent { get; init; }
+    public long[] ReclaimEligibleBlockIds { get; init; } = Array.Empty<long>();
+    public long[] ReclaimedBlockIds { get; init; } = Array.Empty<long>();
+    public long[] ResolvedEventWindowBlockIds { get; init; } = Array.Empty<long>();
+    public WindowsZeroCopyBlockClockStateSummary[] FinalBlockStates { get; init; } = Array.Empty<WindowsZeroCopyBlockClockStateSummary>();
+}
+
+internal sealed record WindowsZeroCopyBlockClockStateSummary
+{
+    public long BlockId { get; init; }
+    public string State { get; init; } = string.Empty;
+    public long StartTick64 { get; init; }
+    public long EndTick64 { get; init; }
+    public long StartOffset { get; init; }
+    public long EndOffset { get; init; }
 }
 
 internal sealed record WindowsZeroCopyBlockSummary

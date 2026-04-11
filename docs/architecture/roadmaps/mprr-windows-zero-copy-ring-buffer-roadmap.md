@@ -443,13 +443,31 @@ ring-buffer-side mutation.
    Scope:
    block state machine, block journal, and timing-bound measurement
    Likely files or modules:
-   new ring library, self-test writer integration, test harness
+   `tools/review-capture-windows-zero-copy-ring/Program.cs`,
+   `scripts/runReviewCaptureWindowsZeroCopyShortRing.js`,
+   `tests/unit/reviewCaptureWindowsZeroCopyShortRingDotnet.test.ts`, and
+   `tests/unit/reviewCaptureWindowsZeroCopyBlockLifecycle.test.ts`
    Risk:
    Medium
    Exit criteria:
    block lifecycle and rollover are authoritative in warm-up and steady state
    Must test:
    early trigger, steady state, boundary crossing, reclaim eligibility
+   Governed lifecycle scenarios:
+   `warmup-current-plus-next`,
+   `steady-state-current-plus-next`, and
+   `boundary-crossing-current-plus-next`
+   Implemented surfaces:
+   `tools/review-capture-windows-zero-copy-ring/Program.cs`,
+   `scripts/runReviewCaptureWindowsZeroCopyShortRing.js`,
+   `tests/unit/runReviewCaptureWindowsZeroCopyShortRingScript.test.ts`,
+   `tests/unit/reviewCaptureWindowsZeroCopyShortRingDotnet.test.ts`, and
+   `tests/unit/reviewCaptureWindowsZeroCopyBlockLifecycle.test.ts`
+   Retained artifacts:
+   `control/block-clock-summary.json`,
+   `control/block-journal.jsonl`,
+   `control/event-window-journal.jsonl`, and
+   `windows-zero-copy-short-ring-receipt.json`
 
 3. `feature/windows-zero-copy-event-window-intents`
    Objective:

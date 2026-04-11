@@ -219,9 +219,16 @@ The first roadmap slice is now retained in:
 - `scripts/runReviewCaptureWindowsZeroCopyShortRing.js`
 - `tests/unit/runReviewCaptureWindowsZeroCopyShortRingScript.test.ts`
 - `tests/unit/reviewCaptureWindowsZeroCopyShortRingDotnet.test.ts`
+- `tests/unit/reviewCaptureWindowsZeroCopyBlockLifecycle.test.ts`
 
 That slice proves one Windows-hosted short-packet `SPSC` ring using
 pagefile-backed placeholder double mapping, three logical block descriptors,
 one synthetic current-plus-next pinning window, one background journaled block
 flush path with staged partial files plus `CRC32C` footer, and one retained
 receipt that stays beneath the current dual-packet artifact contracts.
+The second roadmap slice now extends that proof with retained
+`warmup-current-plus-next`, `steady-state-current-plus-next`, and
+`boundary-crossing-current-plus-next` lifecycle scenarios plus one
+`control/block-clock-summary.json` artifact that records rollover count,
+steady-state attainment, reclaim eligibility, reclaimed block ids, and
+boundary-trigger placement facts.

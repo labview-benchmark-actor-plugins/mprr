@@ -35,6 +35,7 @@ const script = require(scriptPath) as {
         groundTruthLedgerPath: string;
         outputDirectory: string | null;
         attemptId: string | null;
+        scenarioId: string;
         configuredCapacityBytes: number;
         blockDurationMilliseconds: number;
         packetCount: number;
@@ -52,13 +53,18 @@ const script = require(scriptPath) as {
     attemptId: string;
     authoritativeOutcome: string;
     outputDirectory: string;
+    scenarioId: string;
     streamId: string;
     topology: string;
     mappingMode: string;
     wrapObserved: boolean;
     producerWaitObserved: boolean;
     consumerWaitObserved: boolean;
+    steadyStateReached: boolean;
+    rolloverCount: number;
+    boundaryTriggerPlacementObserved: boolean;
     configPath: string;
+    blockClockSummaryPath: string;
     blockJournalPath: string;
     eventWindowJournalPath: string;
     persistedRangeIndexPath: string;
@@ -72,12 +78,36 @@ const script = require(scriptPath) as {
     groundTruthLedgerPath: string;
     outputDirectory: string | null;
     attemptId: string | null;
+    scenarioId: string;
     configuredCapacityBytes: number;
     blockDurationMilliseconds: number;
     packetCount: number;
     packetSpacingMilliseconds: number;
     packetPayloadBytes: number;
   };
+  runWindowsProof: (
+    parsed: {
+      helpRequested: boolean;
+      json: boolean;
+      surfaceMetadataPath: string;
+      groundTruthLedgerPath: string;
+      outputDirectory: string | null;
+      attemptId: string | null;
+      scenarioId: string;
+      configuredCapacityBytes: number;
+      blockDurationMilliseconds: number;
+      packetCount: number;
+      packetSpacingMilliseconds: number;
+      packetPayloadBytes: number;
+    },
+    attemptId: string,
+    outputDirectory: string,
+    deps?: {
+      buildExecutableImpl?: () => string;
+      toWindowsPathImpl?: (linuxPath: string) => string;
+      spawnImpl?: typeof vi.fn;
+    }
+  ) => Record<string, unknown>;
 };
 
 describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
@@ -89,6 +119,7 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
       groundTruthLedgerPath: script.defaultGroundTruthLedgerPath,
       outputDirectory: null,
       attemptId: null,
+      scenarioId: 'warmup-current-plus-next',
       configuredCapacityBytes: 58_000,
       blockDurationMilliseconds: 120,
       packetCount: 12,
@@ -137,13 +168,18 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
         AttemptId: 'mprr-windows-zero-copy-short-ring-smoke',
         AuthoritativeOutcome: 'authoritative',
         OutputDirectory: 'E:\\MPRR\\windows-zero-copy-short-ring\\smoke',
+        ScenarioId: 'steady-state-current-plus-next',
         StreamId: 'short-packet',
         Topology: 'SPSC',
         MappingMode: 'pagefile-backed-placeholder-double-map',
         WrapObserved: true,
         ProducerWaitObserved: true,
         ConsumerWaitObserved: true,
+        SteadyStateReached: true,
+        RolloverCount: 4,
+        BoundaryTriggerPlacementObserved: false,
         ConfigPath: 'ring-buffer-config.json',
+        BlockClockSummaryPath: 'control/block-clock-summary.json',
         BlockJournalPath: 'control/block-journal.jsonl',
         EventWindowJournalPath: 'control/event-window-journal.jsonl',
         PersistedRangeIndexPath: 'control/persisted-range-index.json',
@@ -154,13 +190,18 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
       attemptId: 'mprr-windows-zero-copy-short-ring-smoke',
       authoritativeOutcome: 'authoritative',
       outputDirectory: 'E:\\MPRR\\windows-zero-copy-short-ring\\smoke',
+      scenarioId: 'steady-state-current-plus-next',
       streamId: 'short-packet',
       topology: 'SPSC',
       mappingMode: 'pagefile-backed-placeholder-double-map',
       wrapObserved: true,
       producerWaitObserved: true,
       consumerWaitObserved: true,
+      steadyStateReached: true,
+      rolloverCount: 4,
+      boundaryTriggerPlacementObserved: false,
       configPath: 'ring-buffer-config.json',
+      blockClockSummaryPath: 'control/block-clock-summary.json',
       blockJournalPath: 'control/block-journal.jsonl',
       eventWindowJournalPath: 'control/event-window-journal.jsonl',
       persistedRangeIndexPath: 'control/persisted-range-index.json',
@@ -180,6 +221,7 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
         groundTruthLedgerPath: '/tmp/ground-truth-ledger.json',
         outputDirectory: null,
         attemptId: null,
+        scenarioId: 'steady-state-current-plus-next',
         configuredCapacityBytes: 58_000,
         blockDurationMilliseconds: 120,
         packetCount: 12,
@@ -193,13 +235,18 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
         attemptId: 'mprr-windows-zero-copy-short-ring-smoke',
         authoritativeOutcome: 'authoritative',
         outputDirectory: 'E:\\MPRR\\review-capture-self-test-surface\\windows-zero-copy-short-ring\\smoke',
+        scenarioId: 'steady-state-current-plus-next',
         streamId: 'short-packet',
         topology: 'SPSC',
         mappingMode: 'pagefile-backed-placeholder-double-map',
         wrapObserved: true,
         producerWaitObserved: true,
         consumerWaitObserved: true,
+        steadyStateReached: true,
+        rolloverCount: 4,
+        boundaryTriggerPlacementObserved: false,
         configPath: 'ring-buffer-config.json',
+        blockClockSummaryPath: 'control/block-clock-summary.json',
         blockJournalPath: 'control/block-journal.jsonl',
         eventWindowJournalPath: 'control/event-window-journal.jsonl',
         persistedRangeIndexPath: 'control/persisted-range-index.json',
@@ -218,13 +265,18 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
       outputDirectory: 'E:\\MPRR\\review-capture-self-test-surface\\windows-zero-copy-short-ring\\smoke',
       surfaceArtifactsRefreshed: false,
       authoritativeOutcome: 'authoritative',
+      scenarioId: 'steady-state-current-plus-next',
       streamId: 'short-packet',
       topology: 'SPSC',
       mappingMode: 'pagefile-backed-placeholder-double-map',
       wrapObserved: true,
       producerWaitObserved: true,
       consumerWaitObserved: true,
+      steadyStateReached: true,
+      rolloverCount: 4,
+      boundaryTriggerPlacementObserved: false,
       configPath: 'ring-buffer-config.json',
+      blockClockSummaryPath: 'control/block-clock-summary.json',
       blockJournalPath: 'control/block-journal.jsonl',
       eventWindowJournalPath: 'control/event-window-journal.jsonl',
       persistedRangeIndexPath: 'control/persisted-range-index.json',
@@ -234,5 +286,68 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
         'short-packet/blocks/block-000001-00000000000001200000-short.bin'
       ]
     });
+  });
+
+  it('passes the requested lifecycle scenario through to the Windows-host proof command', () => {
+    const spawnImpl = vi.fn(() => ({
+      status: 0,
+      stdout: JSON.stringify({
+        AttemptId: 'mprr-windows-zero-copy-boundary-smoke',
+        AuthoritativeOutcome: 'authoritative',
+        OutputDirectory: 'E:\\MPRR\\review-capture-self-test-surface\\windows-zero-copy-short-ring\\boundary',
+        ScenarioId: 'boundary-crossing-current-plus-next',
+        StreamId: 'short-packet',
+        Topology: 'SPSC',
+        MappingMode: 'pagefile-backed-placeholder-double-map',
+        WrapObserved: true,
+        ProducerWaitObserved: true,
+        ConsumerWaitObserved: true,
+        SteadyStateReached: true,
+        RolloverCount: 4,
+        BoundaryTriggerPlacementObserved: true,
+        ConfigPath: 'ring-buffer-config.json',
+        BlockClockSummaryPath: 'control/block-clock-summary.json',
+        BlockJournalPath: 'control/block-journal.jsonl',
+        EventWindowJournalPath: 'control/event-window-journal.jsonl',
+        PersistedRangeIndexPath: 'control/persisted-range-index.json',
+        SourceShortPacketPath: 'short-packet/source-short.tdms',
+        BlockArtifactPaths: ['short-packet/blocks/block-000002.bin', 'short-packet/blocks/block-000003.bin']
+      }),
+      stderr: ''
+    }));
+
+    script.runWindowsProof(
+      {
+        helpRequested: false,
+        json: true,
+        surfaceMetadataPath: '/tmp/surface-metadata.json',
+        groundTruthLedgerPath: '/tmp/ground-truth-ledger.json',
+        outputDirectory: null,
+        attemptId: null,
+        scenarioId: 'boundary-crossing-current-plus-next',
+        configuredCapacityBytes: 58_000,
+        blockDurationMilliseconds: 120,
+        packetCount: 15,
+        packetSpacingMilliseconds: 40,
+        packetPayloadBytes: 6144
+      },
+      'mprr-windows-zero-copy-boundary-smoke',
+      '/tmp/mprr-windows-zero-copy-boundary-smoke',
+      {
+        buildExecutableImpl: () => '/tmp/ReviewCaptureWindowsZeroCopyRing.dll',
+        toWindowsPathImpl: (linuxPath: string) => linuxPath.replace(/\//g, '\\'),
+        spawnImpl
+      }
+    );
+
+    expect(spawnImpl).toHaveBeenCalledWith(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-Command',
+        expect.stringContaining("'--scenario' 'boundary-crossing-current-plus-next'")
+      ],
+      expect.objectContaining({ shell: false })
+    );
   });
 });
