@@ -1264,6 +1264,12 @@ describe('MPRR transport docs alignment', () => {
       'TEST-UNIT-072',
       'TEST-UNIT-073',
       'TEST-UNIT-074',
+      'TEST-UNIT-075',
+      'TEST-UNIT-076',
+      'TEST-UNIT-077',
+      'TEST-UNIT-078',
+      'TEST-UNIT-079',
+      'TEST-UNIT-080',
       'TEST-INTEG-001',
       'TEST-INTEG-002'
     ]) {
@@ -1286,6 +1292,12 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('vmAttemptOperatorEventRecorderScripts.test.ts');
     expect(testPlan).toContain('runReviewCaptureWindowsZeroCopyPressureProfilesScript.test.ts');
     expect(testPlan).toContain('reviewCaptureWindowsZeroCopyPersistenceJournal.test.ts');
+    expect(testPlan).toContain('runReviewCaptureWindowsZeroCopyFailClosedGateScript.test.ts');
+    expect(testPlan).toContain('runReviewCaptureWindowsZeroCopyPacketHarnessContractScript.test.ts');
+    expect(testPlan).toContain('runReviewCaptureWindowsZeroCopyPacketHarnessGeneratorScript.test.ts');
+    expect(testPlan).toContain('runReviewCaptureWindowsZeroCopyPacketHarnessPlaybackCorpusScript.test.ts');
+    expect(testPlan).toContain('runReviewCaptureWindowsZeroCopyPacketHarnessRateProfilesScript.test.ts');
+    expect(testPlan).toContain('runReviewCaptureWindowsZeroCopyRingConsumesHarnessScript.test.ts');
     expect(testPlan).not.toContain('reviewCaptureWindowsZeroCopyRingContract.test.ts');
     expect(testPlan).not.toContain('reviewCaptureWindowsZeroCopyTopology.test.ts');
     expect(testPlan).not.toContain('reviewCaptureWindowsZeroCopyPinAndWarmup.test.ts');
@@ -1342,6 +1354,9 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedTestPlan).toContain('`CRC32C`-protected block completion');
     expect(normalizedTestPlan).toContain('event-window journal');
     expect(normalizedTestPlan).toContain('persisted-range index');
+    expect(normalizedTestPlan).toContain('packet-harness CLI');
+    expect(normalizedTestPlan).toContain('prerecorded playback corpora');
+    expect(normalizedTestPlan).toContain('asymmetric-short-vs-long');
     expect(normalizedTestPlan).toContain('five-second countdown');
     expect(normalizedTestPlan).toContain('emergency abort');
     expect(testPlan).toContain('separate packet-structure ADR');

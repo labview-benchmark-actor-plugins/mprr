@@ -16,6 +16,11 @@ by:
 - `MPRR-REQ-112`
 - `MPRR-REQ-113`
 - `MPRR-REQ-114`
+- `MPRR-REQ-115`
+- `MPRR-REQ-116`
+- `MPRR-REQ-117`
+- `MPRR-REQ-118`
+- `MPRR-REQ-119`
 
 It is anchored to
 `docs/architecture/adr/ADR-0031-windows-first-zero-copy-rolling-block-substrate-beneath-dual-packet-path.md`
