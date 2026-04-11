@@ -68,6 +68,15 @@
   sink-specific replay coordinate spaces, and fails closed when the Windows
   host sink reaches source cursor coordinates outside the governed primary-
   monitor bounds
+- `TEST-UNIT-018`: run
+  `tests/unit/runVirtualBoxGuestReplayAdapterScript.test.ts` and prove the
+  VirtualBox guest replay adapter consumes one staged bridge envelope plus one
+  staged bridge action ledger, validates the retained bridge digest and mapped
+  VM-client replay boundary, maps pointer, click, and supported keyboard
+  actions to guest tool commands, preserves annotation, trigger, and frame-
+  reference actions as marker-only dispatch entries, distinguishes dry-run
+  from explicit execute mode, and fails closed when the staged bridge ledger
+  drifts after the envelope was retained
 - `TEST-UNIT-003`: run `tests/unit/reviewCaptureTransportReaderDotnet.test.ts`
   and prove the reader decodes UTF-8 length-prefixed annotation and trigger
   payloads from handcrafted binary fixtures, validates one shared fixture
