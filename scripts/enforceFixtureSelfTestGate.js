@@ -3,6 +3,9 @@
 const path = require('node:path');
 
 const { runFailClosedGate } = require('./runReviewCaptureSelfTestFailClosedGate.js');
+const {
+  runDualPacketFailClosedGate
+} = require('./runReviewCaptureDualPacketFailClosedGate.js');
 
 function sanitizePathSegment(value) {
   return String(value ?? 'fixture-self-test-gate')
@@ -37,6 +40,7 @@ function summarizeFixtureSelfTestGate(receipt) {
     blockingReasons: receipt.blockingReasons ?? [],
     nextAdvisedAction: receipt.nextAdvisedAction ?? null,
     evaluatedStressReceiptPath: receipt.evaluatedStressReceiptPath ?? null,
+    requiredProofSet: receipt.requiredProofSet ?? [],
     outputPath: receipt.outputPath ?? null
   };
 }
@@ -57,16 +61,30 @@ function enforceFixtureSelfTestGate(
     return null;
   }
 
-  const receipt = runFailClosedGate({
-    stressEvidenceRoot: fixtureGatePolicy.stressEvidenceRoot,
-    maxAgeHours: fixtureGatePolicy.maxAgeHours,
-    outputPath: buildFixtureSelfTestGateOutputPath(
-      fixtureGatePolicy,
-      procedureProfile,
-      attemptId,
-      now
-    )
-  });
+  const outputPath = buildFixtureSelfTestGateOutputPath(
+    fixtureGatePolicy,
+    procedureProfile,
+    attemptId,
+    now
+  );
+
+  const receipt =
+    fixtureGatePolicy.gateType === 'dual-packet-proof-set'
+      ? runDualPacketFailClosedGate({
+          liveCaptureRoot: fixtureGatePolicy.liveCaptureRoot,
+          operatorControlRoot: fixtureGatePolicy.operatorControlRoot,
+          timingAuthorityRoot: fixtureGatePolicy.timingAuthorityRoot,
+          triggerHandshakeRoot: fixtureGatePolicy.triggerHandshakeRoot,
+          bufferingEvidenceRoot: fixtureGatePolicy.bufferingEvidenceRoot,
+          consolidationRoot: fixtureGatePolicy.consolidationRoot,
+          maxAgeHours: fixtureGatePolicy.maxAgeHours,
+          outputPath
+        })
+      : runFailClosedGate({
+          stressEvidenceRoot: fixtureGatePolicy.stressEvidenceRoot,
+          maxAgeHours: fixtureGatePolicy.maxAgeHours,
+          outputPath
+        });
 
   if (receipt.gateStatus !== 'authoritative') {
     const error = new Error(
