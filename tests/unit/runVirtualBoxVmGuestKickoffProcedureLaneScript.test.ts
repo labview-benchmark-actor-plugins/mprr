@@ -118,6 +118,16 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
 
   it('retains one authoritative launched receipt when the kickoff proof boundaries succeed', async () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-kickoff-success-'));
+    const startZeroLineageStartupWatchdogImpl = vi.fn(() => ({
+      processId: 8181,
+      receiptPath: path.join(tempRoot, 'watchdog-supervisor', 'zero-lineage-startup-watchdog-receipt.json'),
+      stopFilePath: path.join(tempRoot, 'watchdog-supervisor', 'zero-lineage-startup-watchdog-stop.json')
+    }));
+    const stopZeroLineageStartupWatchdogImpl = vi.fn(() => ({
+      supervisionStatus: 'completed',
+      receiptPath: path.join(tempRoot, 'watchdog-supervisor', 'zero-lineage-startup-watchdog-receipt.json'),
+      stopFilePath: path.join(tempRoot, 'watchdog-supervisor', 'zero-lineage-startup-watchdog-stop.json')
+    }));
     const spawnSyncImpl = vi.fn((command: string, args: string[]) => {
       if (args[0] === 'showvminfo') {
         return { status: 1, stdout: '', stderr: 'VBOX_E_OBJECT_NOT_FOUND' };
@@ -205,6 +215,8 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
           expectedFixtureManifestPath: path.join(tempRoot, 'vihs-vm-guest-kickoff-smoke', 'full-attempt', 'operator-event-transport', 'fixture-manifest.json'),
           expectedCaptureBusPath: path.join(tempRoot, 'vihs-vm-guest-kickoff-smoke', 'full-attempt', 'operator-event-transport', 'capture-bus.jsonl')
         }),
+        startZeroLineageStartupWatchdogImpl,
+        stopZeroLineageStartupWatchdogImpl,
         resolveVBoxManageCommandImpl: () => 'VBoxManage.exe',
         resolveVirtualBoxVmCommandImpl: () => 'VirtualBoxVM.exe',
         launchVmFrontendImpl: () => ({
@@ -275,6 +287,7 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
     expect(receipt.kickoffStatus).toBe('launched');
     expect(receipt.autoinstallSeed.serverPid).toBe(2222);
     expect(receipt.progressSurface.processId).toBe(1111);
+    expect(receipt.startupWatchdog.supervisionStatus).toBe('completed');
     expect(receipt.reviewCapture.sessionReceiptPath).toContain('review-capture-session.json');
     expect(receipt.operatorEventRecorder.sessionReceiptPath).toContain('operator-event-recorder-session.json');
     expect(receipt.proofBoundaries['operator-event-recorder-started'].outcome).toBe('succeeded');
@@ -284,6 +297,16 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
 
   it('tolerates one transient missing-window capture while waiting for the real vm review surface', async () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-kickoff-transient-'));
+    const startZeroLineageStartupWatchdogImpl = vi.fn(() => ({
+      processId: 8282,
+      receiptPath: path.join(tempRoot, 'watchdog-supervisor', 'zero-lineage-startup-watchdog-receipt.json'),
+      stopFilePath: path.join(tempRoot, 'watchdog-supervisor', 'zero-lineage-startup-watchdog-stop.json')
+    }));
+    const stopZeroLineageStartupWatchdogImpl = vi.fn(() => ({
+      supervisionStatus: 'completed',
+      receiptPath: path.join(tempRoot, 'watchdog-supervisor', 'zero-lineage-startup-watchdog-receipt.json'),
+      stopFilePath: path.join(tempRoot, 'watchdog-supervisor', 'zero-lineage-startup-watchdog-stop.json')
+    }));
     const capturePrimaryMonitorScreenshotImpl = vi.fn(() => {
       const callCount = capturePrimaryMonitorScreenshotImpl.mock.calls.length;
       if (callCount === 2) {
@@ -385,6 +408,8 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
           expectedFixtureManifestPath: path.join(tempRoot, 'vihs-vm-guest-kickoff-transient', 'full-attempt', 'operator-event-transport', 'fixture-manifest.json'),
           expectedCaptureBusPath: path.join(tempRoot, 'vihs-vm-guest-kickoff-transient', 'full-attempt', 'operator-event-transport', 'capture-bus.jsonl')
         }),
+        startZeroLineageStartupWatchdogImpl,
+        stopZeroLineageStartupWatchdogImpl,
         resolveVBoxManageCommandImpl: () => 'VBoxManage.exe',
         resolveVirtualBoxVmCommandImpl: () => 'VirtualBoxVM.exe',
         launchVmFrontendImpl: () => ({
@@ -461,6 +486,7 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
 
     expect(receipt.authorityStatus).toBe('authoritative');
     expect(receipt.kickoffStatus).toBe('launched');
+    expect(receipt.startupWatchdog.supervisionStatus).toBe('completed');
     expect(receipt.operatorEventRecorder.sessionReceiptPath).toContain('operator-event-recorder-session.json');
     expect(receipt.proofBoundaries['host-review-surface-ready-classified'].outcome).toBe('success');
     expect(receipt.nonAuthoritativeReasons).toHaveLength(0);
@@ -468,6 +494,16 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
 
   it('retains one non-authoritative poisoned receipt and destroys the VM lineage when kickoff fails after capture started', async () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-kickoff-fail-'));
+    const startZeroLineageStartupWatchdogImpl = vi.fn(() => ({
+      processId: 8383,
+      receiptPath: path.join(tempRoot, 'watchdog-supervisor', 'zero-lineage-startup-watchdog-receipt.json'),
+      stopFilePath: path.join(tempRoot, 'watchdog-supervisor', 'zero-lineage-startup-watchdog-stop.json')
+    }));
+    const stopZeroLineageStartupWatchdogImpl = vi.fn(() => ({
+      supervisionStatus: 'completed',
+      receiptPath: path.join(tempRoot, 'watchdog-supervisor', 'zero-lineage-startup-watchdog-receipt.json'),
+      stopFilePath: path.join(tempRoot, 'watchdog-supervisor', 'zero-lineage-startup-watchdog-stop.json')
+    }));
     const captureFinalReceiptPath = path.join(
       tempRoot,
       'vihs-vm-guest-kickoff-fail',
@@ -590,6 +626,8 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
           expectedFixtureManifestPath: path.join(tempRoot, 'vihs-vm-guest-kickoff-fail', 'full-attempt', 'operator-event-transport', 'fixture-manifest.json'),
           expectedCaptureBusPath: path.join(tempRoot, 'vihs-vm-guest-kickoff-fail', 'full-attempt', 'operator-event-transport', 'capture-bus.jsonl')
         }),
+        startZeroLineageStartupWatchdogImpl,
+        stopZeroLineageStartupWatchdogImpl,
         stopVmAttemptReviewCaptureImpl,
         stopVmAttemptOperatorEventRecorderImpl,
         resolveVBoxManageCommandImpl: () => 'VBoxManage.exe',
@@ -610,11 +648,68 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
 
     expect(receipt.authorityStatus).toBe('non-authoritative');
     expect(receipt.kickoffStatus).toBe('poisoned');
+    expect(receipt.startupWatchdog.supervisionStatus).toBe('completed');
     expect(receipt.nonAuthoritativeReasons[0]).toContain('frontend launch failed');
     expect(stopVmAttemptReviewCaptureImpl).toHaveBeenCalledTimes(1);
     expect(stopVmAttemptOperatorEventRecorderImpl).toHaveBeenCalledTimes(1);
     expect(killImpl).toHaveBeenCalledWith(4444, 'SIGTERM');
     expect(receipt.cleanup.destroyVmLineage.status).toBe('destroyed');
     expect(fs.existsSync(receipt.files.receiptPath)).toBe(true);
+  });
+
+  it('stops the startup watchdog when bootstrap fails before the fresh VM shell is created', async () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-kickoff-bootstrap-fail-'));
+    const startZeroLineageStartupWatchdogImpl = vi.fn(() => ({
+      processId: 8484,
+      receiptPath: path.join(tempRoot, 'watchdog-supervisor', 'zero-lineage-startup-watchdog-receipt.json'),
+      stopFilePath: path.join(tempRoot, 'watchdog-supervisor', 'zero-lineage-startup-watchdog-stop.json')
+    }));
+    const stopZeroLineageStartupWatchdogImpl = vi.fn(() => ({
+      supervisionStatus: 'stopped',
+      receiptPath: path.join(tempRoot, 'watchdog-supervisor', 'zero-lineage-startup-watchdog-receipt.json'),
+      stopFilePath: path.join(tempRoot, 'watchdog-supervisor', 'zero-lineage-startup-watchdog-stop.json')
+    }));
+
+    const receipt = await runVirtualBoxVmGuestKickoffProcedureLane(
+      {
+        procedureProfilePath: '/tmp/vihs-vm-guest-kickoff-procedure-profile.json',
+        attemptId: 'vihs-vm-guest-kickoff-bootstrap-fail',
+        outputRoot: tempRoot
+      },
+      {
+        now: new Date('2026-04-11T05:17:00.000Z'),
+        loadProcedureProfileImpl: () => buildKickoffProfile(),
+        runBootstrapImpl: async () => {
+          throw new Error('bootstrap shell failed');
+        },
+        startVmAttemptLiveProgressSurfaceImpl: () => ({
+          processId: 1414,
+          sessionReceiptPath: path.join(
+            tempRoot,
+            'live-progress-surface',
+            'vm-live-progress-surface-session.json'
+          ),
+          statePath: path.join(
+            tempRoot,
+            'vihs-vm-guest-kickoff-bootstrap-fail',
+            'vm-live-progress-state.json'
+          ),
+          windowTitle: 'MPRR Live Progress · vihs-vm-guest-kickoff-bootstrap-fail',
+          targetMonitorPolicy: 'secondary-monitor-then-primary'
+        }),
+        startZeroLineageStartupWatchdogImpl,
+        stopZeroLineageStartupWatchdogImpl,
+        resolveVBoxManageCommandImpl: () => 'VBoxManage.exe',
+        spawnSyncImpl: () => ({ status: 1, stdout: '', stderr: 'VBOX_E_OBJECT_NOT_FOUND' }),
+        sleepImpl: () => {}
+      }
+    );
+
+    expect(receipt.authorityStatus).toBe('non-authoritative');
+    expect(receipt.kickoffStatus).toBe('poisoned');
+    expect(receipt.nonAuthoritativeReasons[0]).toContain('bootstrap shell failed');
+    expect(startZeroLineageStartupWatchdogImpl).toHaveBeenCalledTimes(1);
+    expect(stopZeroLineageStartupWatchdogImpl).toHaveBeenCalledTimes(1);
+    expect(receipt.startupWatchdog.supervisionStatus).toBe('stopped');
   });
 });

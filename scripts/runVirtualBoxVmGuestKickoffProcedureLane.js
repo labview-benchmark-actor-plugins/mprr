@@ -43,6 +43,11 @@ const {
   startVmAttemptLiveProgressSurface
 } = require('./startVmAttemptLiveProgressSurface.js');
 const {
+  buildZeroLineageStartupWatchdogPaths,
+  startZeroLineageStartupWatchdog,
+  stopZeroLineageStartupWatchdog
+} = require('./runZeroLineageStartupWatchdog.js');
+const {
   capturePrimaryMonitorScreenshot,
   launchVmFrontend,
   moveWindowToPrimary,
@@ -984,6 +989,7 @@ function resolveEffectiveOptions(parsed, deps = {}) {
   const attemptOutputDirectory = path.join(outputRoot, attemptId);
   const kickoffDirectory = path.join(attemptOutputDirectory, 'kickoff');
   const liveProgressPaths = buildVmLiveProgressPaths(attemptOutputDirectory);
+  const startupWatchdogPaths = buildZeroLineageStartupWatchdogPaths(attemptOutputDirectory);
   return {
     helpRequested: parsed.helpRequested,
     json: parsed.json,
@@ -1008,7 +1014,9 @@ function resolveEffectiveOptions(parsed, deps = {}) {
       hostWindowTransitionPath: path.join(kickoffDirectory, 'host-window-transition.json'),
       hostWindowNormalizedPath: path.join(kickoffDirectory, 'host-window-normalized.json'),
       progressStatePath: liveProgressPaths.statePath,
-      progressSurfaceSessionPath: liveProgressPaths.surfaceSessionReceiptPath
+      progressSurfaceSessionPath: liveProgressPaths.surfaceSessionReceiptPath,
+      startupWatchdogReceiptPath: startupWatchdogPaths.receiptPath,
+      startupWatchdogStopFilePath: startupWatchdogPaths.stopFilePath
     }
   };
 }
@@ -1038,6 +1046,10 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
     deps.stopVmAttemptOperatorEventRecorderImpl ?? stopVmAttemptOperatorEventRecorder;
   const startVmAttemptLiveProgressSurfaceImpl =
     deps.startVmAttemptLiveProgressSurfaceImpl ?? startVmAttemptLiveProgressSurface;
+  const startZeroLineageStartupWatchdogImpl =
+    deps.startZeroLineageStartupWatchdogImpl ?? startZeroLineageStartupWatchdog;
+  const stopZeroLineageStartupWatchdogImpl =
+    deps.stopZeroLineageStartupWatchdogImpl ?? stopZeroLineageStartupWatchdog;
   const resolveVBoxManageCommandImpl =
     deps.resolveVBoxManageCommandImpl ?? resolveVBoxManageCommand;
   const resolveVirtualBoxVmCommandImpl =
@@ -1069,6 +1081,7 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
     outputDirectory: options.attemptOutputDirectory,
     kickoffDirectory: options.kickoffDirectory,
     progressSurface: null,
+    startupWatchdog: null,
     proofBoundaries,
     nonAuthoritativeReasons: [],
     cleanup: null
@@ -1077,6 +1090,8 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
   let reviewCaptureSession = null;
   let operatorEventRecorderSession = null;
   let progressSurfaceSession = null;
+  let startupWatchdogSession = null;
+  let startupWatchdogFinalReceipt = null;
   let seedServerSession = null;
   let vboxManageCommand = null;
   let currentVmState = null;
@@ -1162,6 +1177,37 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
       deps,
       'Live progress surface launched.'
     );
+    startupWatchdogSession = startZeroLineageStartupWatchdogImpl(
+      {
+        attemptId: options.attemptId,
+        statePath: options.files.progressStatePath,
+        receiptPath: options.files.startupWatchdogReceiptPath,
+        stopFilePath: options.files.startupWatchdogStopFilePath,
+        supervisedProcessId: process.pid
+      },
+      deps
+    );
+    receipt.startupWatchdog = startupWatchdogSession;
+    retainBoundary('startup-watchdog-started', {
+      outcome: 'succeeded',
+      receiptPath: startupWatchdogSession.receiptPath,
+      stopFilePath: startupWatchdogSession.stopFilePath,
+      processId: startupWatchdogSession.processId
+    });
+    updateKickoffLiveProgress(
+      options,
+      (state) => {
+        upsertStage(state, 'bootstrap-shell', {
+          label: 'VM shell bootstrap',
+          status: 'running',
+          detail: 'Creating the fresh VM shell through governed VirtualBox bootstrap.',
+          progressPercent: 0
+        });
+        return state;
+      },
+      deps,
+      'Zero-lineage startup watchdog is supervising bootstrap-shell completion.'
+    );
 
     vboxManageCommand = resolveVBoxManageCommandImpl(deps);
     if (!vboxManageCommand) {
@@ -1216,9 +1262,29 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
       diskPath: bootstrapResult?.result?.vmPaths?.diskPath ?? null,
       isoPath: bootstrapResult?.result?.isoSurface?.expectedWindowsPath ?? null
     });
+    startupWatchdogFinalReceipt = stopZeroLineageStartupWatchdogImpl(
+      {
+        receiptPath: options.files.startupWatchdogReceiptPath,
+        stopFilePath: options.files.startupWatchdogStopFilePath,
+        reason: 'bootstrap-shell-succeeded'
+      },
+      deps
+    );
+    receipt.startupWatchdog = startupWatchdogFinalReceipt;
+    retainBoundary('startup-watchdog-stopped', {
+      outcome: 'completed',
+      receiptPath: startupWatchdogFinalReceipt.receiptPath ?? options.files.startupWatchdogReceiptPath,
+      supervisionStatus: startupWatchdogFinalReceipt.supervisionStatus ?? 'unknown'
+    });
     updateKickoffLiveProgress(
       options,
       (state) => {
+        upsertStage(state, 'bootstrap-shell', {
+          label: 'VM shell bootstrap',
+          status: 'completed',
+          detail: 'Fresh VM shell created from the zero-lineage bootstrap path.',
+          progressPercent: 100
+        });
         upsertStage(state, 'kickoff', {
           label: 'Kickoff',
           status: 'running',
@@ -1792,6 +1858,17 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
     receipt.authorityStatus = 'non-authoritative';
     receipt.kickoffStatus = 'poisoned';
     receipt.nonAuthoritativeReasons.push(nonAuthoritativeReason);
+    if (startupWatchdogSession && !startupWatchdogFinalReceipt) {
+      startupWatchdogFinalReceipt = stopZeroLineageStartupWatchdogImpl(
+        {
+          receiptPath: options.files.startupWatchdogReceiptPath,
+          stopFilePath: options.files.startupWatchdogStopFilePath,
+          reason: 'kickoff-failed'
+        },
+        deps
+      );
+      receipt.startupWatchdog = startupWatchdogFinalReceipt;
+    }
 
     let refreshedVmState = currentVmState;
     if (vboxManageCommand) {

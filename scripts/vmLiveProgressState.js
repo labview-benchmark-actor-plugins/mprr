@@ -151,6 +151,7 @@ function buildInitialVmLiveProgressState(options = {}) {
       : [
           createStage('progress-surface', 'Live progress surface', 'running'),
           createStage('kickoff', 'Kickoff'),
+          createStage('bootstrap-shell', 'VM shell bootstrap'),
           createStage('preparation', 'Preparation'),
           createStage('guest-ready', 'Guest-ready proof'),
           createStage('review-capture-stop', 'Review-capture sealing'),

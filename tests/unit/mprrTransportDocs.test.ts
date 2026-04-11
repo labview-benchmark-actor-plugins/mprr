@@ -389,6 +389,8 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedVmLiveProgressAdr).toContain('recovery-action');
     expect(normalizedVmLiveProgressAdr).toContain('review-capture stop path');
     expect(normalizedVmLiveProgressAdr).toContain('operator-event recorder stop path');
+    expect(normalizedVmLiveProgressAdr).toContain('runZeroLineageStartupWatchdog.js');
+    expect(normalizedVmLiveProgressAdr).toContain('bootstrap-shell-succeeded');
     expect(watchdogRoadmap).toContain('Zero-Lineage Watchdog Supervision Roadmap');
     expect(normalizedWatchdogRoadmap).toContain('feature/zero-lineage-watchdog-supervisor');
     expect(normalizedWatchdogRoadmap).toContain('feature/live-progress-liveness-contract');
@@ -642,6 +644,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('runVirtualBoxVmGuestKickoffProcedureLaneScript.test.ts');
     expect(testPlan).toContain('runVirtualBoxVmGuestPreparationProcedureLaneScript.test.ts');
     expect(testPlan).toContain('runVirtualBoxVmGuestReadyFromZeroProcedureLaneScript.test.ts');
+    expect(testPlan).toContain('runZeroLineageStartupWatchdogScript.test.ts');
     expect(testPlan).toContain('runVirtualBoxVmGuestCaptureProcedureLaneScript.test.ts');
     expect(testPlan).toContain('runVirtualBoxVmGuestReadyProbeScript.test.ts');
     expect(testPlan).toContain('vmAttemptOperatorEventRecorderScripts.test.ts');
@@ -693,6 +696,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('last completed stage');
     expect(testPlan).toContain('deadlineAt');
     expect(testPlan).toContain('watchdog heartbeat');
+    expect(testPlan).toContain('bootstrap-shell-succeeded');
     expect(testPlan).toContain('guest-preparation-attempts');
     expect(testPlan).toContain('GRUB proof boundaries');
     expect(testPlan).toContain('Marketplace');
