@@ -51,6 +51,10 @@ const {
   classifyZeroLineagePoisonedReceipt
 } = require('./zeroLineagePoisonedReceiptClassifier.js');
 const {
+  enforceFixtureSelfTestGate,
+  summarizeFixtureSelfTestGate
+} = require('./enforceFixtureSelfTestGate.js');
+const {
   capturePrimaryMonitorScreenshot,
   launchVmFrontend,
   moveWindowToPrimary,
@@ -1037,6 +1041,15 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
   mkdirSyncImpl(options.kickoffDirectory, { recursive: true });
 
   const now = deps.now ?? new Date();
+  const enforceFixtureSelfTestGateImpl =
+    deps.enforceFixtureSelfTestGateImpl ?? enforceFixtureSelfTestGate;
+  const fixtureSelfTestGateReceipt = enforceFixtureSelfTestGateImpl(
+    options.procedureProfile,
+    {
+      attemptId: options.attemptId,
+      now
+    }
+  );
   const runBootstrapImpl = deps.runBootstrapImpl ?? runBootstrap;
   const generateAutoinstallSeedImpl = deps.generateAutoinstallSeedImpl ?? generateAutoinstallSeed;
   const startVmAttemptReviewCaptureImpl =
@@ -1077,6 +1090,7 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
       fixtureProfilePath: options.procedureProfile.fixtureProfilePath
     },
     fixture: options.procedureProfile.fixture,
+    lowerLayerSelfTestGate: summarizeFixtureSelfTestGate(fixtureSelfTestGateReceipt),
     operatorWorkflow: options.procedureProfile.operatorWorkflow,
     vmProfileId: options.vmProfileId,
     vmName: options.vmName,

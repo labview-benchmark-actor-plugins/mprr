@@ -367,6 +367,14 @@ self-test stress receipt and blocks downstream promotion when the evidence is
 missing, stale, non-authoritative, or missing one of the governed profile
 results.
 
+The sixth implemented slice now binds that lower-layer gate into the first
+real `vi-history-suite` fixture lane. The retained `vi-history-suite` fixture
+profile now carries the governed self-test evidence root plus fixture-scoped
+gate-receipt root, and the public `vi-history-suite` replay, Windows-host
+capture start, and zero-lineage VM kickoff/guest-capture start lanes now
+enforce the self-test gate before they spend downstream fixture or operator
+time.
+
 That planned work is governed by
 `docs/architecture/adr/ADR-0020-mprr-owned-self-test-fiducial-stopwatch-and-ground-truth-ledger.md`
 and the feature-branch roadmap at

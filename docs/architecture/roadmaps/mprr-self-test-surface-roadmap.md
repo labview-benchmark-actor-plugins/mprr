@@ -113,5 +113,11 @@ or non-authoritative.
   `npm run review:capture:self-test:gate`, which blocks downstream promotion
   when the latest self-test stress receipt is missing, stale, or
   non-authoritative.
+- The sixth implementation branch now also binds that gate into the public
+  `vi-history-suite` fixture lane through the retained fixture profile plus the
+  public replay, Windows-host capture, and zero-lineage VM kickoff or capture
+  entrypoints through `scripts/enforceFixtureSelfTestGate.js`, while keeping
+  the self-test surface as the lower-layer gate and the `vi-history-suite`
+  lane as the downstream real-procedure proof.
 - The self-test surface is a lower-layer proving surface, not a replacement for
   the real `vi-history-suite` fixture lane.

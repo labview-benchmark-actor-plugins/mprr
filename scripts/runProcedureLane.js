@@ -7,6 +7,10 @@ const { loadProcedureProfile, summarizeProcedureProfile } = require('./loadProce
 const {
   runWindowsHostPrimaryMonitorReplayAttempt
 } = require('./runWindowsHostPrimaryMonitorReplayAttempt.js');
+const {
+  enforceFixtureSelfTestGate,
+  summarizeFixtureSelfTestGate
+} = require('./enforceFixtureSelfTestGate.js');
 
 const procedureReceiptFileName = 'procedure-lane-receipt.json';
 
@@ -210,11 +214,22 @@ function resolveEffectiveOptions(parsed, deps = {}) {
 
 function runProcedureLane(parsedOptions, deps = {}) {
   const options = resolveEffectiveOptions(parsedOptions, deps);
+  const now = deps.now ?? new Date();
   if (options.procedureProfile.procedureKind !== 'windows-host-primary-monitor-replay-attempt') {
     throw new Error(
       `Unsupported procedure kind: ${options.procedureProfile.procedureKind}.`
     );
   }
+
+  const enforceFixtureSelfTestGateImpl =
+    deps.enforceFixtureSelfTestGateImpl ?? enforceFixtureSelfTestGate;
+  const fixtureSelfTestGateReceipt = enforceFixtureSelfTestGateImpl(
+    options.procedureProfile,
+    {
+      attemptId: options.attemptId,
+      now
+    }
+  );
 
   const runWindowsHostPrimaryMonitorReplayAttemptImpl =
     deps.runWindowsHostPrimaryMonitorReplayAttemptImpl ??
@@ -245,7 +260,7 @@ function runProcedureLane(parsedOptions, deps = {}) {
     schemaVersion: 'procedure-lane-runner-v1',
     procedure: summarizeProcedureProfile(options.procedureProfile),
     description: options.procedureProfile.description,
-    completedAt: (deps.now ?? new Date()).toISOString(),
+    completedAt: now.toISOString(),
     attemptId: attemptReceipt.attemptId,
     sourceSelection: options.sourceSelection,
     mode: options.mode,
@@ -256,6 +271,7 @@ function runProcedureLane(parsedOptions, deps = {}) {
       attemptReceiptPath: attemptReceipt.files.receiptPath
     },
     fixture: attemptReceipt.fixture ?? options.procedureProfile.fixture,
+    lowerLayerSelfTestGate: summarizeFixtureSelfTestGate(fixtureSelfTestGateReceipt),
     operatorWorkflow: {
       canonicalLiveTarget: options.procedureProfile.operatorWorkflow.canonicalLiveTarget,
       operatorObservationSurface:

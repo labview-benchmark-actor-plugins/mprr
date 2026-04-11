@@ -44,6 +44,12 @@ describe('loadFixtureProfile helper', () => {
       requiresSecondaryMonitorForObservation: true,
       allowExplicitNonPrimaryOverride: true
     });
+    expect(profile.lowerLayerSelfTestGate).toEqual({
+      requiredForFixtureProcedures: true,
+      stressEvidenceRoot: '/mnt/e/MPRR/review-capture-self-test-surface/stress-profiles',
+      fixtureGateReceiptRoot: '/mnt/e/VI History Suite/vm-review-capture/self-test-gate',
+      maxAgeHours: 24
+    });
   });
 
   it('summarizes the retained fixture lineage used in replay receipts', () => {
@@ -58,7 +64,8 @@ describe('loadFixtureProfile helper', () => {
       canonicalLiveTarget: 'windows-primary-laptop-screen',
       operatorObservationSurface: 'secondary-monitor',
       requiresSecondaryMonitorForObservation: true,
-      allowExplicitNonPrimaryOverride: true
+      allowExplicitNonPrimaryOverride: true,
+      lowerLayerSelfTestGateRequired: true
     });
   });
 });

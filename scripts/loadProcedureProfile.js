@@ -350,7 +350,12 @@ function normalizeProcedureProfile(payload, profilePath, deps = {}) {
     fixture: summarizeFixtureProfile(fixtureProfile),
     fixtureArtifactRoots: fixtureProfile.artifactRoots,
     fixtureMonitorPolicy: fixtureProfile.monitorPolicy,
+    fixtureLowerLayerSelfTestGate: fixtureProfile.lowerLayerSelfTestGate,
     attemptIdPrefix: requireNonEmptyString(payload.attemptIdPrefix, 'attemptIdPrefix'),
+    requiresLowerLayerSelfTestGate: requireBoolean(
+      payload.requiresLowerLayerSelfTestGate ?? false,
+      'requiresLowerLayerSelfTestGate'
+    ),
     operatorWorkflow: {
       canonicalLiveTarget: requireNonEmptyString(
         operatorWorkflow.canonicalLiveTarget,
@@ -414,6 +419,7 @@ function summarizeProcedureProfile(profile) {
     fixtureId: profile.fixtureId,
     fixtureProfilePath: profile.fixtureProfilePath,
     attemptIdPrefix: profile.attemptIdPrefix,
+    requiresLowerLayerSelfTestGate: profile.requiresLowerLayerSelfTestGate,
     canonicalLiveTarget: profile.operatorWorkflow.canonicalLiveTarget,
     operatorObservationSurface: profile.operatorWorkflow.operatorObservationSurface,
     requiresSecondaryMonitorForObservation:
