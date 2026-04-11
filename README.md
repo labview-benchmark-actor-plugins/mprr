@@ -587,8 +587,14 @@ behavior is characterized before a live VM capture depends on it. The first
 implemented harness branch is now
 `npm run review:capture:self-test:windows-zero-copy-packet-harness-contract`,
 which retains the governed manifest, schedule, payload-corpus, and rate-
-profile contract package before the later generator and playback branches add
-real packet sources.
+profile contract package. The next implemented branch is
+`npm run review:capture:self-test:windows-zero-copy-packet-harness-generator`,
+which emits real `source-short.tdms`, `source-long.tdms`,
+`packet-harness-schedule.json`, and `packet-harness-manifest.json` for
+`warmup-current-plus-next`, `steady-state-current-plus-next`,
+`late-steady-state-current-plus-next`, and
+`boundary-crossing-current-plus-next` before the later playback-corpus branch
+adds prerecorded sources.
 
 ## Agent-Operated Workflow
 
