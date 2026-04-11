@@ -31,6 +31,10 @@ sessions do not rediscover why a host replay was safe or unsafe.
 - the runner routes replay through the existing host-governed controller into
   the Windows host primary-monitor actuator sink instead of bypassing the
   planning and controller lineage
+- when no explicit target-monitor override is supplied, the runner defaults to
+  the canonical laptop/Windows-primary replay target
+- the governed operator workflow expects a secondary monitor to remain
+  available for Task Manager review and agent instructions during live replay
 - the runner accepts explicit source-monitor bounds and one explicit target-
   monitor selection when replay should avoid the session display
 - the retained attempt receipt links setup profile, proof receipt, controller receipt,

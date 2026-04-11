@@ -92,6 +92,14 @@ the governed plan, actuator, and attempt receipts now describe one explicit
 target monitor and default to the primary monitor only when no other target is
 selected.
 
+For live Windows-host replay, the canonical target monitor is the laptop
+screen, treated here as the Windows primary monitor. Secondary or other non-
+primary monitors remain explicit override targets for proof, diagnostics, or
+special workflow cases, but they are not the default replay target. Instead,
+the governed operator workflow expects a secondary monitor to remain available
+as an observation surface for Task Manager review and agent instructions while
+the laptop/primary screen is used as the canonical live replay target.
+
 ## Agent-Operated Workflow
 
 - `develop` is the forward-progress integration trunk for normal `mprr` work.

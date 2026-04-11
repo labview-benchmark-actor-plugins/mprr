@@ -9,6 +9,10 @@ function read(relativePath: string) {
   return fs.readFileSync(path.join(repoRoot, relativePath), 'utf8');
 }
 
+function normalizeWhitespace(text: string) {
+  return text.replace(/([A-Za-z])-\s+([A-Za-z])/g, '$1-$2').replace(/\s+/g, ' ');
+}
+
 describe('MPRR transport docs alignment', () => {
   it('keeps the repo boundary and transport proof surface aligned', () => {
     const readme = read('README.md');
@@ -37,6 +41,7 @@ describe('MPRR transport docs alignment', () => {
     const srs = read('docs/requirements/srs.md');
     const rtm = read('docs/requirements/rtm.csv');
     const testPlan = read('docs/testing/test-plan.md');
+    const normalizedTestPlan = normalizeWhitespace(testPlan);
 
     expect(readme).toContain('Manual Procedure Record and Replay');
     expect(readme).toContain('vi-history-suite');
@@ -71,6 +76,11 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain('session display');
     expect(readme).toContain('selected target monitor');
     expect(readme).toContain('wording for continuity');
+    expect(readme).toContain('canonical target monitor');
+    expect(readme).toContain('laptop');
+    expect(readme).toContain('secondary monitor');
+    expect(readme).toContain('Task Manager');
+    expect(readme).toContain('agent instructions');
     expect(readme).toContain('countdown');
     expect(readme).toContain('stop-file');
     expect(readme).toContain('pre/post safety-screenshot');
@@ -141,6 +151,10 @@ describe('MPRR transport docs alignment', () => {
     expect(hostGovernedReplayAdr).toContain('Windows host primary-monitor actuator sink');
     expect(hostGovernedReplayAdr).toContain('explicit target monitor');
     expect(hostGovernedReplayAdr).toContain('non-session monitor');
+    expect(hostGovernedReplayAdr).toContain('laptop');
+    expect(hostGovernedReplayAdr).toContain('secondary monitor');
+    expect(hostGovernedReplayAdr).toContain('Task Manager');
+    expect(hostGovernedReplayAdr).toContain('agent instructions');
     expect(hostGovernedReplayAdr).toContain('dry-run plan');
 
     expect(guestReplayAdapterAdr).toContain('VirtualBox Guest Replay Adapter From Staged Bridge Artifacts');
@@ -156,6 +170,10 @@ describe('MPRR transport docs alignment', () => {
     expect(windowsHostActuatorAdr).toContain('independent pre/post target-monitor safety screenshots');
     expect(windowsHostActuatorAdr).toContain('SendInput-based');
     expect(windowsHostActuatorAdr).toContain('primary-monitor` wording for continuity');
+    expect(windowsHostActuatorAdr).toContain('laptop');
+    expect(windowsHostActuatorAdr).toContain('secondary monitor');
+    expect(windowsHostActuatorAdr).toContain('Task Manager');
+    expect(windowsHostActuatorAdr).toContain('agent instructions');
 
     expect(windowsHostAttemptAdr).toContain('Attempt-Scoped Windows Host Replay Runner');
     expect(windowsHostAttemptAdr).toContain('retained synthetic proof receipt');
@@ -164,6 +182,9 @@ describe('MPRR transport docs alignment', () => {
     expect(windowsHostAttemptAdr).toContain('controller receipt');
     expect(windowsHostAttemptAdr).toContain('actuator receipt');
     expect(windowsHostAttemptAdr).toContain('target-monitor facts');
+    expect(windowsHostAttemptAdr).toContain('secondary monitor');
+    expect(windowsHostAttemptAdr).toContain('Task Manager');
+    expect(windowsHostAttemptAdr).toContain('agent instructions');
 
     for (const reqId of [
       'MPRR-REQ-001',
@@ -271,7 +292,10 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('Windows host primary-monitor actuator');
     expect(testPlan).toContain('attempt-scoped Windows host replay runner');
     expect(testPlan).toContain('explicit non-primary target monitor');
-    expect(testPlan).toContain('source-monitor and target-monitor facts');
+    expect(normalizedTestPlan).toContain('source-monitor and target-monitor facts');
+    expect(testPlan).toContain('Task Manager');
+    expect(testPlan).toContain('agent instructions');
+    expect(testPlan).toContain('canonical laptop/');
     expect(testPlan).toContain('default merge request evidence template');
     expect(testPlan).toContain('merged feature');
     expect(testPlan).toContain('VirtualBox VM profile');

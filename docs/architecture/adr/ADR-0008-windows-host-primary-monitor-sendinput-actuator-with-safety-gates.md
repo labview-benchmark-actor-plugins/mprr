@@ -12,7 +12,11 @@ real Windows host desktop. The VM lane can continue to rely on its own guest-
 side adapter, while the Windows-host lane needs one distinct actuation surface
 because later replay must also be able to drive the real Windows host on the
 selected monitor, defaulting to the primary monitor only when no other target
-is governed for the run.
+is governed for the run. The canonical live target for that path is the laptop
+screen, treated here as the Windows primary monitor, so a secondary monitor is
+not the default replay target. Instead, the operator workflow expects a
+secondary monitor to remain available for Task Manager review and agent
+instructions while the laptop/primary screen is actuated.
 
 That host lane cannot skip straight from the retained synthetic proof to raw
 input injection. The retained dry-run plan is still the safety boundary that
@@ -30,6 +34,8 @@ action digests before any real host input is attempted.
   host input is attempted
 - the actuator defaults to dry-run and only injects real host input when
   explicit execute mode is requested
+- when no explicit target-monitor override is supplied, the actuator consumes
+  the retained plan for the canonical laptop/Windows-primary replay target
 - execute mode requires one countdown gate, one stop-file gate, and retained
   independent pre/post target-monitor safety screenshots
 - pointer and click actions are actuated through one host-side SendInput-based
@@ -48,6 +54,8 @@ action digests before any real host input is attempted.
 The Windows-host lane now has one real host-input surface that remains
 governed by the retained plan boundary instead of bypassing it. Replay can
 pivot from the VM lane to the Windows host, including one non-session monitor,
-but the host actuator keeps a clear execution receipt, target-monitor safety
-evidence, and explicit stop behavior rather than hiding real desktop control
-behind ad hoc scripts.
+but the default live path stays aligned to the laptop/primary monitor while a
+secondary display remains the expected operator observation surface for Task
+Manager review and agent instructions. The host actuator keeps a clear
+execution receipt, target-monitor safety evidence, and explicit stop behavior
+rather than hiding real desktop control behind ad hoc scripts.
