@@ -12,11 +12,17 @@ const defaultViHistorySuiteWindowsHostReplayProcedureProfilePath = path.join(
   'vi-history-suite',
   'windows-host-primary-monitor-replay.procedure-profile.json'
 );
-const defaultViHistorySuiteVmAttemptReviewCaptureProcedureProfilePath = path.join(
+const defaultViHistorySuiteWindowsHostReviewCaptureProcedureProfilePath = path.join(
   repoRoot,
   'procedures',
   'vi-history-suite',
-  'vm-attempt-review-capture.procedure-profile.json'
+  'windows-host-review-capture.procedure-profile.json'
+);
+const defaultViHistorySuiteVirtualBoxVmGuestReviewCaptureProcedureProfilePath = path.join(
+  repoRoot,
+  'procedures',
+  'vi-history-suite',
+  'virtualbox-vm-guest-review-capture.procedure-profile.json'
 );
 
 function requireNonEmptyString(value, label) {
@@ -99,16 +105,54 @@ function normalizeReplayProfile(base, payload) {
   };
 }
 
-function normalizeVmCaptureProfile(base, payload) {
+function normalizeCaptureDefaults(defaults) {
+  return {
+    targetFps: requireInteger(defaults.targetFps, 'defaults.targetFps', 1),
+    stopReason: requireNonEmptyString(defaults.stopReason, 'defaults.stopReason'),
+    stopWaitMs: requireInteger(defaults.stopWaitMs, 'defaults.stopWaitMs', 0)
+  };
+}
+
+function normalizeWindowsHostCaptureProfile(base, payload) {
   const defaults = payload.defaults ?? {};
 
   return {
     ...base,
     supportedPhases: normalizeSupportedPhases(payload.supportedPhases),
+    defaults: normalizeCaptureDefaults(defaults)
+  };
+}
+
+function normalizeVmGuestCaptureProfile(base, payload) {
+  const defaults = payload.defaults ?? {};
+  const guestPrerequisites = payload.guestPrerequisites ?? {};
+
+  return {
+    ...base,
+    supportedPhases: normalizeSupportedPhases(payload.supportedPhases),
     defaults: {
-      targetFps: requireInteger(defaults.targetFps, 'defaults.targetFps', 1),
-      stopReason: requireNonEmptyString(defaults.stopReason, 'defaults.stopReason'),
-      stopWaitMs: requireInteger(defaults.stopWaitMs, 'defaults.stopWaitMs', 0)
+      ...normalizeCaptureDefaults(defaults),
+      vmProfileId: requireNonEmptyString(defaults.vmProfileId, 'defaults.vmProfileId'),
+      vmName: requireNonEmptyString(defaults.vmName, 'defaults.vmName')
+    },
+    guestPrerequisites: {
+      guestPlatformId: requireNonEmptyString(
+        guestPrerequisites.guestPlatformId,
+        'guestPrerequisites.guestPlatformId'
+      ),
+      vmProfileId: requireNonEmptyString(
+        guestPrerequisites.vmProfileId,
+        'guestPrerequisites.vmProfileId'
+      ),
+      vmName: requireNonEmptyString(guestPrerequisites.vmName, 'guestPrerequisites.vmName'),
+      installedExtensionId: requireNonEmptyString(
+        guestPrerequisites.installedExtensionId,
+        'guestPrerequisites.installedExtensionId'
+      ),
+      readinessReceiptSchema: requireNonEmptyString(
+        guestPrerequisites.readinessReceiptSchema,
+        'guestPrerequisites.readinessReceiptSchema'
+      )
     }
   };
 }
@@ -167,8 +211,10 @@ function normalizeProcedureProfile(payload, profilePath, deps = {}) {
   switch (base.procedureKind) {
     case 'windows-host-primary-monitor-replay-attempt':
       return normalizeReplayProfile(base, payload);
-    case 'vm-attempt-review-capture':
-      return normalizeVmCaptureProfile(base, payload);
+    case 'windows-host-review-capture':
+      return normalizeWindowsHostCaptureProfile(base, payload);
+    case 'virtualbox-vm-guest-review-capture':
+      return normalizeVmGuestCaptureProfile(base, payload);
     default:
       throw new Error(`Unsupported procedure kind in profile: ${base.procedureKind}.`);
   }
@@ -212,7 +258,8 @@ function summarizeProcedureProfile(profile) {
 
 module.exports = {
   defaultViHistorySuiteWindowsHostReplayProcedureProfilePath,
-  defaultViHistorySuiteVmAttemptReviewCaptureProcedureProfilePath,
+  defaultViHistorySuiteWindowsHostReviewCaptureProcedureProfilePath,
+  defaultViHistorySuiteVirtualBoxVmGuestReviewCaptureProcedureProfilePath,
   loadProcedureProfile,
   summarizeProcedureProfile
 };

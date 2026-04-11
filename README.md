@@ -29,9 +29,12 @@ compatibility and migration plan before the frozen contract can move.
 - The first replay procedure lane now also has one retained machine-readable
   procedure profile at
   `procedures/vi-history-suite/windows-host-primary-monitor-replay.procedure-profile.json`.
-- The first VM-capture procedure lane now also has one retained machine-readable
-  procedure profile at
-  `procedures/vi-history-suite/vm-attempt-review-capture.procedure-profile.json`.
+- The first Windows-host capture procedure lane now also has one retained
+  machine-readable procedure profile at
+  `procedures/vi-history-suite/windows-host-review-capture.procedure-profile.json`.
+- The first explicit VirtualBox VM guest capture procedure lane now also has
+  one retained machine-readable procedure profile at
+  `procedures/vi-history-suite/virtualbox-vm-guest-review-capture.procedure-profile.json`.
 - The first fixture's `mprr`-owned runtime artifact families under that root
   include `vm-review-capture`, `review-capture-stopwatch-surface`,
   `review-capture-calibration-surface`, `review-capture-benchmark`, and
@@ -99,16 +102,21 @@ in the `vi-history-suite` tranche:
 - one machine-readable `vi-history-suite` Windows-host replay procedure profile
   plus one top-level procedure-lane runner so the first real replay lane no
   longer depends on remembered flag bundles
-- one machine-readable `vi-history-suite` VM-attempt review-capture procedure
-  profile plus one dedicated VM-capture procedure runner so the real
-  `E:\VI History Suite\vm-review-capture\attempts` start/stop lane no longer
-  depends on remembered start/stop flag bundles and keeps calibration-oracle
-  plus independent-witness evidence under one governed procedure boundary
+- one machine-readable `vi-history-suite` Windows-host review-capture
+  procedure profile plus one dedicated Windows-host capture procedure runner
+  so the real `E:\VI History Suite\vm-review-capture\attempts` start/stop
+  lane no longer depends on remembered start/stop flag bundles and keeps
+  calibration-oracle plus independent-witness evidence under one governed
+  procedure boundary
+- one explicit `vi-history-suite` VirtualBox VM guest review-capture
+  procedure profile plus one dedicated VM guest procedure runner that fails
+  closed until one authoritative guest-ready receipt proves the governed
+  Ubuntu VM and installed `vi-history-suite` extension are ready
 - one attempt-scoped host operator-event recorder companion plus one governed
-  C# operator-event transport packager so the authoritative VM-capture lane
-  can retain replay-ready cursor, click, replay-compatible keyboard, and
-  automatic governed start/stop trigger transport lineage alongside the
-  authoritative screen-evidence lane
+  C# operator-event transport packager so the authoritative Windows-host
+  capture lane can retain replay-ready cursor, click, replay-compatible
+  keyboard, and automatic governed start/stop trigger transport lineage
+  alongside the authoritative screen-evidence lane
 - VM review-capture runtime and VirtualBox bootstrap proof surfaces
 
 The current Windows-host replay script and artifact names keep the
@@ -137,29 +145,40 @@ through
 loaded by `scripts/loadProcedureProfile.js` and executed by
 `scripts/runProcedureLane.js`.
 
-The first real `vi-history-suite` VM-capture procedure lane is now also bound
-through
-`procedures/vi-history-suite/vm-attempt-review-capture.procedure-profile.json`,
+The first real `vi-history-suite` Windows-host capture procedure lane is now
+bound through
+`procedures/vi-history-suite/windows-host-review-capture.procedure-profile.json`,
 loaded by `scripts/loadProcedureProfile.js` and executed by
-`scripts/runVmCaptureProcedureLane.js`. That lane wraps the governed
+`scripts/runWindowsHostCaptureProcedureLane.js`. That lane wraps the governed
 `startVmAttemptReviewCapture` and `stopVmAttemptReviewCapture` surfaces so the
-retained capture attempts and session receipts under `E:\VI History Suite\vm-review-capture`
-stay machine-readable and keep calibration-oracle preflight plus
-independent-witness authority in the same procedure lineage. The current
-governed full-screen live-capture envelope for that first fixture lane now
-defaults to `12 fps` rather than `18 fps`, because the earlier `18 fps`
-operator attempts exceeded the bounded-resource envelope on the observed host.
+retained capture attempts and session receipts under
+`E:\VI History Suite\vm-review-capture` stay machine-readable and keep
+calibration-oracle preflight plus independent-witness authority in the same
+procedure lineage. The current governed full-screen live-capture envelope for
+that first fixture lane now defaults to `12 fps` rather than `18 fps`,
+because the earlier `18 fps` operator attempts exceeded the bounded-resource
+envelope on the observed host.
 
-That VM-capture lane now also starts one companion operator-event recorder and
-seals it through one governed C# transport packager. The companion recorder
-retains pointer activity only while the cursor is on the canonical laptop
-screen, retains keyboard transitions only while the foreground window remains
-on that canonical monitor, limits the first keyboard slice to replay-
-compatible input, and packages the retained raw operator-event log into one
-TDMS-compatible `operator-event-transport` surface with automatic governed
-`capture-start` and `capture-stop` triggers plus one composite procedure-lane
-receipt. The host polling surface is implemented in
-`scripts/recordWindowsHostOperatorEvents.ps1`.
+That Windows-host capture lane now also starts one companion operator-event
+recorder and seals it through one governed C# transport packager. The
+companion recorder retains pointer activity only while the cursor is on the
+canonical laptop screen, retains keyboard transitions only while the
+foreground window remains on that canonical monitor, limits the first
+keyboard slice to replay-compatible keyboard input, and packages the retained raw
+operator-event log into one TDMS-compatible `operator-event-transport`
+surface with automatic governed `capture-start` and `capture-stop` triggers
+plus one composite procedure-lane receipt. The host polling surface is
+implemented in `scripts/recordWindowsHostOperatorEvents.ps1`.
+
+The first explicit `vi-history-suite` VirtualBox VM guest capture procedure
+lane is now separated from that Windows-host lane through
+`procedures/vi-history-suite/virtualbox-vm-guest-review-capture.procedure-profile.json`,
+loaded by `scripts/loadProcedureProfile.js` and executed by
+`scripts/runVirtualBoxVmGuestCaptureProcedureLane.js`. That guest lane does
+not pretend the current Windows-host capture surface is already guest-native.
+Instead, it fails closed until one authoritative guest-ready receipt proves
+the governed Ubuntu VM, VirtualBox guest surface, and installed
+`vi-history-suite` extension are ready before a guest-scoped procedure starts.
 
 ## Agent-Operated Workflow
 
@@ -194,8 +213,10 @@ node scripts/runWindowsHostPrimaryMonitorReplayActuator.js --plan-receipt <path>
 node scripts/runWindowsHostPrimaryMonitorReplayAttempt.js --attempt-id <id> --fixture-manifest <path> --mode dry-run --json
 node scripts/runWindowsHostPrimaryMonitorReplayAttempt.js --attempt-id <id> --fixture-manifest <path> --source-monitor-bounds-json '{"x":0,"y":0,"width":1280,"height":800}' --target-monitor-index 1 --mode dry-run --json
 npm run fixture:vihs:procedure:windows-host-replay -- --fixture-manifest <path> --mode dry-run --json
-npm run fixture:vihs:procedure:vm-capture -- --phase start --attempt-id <id> --json
-npm run fixture:vihs:procedure:vm-capture -- --phase stop --session-receipt-path <path> --json
+npm run fixture:vihs:procedure:windows-host-capture -- --phase start --attempt-id <id> --json
+npm run fixture:vihs:procedure:windows-host-capture -- --phase stop --session-receipt-path <path> --json
+npm run fixture:vihs:procedure:vm-guest-capture -- --phase start --guest-ready-receipt-path <path> --json
+npm run fixture:vihs:procedure:vm-guest-capture -- --phase stop --session-receipt-path <path> --json
 node scripts/startVmAttemptOperatorEventRecorder.js --attempt-id <id> --output-directory <path> --capture-session-receipt-path <path> --source-monitor-bounds-json '{"x":0,"y":0,"width":1280,"height":800}' --json
 node scripts/stopVmAttemptOperatorEventRecorder.js --session-receipt-path <path> --capture-final-receipt-path <path> --json
 npm run test:transport

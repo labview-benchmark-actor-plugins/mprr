@@ -2,7 +2,7 @@
 
 - `TEST-DOC-001`: run `tests/unit/mprrTransportDocs.test.ts` and confirm the
   README, ADR-0001, ADR-0002, ADR-0003, ADR-0010, ADR-0011, ADR-0012,
-  ADR-0013, SRS, RTM, and
+  ADR-0013, ADR-0014, SRS, RTM, and
   test plan remain aligned on the `mprr` authority boundary, the `vi-history-suite`
   first-fixture designation, the `E:\VI History Suite` fixture output root,
   the TDMS-compatible transport contract, the `vm-review-capture`,
@@ -15,10 +15,11 @@
   normalized replay timeline surface, the machine-readable
   `vi-history-suite` fixture profile binding, the machine-readable
   `vi-history-suite` replay procedure-lane profile, the machine-readable
-  `vi-history-suite` VM-capture procedure-lane profile, the companion
-  operator-event recorder boundary for that VM-capture lane, and the Windows
-  host primary-monitor actuation safety-gate boundary plus the attempt-scoped
-  Windows-host replay runner
+  `vi-history-suite` Windows-host capture procedure-lane profile, the
+  companion operator-event recorder boundary for that Windows-host capture
+  lane, the explicit `vi-history-suite` VirtualBox VM guest capture lane
+  boundary, and the Windows host primary-monitor actuation safety-gate
+  boundary plus the attempt-scoped Windows-host replay runner
 - `TEST-UNIT-001`: run `tests/unit/reviewCaptureTransportWriterDotnet.test.ts`
   and prove one writer-emitted packet-catalog fixture retains the governed
   segment header, packet record ordering, packet-kind codes, wire-class codes,
@@ -135,12 +136,12 @@
   through the retained fixture profile boundary, retains one procedure-lane receipt,
   and fails closed on unsupported procedure kinds or replay sources
 - `TEST-UNIT-023`: run `tests/unit/loadProcedureProfileScript.test.ts` and
-  `tests/unit/runVmCaptureProcedureLaneScript.test.ts` and prove the first
-  `vi-history-suite` VM-attempt review-capture procedure profile retains
-  supported `start`/`stop` phases, attempt-id prefix, target FPS, stop
-  defaults, and operator workflow expectations, while the dedicated
-  VM-capture procedure runner derives one attempt id and one session receipt
-  path when omitted for `start`, delegates to the governed start/stop
+  `tests/unit/runWindowsHostCaptureProcedureLaneScript.test.ts` and prove the
+  first `vi-history-suite` Windows-host review-capture procedure profile
+  retains supported `start`/`stop` phases, attempt-id prefix, target FPS,
+  stop defaults, and operator workflow expectations, while the dedicated
+  Windows-host capture procedure runner derives one attempt id and one session
+  receipt path when omitted for `start`, delegates to the governed start/stop
   review-capture attempt surfaces through the retained fixture profile
   boundary, retains phase-specific procedure-lane receipts with
   calibration-oracle plus independent-witness authority facts, links the
@@ -164,6 +165,15 @@
   keyboard semantics in one replay-ready reader projection, derives frame
   indexes from the retained capture envelope, and inserts automatic governed
   `capture-start` plus `capture-stop` trigger packets
+- `TEST-UNIT-026`: run `tests/unit/loadProcedureProfileScript.test.ts` and
+  `tests/unit/runVirtualBoxVmGuestCaptureProcedureLaneScript.test.ts` and
+  prove the explicit `vi-history-suite` VirtualBox VM guest review-capture
+  procedure profile retains the governed VM profile id, VM name, guest
+  platform id, installed extension id, supported `start`/`stop` phases, and
+  operator workflow expectations, while the dedicated guest capture runner
+  requires one authoritative guest-ready receipt before `start`, links that
+  guest-readiness lineage into the retained session and procedure receipts,
+  and fails closed when the readiness receipt is missing or drifted
 - `TEST-UNIT-003`: run `tests/unit/reviewCaptureTransportReaderDotnet.test.ts`
   and prove the reader decodes UTF-8 length-prefixed annotation and trigger
   payloads from handcrafted binary fixtures, validates one shared fixture

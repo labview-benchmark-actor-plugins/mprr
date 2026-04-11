@@ -1,4 +1,4 @@
-# ADR-0013: VM-Capture Operator-Event Recorder Companion And Transport Packaging
+# ADR-0013: Windows-Host Capture Operator-Event Recorder Companion And Transport Packaging
 
 ## Status
 
@@ -6,11 +6,11 @@ Accepted
 
 ## Context
 
-ADR-0012 gave the first `vi-history-suite` VM-capture lane one retained
-machine-readable procedure boundary and the lower review-capture envelope is
-now authoritative at `12 fps` on the observed host. That solved the screen-
-evidence side of the lane, but it did not yet retain replayable operator
-input alongside the authoritative frames.
+ADR-0012 gave the first `vi-history-suite` Windows-host capture lane one
+retained machine-readable procedure boundary and the lower review-capture
+envelope is now authoritative at `12 fps` on the observed host. That solved
+the screen-evidence side of the lane, but it did not yet retain replayable
+operator input alongside the authoritative frames.
 
 The remaining gap was specific:
 
@@ -28,18 +28,19 @@ The remaining gap was specific:
 
 ## Decision
 
-The first `vi-history-suite` VM-capture procedure lane shall gain one
-attempt-scoped operator-event recorder companion plus one governed transport
-packaging step under the same attempt output root.
+The first `vi-history-suite` Windows-host capture procedure lane shall gain
+one attempt-scoped operator-event recorder companion plus one governed
+transport packaging step under the same attempt output root.
 
 - `mprr` shall provide one detached host operator-event recorder for the
-  VM-capture lane through `scripts/startVmAttemptOperatorEventRecorder.js`,
+  Windows-host capture lane through
+  `scripts/startVmAttemptOperatorEventRecorder.js`,
   `scripts/stopVmAttemptOperatorEventRecorder.js`, and
   `scripts/recordWindowsHostOperatorEvents.ps1`
 - that recorder shall be gated by the retained canonical source-monitor bounds
-  from the VM-capture lane, retain pointer activity only while the cursor is
-  inside those bounds, and retain keyboard transitions only while the
-  foreground window remains on that canonical monitor
+  from the Windows-host capture lane, retain pointer activity only while the
+  cursor is inside those bounds, and retain keyboard transitions only while
+  the foreground window remains on that canonical monitor
 - the first governed keyboard slice shall retain replay-compatible keyboard
   transitions only: printable ASCII plus `Tab` and `Return`
 - unsupported keyboard transitions shall not be silently converted into
@@ -57,18 +58,18 @@ packaging step under the same attempt output root.
   capture slice, derive frame indexes from the authoritative capture FPS and
   sealed frame count, and add automatic governed `capture-start` and
   `capture-stop` trigger packets
-- `scripts/runVmCaptureProcedureLane.js` shall start this recorder companion
-  during `start`, link its session receipt into the retained capture session
-  receipt, finalize it during `stop`, and retain one composite procedure-lane
-  receipt that carries both review-capture lineage and operator-event
-  transport lineage
+- `scripts/runWindowsHostCaptureProcedureLane.js` shall start this recorder
+  companion during `start`, link its session receipt into the retained capture
+  session receipt, finalize it during `stop`, and retain one composite
+  procedure-lane receipt that carries both review-capture lineage and
+  operator-event transport lineage
 
 ## Consequences
 
-The first authoritative VM-capture lane now retains more than video. One
-governed attempt can keep authoritative full-screen evidence plus one replay-
-ready operator-event transport in the same attempt root without inventing a
-parallel control plane.
+The first authoritative Windows-host capture lane now retains more than video.
+One governed attempt can keep authoritative full-screen evidence plus one
+replay-ready operator-event transport in the same attempt root without
+inventing a parallel control plane.
 
 The canonical laptop-screen policy is also now enforced technically, not only
 described in prose. Keyboard activity from the secondary observation monitor

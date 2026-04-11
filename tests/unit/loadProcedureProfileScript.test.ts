@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const {
   defaultViHistorySuiteWindowsHostReplayProcedureProfilePath,
-  defaultViHistorySuiteVmAttemptReviewCaptureProcedureProfilePath,
+  defaultViHistorySuiteWindowsHostReviewCaptureProcedureProfilePath,
+  defaultViHistorySuiteVirtualBoxVmGuestReviewCaptureProcedureProfilePath,
   loadProcedureProfile,
   summarizeProcedureProfile
 } = require('../../scripts/loadProcedureProfile.js');
@@ -36,7 +37,7 @@ describe('loadProcedureProfile helper', () => {
     });
   });
 
-  it('summarizes the retained procedure-lane lineage used in procedure receipts', () => {
+  it('summarizes the retained replay procedure-lane lineage used in procedure receipts', () => {
     const summary = summarizeProcedureProfile(loadProcedureProfile());
 
     expect(summary).toEqual({
@@ -53,19 +54,19 @@ describe('loadProcedureProfile helper', () => {
     });
   });
 
-  it('loads the governed vi-history-suite VM-capture procedure profile', () => {
+  it('loads the governed vi-history-suite Windows-host capture procedure profile', () => {
     const profile = loadProcedureProfile(
-      defaultViHistorySuiteVmAttemptReviewCaptureProcedureProfilePath
+      defaultViHistorySuiteWindowsHostReviewCaptureProcedureProfilePath
     );
 
     expect(profile.profilePath).toBe(
-      defaultViHistorySuiteVmAttemptReviewCaptureProcedureProfilePath
+      defaultViHistorySuiteWindowsHostReviewCaptureProcedureProfilePath
     );
-    expect(profile.procedureId).toBe('vi-history-suite.vm-attempt-review-capture');
-    expect(profile.procedureKind).toBe('vm-attempt-review-capture');
+    expect(profile.procedureId).toBe('vi-history-suite.windows-host-review-capture');
+    expect(profile.procedureKind).toBe('windows-host-review-capture');
     expect(profile.fixtureId).toBe('vi-history-suite');
     expect(profile.fixtureProfilePath).toContain('fixtures/vi-history-suite.fixture-profile.json');
-    expect(profile.attemptIdPrefix).toBe('vihs-vm-capture');
+    expect(profile.attemptIdPrefix).toBe('vihs-windows-host-capture');
     expect(profile.supportedPhases).toEqual(['start', 'stop']);
     expect(profile.defaults).toEqual({
       targetFps: 12,
@@ -76,6 +77,35 @@ describe('loadProcedureProfile helper', () => {
       canonicalLiveTarget: 'windows-primary-laptop-screen',
       operatorObservationSurface: 'secondary-monitor',
       requiresSecondaryMonitorForObservation: true
+    });
+  });
+
+  it('loads the explicit vi-history-suite VirtualBox VM guest capture procedure profile', () => {
+    const profile = loadProcedureProfile(
+      defaultViHistorySuiteVirtualBoxVmGuestReviewCaptureProcedureProfilePath
+    );
+
+    expect(profile.profilePath).toBe(
+      defaultViHistorySuiteVirtualBoxVmGuestReviewCaptureProcedureProfilePath
+    );
+    expect(profile.procedureId).toBe('vi-history-suite.virtualbox-vm-guest-review-capture');
+    expect(profile.procedureKind).toBe('virtualbox-vm-guest-review-capture');
+    expect(profile.fixtureId).toBe('vi-history-suite');
+    expect(profile.attemptIdPrefix).toBe('vihs-vm-guest-capture');
+    expect(profile.supportedPhases).toEqual(['start', 'stop']);
+    expect(profile.defaults).toEqual({
+      targetFps: 12,
+      stopReason: 'attempt-sealed',
+      stopWaitMs: 300000,
+      vmProfileId: 'ubuntu-24.04-lts-desktop-amd64',
+      vmName: 'vi-history-suite-ubuntu-24.04.4'
+    });
+    expect(profile.guestPrerequisites).toEqual({
+      guestPlatformId: 'virtualbox-ubuntu-24.04.4-desktop',
+      vmProfileId: 'ubuntu-24.04-lts-desktop-amd64',
+      vmName: 'vi-history-suite-ubuntu-24.04.4',
+      installedExtensionId: 'svelderrainruiz.vi-history-suite',
+      readinessReceiptSchema: 'virtualbox-vm-guest-ready-receipt-v1'
     });
   });
 });
