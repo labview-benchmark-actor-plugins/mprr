@@ -6,6 +6,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const { GovernedProfiles } = require('./runInstalledRuntimeVirtualBoxVmBootstrap.js');
+const { loadFixtureProfile, summarizeFixtureProfile } = require('./loadFixtureProfile.js');
 
 const repoRoot = path.resolve(__dirname, '..');
 const defaultReaderProjectPath = path.join(
@@ -14,7 +15,6 @@ const defaultReaderProjectPath = path.join(
   'review-capture-transport-reader',
   'ReviewCaptureTransportReader.csproj'
 );
-const defaultOutputRoot = '/mnt/e/VI History Suite/vm-review-capture/replay-proofs';
 const defaultVmProfile = 'ubuntu-24.04-lts-desktop-amd64';
 const defaultSyntheticSinkId = 'virtualbox-vm-client-synthetic-proof-v1';
 const proofReceiptFileName = 'synthetic-vm-replay-proof-receipt.json';
@@ -23,7 +23,7 @@ const actionLedgerFileName = 'synthetic-vm-replay-action-ledger.jsonl';
 function usage() {
   return [
     'Usage:',
-    '  node scripts/runSyntheticVmReplayProof.js (--fixture-manifest <path> | --segment <path>) [--output-dir <path>] [--vm-profile <id>] [--vm-name <name>] [--json]',
+    '  node scripts/runSyntheticVmReplayProof.js (--fixture-manifest <path> | --segment <path>) [--fixture-profile <path>] [--output-dir <path>] [--vm-profile <id>] [--vm-name <name>] [--json]',
     '',
     'Project one governed normalized replay plan through the reader and retain one synthetic VirtualBox-target replay-proof action ledger plus one receipt before real VM replay is trusted.'
   ].join('\n');
@@ -58,6 +58,7 @@ function parseArgs(argv) {
     json: false,
     fixtureManifestPath: null,
     segmentPath: null,
+    fixtureProfilePath: null,
     outputDir: null,
     vmProfile: defaultVmProfile,
     vmName: null
@@ -79,6 +80,10 @@ function parseArgs(argv) {
     }
     if (argument === '--segment') {
       parsed.segmentPath = path.resolve(requireValue(argument, argv[++index]));
+      continue;
+    }
+    if (argument === '--fixture-profile') {
+      parsed.fixtureProfilePath = path.resolve(requireValue(argument, argv[++index]));
       continue;
     }
     if (argument === '--output-dir') {
@@ -109,6 +114,8 @@ function parseArgs(argv) {
 
 function resolveEffectiveOptions(parsed, deps = {}) {
   const now = deps.now ?? new Date();
+  const loadFixtureProfileImpl = deps.loadFixtureProfileImpl ?? loadFixtureProfile;
+  const fixtureProfile = loadFixtureProfileImpl(parsed.fixtureProfilePath, deps);
   const profile = GovernedProfiles[parsed.vmProfile];
   if (!profile) {
     throw new Error(`Unsupported vm profile: ${parsed.vmProfile}`);
@@ -117,13 +124,18 @@ function resolveEffectiveOptions(parsed, deps = {}) {
   const vmName = parsed.vmName ?? profile.vmName;
   const outputDir =
     parsed.outputDir ??
-    path.join(defaultOutputRoot, `${sanitizePathSegment(vmName)}-${formatUtcPathTimestamp(now)}`);
+    path.join(
+      fixtureProfile.replay.syntheticProofRoot,
+      `${sanitizePathSegment(vmName)}-${formatUtcPathTimestamp(now)}`
+    );
 
   return {
     helpRequested: parsed.helpRequested,
     json: parsed.json,
     fixtureManifestPath: parsed.fixtureManifestPath,
     segmentPath: parsed.segmentPath,
+    fixtureProfilePath: fixtureProfile.profilePath,
+    fixtureProfile,
     outputDir,
     vmProfile: parsed.vmProfile,
     vmName,
@@ -354,6 +366,7 @@ function runSyntheticVmReplayProof(parsedOptions, deps = {}) {
     sinkId: options.syntheticSinkId,
     vmProfileId: options.vmProfile,
     vmName: options.vmName,
+    fixture: summarizeFixtureProfile(options.fixtureProfile),
     replayPlanSource: {
       fixtureManifestPath: options.fixtureManifestPath,
       segmentPath: options.segmentPath
@@ -427,7 +440,7 @@ if (require.main === module) {
 }
 
 module.exports = {
-  defaultOutputRoot,
+  defaultOutputRoot: loadFixtureProfile().replay.syntheticProofRoot,
   defaultSyntheticSinkId,
   parseArgs,
   resolveEffectiveOptions,

@@ -4,8 +4,8 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { loadFixtureProfile, summarizeFixtureProfile } = require('./loadFixtureProfile.js');
 
-const defaultOutputRoot = '/mnt/e/VI History Suite/vm-review-capture/vm-guest-replay-runs';
 const defaultToolCommand = 'xdotool';
 const adapterReceiptFileName = 'virtualbox-guest-replay-adapter-receipt.json';
 const dispatchLedgerFileName = 'virtualbox-guest-replay-dispatch-ledger.jsonl';
@@ -14,7 +14,7 @@ const expectedEnvelopeSchemaVersion = 'virtualbox-vm-replay-bridge-envelope-v1';
 function usage() {
   return [
     'Usage:',
-    '  node scripts/runVirtualBoxGuestReplayAdapter.js --bridge-envelope <path> [--output-dir <path>] [--mode <dry-run|execute>] [--tool-command <command>] [--json]',
+    '  node scripts/runVirtualBoxGuestReplayAdapter.js --bridge-envelope <path> [--fixture-profile <path>] [--output-dir <path>] [--mode <dry-run|execute>] [--tool-command <command>] [--json]',
     '',
     'Consume one staged VirtualBox replay bridge envelope plus action ledger, validate the governed bridge facts, and adapt replay actions into guest-side actuation commands.'
   ].join('\n');
@@ -48,6 +48,7 @@ function parseArgs(argv) {
     helpRequested: false,
     json: false,
     bridgeEnvelopePath: null,
+    fixtureProfilePath: null,
     outputDir: null,
     mode: 'dry-run',
     toolCommand: defaultToolCommand
@@ -65,6 +66,10 @@ function parseArgs(argv) {
     }
     if (argument === '--bridge-envelope') {
       parsed.bridgeEnvelopePath = path.resolve(requireValue(argument, argv[++index]));
+      continue;
+    }
+    if (argument === '--fixture-profile') {
+      parsed.fixtureProfilePath = path.resolve(requireValue(argument, argv[++index]));
       continue;
     }
     if (argument === '--output-dir') {
@@ -118,10 +123,17 @@ function computeSha256(text) {
 
 function resolveEffectiveOptions(parsed, envelope, deps = {}) {
   const now = deps.now ?? new Date();
+  const loadFixtureProfileImpl = deps.loadFixtureProfileImpl ?? loadFixtureProfile;
+  const fixtureProfile = loadFixtureProfileImpl(parsed.fixtureProfilePath, deps);
+  if (envelope.fixture?.fixtureId && envelope.fixture.fixtureId !== fixtureProfile.fixtureId) {
+    throw new Error(
+      `VirtualBox guest replay adapter fixture mismatch: bridge envelope targets ${envelope.fixture.fixtureId}, not ${fixtureProfile.fixtureId}.`
+    );
+  }
   const outputDir =
     parsed.outputDir ??
     path.join(
-      defaultOutputRoot,
+      fixtureProfile.replay.virtualBoxGuestReplayRoot,
       `${sanitizePathSegment(envelope.target?.vmName ?? 'vm-guest-replay')}-${formatUtcPathTimestamp(now)}`
     );
 
@@ -129,6 +141,8 @@ function resolveEffectiveOptions(parsed, envelope, deps = {}) {
     helpRequested: parsed.helpRequested,
     json: parsed.json,
     bridgeEnvelopePath: parsed.bridgeEnvelopePath,
+    fixtureProfilePath: fixtureProfile.profilePath,
+    fixtureProfile,
     outputDir,
     mode: parsed.mode ?? 'dry-run',
     toolCommand: parsed.toolCommand ?? defaultToolCommand
@@ -463,6 +477,7 @@ function runVirtualBoxGuestReplayAdapter(parsedOptions, deps = {}) {
     firstLogicalReplayTimestamp: envelope.firstLogicalReplayTimestamp,
     lastLogicalReplayTimestamp: envelope.lastLogicalReplayTimestamp,
     outputDirectory: options.outputDir,
+    fixture: summarizeFixtureProfile(options.fixtureProfile),
     files: {
       bridgeEnvelopePath: parsedOptions.bridgeEnvelopePath,
       bridgeActionLedgerPath: actionLedgerPath,
@@ -524,7 +539,7 @@ if (require.main === module) {
 }
 
 module.exports = {
-  defaultOutputRoot,
+  defaultOutputRoot: loadFixtureProfile().replay.virtualBoxGuestReplayRoot,
   parseArgs,
   resolveEffectiveOptions,
   materializeGuestDispatchEntries,

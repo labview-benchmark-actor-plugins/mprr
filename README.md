@@ -24,6 +24,8 @@ compatibility and migration plan before the frozen contract can move.
   `E:\VI History Suite`.
 - The canonical VM review-capture output root for the `vi-history-suite`
   fixture is `E:\VI History Suite\vm-review-capture`.
+- The first fixture lane now has one retained machine-readable fixture profile
+  at `fixtures/vi-history-suite.fixture-profile.json`.
 - The first fixture's `mprr`-owned runtime artifact families under that root
   include `vm-review-capture`, `review-capture-stopwatch-surface`,
   `review-capture-calibration-surface`, `review-capture-benchmark`, and
@@ -84,6 +86,10 @@ in the `vi-history-suite` tranche:
   sink, retains explicit source-monitor and target-monitor selection facts,
   and retains one attempt receipt linking proof, controller, actuator, and
   stop-file lineage
+- governed replay defaults that are now resolved from one retained
+  `vi-history-suite` fixture profile instead of duplicated hard-coded replay
+  output roots, while replay receipts and bridge envelopes retain fixture
+  lineage for future sessions
 - VM review-capture runtime and VirtualBox bootstrap proof surfaces
 
 The current Windows-host replay script and artifact names keep the
@@ -99,6 +105,12 @@ special workflow cases, but they are not the default replay target. Instead,
 the governed operator workflow expects a secondary monitor to remain available
 as an observation surface for Task Manager review and agent instructions while
 the laptop/primary screen is used as the canonical live replay target.
+
+The replay stack now binds those artifact-root and monitor-policy defaults
+through `fixtures/vi-history-suite.fixture-profile.json`, with the shared
+resolver in `scripts/loadFixtureProfile.js`. That profile governs the default
+replay proof, bridge, controller, plan, actuator, and attempt output roots for
+the first fixture lane.
 
 ## Agent-Operated Workflow
 

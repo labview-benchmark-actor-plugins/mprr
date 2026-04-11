@@ -66,6 +66,30 @@ describe('runSyntheticVmReplayProof script', () => {
     expect(options.syntheticSinkId).toBe('virtualbox-vm-client-synthetic-proof-v1');
   });
 
+  it('derives the default proof output root from the governed fixture profile when none is supplied', () => {
+    const parsed = parseArgs([
+      '--fixture-manifest',
+      '/tmp/fixture-manifest.json',
+      '--fixture-profile',
+      '/tmp/vihs-fixture-profile.json',
+      '--vm-name',
+      'fixture-vm'
+    ]);
+
+    const options = resolveEffectiveOptions(parsed, {
+      now: new Date('2026-04-10T16:00:00.000Z'),
+      loadFixtureProfileImpl: () => ({
+        profilePath: '/tmp/vihs-fixture-profile.json',
+        replay: {
+          syntheticProofRoot: '/tmp/vihs-replay-proofs'
+        }
+      })
+    });
+
+    expect(options.fixtureProfilePath).toBe('/tmp/vihs-fixture-profile.json');
+    expect(options.outputDir).toBe('/tmp/vihs-replay-proofs/fixture-vm-20260410-160000z');
+  });
+
   it('retains a synthetic VirtualBox-target action ledger from the packet catalog replay plan', { timeout: 20000 }, () => {
     const fixtureDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-synthetic-replay-packet-catalog-'));
     const proofDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-synthetic-replay-proof-'));

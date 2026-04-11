@@ -9,8 +9,8 @@ const {
   translateWindowsPathToWsl
 } = require('./runInstalledRuntimeVirtualBoxVmBootstrap.js');
 const { defaultSyntheticSinkId } = require('./runSyntheticVmReplayProof.js');
+const { loadFixtureProfile, summarizeFixtureProfile } = require('./loadFixtureProfile.js');
 
-const defaultOutputRoot = '/mnt/e/VI History Suite/vm-review-capture/replay-bridges';
 const defaultBridgeSinkId = 'virtualbox-shared-folder-replay-bridge-v1';
 const defaultInboxSegments = ['mprr-replay-bridge', 'inbox'];
 const bridgeReceiptFileName = 'virtualbox-vm-replay-bridge-receipt.json';
@@ -20,7 +20,7 @@ const bridgeActionLedgerFileName = 'virtualbox-vm-replay-bridge-action-ledger.js
 function usage() {
   return [
     'Usage:',
-    '  node scripts/runVirtualBoxVmReplayBridge.js --synthetic-proof-receipt <path> [--output-dir <path>] [--shared-folder-root <path>] [--vm-profile <id>] [--vm-name <name>] [--json]',
+    '  node scripts/runVirtualBoxVmReplayBridge.js --synthetic-proof-receipt <path> [--fixture-profile <path>] [--output-dir <path>] [--shared-folder-root <path>] [--vm-profile <id>] [--vm-name <name>] [--json]',
     '',
     'Consume one governed synthetic VM replay proof receipt, revalidate the retained action ledger, and stage one VirtualBox shared-folder replay bridge envelope plus action ledger for later guest-side replay.'
   ].join('\n');
@@ -54,6 +54,7 @@ function parseArgs(argv) {
     helpRequested: false,
     json: false,
     syntheticProofReceiptPath: null,
+    fixtureProfilePath: null,
     outputDir: null,
     sharedFolderRoot: null,
     vmProfile: null,
@@ -72,6 +73,10 @@ function parseArgs(argv) {
     }
     if (argument === '--synthetic-proof-receipt') {
       parsed.syntheticProofReceiptPath = path.resolve(requireValue(argument, argv[++index]));
+      continue;
+    }
+    if (argument === '--fixture-profile') {
+      parsed.fixtureProfilePath = path.resolve(requireValue(argument, argv[++index]));
       continue;
     }
     if (argument === '--output-dir') {
@@ -122,6 +127,13 @@ function readActionLedger(filePath, deps = {}) {
 
 function resolveEffectiveOptions(parsed, proofReceipt, deps = {}) {
   const now = deps.now ?? new Date();
+  const loadFixtureProfileImpl = deps.loadFixtureProfileImpl ?? loadFixtureProfile;
+  const fixtureProfile = loadFixtureProfileImpl(parsed.fixtureProfilePath, deps);
+  if (proofReceipt.fixture?.fixtureId && proofReceipt.fixture.fixtureId !== fixtureProfile.fixtureId) {
+    throw new Error(
+      `VirtualBox replay bridge fixture mismatch: proof receipt targets ${proofReceipt.fixture.fixtureId}, not ${fixtureProfile.fixtureId}.`
+    );
+  }
   const vmProfile = parsed.vmProfile ?? proofReceipt.vmProfileId;
   if (parsed.vmProfile && parsed.vmProfile !== proofReceipt.vmProfileId) {
     throw new Error(
@@ -151,7 +163,11 @@ function resolveEffectiveOptions(parsed, proofReceipt, deps = {}) {
 
   const stageId = `${sanitizePathSegment(vmName)}-${formatUtcPathTimestamp(now)}`;
   const outputDir =
-    parsed.outputDir ?? path.join(defaultOutputRoot, `${sanitizePathSegment(vmName)}-${formatUtcPathTimestamp(now)}`);
+    parsed.outputDir ??
+    path.join(
+      fixtureProfile.replay.virtualBoxSharedFolderBridgeRoot,
+      `${sanitizePathSegment(vmName)}-${formatUtcPathTimestamp(now)}`
+    );
   const inboxRelativePath = path.posix.join(...defaultInboxSegments, stageId);
   const inboxPath = path.join(sharedFolderRoot, ...defaultInboxSegments, stageId);
 
@@ -159,6 +175,8 @@ function resolveEffectiveOptions(parsed, proofReceipt, deps = {}) {
     helpRequested: parsed.helpRequested,
     json: parsed.json,
     syntheticProofReceiptPath: parsed.syntheticProofReceiptPath,
+    fixtureProfilePath: fixtureProfile.profilePath,
+    fixtureProfile,
     outputDir,
     sharedFolderRoot,
     vmProfile,
@@ -394,6 +412,7 @@ function runVirtualBoxVmReplayBridge(parsedOptions, deps = {}) {
     schemaVersion: 'virtualbox-vm-replay-bridge-envelope-v1',
     bridgeKind: 'virtualbox-shared-folder-guest-adapter',
     bridgeSinkId: options.bridgeSinkId,
+    fixture: summarizeFixtureProfile(options.fixtureProfile),
     source: {
       syntheticProofReceiptPath: options.syntheticProofReceiptPath,
       syntheticActionLedgerPath: proof.proofReceipt.files.actionLedgerPath,
@@ -443,6 +462,7 @@ function runVirtualBoxVmReplayBridge(parsedOptions, deps = {}) {
     lastLogicalReplayTimestamp: envelope.lastLogicalReplayTimestamp,
     replayViewCounts: proof.proofReceipt.replayViewCounts,
     outputDirectory: options.outputDir,
+    fixture: summarizeFixtureProfile(options.fixtureProfile),
     files: {
       actionLedgerPath: hostActionLedgerPath,
       envelopePath: hostEnvelopePath,
@@ -518,7 +538,7 @@ if (require.main === module) {
 }
 
 module.exports = {
-  defaultOutputRoot,
+  defaultOutputRoot: loadFixtureProfile().replay.virtualBoxSharedFolderBridgeRoot,
   defaultBridgeSinkId,
   parseArgs,
   readActionLedger,

@@ -1,8 +1,8 @@
 # MPRR Test Plan
 
 - `TEST-DOC-001`: run `tests/unit/mprrTransportDocs.test.ts` and confirm the
-  README, ADR-0001, ADR-0002, ADR-0003, SRS, RTM, and test plan remain
-  aligned on the `mprr` authority boundary, the `vi-history-suite`
+  README, ADR-0001, ADR-0002, ADR-0003, ADR-0010, SRS, RTM, and test plan
+  remain aligned on the `mprr` authority boundary, the `vi-history-suite`
   first-fixture designation, the `E:\VI History Suite` fixture output root,
   the TDMS-compatible transport contract, the `vm-review-capture`,
   `review-capture-stopwatch-surface`, `review-capture-calibration-surface`,
@@ -11,9 +11,10 @@
   workflow, the default merge request evidence template, merged feature
   branches deleted by default unless intentionally retained, GitLab CI as a
   non-blocking remote signal for normal progress, the reader-driven
-  normalized replay timeline surface, and the Windows host primary-monitor
-  actuation safety-gate boundary plus the attempt-scoped Windows-host replay
-  runner
+  normalized replay timeline surface, the machine-readable
+  `vi-history-suite` fixture profile binding, and the Windows host
+  primary-monitor actuation safety-gate boundary plus the attempt-scoped
+  Windows-host replay runner
 - `TEST-UNIT-001`: run `tests/unit/reviewCaptureTransportWriterDotnet.test.ts`
   and prove one writer-emitted packet-catalog fixture retains the governed
   segment header, packet record ordering, packet-kind codes, wire-class codes,
@@ -109,6 +110,18 @@
   profile, proof, controller, and actuator lineage, and fails closed when
   replay-source selection is ambiguous or execute mode starts with a
   pre-existing stop file
+- `TEST-UNIT-021`: run `tests/unit/loadFixtureProfileScript.test.ts`,
+  `tests/unit/runSyntheticVmReplayProofScript.test.ts`,
+  `tests/unit/runVirtualBoxVmReplayBridgeScript.test.ts`,
+  `tests/unit/runHostGovernedReplayControllerScript.test.ts`,
+  `tests/unit/runVirtualBoxGuestReplayAdapterScript.test.ts`,
+  `tests/unit/runWindowsHostPrimaryMonitorReplayActuatorScript.test.ts`, and
+  `tests/unit/runWindowsHostPrimaryMonitorReplayAttemptScript.test.ts` and
+  prove the retained `vi-history-suite` fixture profile defines the canonical
+  replay output roots and Windows-host monitor policy for the first fixture
+  lane, while the replay stack derives default replay output roots from that
+  profile, retains fixture-profile lineage in replay evidence, and fails
+  closed on explicit retained fixture-id mismatches
 - `TEST-UNIT-003`: run `tests/unit/reviewCaptureTransportReaderDotnet.test.ts`
   and prove the reader decodes UTF-8 length-prefixed annotation and trigger
   payloads from handcrafted binary fixtures, validates one shared fixture

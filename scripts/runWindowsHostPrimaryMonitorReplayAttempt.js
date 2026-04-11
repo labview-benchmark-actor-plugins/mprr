@@ -6,8 +6,8 @@ const path = require('node:path');
 const { captureWindowsHostSetupProfile } = require('./captureWindowsHostSetupProfile.js');
 const { runSyntheticVmReplayProof } = require('./runSyntheticVmReplayProof.js');
 const { runHostGovernedReplayController } = require('./runHostGovernedReplayController.js');
+const { loadFixtureProfile, summarizeFixtureProfile } = require('./loadFixtureProfile.js');
 
-const defaultOutputRoot = '/mnt/e/VI History Suite/vm-review-capture/windows-host-primary-monitor-replay-attempts';
 const defaultVmProfile = 'ubuntu-24.04-lts-desktop-amd64';
 const defaultMode = 'dry-run';
 const defaultCountdownSeconds = 5;
@@ -16,7 +16,7 @@ const attemptReceiptFileName = 'windows-host-primary-monitor-replay-attempt.json
 function usage() {
   return [
     'Usage:',
-    '  node scripts/runWindowsHostPrimaryMonitorReplayAttempt.js --attempt-id <id> (--fixture-manifest <path> | --segment <path> | --synthetic-proof-receipt <path>) [--output-root <path>] [--mode <dry-run|execute>] [--countdown-seconds <integer>] [--stop-file <path>] [--primary-monitor-bounds-json <json>] [--source-monitor-bounds-json <json>] [--target-monitor-index <integer> | --target-monitor-bounds-json <json>] [--vm-profile <id>] [--vm-name <name>] [--json]',
+    '  node scripts/runWindowsHostPrimaryMonitorReplayAttempt.js --attempt-id <id> (--fixture-manifest <path> | --segment <path> | --synthetic-proof-receipt <path>) [--fixture-profile <path>] [--output-root <path>] [--mode <dry-run|execute>] [--countdown-seconds <integer>] [--stop-file <path>] [--primary-monitor-bounds-json <json>] [--source-monitor-bounds-json <json>] [--target-monitor-index <integer> | --target-monitor-bounds-json <json>] [--vm-profile <id>] [--vm-name <name>] [--json]',
     '',
     'Retain one attempt-scoped Windows host replay receipt that captures setup-profile evidence, source replay lineage, and the host-governed actuator outcome.'
   ].join('\n');
@@ -62,7 +62,8 @@ function parseArgs(argv) {
     fixtureManifestPath: null,
     segmentPath: null,
     syntheticProofReceiptPath: null,
-    outputRoot: defaultOutputRoot,
+    fixtureProfilePath: null,
+    outputRoot: null,
     mode: defaultMode,
     countdownSeconds: defaultCountdownSeconds,
     stopFilePath: null,
@@ -98,6 +99,10 @@ function parseArgs(argv) {
     }
     if (argument === '--synthetic-proof-receipt') {
       parsed.syntheticProofReceiptPath = path.resolve(requireValue(argument, argv[++index]));
+      continue;
+    }
+    if (argument === '--fixture-profile') {
+      parsed.fixtureProfilePath = path.resolve(requireValue(argument, argv[++index]));
       continue;
     }
     if (argument === '--output-root') {
@@ -185,7 +190,10 @@ function buildAttemptOutputDirectory(outputRoot, attemptId, now = new Date()) {
 
 function resolveEffectiveOptions(parsed, deps = {}) {
   const now = deps.now ?? new Date();
-  const outputDirectory = buildAttemptOutputDirectory(parsed.outputRoot, parsed.attemptId, now);
+  const loadFixtureProfileImpl = deps.loadFixtureProfileImpl ?? loadFixtureProfile;
+  const fixtureProfile = loadFixtureProfileImpl(parsed.fixtureProfilePath, deps);
+  const outputRoot = parsed.outputRoot ?? fixtureProfile.replay.windowsHostReplayAttemptRoot;
+  const outputDirectory = buildAttemptOutputDirectory(outputRoot, parsed.attemptId, now);
   const stopFilePath = parsed.stopFilePath ?? path.join(outputDirectory, 'stop-request.json');
 
   return {
@@ -195,7 +203,9 @@ function resolveEffectiveOptions(parsed, deps = {}) {
     fixtureManifestPath: parsed.fixtureManifestPath,
     segmentPath: parsed.segmentPath,
     syntheticProofReceiptPath: parsed.syntheticProofReceiptPath,
-    outputRoot: parsed.outputRoot,
+    fixtureProfilePath: fixtureProfile.profilePath,
+    fixtureProfile,
+    outputRoot,
     outputDirectory,
     mode: parsed.mode ?? defaultMode,
     countdownSeconds: parsed.countdownSeconds ?? defaultCountdownSeconds,
@@ -238,6 +248,7 @@ function materializeSyntheticProof(options, deps = {}) {
     {
       fixtureManifestPath: options.fixtureManifestPath,
       segmentPath: options.segmentPath,
+      fixtureProfilePath: options.fixtureProfilePath,
       outputDir: proofOutputDirectory,
       vmProfile: options.vmProfile ?? defaultVmProfile,
       vmName: options.vmName ?? undefined
@@ -272,7 +283,9 @@ function runWindowsHostPrimaryMonitorReplayAttempt(parsedOptions, deps = {}) {
     {
       outputPath: setupProfilePath,
       pathRoles: {
-        fixtureArtifactRoot: options.outputRoot,
+        fixtureArtifactRoot: options.fixtureProfile.artifactRoots.linuxArtifactRoot,
+        fixtureVmReviewCaptureRoot: options.fixtureProfile.artifactRoots.vmReviewCaptureRoot,
+        replayAttemptArtifactRoot: options.outputRoot,
         replayAttemptOutputDirectory: options.outputDirectory,
         replayAttemptStopFilePath: options.stopFilePath
       }
@@ -287,6 +300,7 @@ function runWindowsHostPrimaryMonitorReplayAttempt(parsedOptions, deps = {}) {
     {
       syntheticProofReceiptPath: syntheticProof.syntheticProofReceiptPath,
       sink: 'windows-host-primary-monitor-actuator',
+      fixtureProfilePath: options.fixtureProfilePath,
       outputDir: path.join(options.outputDirectory, 'host-governed-controller'),
       primaryMonitorBoundsJson: options.primaryMonitorBoundsJson,
       sourceMonitorBoundsJson: options.sourceMonitorBoundsJson,
@@ -309,6 +323,7 @@ function runWindowsHostPrimaryMonitorReplayAttempt(parsedOptions, deps = {}) {
     mode: options.mode,
     sourceSelection: syntheticProof.sourceSelection,
     outputDirectory: options.outputDirectory,
+    fixture: summarizeFixtureProfile(options.fixtureProfile),
     files: {
       receiptPath,
       setupProfilePath,
@@ -391,7 +406,7 @@ if (require.main === module) {
 }
 
 module.exports = {
-  defaultOutputRoot,
+  defaultOutputRoot: loadFixtureProfile().replay.windowsHostReplayAttemptRoot,
   defaultVmProfile,
   buildAttemptOutputDirectory,
   parseArgs,
