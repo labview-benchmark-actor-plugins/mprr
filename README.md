@@ -246,7 +246,11 @@ surface. That preparation lane now updates the same attempt-scoped
 `vm-live-progress-state.json` used by kickoff so the operator-visible C# live
 progress surface can show guest-control wait state, base-bootstrap state,
 guest provisioning, and guest-ready proof state without forcing log
-inspection. The public live guest-ready path now runs through
+inspection. That same state contract is also the governed place for future
+kickoff watchdog supervision, per-stage liveness deadlines and timestamps, and
+explicit late-stage recovery guidance so the operator is not left guessing
+whether a silent `5%` start is slow or dead. The public live guest-ready path
+now runs through
 `procedures/vi-history-suite/virtualbox-vm-guest-ready-from-zero.procedure-profile.json`,
 loaded by `scripts/loadProcedureProfile.js` and executed by
 `scripts/runVirtualBoxVmGuestReadyFromZeroProcedureLane.js`, which creates one
