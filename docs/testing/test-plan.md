@@ -307,10 +307,12 @@
   with periodic stopwatch timing authority, binary-strip encoding facts, and
   input-driven click/trigger event ids that do not depend on image extraction
   alone
-- `TEST-UNIT-041`: run the planned `mprr` self-test transport conformance proof
-  and prove the harness compares the retained ground-truth ledger,
-  image-derived stopwatch timing, TDMS short-packet timing slots, and reader
-  projection while retaining jitter and skew metrics
+- `TEST-UNIT-041`: run
+  `tests/unit/runReviewCaptureSelfTestTransportConformanceScript.test.ts` and
+  prove the harness compares the retained ground-truth ledger, image-derived
+  stopwatch timing, TDMS short-packet timing slots from `capture-bus.jsonl`,
+  and the reader replay projection while retaining jitter and skew metrics in
+  one governed conformance receipt
 - `TEST-UNIT-042`: run the planned `mprr` self-test stress-profile proof and
   prove short-run, burst, soak, and resource-pressure profiles can exercise the
   writer and reader stack without requiring long operator-driven Ubuntu or
