@@ -658,6 +658,8 @@ ring-buffer-side mutation.
    and `source-long.tdms` artifacts
 
 9. `feature/windows-zero-copy-packet-harness-generator`
+   Status:
+   Implemented
    Objective:
    add one dedicated CLI that generates governed short-packet and long-packet
    source artifacts plus one retained packet-schedule manifest
@@ -673,6 +675,22 @@ ring-buffer-side mutation.
    Must test:
    expected packet counts, timing ticks, frame ids, payload descriptor ids,
    and trigger placement
+   Implemented surfaces:
+   `package.json`,
+   `scripts/runReviewCaptureWindowsZeroCopyPacketHarnessGenerator.js`,
+   `tools/review-capture-windows-zero-copy-packet-harness-generator/Program.cs`,
+   `tools/review-capture-windows-zero-copy-packet-harness-generator/ReviewCaptureWindowsZeroCopyPacketHarnessGenerator.csproj`, and
+   `tests/unit/runReviewCaptureWindowsZeroCopyPacketHarnessGeneratorScript.test.ts`
+   Retained artifacts:
+   `source-short.tdms`,
+   `source-long.tdms`,
+   `packet-harness-schedule.json`,
+   `packet-harness-manifest.json`,
+   `windows-zero-copy-packet-harness-generator-receipt.json`, and
+   `windows-zero-copy-packet-harness-generator-receipt-set.json`
+   Note:
+   this branch closes `MPRR-REQ-116` with generated synthetic sources only;
+   prerecorded playback corpora remain the next distinct branch
 
 10. `feature/windows-zero-copy-packet-harness-playback-corpus`
     Objective:

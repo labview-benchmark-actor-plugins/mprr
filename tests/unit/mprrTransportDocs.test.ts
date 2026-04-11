@@ -1356,6 +1356,7 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedTestPlan).toContain('persisted-range index');
     expect(normalizedTestPlan).toContain('packet-harness CLI');
     expect(testPlan).toContain('runReviewCaptureWindowsZeroCopyPacketHarnessContractScript.test.ts');
+    expect(testPlan).toContain('runReviewCaptureWindowsZeroCopyPacketHarnessGeneratorScript.test.ts');
     expect(normalizedTestPlan).toContain('prerecorded playback corpora');
     expect(normalizedTestPlan).toContain('asymmetric-short-vs-long');
     expect(normalizedTestPlan).toContain('real-E-near-full');
@@ -1396,6 +1397,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('ADR-0032');
     expect(testPlan).toContain('TEST-UNIT-081');
     expect(testPlan).toContain('TEST-UNIT-076');
+    expect(testPlan).toContain('TEST-UNIT-077');
     expect(testPlan).toContain('machine-readable');
     expect(testPlan).toContain('fixture profile');
     expect(testPlan).toContain('fixture-profile lineage');
