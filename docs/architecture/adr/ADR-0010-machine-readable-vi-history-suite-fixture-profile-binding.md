@@ -36,8 +36,9 @@ The same first-fixture lane also now has one governed live-monitor policy:
   first `vi-history-suite` fixture lane at
   `fixtures/vi-history-suite.fixture-profile.json`
 - that profile shall define the canonical Linux and Windows artifact roots for
-  the first fixture lane, the governed replay output roots, and the governed
-  Windows-host monitor policy
+  the first fixture lane, including the dedicated guest-ready receipt root,
+  the governed replay output roots, and the governed Windows-host monitor
+  policy
 - the replay stack shall resolve its default output roots from that retained
   fixture profile rather than from duplicated hard-coded path literals
 - replay receipts and staged replay envelopes shall retain fixture-profile

@@ -73,6 +73,10 @@ function normalizeFixtureProfile(payload, profilePath) {
         artifactRoots.vmAttemptReviewCaptureRoot,
         'artifactRoots.vmAttemptReviewCaptureRoot'
       ),
+      vmGuestReadyReceiptRoot: requireAbsoluteLinuxPath(
+        artifactRoots.vmGuestReadyReceiptRoot,
+        'artifactRoots.vmGuestReadyReceiptRoot'
+      ),
       reviewCaptureStopwatchSurfaceRoot: requireAbsoluteLinuxPath(
         artifactRoots.reviewCaptureStopwatchSurfaceRoot,
         'artifactRoots.reviewCaptureStopwatchSurfaceRoot'

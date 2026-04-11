@@ -56,4 +56,6 @@ exists as a separate governed boundary with explicit prerequisites.
 
 The next guest-side work is also clearer. Future slices need to produce the
 authoritative guest-ready receipt through real Ubuntu and installed-extension
-proof, not by assuming the Windows-host capture lane already proved it.
+proof, not by assuming the Windows-host capture lane already proved it. That
+receipt producer now lives at `scripts/runVirtualBoxVmGuestReadyProbe.js` and
+retains its evidence under the fixture-governed guest-ready receipt root.
