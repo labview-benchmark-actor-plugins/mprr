@@ -61,6 +61,8 @@ in the `vi-history-suite` tranche:
 - forced-threshold rollover proof for the governed `4 GiB` split logic
 - reader-driven normalized replay timeline projection with replay-oriented
   cursor-path, click, keyboard, label, trigger, and frame-reference views
+- synthetic VirtualBox-target replay proof with one retained action ledger and
+  proof receipt under the governed `vi-history-suite` fixture lane
 - VM review-capture runtime and VirtualBox bootstrap proof surfaces
 
 ## Agent-Operated Workflow
@@ -82,6 +84,7 @@ in the `vi-history-suite` tranche:
 dotnet build tools/review-capture-transport-writer/ReviewCaptureTransportWriter.csproj -nologo
 dotnet build tools/review-capture-transport-reader/ReviewCaptureTransportReader.csproj -nologo
 dotnet run --project tools/review-capture-transport-reader/ReviewCaptureTransportReader.csproj -- --fixture-manifest <path> --replay-plan --json
+node scripts/runSyntheticVmReplayProof.js --fixture-manifest <path> --output-dir <path> --json
 npm run test:transport
 npm run test:vm-runtime
 npm run review:capture:stopwatch:host

@@ -15,6 +15,9 @@ describe('MPRR transport docs alignment', () => {
     const adr = read('docs/architecture/adr/ADR-0001-mprr-tdms-transport-and-fixture-repo-boundary.md');
     const workflowAdr = read('docs/architecture/adr/ADR-0002-agent-operated-local-validation-and-evidence-workflow.md');
     const replayAdr = read('docs/architecture/adr/ADR-0003-reader-driven-normalized-replay-timeline-surface.md');
+    const syntheticReplayAdr = read(
+      'docs/architecture/adr/ADR-0004-synthetic-vm-replay-proof-before-real-vm-injection.md'
+    );
     const srs = read('docs/requirements/srs.md');
     const rtm = read('docs/requirements/rtm.csv');
     const testPlan = read('docs/testing/test-plan.md');
@@ -38,6 +41,7 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain('normalized replay timeline');
     expect(readme).toContain('cursor-path');
     expect(readme).toContain('frame-reference');
+    expect(readme).toContain('synthetic VirtualBox-target replay proof');
     expect(readme).toContain('develop');
     expect(readme).toContain('Successful local validation is the authoritative gate');
     expect(readme).toContain('Merge requests are retained evidence packets');
@@ -74,6 +78,12 @@ describe('MPRR transport docs alignment', () => {
     expect(replayAdr).toContain('cursor-path, click, keyboard-path');
     expect(replayAdr).toContain('fails closed');
 
+    expect(syntheticReplayAdr).toContain('Synthetic VM Replay Proof Before Real VM Injection');
+    expect(syntheticReplayAdr).toContain('synthetic VM replay proof lane');
+    expect(syntheticReplayAdr).toContain('VirtualBox VM profile');
+    expect(syntheticReplayAdr).toContain('ordered replay action ledger');
+    expect(syntheticReplayAdr).toContain('mapped VM-client coordinates');
+
     for (const reqId of [
       'MPRR-REQ-001',
       'MPRR-REQ-002',
@@ -101,7 +111,10 @@ describe('MPRR transport docs alignment', () => {
       'MPRR-REQ-024',
       'MPRR-REQ-025',
       'MPRR-REQ-026',
-      'MPRR-REQ-027'
+      'MPRR-REQ-027',
+      'MPRR-REQ-028',
+      'MPRR-REQ-029',
+      'MPRR-REQ-030'
     ]) {
       expect(srs).toContain(reqId);
       expect(rtm).toContain(reqId);
@@ -123,6 +136,7 @@ describe('MPRR transport docs alignment', () => {
       'TEST-UNIT-012',
       'TEST-UNIT-013',
       'TEST-UNIT-014',
+      'TEST-UNIT-015',
       'TEST-INTEG-001',
       'TEST-INTEG-002'
     ]) {
@@ -141,8 +155,10 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('reviewCaptureTransportRolloverDotnet.test.ts');
     expect(testPlan).toContain('reviewCaptureTransportWriterSoakDotnet.test.ts');
     expect(testPlan).toContain('reviewCaptureTransportReplayTimelineDotnet.test.ts');
+    expect(testPlan).toContain('runSyntheticVmReplayProofScript.test.ts');
     expect(testPlan).toContain('ADR-0002');
     expect(testPlan).toContain('ADR-0003');
+    expect(testPlan).toContain('VirtualBox VM profile');
     expect(testPlan).toContain('merge requests as');
     expect(testPlan).toContain('GitLab CI as a');
     expect(testPlan).toContain('non-blocking remote signal');
