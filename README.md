@@ -571,9 +571,12 @@ authoritative pressure receipt set as one lower-layer prerequisite, and
 `vi-history-suite` fixture gate. Run the new retained proofs with
 `npm run review:capture:self-test:windows-zero-copy-pressure` and
 `npm run review:capture:self-test:windows-zero-copy-gate`. This slice closes
-`MPRR-REQ-110`; `MPRR-REQ-111` remains planned until one later slice proves a
-live long-packet pressure path instead of only the current short-packet-first
-classification and gate boundary.
+`MPRR-REQ-110`; `MPRR-REQ-111` remains planned until the follow-on
+packet-harness refoundation lands. That recorded continuation now starts with
+one governed packet-harness contract, generator, prerecorded playback corpus,
+and rate-profile package before the zero-copy tool is switched to consume that
+harness and the later live long-packet pressure proof closes the remaining
+short-protection versus long-completeness lag requirement.
 
 ## Agent-Operated Workflow
 

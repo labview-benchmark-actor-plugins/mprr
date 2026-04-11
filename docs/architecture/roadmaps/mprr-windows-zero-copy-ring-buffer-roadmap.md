@@ -611,9 +611,116 @@ ring-buffer-side mutation.
    Note:
    this branch closes `MPRR-REQ-110` through governed admission-control and
    reclaim-pressure proof plus fixture-gate enforcement, while leaving
-   `MPRR-REQ-111` planned until one later slice proves live long-packet
-   pressure handling instead of only the current short-packet-first
-   classification boundary
+   `MPRR-REQ-111` planned until the packet-harness refoundation and the later
+   live long-packet pressure slice prove real long-packet lag handling instead
+   of only the current short-packet-first classification boundary
+
+8. `feature/windows-zero-copy-packet-harness-contract`
+   Objective:
+   freeze one governed internal harness contract for synthetic or playback
+   packet generation beneath the zero-copy proof path
+   Scope:
+   schedule schema, payload-corpus schema, rate-profile schema, manifest
+   provenance, and retained expected-count or byte-rate facts
+   Likely files or modules:
+   roadmap and ADR package, harness manifest script, focused contract tests
+   Risk:
+   Low
+   Exit criteria:
+   the repo has one stable internal harness contract that can feed the
+   zero-copy proof tool without reopening the governed packet schema `1.0`
+   Must test:
+   schema stability, manifest provenance, replay of governed scenario ids
+
+9. `feature/windows-zero-copy-packet-harness-generator`
+   Objective:
+   add one dedicated CLI that generates governed short-packet and long-packet
+   source artifacts plus one retained packet-schedule manifest
+   Scope:
+   synthetic packet generation only, without ring or persistence behavior
+   Likely files or modules:
+   new harness CLI under `tools/` or `scripts/`, focused generation tests
+   Risk:
+   Medium
+   Exit criteria:
+   the generator emits governed short and long source artifacts for warm-up,
+   steady-state, late steady-state, and boundary scenarios
+   Must test:
+   expected packet counts, timing ticks, frame ids, payload descriptor ids,
+   and trigger placement
+
+10. `feature/windows-zero-copy-packet-harness-playback-corpus`
+    Objective:
+    let the harness load governed prerecorded on-disk corpora in addition to
+    generated synthetic payloads
+    Scope:
+    corpus manifest, file-hash retention, deterministic playback loading
+    Likely files or modules:
+    harness CLI, corpus fixture roots, focused playback tests
+    Risk:
+    Medium
+    Exit criteria:
+    one retained manifest can prove exactly which prerecorded corpus produced
+    which short and long source artifacts
+    Must test:
+    corpus hash verification, replayable playback selection, missing-corpus
+    fail-closed behavior
+
+11. `feature/windows-zero-copy-packet-harness-rate-profiles`
+    Objective:
+    add governed rate profiles so the harness can exercise steady, burst,
+    jittered, boundary-crossing, reclaim-pressure, and asymmetric short-vs-long
+    data rates
+    Scope:
+    profile library plus retained profile receipts
+    Likely files or modules:
+    harness CLI, profile manifests, focused rate-profile tests
+    Risk:
+    Medium
+    Exit criteria:
+    the harness can reproduce multiple retained data-rate profiles without
+    rewriting the zero-copy proof tool
+    Must test:
+    steady-state rate adherence, burst windows, jitter bounds, asymmetric
+    short-vs-long rates
+
+12. `feature/windows-zero-copy-ring-consumes-packet-harness`
+    Objective:
+    refactor the current zero-copy proof tool so it consumes harness output
+    instead of synthesizing packet schedules internally
+    Scope:
+    tool integration, manifest consumption, source-artifact ingestion
+    Likely files or modules:
+    `tools/review-capture-windows-zero-copy-ring/Program.cs`,
+    `scripts/runReviewCaptureWindowsZeroCopyShortRing.js`, and focused tests
+    Risk:
+    High
+    Exit criteria:
+    the existing zero-copy proof paths stay authoritative while the source
+    packets now come from the dedicated harness boundary
+    Must test:
+    backward-compatible short-ring proofs, pressure package compatibility, and
+    export-lineage preservation
+
+13. `feature/windows-zero-copy-live-long-pressure`
+    Objective:
+    close `MPRR-REQ-111` by proving one real live long-packet lag and
+    degradation path beneath the bounded-memory substrate
+    Scope:
+    long-packet live spool path, pinned long-block flush prioritization,
+    coupled short/long lag classification, and gate promotion
+    Likely files or modules:
+    zero-copy ring tool, pressure profile runner, fail-closed gate, docs
+    package, focused long-pressure proofs
+    Risk:
+    High
+    Exit criteria:
+    one retained proof run shows pinned short-packet continuity preserved,
+    long-packet incompleteness classified first, and fail-closed downgrade
+    before any pinned short-packet bytes are silently overwritten
+    Must test:
+    live long-packet persistence lag, coupled reclaim pressure, short/long
+    classification order, and fixture-gate enforcement of the new proof set
 
 ## Recommended First Slice
 
