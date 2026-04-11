@@ -1,0 +1,391 @@
+#!/usr/bin/env node
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+
+const {
+  buildOperatorEventRecorderPaths
+} = require('./startVmAttemptOperatorEventRecorder.js');
+
+const repoRoot = path.resolve(path.dirname(fs.realpathSync.native(__filename)), '..');
+const transportRecorderProjectPath = path.join(
+  repoRoot,
+  'tools',
+  'review-capture-transport-recorder',
+  'ReviewCaptureTransportRecorder.csproj'
+);
+const transportRecorderAssemblyPath = path.join(
+  repoRoot,
+  'tools',
+  'review-capture-transport-recorder',
+  'bin',
+  'Debug',
+  'net8.0',
+  'ReviewCaptureTransportRecorder.dll'
+);
+
+function getUsage() {
+  return [
+    'Usage: node scripts/stopVmAttemptOperatorEventRecorder.js --session-receipt-path <path> --capture-final-receipt-path <path> [--capture-session-receipt-path <path>] [--reason <text>] [--wait-ms <n>] [--json] [--help]',
+    '',
+    'Seal one detached operator-event recorder session, package the retained raw event log into TDMS transport, and retain one final recorder receipt.'
+  ].join('\n');
+}
+
+function requireValue(argv, index, flag) {
+  const value = argv[index + 1];
+  if (!value || value.startsWith('--')) {
+    throw new Error(`Missing value for ${flag}.\n\n${getUsage()}`);
+  }
+
+  return value;
+}
+
+function parseArgs(argv) {
+  const parsed = {
+    helpRequested: false,
+    json: false,
+    sessionReceiptPath: null,
+    captureSessionReceiptPath: null,
+    captureFinalReceiptPath: null,
+    reason: 'attempt-sealed',
+    waitMs: 300000
+  };
+
+  for (let index = 0; index < argv.length; index += 1) {
+    const current = argv[index];
+    if (current === '--help' || current === '-h') {
+      parsed.helpRequested = true;
+      continue;
+    }
+    if (current === '--json') {
+      parsed.json = true;
+      continue;
+    }
+    if (current === '--session-receipt-path') {
+      parsed.sessionReceiptPath = path.resolve(requireValue(argv, index, '--session-receipt-path'));
+      index += 1;
+      continue;
+    }
+    if (current === '--capture-session-receipt-path') {
+      parsed.captureSessionReceiptPath = path.resolve(
+        requireValue(argv, index, '--capture-session-receipt-path')
+      );
+      index += 1;
+      continue;
+    }
+    if (current === '--capture-final-receipt-path') {
+      parsed.captureFinalReceiptPath = path.resolve(
+        requireValue(argv, index, '--capture-final-receipt-path')
+      );
+      index += 1;
+      continue;
+    }
+    if (current === '--reason') {
+      parsed.reason = requireValue(argv, index, '--reason');
+      index += 1;
+      continue;
+    }
+    if (current === '--wait-ms') {
+      parsed.waitMs = Number.parseInt(requireValue(argv, index, '--wait-ms'), 10);
+      index += 1;
+      continue;
+    }
+
+    throw new Error(`Unknown argument: ${current}\n\n${getUsage()}`);
+  }
+
+  if (!parsed.helpRequested) {
+    if (!parsed.sessionReceiptPath) {
+      throw new Error(`--session-receipt-path is required.\n\n${getUsage()}`);
+    }
+    if (!parsed.captureFinalReceiptPath) {
+      throw new Error(`--capture-final-receipt-path is required.\n\n${getUsage()}`);
+    }
+    if (!Number.isInteger(parsed.waitMs) || parsed.waitMs < 0) {
+      throw new Error(`Unsupported --wait-ms value: ${String(parsed.waitMs)}.`);
+    }
+  }
+
+  return parsed;
+}
+
+function writeJson(filePath, value) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.writeFileSync(filePath, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
+}
+
+function readJsonIfExists(filePath) {
+  if (!filePath || !fs.existsSync(filePath)) {
+    return null;
+  }
+
+  return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+}
+
+function getProcessState(processId, deps = {}) {
+  if (!processId || typeof processId !== 'number') {
+    return null;
+  }
+
+  const existsSyncImpl = deps.existsSyncImpl ?? fs.existsSync;
+  const readFileSyncImpl = deps.readFileSyncImpl ?? fs.readFileSync;
+  const procStatPath = `/proc/${processId}/stat`;
+  if (!existsSyncImpl(procStatPath)) {
+    return null;
+  }
+
+  try {
+    const stat = readFileSyncImpl(procStatPath, 'utf8').trim();
+    const match = stat.match(/^\d+\s+\(.+\)\s+([A-Z])/);
+    return match?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function isProcessRunning(processId, deps = {}) {
+  if (!processId || typeof processId !== 'number') {
+    return false;
+  }
+
+  const processState = getProcessState(processId, deps);
+  if (processState) {
+    return processState !== 'Z';
+  }
+
+  try {
+    process.kill(processId, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function sleepMs(milliseconds) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
+}
+
+function buildTransportRecorderAssembly(deps = {}) {
+  const spawnSyncImpl = deps.spawnSyncImpl ?? spawnSync;
+  const existsSyncImpl = deps.existsSyncImpl ?? fs.existsSync;
+  const result = spawnSyncImpl('dotnet', ['build', transportRecorderProjectPath, '-nologo'], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    shell: false
+  });
+
+  if ((result.status ?? 1) !== 0) {
+    const stderr = String(result.stderr ?? '').trim();
+    const stdout = String(result.stdout ?? '').trim();
+    throw new Error(stderr || stdout || 'Failed to build ReviewCaptureTransportRecorder.');
+  }
+
+  if (!existsSyncImpl(transportRecorderAssemblyPath)) {
+    throw new Error(`ReviewCaptureTransportRecorder assembly missing at ${transportRecorderAssemblyPath}.`);
+  }
+
+  return transportRecorderAssemblyPath;
+}
+
+function deriveAuthorityStatus(summary, transportSummary, shutdownStatus) {
+  if (shutdownStatus !== 'clean') {
+    return 'non-authoritative';
+  }
+  if (!summary) {
+    return 'non-authoritative';
+  }
+  if ((summary.totalCapturedInputEventCount ?? 0) <= 0) {
+    return 'non-authoritative';
+  }
+  if ((summary.unsupportedKeyboardEventCount ?? 0) > 0) {
+    return 'non-authoritative';
+  }
+  if (!transportSummary || (transportSummary.packetCount ?? 0) <= 0) {
+    return 'non-authoritative';
+  }
+
+  return 'authoritative';
+}
+
+function packageOperatorEventTransport(session, captureSession, captureFinal, deps = {}) {
+  const spawnSyncImpl = deps.spawnSyncImpl ?? spawnSync;
+  const buildTransportRecorderAssemblyImpl =
+    deps.buildTransportRecorderAssemblyImpl ?? buildTransportRecorderAssembly;
+  const assemblyPath = buildTransportRecorderAssemblyImpl(deps);
+  const result = spawnSyncImpl(
+    'dotnet',
+    [
+      assemblyPath,
+      '--event-log-path',
+      session.rawEventLogPath,
+      '--output-dir',
+      session.transportOutputDirectory,
+      '--attempt-id',
+      session.attemptId,
+      '--target-fps',
+      String(captureSession.targetFps),
+      '--captured-frame-count',
+      String(captureFinal.frameCount),
+      '--source-monitor-bounds-json',
+      JSON.stringify(session.sourceMonitorBounds)
+    ],
+    {
+      cwd: repoRoot,
+      encoding: 'utf8',
+      shell: false
+    }
+  );
+
+  if ((result.status ?? 1) !== 0) {
+    const stderr = String(result.stderr ?? '').trim();
+    const stdout = String(result.stdout ?? '').trim();
+    throw new Error(stderr || stdout || 'Failed to package operator-event transport.');
+  }
+
+  return JSON.parse(String(result.stdout ?? '').trim());
+}
+
+function stopVmAttemptOperatorEventRecorder(options, deps = {}) {
+  const session = JSON.parse(fs.readFileSync(options.sessionReceiptPath, 'utf8'));
+  if (session.finalReceiptPath && fs.existsSync(session.finalReceiptPath)) {
+    return JSON.parse(fs.readFileSync(session.finalReceiptPath, 'utf8'));
+  }
+
+  const captureSessionReceiptPath =
+    options.captureSessionReceiptPath ?? session.captureSessionReceiptPath ?? null;
+  if (!captureSessionReceiptPath || !fs.existsSync(captureSessionReceiptPath)) {
+    throw new Error('Operator-event recorder stop requires one retained capture session receipt.');
+  }
+
+  const captureFinalReceiptPath = path.resolve(options.captureFinalReceiptPath);
+  if (!fs.existsSync(captureFinalReceiptPath)) {
+    throw new Error(`Capture final receipt is missing at ${captureFinalReceiptPath}.`);
+  }
+
+  writeJson(session.stopFilePath, {
+    requestedAt: new Date().toISOString(),
+    reason: options.reason
+  });
+
+  const isProcessRunningImpl = deps.isProcessRunningImpl ?? isProcessRunning;
+  const getProcessStateImpl = deps.getProcessStateImpl ?? getProcessState;
+  const deadline = Date.now() + options.waitMs;
+  let shutdownStatus = 'clean';
+  let shutdownProcessState = getProcessStateImpl(session.processId, deps);
+  while (isProcessRunningImpl(session.processId, deps) && Date.now() <= deadline) {
+    shutdownProcessState = getProcessStateImpl(session.processId, deps);
+    sleepMs(250);
+  }
+
+  if (isProcessRunningImpl(session.processId, deps)) {
+    shutdownStatus = 'stop-timeout';
+    shutdownProcessState = getProcessStateImpl(session.processId, deps);
+  }
+
+  const rawSummary = readJsonIfExists(session.summaryPath);
+  const captureSession = JSON.parse(fs.readFileSync(captureSessionReceiptPath, 'utf8'));
+  const captureFinal = JSON.parse(fs.readFileSync(captureFinalReceiptPath, 'utf8'));
+  let transportSummary = null;
+  let packagingError = null;
+
+  if (
+    shutdownStatus === 'clean'
+    && rawSummary
+    && Number.isFinite(captureFinal.frameCount)
+    && Number.isFinite(captureSession.targetFps)
+    && fs.existsSync(session.rawEventLogPath)
+  ) {
+    try {
+      transportSummary = packageOperatorEventTransport(session, captureSession, captureFinal, deps);
+    } catch (error) {
+      packagingError = error instanceof Error ? error.message : String(error);
+    }
+  }
+
+  const authorityStatus = deriveAuthorityStatus(rawSummary, transportSummary, shutdownStatus);
+  const finalReceipt = {
+    schemaVersion: 'vm-attempt-operator-event-recorder-final-v1',
+    attemptId: session.attemptId,
+    finalizedAt: new Date().toISOString(),
+    reason: options.reason,
+    status: authorityStatus === 'authoritative' ? 'sealed' : 'non-authoritative',
+    authorityStatus,
+    sessionReceiptPath: options.sessionReceiptPath,
+    captureSessionReceiptPath,
+    captureFinalReceiptPath,
+    outputDirectory: session.outputDirectory,
+    processId: session.processId,
+    shutdownStatus,
+    shutdownProcessState,
+    sourceMonitorBounds: session.sourceMonitorBounds,
+    pollIntervalMs: session.pollIntervalMs,
+    files: {
+      rawEventLogPath: session.rawEventLogPath,
+      summaryPath: session.summaryPath,
+      stopFilePath: session.stopFilePath,
+      stdoutLogPath: session.stdoutLogPath,
+      stderrLogPath: session.stderrLogPath,
+      transportOutputDirectory: session.transportOutputDirectory,
+      transportReceiptPath:
+        transportSummary?.receiptPath ?? session.expectedTransportReceiptPath ?? null,
+      fixtureManifestPath:
+        transportSummary?.fixtureManifestPath ?? session.expectedFixtureManifestPath ?? null,
+      captureBusPath: transportSummary?.captureBusPath ?? session.expectedCaptureBusPath ?? null,
+      finalReceiptPath: session.finalReceiptPath
+    },
+    summary: rawSummary,
+    transport: transportSummary,
+    capture: {
+      authorityStatus: captureFinal.authorityStatus ?? null,
+      finalStatus: captureFinal.finalStatus ?? null,
+      frameCount: captureFinal.frameCount ?? null,
+      targetFps: captureSession.targetFps ?? null,
+      finalReceiptPath: captureFinalReceiptPath
+    },
+    packagingError
+  };
+
+  writeJson(session.finalReceiptPath, finalReceipt);
+  return finalReceipt;
+}
+
+function main(argv = process.argv.slice(2), deps = {}) {
+  const parsed = parseArgs(argv);
+  const stdout = deps.stdout ?? process.stdout;
+
+  if (parsed.helpRequested) {
+    stdout.write(`${getUsage()}\n`);
+    return;
+  }
+
+  const receipt = stopVmAttemptOperatorEventRecorder(parsed, deps);
+  if (parsed.json) {
+    stdout.write(`${JSON.stringify(receipt, null, 2)}\n`);
+    return;
+  }
+
+  stdout.write(
+    `[operator-event-recorder-stop] ${receipt.attemptId} authority=${receipt.authorityStatus} transport=${receipt.transport?.packetCount ?? 0}\n`
+  );
+}
+
+if (require.main === module) {
+  try {
+    main();
+  } catch (error) {
+    process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+    process.exitCode = 1;
+  }
+}
+
+module.exports = {
+  buildTransportRecorderAssembly,
+  getProcessState,
+  getUsage,
+  isProcessRunning,
+  main,
+  parseArgs,
+  stopVmAttemptOperatorEventRecorder
+};
