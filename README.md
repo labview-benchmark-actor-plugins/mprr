@@ -24,6 +24,8 @@ compatibility and migration plan before the frozen contract can move.
   `E:\VI History Suite`.
 - The canonical VM review-capture output root for the `vi-history-suite`
   fixture is `E:\VI History Suite\vm-review-capture`.
+- The canonical VM guest-ready receipt root for the `vi-history-suite`
+  fixture is `E:\VI History Suite\vm-review-capture\guest-ready-receipts`.
 - The first fixture lane now has one retained machine-readable fixture profile
   at `fixtures/vi-history-suite.fixture-profile.json`.
 - The first replay procedure lane now also has one retained machine-readable
@@ -112,6 +114,12 @@ in the `vi-history-suite` tranche:
   procedure profile plus one dedicated VM guest procedure runner that fails
   closed until one authoritative guest-ready receipt proves the governed
   Ubuntu VM and installed `vi-history-suite` extension are ready
+- one dedicated VirtualBox VM guest-ready receipt probe that resolves the
+  governed guest procedure profile, retains one machine-readable readiness
+  receipt plus raw probe logs under the fixture-governed guest-ready root,
+  and keeps authority only when the governed VM name, running VM state,
+  guest-control access, base-ready marker, Guest Additions marker, and
+  installed `vi-history-suite` extension all hold
 - one attempt-scoped host operator-event recorder companion plus one governed
   C# operator-event transport packager so the authoritative Windows-host
   capture lane can retain replay-ready cursor, click, replay-compatible
@@ -179,6 +187,12 @@ not pretend the current Windows-host capture surface is already guest-native.
 Instead, it fails closed until one authoritative guest-ready receipt proves
 the governed Ubuntu VM, VirtualBox guest surface, and installed
 `vi-history-suite` extension are ready before a guest-scoped procedure starts.
+That readiness proof is now produced by
+`scripts/runVirtualBoxVmGuestReadyProbe.js`, which retains receipts under
+`E:\VI History Suite\vm-review-capture\guest-ready-receipts` and defaults the
+guest credential source to
+`~/.codex/.sandbox-secrets/vihs-linux-vm-rebuild-password.txt` unless the
+operator overrides it explicitly.
 
 ## Agent-Operated Workflow
 
@@ -215,6 +229,8 @@ node scripts/runWindowsHostPrimaryMonitorReplayAttempt.js --attempt-id <id> --fi
 npm run fixture:vihs:procedure:windows-host-replay -- --fixture-manifest <path> --mode dry-run --json
 npm run fixture:vihs:procedure:windows-host-capture -- --phase start --attempt-id <id> --json
 npm run fixture:vihs:procedure:windows-host-capture -- --phase stop --session-receipt-path <path> --json
+npm run fixture:vihs:procedure:vm-guest-ready -- --json
+npm run fixture:vihs:procedure:vm-guest-ready -- --vm-name <name> --json
 npm run fixture:vihs:procedure:vm-guest-capture -- --phase start --guest-ready-receipt-path <path> --json
 npm run fixture:vihs:procedure:vm-guest-capture -- --phase stop --session-receipt-path <path> --json
 node scripts/startVmAttemptOperatorEventRecorder.js --attempt-id <id> --output-directory <path> --capture-session-receipt-path <path> --source-monitor-bounds-json '{"x":0,"y":0,"width":1280,"height":800}' --json

@@ -64,6 +64,10 @@ describe('MPRR transport docs alignment', () => {
       'docs/architecture/adr/ADR-0014-virtualbox-vm-guest-capture-lane-boundary.md'
     );
     const normalizedVmGuestCaptureAdr = normalizeWhitespace(vmGuestCaptureAdr);
+    const vmGuestReadyProbeAdr = read(
+      'docs/architecture/adr/ADR-0015-virtualbox-vm-guest-ready-receipt-probe.md'
+    );
+    const normalizedVmGuestReadyProbeAdr = normalizeWhitespace(vmGuestReadyProbeAdr);
     const windowsHostCaptureProcedureProfile = read(
       'procedures/vi-history-suite/windows-host-review-capture.procedure-profile.json'
     );
@@ -123,6 +127,7 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain('scripts/loadProcedureProfile.js');
     expect(readme).toContain('scripts/runProcedureLane.js');
     expect(readme).toContain('scripts/runWindowsHostCaptureProcedureLane.js');
+    expect(readme).toContain('scripts/runVirtualBoxVmGuestReadyProbe.js');
     expect(readme).toContain('scripts/runVirtualBoxVmGuestCaptureProcedureLane.js');
     expect(readme).toContain('operator-event recorder');
     expect(readme).toContain('recordWindowsHostOperatorEvents.ps1');
@@ -137,6 +142,9 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain('calibration-oracle');
     expect(readme).toContain('independent-witness');
     expect(readme).toContain('guest-ready receipt');
+    expect(readme).toContain('guest-ready-receipts');
+    expect(readme).toContain('fixture:vihs:procedure:vm-guest-ready');
+    expect(readme).toContain('vihs-linux-vm-rebuild-password.txt');
     expect(normalizedReadme).toContain('foreground window remains on that canonical monitor');
     expect(readme).toContain('countdown');
     expect(readme).toContain('stop-file');
@@ -280,9 +288,21 @@ describe('MPRR transport docs alignment', () => {
     expect(vmGuestCaptureAdr).toContain('guest-ready receipt');
     expect(vmGuestCaptureAdr).toContain('installed extension');
     expect(normalizedVmGuestCaptureAdr).toContain('fail closed until explicit guest-readiness evidence exists');
+    expect(vmGuestReadyProbeAdr).toContain('VirtualBox VM Guest-Ready Receipt Probe');
+    expect(vmGuestReadyProbeAdr).toContain('guest-ready-receipts');
+    expect(vmGuestReadyProbeAdr).toContain('scripts/runVirtualBoxVmGuestReadyProbe.js');
+    expect(vmGuestReadyProbeAdr).toContain('base-ready');
+    expect(vmGuestReadyProbeAdr).toContain('vboxadd-installed');
+    expect(vmGuestReadyProbeAdr).toContain('vihs-linux-vm-rebuild-password.txt');
+    expect(normalizedVmGuestReadyProbeAdr).toContain(
+      'readiness remains authoritative only when the governed VM name'
+    );
 
     expect(fixtureProfile).toContain('"fixtureId": "vi-history-suite"');
     expect(fixtureProfile).toContain('"windowsArtifactRoot": "E:\\\\VI History Suite"');
+    expect(fixtureProfile).toContain(
+      '"vmGuestReadyReceiptRoot": "/mnt/e/VI History Suite/vm-review-capture/guest-ready-receipts"'
+    );
     expect(fixtureProfile).toContain('"syntheticProofRoot": "/mnt/e/VI History Suite/vm-review-capture/replay-proofs"');
     expect(fixtureProfile).toContain('"windowsHostReplayAttemptRoot": "/mnt/e/VI History Suite/vm-review-capture/windows-host-primary-monitor-replay-attempts"');
     expect(fixtureProfile).toContain('"canonicalLiveTarget": "windows-primary-laptop-screen"');
@@ -380,7 +400,9 @@ describe('MPRR transport docs alignment', () => {
       'MPRR-REQ-054',
       'MPRR-REQ-055',
       'MPRR-REQ-056',
-      'MPRR-REQ-057'
+      'MPRR-REQ-057',
+      'MPRR-REQ-058',
+      'MPRR-REQ-059'
     ]) {
       expect(srs).toContain(reqId);
       expect(rtm).toContain(reqId);
@@ -416,6 +438,7 @@ describe('MPRR transport docs alignment', () => {
       'TEST-UNIT-024',
       'TEST-UNIT-025',
       'TEST-UNIT-026',
+      'TEST-UNIT-027',
       'TEST-INTEG-001',
       'TEST-INTEG-002'
     ]) {
@@ -445,6 +468,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('runProcedureLaneScript.test.ts');
     expect(testPlan).toContain('runWindowsHostCaptureProcedureLaneScript.test.ts');
     expect(testPlan).toContain('runVirtualBoxVmGuestCaptureProcedureLaneScript.test.ts');
+    expect(testPlan).toContain('runVirtualBoxVmGuestReadyProbeScript.test.ts');
     expect(testPlan).toContain('vmAttemptOperatorEventRecorderScripts.test.ts');
     expect(testPlan).toContain('reviewCaptureTransportOperatorEventRecorderDotnet.test.ts');
     expect(testPlan).toContain('ADR-0002');
@@ -454,6 +478,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('ADR-0012');
     expect(testPlan).toContain('ADR-0013');
     expect(testPlan).toContain('ADR-0014');
+    expect(testPlan).toContain('ADR-0015');
     expect(testPlan).toContain('machine-readable');
     expect(testPlan).toContain('fixture profile');
     expect(testPlan).toContain('fixture-profile lineage');
@@ -482,5 +507,6 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('attempt-id prefix');
     expect(testPlan).toContain('supported `start`/`stop` phases');
     expect(testPlan).toContain('guest-ready receipt');
+    expect(testPlan).toContain('guest-ready-receipts');
   });
 });

@@ -16,6 +16,9 @@ describe('loadFixtureProfile helper', () => {
     expect(profile.fixtureRepoSlug).toBe('svelderrainruiz/vi-history-suite');
     expect(profile.artifactRoots.linuxArtifactRoot).toBe('/mnt/e/VI History Suite');
     expect(profile.artifactRoots.vmReviewCaptureRoot).toBe('/mnt/e/VI History Suite/vm-review-capture');
+    expect(profile.artifactRoots.vmGuestReadyReceiptRoot).toBe(
+      '/mnt/e/VI History Suite/vm-review-capture/guest-ready-receipts'
+    );
     expect(profile.replay.syntheticProofRoot).toBe('/mnt/e/VI History Suite/vm-review-capture/replay-proofs');
     expect(profile.replay.hostGovernedControllerRoot).toBe(
       '/mnt/e/VI History Suite/vm-review-capture/host-governed-replay-controller'
