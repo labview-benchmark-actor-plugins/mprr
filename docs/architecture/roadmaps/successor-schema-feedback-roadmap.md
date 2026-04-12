@@ -41,15 +41,27 @@ can:
 ## Delivery Order
 
 1. `feature/successor-schema-contract-and-migration-boundary`
+   Status:
+   Implemented on `develop`.
    Requirements:
    `MPRR-REQ-155`
    Goal:
-   Freeze the successor schema boundary, experimental-mode activation rule, and
-   the split between authoritative core and diagnostic overlays.
+   Freeze the successor schema boundary, explicit-opt-in experimental-mode
+   activation rule, and the split between authoritative core and diagnostic
+   overlays.
    Exit criteria:
    The governed package defines successor experimental mode without mutating
    governed transport schema `1.0`, and the ADR, SRS, RTM, and test plan agree
    on the new packet-family and migration boundary.
+   Current retained slice:
+   `profiles/review-capture/successor-feedback.experimental.profile.json`,
+   `scripts/loadSuccessorFeedbackSchemaProfile.js`,
+   `scripts/runReviewCaptureSuccessorSchemaContract.js`,
+   `tests/unit/loadSuccessorFeedbackSchemaProfileScript.test.ts`, and
+   `tests/unit/runReviewCaptureSuccessorSchemaContractScript.test.ts` now
+   retain the explicit opt-in successor activation rule, the authoritative-core
+   versus diagnostic-overlay split, and the migration boundary that keeps
+   governed transport schema `1.0` frozen.
 
 2. `feature/successor-schema-paired-sealed-segment-contract`
    Requirements:

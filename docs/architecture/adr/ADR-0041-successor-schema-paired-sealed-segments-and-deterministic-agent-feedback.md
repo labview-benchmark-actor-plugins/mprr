@@ -54,8 +54,8 @@ Without an explicit successor decision:
 ## Decision
 
 `mprr` shall treat this work as a successor transport or storage schema effort
-that begins in successor experimental mode and leaves governed transport schema
-`1.0` unchanged.
+that begins in successor experimental mode, requires explicit opt-in
+activation, and leaves governed transport schema `1.0` unchanged.
 
 The first governed successor slice shall establish one sealed-only,
 deterministic agent-feedback substrate with these boundaries:
