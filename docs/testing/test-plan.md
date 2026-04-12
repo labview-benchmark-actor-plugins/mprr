@@ -817,10 +817,10 @@
   failure class, process identity when known, and Code Integrity or Windows
   Error Reporting evidence for blocked or crashed live-progress launches
 - `TEST-UNIT-107`: run
-  one focused live-progress publish-and-launch proof and prove the authoritative
-  public lane launches the live progress surface from one governed published
-  Windows binary boundary with retained provenance instead of one repo-local
-  debug DLL path
+  `tests/unit/startVmAttemptLiveProgressSurfaceScript.test.ts` and prove the
+  authoritative public lane publishes and launches the live progress surface
+  from one governed `win-x64` single-file Windows boundary with retained
+  provenance instead of one repo-local debug DLL path
 - `TEST-UNIT-108`: run
   one combined real-VM live-progress proof surface and prove blocked debug-DLL
   launch is rejected, healthy published-binary launch is accepted, and the

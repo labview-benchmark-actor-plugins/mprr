@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
@@ -30,6 +31,16 @@ const assemblyPath = path.join(
   'net8.0-windows',
   'ReviewCaptureLiveProgressSurface.dll'
 );
+const publishedExecutableFileName = 'ReviewCaptureLiveProgressSurface.exe';
+const publishedProgramDatabaseFileName = 'ReviewCaptureLiveProgressSurface.pdb';
+const publishedLaunchBoundaryMode = 'published';
+const diagnosticLaunchBoundaryMode = 'diagnostic';
+const publishedLaunchMode = 'published-win-x64-single-file-exe';
+const diagnosticLaunchMode = 'repo-local-debug-dll-via-dotnet';
+const publishedBinaryBoundaryClass = 'authoritative-public';
+const diagnosticBinaryBoundaryClass = 'diagnostic-only';
+const publishedConfiguration = 'Release';
+const publishedRuntimeIdentifier = 'win-x64';
 const liveProgressSurfaceReadyTimeoutMs = 5000;
 const liveProgressSurfaceHeartbeatFreshnessMs = 5000;
 const liveProgressSurfacePollIntervalMs = 200;
@@ -144,6 +155,17 @@ function removeFileIfExists(filePath, deps = {}) {
   return true;
 }
 
+function removePathIfExists(targetPath, deps = {}) {
+  const existsSyncImpl = deps.existsSyncImpl ?? fs.existsSync;
+  const rmSyncImpl = deps.rmSyncImpl ?? fs.rmSync;
+  if (!targetPath || !existsSyncImpl(targetPath)) {
+    return false;
+  }
+
+  rmSyncImpl(targetPath, { force: true, recursive: true });
+  return true;
+}
+
 function sleepSync(milliseconds) {
   if (!Number.isFinite(milliseconds) || milliseconds <= 0) {
     return;
@@ -155,6 +177,33 @@ function sleepSync(milliseconds) {
 
 function escapePowerShellString(value) {
   return `'${String(value).replace(/'/g, "''")}'`;
+}
+
+function normalizeLaunchBoundaryMode(value) {
+  if (value === undefined || value === null || value === '') {
+    return publishedLaunchBoundaryMode;
+  }
+
+  const normalized = String(value).trim().toLowerCase();
+  if (
+    normalized === publishedLaunchBoundaryMode
+    || normalized === publishedLaunchMode
+    || normalized === publishedBinaryBoundaryClass
+  ) {
+    return publishedLaunchBoundaryMode;
+  }
+
+  if (
+    normalized === diagnosticLaunchBoundaryMode
+    || normalized === diagnosticLaunchMode
+    || normalized === diagnosticBinaryBoundaryClass
+  ) {
+    return diagnosticLaunchBoundaryMode;
+  }
+
+  throw new Error(
+    `Unsupported live progress surface launch boundary mode: ${value}. Expected "${publishedLaunchBoundaryMode}" or "${diagnosticLaunchBoundaryMode}".`
+  );
 }
 
 function isWindowsProcessAlive(processId, spawnImpl = spawnSync) {
@@ -270,6 +319,139 @@ function classifyFailureFromEvidence(eventEvidence = {}) {
   return null;
 }
 
+function runGitCommand(args, spawnImpl = spawnSync) {
+  const result = spawnImpl('git', args, {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    shell: false
+  });
+
+  if ((result.status ?? 1) !== 0) {
+    const stderr = String(result.stderr ?? '').trim();
+    const stdout = String(result.stdout ?? '').trim();
+    throw new Error(stderr || stdout || `Failed to run git ${args.join(' ')}.`);
+  }
+
+  return String(result.stdout ?? '').trim();
+}
+
+function resolvePublishedVersionIdentity(spawnImpl = spawnSync) {
+  const sourceRevision = runGitCommand(['rev-parse', 'HEAD'], spawnImpl);
+  const isDirty = runGitCommand(['status', '--porcelain'], spawnImpl) !== '';
+  const shortRevision = sourceRevision.slice(0, 12);
+  return {
+    sourceRevision,
+    sourceTreeState: isDirty ? 'dirty' : 'clean',
+    versionIdentity: `git-${shortRevision}-${isDirty ? 'dirty' : 'clean'}`
+  };
+}
+
+function computeSha256Hex(filePath, deps = {}) {
+  const readFileSyncImpl = deps.readFileSyncImpl ?? fs.readFileSync;
+  return crypto.createHash('sha256').update(readFileSyncImpl(filePath)).digest('hex');
+}
+
+function collectPublishedBinaryFiles(publishedBinaryDirectory, deps = {}) {
+  const readdirSyncImpl = deps.readdirSyncImpl ?? fs.readdirSync;
+  const statSyncImpl = deps.statSyncImpl ?? fs.statSync;
+  const entries = readdirSyncImpl(publishedBinaryDirectory, { withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => {
+      const absolutePath = path.join(publishedBinaryDirectory, entry.name);
+      const stat = statSyncImpl(absolutePath);
+      return {
+        fileName: entry.name,
+        relativePath: entry.name,
+        absolutePath,
+        bytes: stat.size,
+        sha256: computeSha256Hex(absolutePath, deps)
+      };
+    })
+    .sort((left, right) => left.fileName.localeCompare(right.fileName));
+
+  return entries;
+}
+
+function publishSurfaceExecutable(publishRootDirectory, deps = {}) {
+  const spawnImpl = deps.spawnImpl ?? spawnSync;
+  const existsImpl = deps.existsSyncImpl ?? fs.existsSync;
+  const mkdirSyncImpl = deps.mkdirSyncImpl ?? fs.mkdirSync;
+  const writeJsonImpl = deps.writeJsonImpl ?? writeJson;
+  const nowImpl = deps.nowImpl ?? (() => new Date());
+  const versionIdentity = resolvePublishedVersionIdentity(spawnImpl);
+  const publishedBinaryDirectory = path.join(
+    path.resolve(publishRootDirectory),
+    versionIdentity.versionIdentity
+  );
+  const publishedBinaryManifestPath = path.join(
+    path.resolve(publishRootDirectory),
+    'vm-live-progress-surface-published-binary-manifest.json'
+  );
+
+  removePathIfExists(path.resolve(publishRootDirectory), deps);
+  mkdirSyncImpl(publishedBinaryDirectory, { recursive: true });
+
+  const publishArgs = [
+    'publish',
+    projectPath,
+    '-c',
+    publishedConfiguration,
+    '-r',
+    publishedRuntimeIdentifier,
+    '--self-contained',
+    'false',
+    '-p:PublishSingleFile=true',
+    '-nologo',
+    '-o',
+    publishedBinaryDirectory
+  ];
+  const publishResult = spawnImpl('dotnet', publishArgs, {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    shell: false
+  });
+
+  if ((publishResult.status ?? 1) !== 0) {
+    const stderr = String(publishResult.stderr ?? '').trim();
+    const stdout = String(publishResult.stdout ?? '').trim();
+    throw new Error(stderr || stdout || 'Failed to publish the live progress surface.');
+  }
+
+  const executablePath = path.join(publishedBinaryDirectory, publishedExecutableFileName);
+  if (!existsImpl(executablePath)) {
+    throw new Error(`The live progress surface publish did not retain ${executablePath}.`);
+  }
+
+  const publishedFiles = collectPublishedBinaryFiles(publishedBinaryDirectory, deps);
+  const manifest = {
+    schemaVersion: 'vm-live-progress-surface-published-binary-manifest-v1',
+    publishedAtUtc: nowImpl().toISOString(),
+    binaryBoundaryClass: publishedBinaryBoundaryClass,
+    launchMode: publishedLaunchMode,
+    sourceProjectPath: projectPath,
+    sourceRevision: versionIdentity.sourceRevision,
+    sourceTreeState: versionIdentity.sourceTreeState,
+    versionIdentity: versionIdentity.versionIdentity,
+    configuration: publishedConfiguration,
+    runtimeIdentifier: publishedRuntimeIdentifier,
+    publishCommand: ['dotnet', ...publishArgs],
+    publishedBinaryDirectory,
+    publishedBinaryManifestPath,
+    executablePath,
+    programDatabasePath: existsImpl(path.join(publishedBinaryDirectory, publishedProgramDatabaseFileName))
+      ? path.join(publishedBinaryDirectory, publishedProgramDatabaseFileName)
+      : null,
+    publishedFiles: publishedFiles.map((entry) => ({
+      fileName: entry.fileName,
+      relativePath: entry.relativePath,
+      bytes: entry.bytes,
+      sha256: entry.sha256
+    }))
+  };
+  writeJsonImpl(publishedBinaryManifestPath, manifest, deps);
+  return manifest;
+}
+
 function updateLaunchBoundaryStatus(launchBoundaryReceiptPath, patch, deps = {}) {
   const existing = readJsonIfExists(launchBoundaryReceiptPath, deps) ?? {};
   const next = {
@@ -305,6 +487,14 @@ function writeSurfaceFailureReceipt(context, patch, deps = {}) {
     binaryBoundaryClass: context.binaryBoundaryClass,
     linuxBinaryPath: context.linuxBinaryPath,
     windowsBinaryPath: context.windowsBinaryPath,
+    publishedBinaryDirectory: context.publishedBinaryDirectory ?? null,
+    publishedBinaryManifestPath: context.publishedBinaryManifestPath ?? null,
+    windowsPublishedBinaryDirectory: context.windowsPublishedBinaryDirectory ?? null,
+    windowsPublishedBinaryManifestPath: context.windowsPublishedBinaryManifestPath ?? null,
+    versionIdentity: context.versionIdentity ?? null,
+    sourceRevision: context.sourceRevision ?? null,
+    sourceTreeState: context.sourceTreeState ?? null,
+    runtimeIdentifier: context.runtimeIdentifier ?? null,
     statePath: context.statePath,
     sessionReceiptPath: context.sessionReceiptPath,
     readyReceiptPath: context.readyReceiptPath,
@@ -501,6 +691,14 @@ function assertLiveProgressSurfaceHealthy(session, deps = {}) {
         binaryBoundaryClass: session.binaryBoundaryClass,
         linuxBinaryPath: session.linuxBinaryPath,
         windowsBinaryPath: session.windowsBinaryPath,
+        publishedBinaryDirectory: session.publishedBinaryDirectory,
+        publishedBinaryManifestPath: session.publishedBinaryManifestPath,
+        windowsPublishedBinaryDirectory: session.windowsPublishedBinaryDirectory,
+        windowsPublishedBinaryManifestPath: session.windowsPublishedBinaryManifestPath,
+        versionIdentity: session.versionIdentity,
+        sourceRevision: session.sourceRevision,
+        sourceTreeState: session.sourceTreeState,
+        runtimeIdentifier: session.runtimeIdentifier,
         statePath: session.statePath,
         sessionReceiptPath: session.sessionReceiptPath,
         readyReceiptPath: session.readyReceiptPath,
@@ -572,6 +770,14 @@ function assertLiveProgressSurfaceHealthy(session, deps = {}) {
         binaryBoundaryClass: session.binaryBoundaryClass,
         linuxBinaryPath: session.linuxBinaryPath,
         windowsBinaryPath: session.windowsBinaryPath,
+        publishedBinaryDirectory: session.publishedBinaryDirectory,
+        publishedBinaryManifestPath: session.publishedBinaryManifestPath,
+        windowsPublishedBinaryDirectory: session.windowsPublishedBinaryDirectory,
+        windowsPublishedBinaryManifestPath: session.windowsPublishedBinaryManifestPath,
+        versionIdentity: session.versionIdentity,
+        sourceRevision: session.sourceRevision,
+        sourceTreeState: session.sourceTreeState,
+        runtimeIdentifier: session.runtimeIdentifier,
         statePath: session.statePath,
         sessionReceiptPath: session.sessionReceiptPath,
         readyReceiptPath: session.readyReceiptPath,
@@ -637,26 +843,33 @@ function buildSurfaceExecutable(spawnImpl = spawnSync, existsImpl = fs.existsSyn
 }
 
 function buildLaunchCommand(
-  windowsAssemblyPath,
+  windowsBinaryPath,
   windowsStatePath,
   windowsSessionReceiptPath,
   windowsReadyReceiptPath,
   windowsHeartbeatPath,
   windowsCrashReceiptPath,
-  windowTitle
+  windowTitle,
+  launchMode = publishedLaunchMode
 ) {
-  const escapedAssemblyPath = windowsAssemblyPath.replace(/'/g, "''");
+  const escapedBinaryPath = windowsBinaryPath.replace(/'/g, "''");
   const escapedStatePath = windowsStatePath.replace(/'/g, "''");
   const escapedSessionReceiptPath = windowsSessionReceiptPath.replace(/'/g, "''");
   const escapedReadyReceiptPath = windowsReadyReceiptPath.replace(/'/g, "''");
   const escapedHeartbeatPath = windowsHeartbeatPath.replace(/'/g, "''");
   const escapedCrashReceiptPath = windowsCrashReceiptPath.replace(/'/g, "''");
   const escapedTitle = windowTitle.replace(/'/g, "''");
+  const launchTarget =
+    launchMode === diagnosticLaunchMode ? "'dotnet'" : `'${escapedBinaryPath}'`;
+  const launchArguments =
+    launchMode === diagnosticLaunchMode
+      ? `@('${escapedBinaryPath}','--state-path','${escapedStatePath}','--session-receipt-path','${escapedSessionReceiptPath}','--ready-receipt-path','${escapedReadyReceiptPath}','--heartbeat-path','${escapedHeartbeatPath}','--crash-receipt-path','${escapedCrashReceiptPath}','--window-title','${escapedTitle}')`
+      : `@('--state-path','${escapedStatePath}','--session-receipt-path','${escapedSessionReceiptPath}','--ready-receipt-path','${escapedReadyReceiptPath}','--heartbeat-path','${escapedHeartbeatPath}','--crash-receipt-path','${escapedCrashReceiptPath}','--window-title','${escapedTitle}')`;
   return [
-    `$existing = Get-Process dotnet -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq '${escapedTitle}' };`,
+    `$existing = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq '${escapedTitle}' };`,
     'if ($existing) { $existing | Stop-Process -Force; Start-Sleep -Milliseconds 250 };',
-    "$process = Start-Process -FilePath 'dotnet'",
-    `-ArgumentList @('${escapedAssemblyPath}','--state-path','${escapedStatePath}','--session-receipt-path','${escapedSessionReceiptPath}','--ready-receipt-path','${escapedReadyReceiptPath}','--heartbeat-path','${escapedHeartbeatPath}','--crash-receipt-path','${escapedCrashReceiptPath}','--window-title','${escapedTitle}')`,
+    `$process = Start-Process -FilePath ${launchTarget}`,
+    `-ArgumentList ${launchArguments}`,
     '-PassThru;',
     '[pscustomobject]@{',
     '  processId = $process.Id;',
@@ -666,6 +879,7 @@ function buildLaunchCommand(
     `  heartbeatPath = '${escapedHeartbeatPath}';`,
     `  crashReceiptPath = '${escapedCrashReceiptPath}';`,
     `  windowTitle = '${escapedTitle}';`,
+    `  launchMode = '${String(launchMode).replace(/'/g, "''")}';`,
     "  targetMonitorPolicy = 'secondary-monitor-then-primary';",
     '} | ConvertTo-Json -Compress'
   ].join(' ');
@@ -673,10 +887,12 @@ function buildLaunchCommand(
 
 function startVmAttemptLiveProgressSurface(options, deps = {}) {
   const buildSurfaceExecutableImpl = deps.buildSurfaceExecutableImpl ?? buildSurfaceExecutable;
+  const publishSurfaceExecutableImpl = deps.publishSurfaceExecutableImpl ?? publishSurfaceExecutable;
   const translateLinuxPathToWindowsImpl =
     deps.translateLinuxPathToWindowsImpl ?? translateLinuxPathToWindows;
   const spawnImpl = deps.spawnImpl ?? spawnSync;
   const now = deps.now ?? new Date();
+  const launchBoundaryMode = normalizeLaunchBoundaryMode(options.launchBoundaryMode);
   const resolvedStatePath = path.resolve(options.statePath);
   const surfacePaths = buildVmLiveProgressPaths(path.dirname(resolvedStatePath));
   const sessionReceiptPath =
@@ -691,6 +907,10 @@ function startVmAttemptLiveProgressSurface(options, deps = {}) {
     options.failureReceiptPath ?? surfacePaths.surfaceFailureReceiptPath;
   const launchBoundaryReceiptPath =
     options.launchBoundaryReceiptPath ?? surfacePaths.surfaceLaunchBoundaryReceiptPath;
+  const publishedBinaryDirectory =
+    options.publishedBinaryDirectory ?? surfacePaths.surfacePublishedBinaryDirectory;
+  const publishedBinaryManifestPath =
+    options.publishedBinaryManifestPath ?? surfacePaths.surfacePublishedBinaryManifestPath;
   const windowTitle = options.windowTitle ?? `MPRR Live Progress · ${options.attemptId}`;
 
   if (!fs.existsSync(resolvedStatePath)) {
@@ -708,7 +928,9 @@ function startVmAttemptLiveProgressSurface(options, deps = {}) {
         surfaceHeartbeatPath: heartbeatPath,
         surfaceCrashReceiptPath: crashReceiptPath,
         surfaceFailureReceiptPath: failureReceiptPath,
-        surfaceLaunchBoundaryReceiptPath: launchBoundaryReceiptPath
+        surfaceLaunchBoundaryReceiptPath: launchBoundaryReceiptPath,
+        surfacePublishedBinaryDirectory: publishedBinaryDirectory,
+        surfacePublishedBinaryManifestPath: publishedBinaryManifestPath
       }),
       deps
     );
@@ -724,9 +946,56 @@ function startVmAttemptLiveProgressSurface(options, deps = {}) {
   ]) {
     removeFileIfExists(candidatePath, deps);
   }
+  removePathIfExists(publishedBinaryDirectory, deps);
 
-  const builtAssemblyPath = buildSurfaceExecutableImpl();
-  const windowsAssemblyPath = translateLinuxPathToWindowsImpl(builtAssemblyPath, spawnImpl);
+  let boundary;
+  if (launchBoundaryMode === publishedLaunchBoundaryMode) {
+    const publishedManifest = publishSurfaceExecutableImpl(publishedBinaryDirectory, {
+      ...deps,
+      nowImpl: () => now
+    });
+    const windowsPublishedBinaryPath = translateLinuxPathToWindowsImpl(
+      publishedManifest.executablePath,
+      spawnImpl
+    );
+    boundary = {
+      launchMode: publishedLaunchMode,
+      binaryBoundaryClass: publishedBinaryBoundaryClass,
+      linuxBinaryPath: publishedManifest.executablePath,
+      windowsBinaryPath: windowsPublishedBinaryPath,
+      publishedBinaryDirectory: publishedManifest.publishedBinaryDirectory,
+      publishedBinaryManifestPath: publishedManifest.publishedBinaryManifestPath,
+      windowsPublishedBinaryDirectory: translateLinuxPathToWindowsImpl(
+        publishedManifest.publishedBinaryDirectory,
+        spawnImpl
+      ),
+      windowsPublishedBinaryManifestPath: translateLinuxPathToWindowsImpl(
+        publishedManifest.publishedBinaryManifestPath,
+        spawnImpl
+      ),
+      versionIdentity: publishedManifest.versionIdentity,
+      sourceRevision: publishedManifest.sourceRevision,
+      sourceTreeState: publishedManifest.sourceTreeState,
+      runtimeIdentifier: publishedManifest.runtimeIdentifier
+    };
+  } else {
+    const builtAssemblyPath = buildSurfaceExecutableImpl();
+    boundary = {
+      launchMode: diagnosticLaunchMode,
+      binaryBoundaryClass: diagnosticBinaryBoundaryClass,
+      linuxBinaryPath: builtAssemblyPath,
+      windowsBinaryPath: translateLinuxPathToWindowsImpl(builtAssemblyPath, spawnImpl),
+      publishedBinaryDirectory: null,
+      publishedBinaryManifestPath: null,
+      windowsPublishedBinaryDirectory: null,
+      windowsPublishedBinaryManifestPath: null,
+      versionIdentity: null,
+      sourceRevision: null,
+      sourceTreeState: null,
+      runtimeIdentifier: null
+    };
+  }
+
   const windowsStatePath = translateLinuxPathToWindowsImpl(resolvedStatePath, spawnImpl);
   const windowsSessionReceiptPath = translateLinuxPathToWindowsImpl(sessionReceiptPath, spawnImpl);
   const windowsReadyReceiptPath = translateLinuxPathToWindowsImpl(readyReceiptPath, spawnImpl);
@@ -738,13 +1007,14 @@ function startVmAttemptLiveProgressSurface(options, deps = {}) {
       '-NoProfile',
       '-Command',
       buildLaunchCommand(
-        windowsAssemblyPath,
+        boundary.windowsBinaryPath,
         windowsStatePath,
         windowsSessionReceiptPath,
         windowsReadyReceiptPath,
         windowsHeartbeatPath,
         windowsCrashReceiptPath,
-        windowTitle
+        windowTitle,
+        boundary.launchMode
       )
     ],
     {
@@ -762,10 +1032,18 @@ function startVmAttemptLiveProgressSurface(options, deps = {}) {
       {
         attemptId: options.attemptId,
         processId: null,
-        launchMode: 'repo-local-debug-dll-via-dotnet',
-        binaryBoundaryClass: 'diagnostic-only',
-        linuxBinaryPath: builtAssemblyPath,
-        windowsBinaryPath: windowsAssemblyPath,
+        launchMode: boundary.launchMode,
+        binaryBoundaryClass: boundary.binaryBoundaryClass,
+        linuxBinaryPath: boundary.linuxBinaryPath,
+        windowsBinaryPath: boundary.windowsBinaryPath,
+        publishedBinaryDirectory: boundary.publishedBinaryDirectory,
+        publishedBinaryManifestPath: boundary.publishedBinaryManifestPath,
+        windowsPublishedBinaryDirectory: boundary.windowsPublishedBinaryDirectory,
+        windowsPublishedBinaryManifestPath: boundary.windowsPublishedBinaryManifestPath,
+        versionIdentity: boundary.versionIdentity,
+        sourceRevision: boundary.sourceRevision,
+        sourceTreeState: boundary.sourceTreeState,
+        runtimeIdentifier: boundary.runtimeIdentifier,
         statePath: resolvedStatePath,
         sessionReceiptPath,
         readyReceiptPath,
@@ -789,10 +1067,18 @@ function startVmAttemptLiveProgressSurface(options, deps = {}) {
         attemptId: options.attemptId,
         launchedAtUtc: now.toISOString(),
         status: 'failed',
-        launchMode: 'repo-local-debug-dll-via-dotnet',
-        binaryBoundaryClass: 'diagnostic-only',
-        linuxBinaryPath: builtAssemblyPath,
-        windowsBinaryPath: windowsAssemblyPath,
+        launchMode: boundary.launchMode,
+        binaryBoundaryClass: boundary.binaryBoundaryClass,
+        linuxBinaryPath: boundary.linuxBinaryPath,
+        windowsBinaryPath: boundary.windowsBinaryPath,
+        publishedBinaryDirectory: boundary.publishedBinaryDirectory,
+        publishedBinaryManifestPath: boundary.publishedBinaryManifestPath,
+        windowsPublishedBinaryDirectory: boundary.windowsPublishedBinaryDirectory,
+        windowsPublishedBinaryManifestPath: boundary.windowsPublishedBinaryManifestPath,
+        versionIdentity: boundary.versionIdentity,
+        sourceRevision: boundary.sourceRevision,
+        sourceTreeState: boundary.sourceTreeState,
+        runtimeIdentifier: boundary.runtimeIdentifier,
         statePath: resolvedStatePath,
         sessionReceiptPath,
         readyReceiptPath,
@@ -810,10 +1096,18 @@ function startVmAttemptLiveProgressSurface(options, deps = {}) {
   const launchContext = {
     attemptId: options.attemptId,
     processId: payload.processId,
-    launchMode: 'repo-local-debug-dll-via-dotnet',
-    binaryBoundaryClass: 'diagnostic-only',
-    linuxBinaryPath: builtAssemblyPath,
-    windowsBinaryPath: windowsAssemblyPath,
+    launchMode: boundary.launchMode,
+    binaryBoundaryClass: boundary.binaryBoundaryClass,
+    linuxBinaryPath: boundary.linuxBinaryPath,
+    windowsBinaryPath: boundary.windowsBinaryPath,
+    publishedBinaryDirectory: boundary.publishedBinaryDirectory,
+    publishedBinaryManifestPath: boundary.publishedBinaryManifestPath,
+    windowsPublishedBinaryDirectory: boundary.windowsPublishedBinaryDirectory,
+    windowsPublishedBinaryManifestPath: boundary.windowsPublishedBinaryManifestPath,
+    versionIdentity: boundary.versionIdentity,
+    sourceRevision: boundary.sourceRevision,
+    sourceTreeState: boundary.sourceTreeState,
+    runtimeIdentifier: boundary.runtimeIdentifier,
     statePath: resolvedStatePath,
     sessionReceiptPath,
     readyReceiptPath,
@@ -840,6 +1134,14 @@ function startVmAttemptLiveProgressSurface(options, deps = {}) {
     binaryBoundaryClass: launchContext.binaryBoundaryClass,
     linuxBinaryPath: launchContext.linuxBinaryPath,
     windowsBinaryPath: launchContext.windowsBinaryPath,
+    publishedBinaryDirectory: launchContext.publishedBinaryDirectory,
+    publishedBinaryManifestPath: launchContext.publishedBinaryManifestPath,
+    windowsPublishedBinaryDirectory: launchContext.windowsPublishedBinaryDirectory,
+    windowsPublishedBinaryManifestPath: launchContext.windowsPublishedBinaryManifestPath,
+    versionIdentity: launchContext.versionIdentity,
+    sourceRevision: launchContext.sourceRevision,
+    sourceTreeState: launchContext.sourceTreeState,
+    runtimeIdentifier: launchContext.runtimeIdentifier,
     windowTitle: payload.windowTitle ?? windowTitle,
     targetMonitorPolicy: payload.targetMonitorPolicy ?? 'secondary-monitor-then-primary'
   };
@@ -856,6 +1158,14 @@ function startVmAttemptLiveProgressSurface(options, deps = {}) {
       binaryBoundaryClass: launchContext.binaryBoundaryClass,
       linuxBinaryPath: launchContext.linuxBinaryPath,
       windowsBinaryPath: launchContext.windowsBinaryPath,
+      publishedBinaryDirectory: launchContext.publishedBinaryDirectory,
+      publishedBinaryManifestPath: launchContext.publishedBinaryManifestPath,
+      windowsPublishedBinaryDirectory: launchContext.windowsPublishedBinaryDirectory,
+      windowsPublishedBinaryManifestPath: launchContext.windowsPublishedBinaryManifestPath,
+      versionIdentity: launchContext.versionIdentity,
+      sourceRevision: launchContext.sourceRevision,
+      sourceTreeState: launchContext.sourceTreeState,
+      runtimeIdentifier: launchContext.runtimeIdentifier,
       statePath: resolvedStatePath,
       sessionReceiptPath,
       readyReceiptPath,
@@ -906,6 +1216,7 @@ module.exports = {
   getUsage,
   main,
   parseArgs,
+  publishSurfaceExecutable,
   projectPath,
   startVmAttemptLiveProgressSurface
 };

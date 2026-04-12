@@ -12,6 +12,9 @@ const defaultSurfaceCrashReceiptFileName = 'vm-live-progress-surface-crash.json'
 const defaultSurfaceFailureReceiptFileName = 'vm-live-progress-surface-failure.json';
 const defaultSurfaceLaunchBoundaryReceiptFileName =
   'vm-live-progress-surface-launch-boundary.json';
+const defaultSurfacePublishedBinaryDirectoryName = 'published-binary';
+const defaultSurfacePublishedBinaryManifestFileName =
+  'vm-live-progress-surface-published-binary-manifest.json';
 const maxRetainedEvents = 20;
 const recoveryManagedStageIds = new Set([
   'progress-surface',
@@ -100,6 +103,15 @@ function buildVmLiveProgressPaths(attemptOutputDirectory) {
     surfaceLaunchBoundaryReceiptPath: path.join(
       surfaceDirectory,
       defaultSurfaceLaunchBoundaryReceiptFileName
+    ),
+    surfacePublishedBinaryDirectory: path.join(
+      surfaceDirectory,
+      defaultSurfacePublishedBinaryDirectoryName
+    ),
+    surfacePublishedBinaryManifestPath: path.join(
+      surfaceDirectory,
+      defaultSurfacePublishedBinaryDirectoryName,
+      defaultSurfacePublishedBinaryManifestFileName
     )
   };
 }
@@ -456,6 +468,21 @@ function buildInitialVmLiveProgressState(options = {}) {
           outputDirectory,
           'live-progress-surface',
           defaultSurfaceLaunchBoundaryReceiptFileName
+        ),
+      surfacePublishedBinaryDirectory:
+        options.surfacePublishedBinaryDirectory ??
+        path.join(
+          outputDirectory,
+          'live-progress-surface',
+          defaultSurfacePublishedBinaryDirectoryName
+        ),
+      surfacePublishedBinaryManifestPath:
+        options.surfacePublishedBinaryManifestPath ??
+        path.join(
+          outputDirectory,
+          'live-progress-surface',
+          defaultSurfacePublishedBinaryDirectoryName,
+          defaultSurfacePublishedBinaryManifestFileName
         )
     }
   };
