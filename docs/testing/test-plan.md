@@ -945,7 +945,7 @@ The successor-runtime implementation verification package is anchored to
   retains one runtime manifest plus one authoritative receipt, and leaves
   governed transport schema `1.0` unchanged and non-default
 - `TEST-UNIT-123`: run
-  `tests/unit/runReviewCaptureSuccessorRuntimePacketFamilyEmissionScript.test.ts`
+  `tests/unit/runReviewCaptureSuccessorRuntimePacketFamilyEmissionScript.test.ts`,
   and `tests/unit/mprrTransportDocs.test.ts` and prove the successor self-test
   runtime emits real frame-start benchmark payloads, frame-end header summary
   plus payload event detail, authoritative long-packet header

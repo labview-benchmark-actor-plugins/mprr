@@ -728,7 +728,13 @@ explicit-opt-in successor runtime self-test writer foundation from
 one paired sealed successor segment root beneath the governed self-test
 surface, retains one runtime manifest plus one authoritative receipt, and
 keeps governed transport schema `1.0` unchanged and non-default. The next
-branch in that roadmap is `feature/successor-runtime-packet-family-emission`.
+implemented branch in that runtime roadmap is now
+`npm run review:capture:self-test:successor-runtime-packet-family-emission`,
+which proves the emitted successor artifacts now carry real frame-start
+benchmark payloads, frame-end header summary plus payload event detail, one
+authoritative long-packet header `payloadByteCount`, and the governed in-band
+`synchronization-pattern` placement across the short and long streams. The
+next branch in that roadmap is `feature/successor-runtime-retention-and-eviction`.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one

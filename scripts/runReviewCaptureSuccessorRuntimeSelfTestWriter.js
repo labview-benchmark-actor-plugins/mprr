@@ -13,11 +13,15 @@ const {
 const {
   loadSuccessorFeedbackPairedSealedSegmentProfile
 } = require('./loadSuccessorFeedbackPairedSealedSegmentProfile.js');
+const {
+  loadSuccessorFeedbackPacketFamiliesProfile
+} = require('./loadSuccessorFeedbackPacketFamiliesProfile.js');
 
 const expectedReceiptSchema = 'mprr-successor-runtime-self-test-receipt-v1';
 const expectedRuntimeManifestSchema = 'mprr-successor-runtime-self-test-manifest-v1';
 const expectedSegmentManifestSchema = 'mprr-successor-runtime-segment-manifest-v1';
-const expectedPlaceholderArtifactSchema = 'mprr-successor-runtime-foundation-artifact-v1';
+const expectedShortArtifactSchema = 'mprr-successor-runtime-short-artifact-v1';
+const expectedLongArtifactSchema = 'mprr-successor-runtime-long-artifact-v1';
 
 function getUsage() {
   return [
@@ -100,17 +104,233 @@ function writeJson(filePath, value) {
   fs.writeFileSync(filePath, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
 }
 
-function writePlaceholderArtifact(filePath, artifactRole, segmentId, attemptId) {
-  writeJson(filePath, {
-    schemaVersion: expectedPlaceholderArtifactSchema,
-    artifactRole,
-    attemptId,
-    segmentId,
-    packetFamilyEmissionStatus: 'foundation-only'
-  });
+function isoAt(baseTime, offsetMilliseconds) {
+  return new Date(baseTime.getTime() + offsetMilliseconds).toISOString();
 }
 
-function validateAlignment(profile, schemaProfile, pairedProfile) {
+function buildShortArtifact(packetFamiliesProfile, attemptId, segmentId) {
+  const baseTime = new Date('2026-04-12T00:00:00.000Z');
+  const frameOneId = 'frame-0001';
+  const frameTwoId = 'frame-0002';
+  const frameOneStartTimestamp = isoAt(baseTime, 0);
+  const frameOneEndTimestamp = isoAt(baseTime, 120);
+  const frameTwoStartTimestamp = isoAt(baseTime, 5000);
+  const frameTwoEndTimestamp = isoAt(baseTime, 5120);
+
+  return {
+    schemaVersion: expectedShortArtifactSchema,
+    artifactRole: 'successor-short-packet-stream',
+    attemptId,
+    segmentId,
+    packetFamilyEmissionStatus: 'packet-families-emitted',
+    packetCount: 5,
+    framePairCount: 2,
+    packets: [
+      {
+        packetKind: packetFamiliesProfile.shortPacketFamily.frameStart.packetKind,
+        packetTimestamp: frameOneStartTimestamp,
+        frameId: frameOneId,
+        frameOrdinal: 1,
+        payloadCapability: packetFamiliesProfile.shortPacketFamily.frameStart.payloadCapability,
+        payload: {
+          benchmarkPayloadUse:
+            packetFamiliesProfile.shortPacketFamily.frameStart.firstAuthoritativePayloadUse,
+          samplingStatus: 'fresh',
+          metrics: {
+            cpuUsagePercent: 17.5,
+            ramUsageBytes: 8589934592,
+            governedCaptureVolumeId: 'active-capture-volume',
+            activeTimePercent: 11.2,
+            transferRateBytesPerSecond: 10485760,
+            availableStorageBytes: 812345678901
+          }
+        }
+      },
+      {
+        packetKind: packetFamiliesProfile.shortPacketFamily.frameEnd.packetKind,
+        packetTimestamp: frameOneEndTimestamp,
+        frameId: frameOneId,
+        frameOrdinal: 1,
+        headerSummary: {
+          eventCountByKind: {
+            keyboard: 1,
+            mouse: 1
+          },
+          eventDigest: 'keyboard:1|mouse:1'
+        },
+        payload: {
+          events: [
+            {
+              eventKind: 'keyboard',
+              eventTimestamp: frameOneEndTimestamp,
+              eventData: {
+                key: 'F1',
+                state: 'down'
+              }
+            },
+            {
+              eventKind: 'mouse',
+              eventTimestamp: frameOneEndTimestamp,
+              eventData: {
+                button: 'left',
+                action: 'click',
+                x: 640,
+                y: 360
+              }
+            }
+          ]
+        }
+      },
+      {
+        packetKind: 'synchronization-pattern',
+        packetTimestamp: isoAt(baseTime, 2500),
+        placement: packetFamiliesProfile.synchronizationPatternFamily.shortStreamPlacement,
+        precedingFrameId: frameOneId,
+        followingFrameId: frameTwoId,
+        responsibilities: packetFamiliesProfile.synchronizationPatternFamily.responsibilities
+      },
+      {
+        packetKind: packetFamiliesProfile.shortPacketFamily.frameStart.packetKind,
+        packetTimestamp: frameTwoStartTimestamp,
+        frameId: frameTwoId,
+        frameOrdinal: 2,
+        payloadCapability: packetFamiliesProfile.shortPacketFamily.frameStart.payloadCapability,
+        payload: {
+          benchmarkPayloadUse:
+            packetFamiliesProfile.shortPacketFamily.frameStart.firstAuthoritativePayloadUse,
+          samplingStatus: 'fresh',
+          metrics: {
+            cpuUsagePercent: 19.25,
+            ramUsageBytes: 8606711808,
+            governedCaptureVolumeId: 'active-capture-volume',
+            activeTimePercent: 13.4,
+            transferRateBytesPerSecond: 11534336,
+            availableStorageBytes: 812334567890
+          }
+        }
+      },
+      {
+        packetKind: packetFamiliesProfile.shortPacketFamily.frameEnd.packetKind,
+        packetTimestamp: frameTwoEndTimestamp,
+        frameId: frameTwoId,
+        frameOrdinal: 2,
+        headerSummary: {
+          eventCountByKind: {
+            keyboard: 1
+          },
+          eventDigest: 'keyboard:1'
+        },
+        payload: {
+          events: [
+            {
+              eventKind: 'keyboard',
+              eventTimestamp: frameTwoEndTimestamp,
+              eventData: {
+                key: 'F2',
+                state: 'down'
+              }
+            }
+          ]
+        }
+      }
+    ]
+  };
+}
+
+function buildLongArtifact(packetFamiliesProfile, attemptId, segmentId) {
+  const baseTime = new Date('2026-04-12T00:00:00.000Z');
+  const payloadSizeField = packetFamiliesProfile.longPacketFamily.headerPayloadSizeField;
+  const payloadOne = Buffer.from('successor-frame-0001-image', 'utf8');
+  const payloadTwo = Buffer.from('successor-frame-0002-image', 'utf8');
+
+  return {
+    schemaVersion: expectedLongArtifactSchema,
+    artifactRole: 'successor-long-packet-stream',
+    attemptId,
+    segmentId,
+    authoritativeImageSource: packetFamiliesProfile.longPacketFamily.authoritativeImageSource,
+    imageReconstructionMode: packetFamiliesProfile.longPacketFamily.imageReconstructionMode,
+    packetFamilyEmissionStatus: 'packet-families-emitted',
+    packetCount: 4,
+    packets: [
+      {
+        packetKind: packetFamiliesProfile.longPacketFamily.packetKind,
+        packetTimestamp: isoAt(baseTime, 120),
+        frameId: 'frame-0001',
+        payloadDescriptorId: 'image-payload-0001',
+        [payloadSizeField]: payloadOne.byteLength,
+        payloadBytesBase64: payloadOne.toString('base64')
+      },
+      {
+        packetKind: 'synchronization-pattern',
+        packetTimestamp: isoAt(baseTime, 130),
+        placement: packetFamiliesProfile.synchronizationPatternFamily.longStreamPlacement,
+        precedingFrameId: 'frame-0001',
+        responsibilities: packetFamiliesProfile.synchronizationPatternFamily.responsibilities
+      },
+      {
+        packetKind: packetFamiliesProfile.longPacketFamily.packetKind,
+        packetTimestamp: isoAt(baseTime, 5120),
+        frameId: 'frame-0002',
+        payloadDescriptorId: 'image-payload-0002',
+        [payloadSizeField]: payloadTwo.byteLength,
+        payloadBytesBase64: payloadTwo.toString('base64')
+      },
+      {
+        packetKind: 'synchronization-pattern',
+        packetTimestamp: isoAt(baseTime, 5130),
+        placement: packetFamiliesProfile.synchronizationPatternFamily.longStreamPlacement,
+        precedingFrameId: 'frame-0002',
+        responsibilities: packetFamiliesProfile.synchronizationPatternFamily.responsibilities
+      }
+    ]
+  };
+}
+
+function writePacketArtifacts(shortArtifactPath, longArtifactPath, packetFamiliesProfile, segmentId, attemptId) {
+  const shortArtifact = buildShortArtifact(packetFamiliesProfile, attemptId, segmentId);
+  const longArtifact = buildLongArtifact(packetFamiliesProfile, attemptId, segmentId);
+  writeJson(shortArtifactPath, shortArtifact);
+  writeJson(longArtifactPath, longArtifact);
+  return {
+    shortArtifact,
+    longArtifact
+  };
+}
+
+function validatePayloadSizes(longArtifact, packetFamiliesProfile) {
+  const payloadSizeField = packetFamiliesProfile.longPacketFamily.headerPayloadSizeField;
+  for (const packet of longArtifact.packets) {
+    if (packet.packetKind !== packetFamiliesProfile.longPacketFamily.packetKind) {
+      continue;
+    }
+
+    const payloadBytes = Buffer.from(packet.payloadBytesBase64, 'base64');
+    if (payloadBytes.byteLength !== packet[payloadSizeField]) {
+      throw new Error('Successor runtime self-test writer emitted one long-packet payloadByteCount that does not match the retained payload bytes.');
+    }
+  }
+}
+
+function validateArtifactEmission(shortArtifact, longArtifact, packetFamiliesProfile) {
+  const shortPacketKinds = shortArtifact.packets.map((packet) => packet.packetKind);
+  const longPacketKinds = longArtifact.packets.map((packet) => packet.packetKind);
+  if (
+    shortPacketKinds.join(',') !==
+    'frame-start,frame-end,synchronization-pattern,frame-start,frame-end'
+  ) {
+    throw new Error('Successor runtime self-test writer requires short-stream ordering of frame-start, frame-end, synchronization-pattern, frame-start, frame-end.');
+  }
+  if (
+    longPacketKinds.join(',') !==
+    'frame-payload,synchronization-pattern,frame-payload,synchronization-pattern'
+  ) {
+    throw new Error('Successor runtime self-test writer requires long-stream ordering of frame-payload and synchronization-pattern alternation.');
+  }
+  validatePayloadSizes(longArtifact, packetFamiliesProfile);
+}
+
+function validateAlignment(profile, schemaProfile, pairedProfile, packetFamiliesProfile) {
   if (profile.runtimeBoundary.activationMode !== schemaProfile.activationPolicy.activationMode) {
     throw new Error('Successor runtime self-test writer requires activation-mode parity with the successor schema profile.');
   }
@@ -162,12 +382,45 @@ function validateAlignment(profile, schemaProfile, pairedProfile) {
   ) {
     throw new Error('Successor runtime self-test writer requires long artifact filename parity with the paired segment profile.');
   }
+  if (packetFamiliesProfile.shortPacketFamily.frameStart.packetKind !== 'frame-start') {
+    throw new Error('Successor runtime self-test writer requires frame-start packet-kind parity with the packet families profile.');
+  }
+  if (packetFamiliesProfile.shortPacketFamily.frameEnd.packetKind !== 'frame-end') {
+    throw new Error('Successor runtime self-test writer requires frame-end packet-kind parity with the packet families profile.');
+  }
+  if (packetFamiliesProfile.longPacketFamily.packetKind !== 'frame-payload') {
+    throw new Error('Successor runtime self-test writer requires long packet-kind parity with the packet families profile.');
+  }
+  if (packetFamiliesProfile.longPacketFamily.headerPayloadSizeField !== 'payloadByteCount') {
+    throw new Error('Successor runtime self-test writer requires the long-packet payload-size field to remain payloadByteCount.');
+  }
+  if (!packetFamiliesProfile.longPacketFamily.authoritativeImageSource) {
+    throw new Error('Successor runtime self-test writer requires the long-packet payload to remain the authoritative image source.');
+  }
+  if (packetFamiliesProfile.synchronizationPatternFamily.storageMode !== 'in-band') {
+    throw new Error('Successor runtime self-test writer requires the synchronization-pattern family to remain in-band.');
+  }
+  if (
+    packetFamiliesProfile.synchronizationPatternFamily.shortStreamPlacement !==
+    'between-frame-pairs'
+  ) {
+    throw new Error('Successor runtime self-test writer requires short-stream synchronization placement between frame pairs.');
+  }
+  if (
+    packetFamiliesProfile.synchronizationPatternFamily.longStreamPlacement !==
+    'after-every-long-packet'
+  ) {
+    throw new Error('Successor runtime self-test writer requires long-stream synchronization placement after every long packet.');
+  }
+  if (packetFamiliesProfile.synchronizationPatternFamily.publicationAuthority) {
+    throw new Error('Successor runtime self-test writer requires the synchronization-pattern family to remain separate from publication authority.');
+  }
   if (profile.runtimeBoundary.mutatesGovernedTransportSchemaInPlace) {
     throw new Error('Successor runtime self-test writer must not mutate governed transport schema `1.0` in place.');
   }
 }
 
-function retainInitialSegment(outputDirectory, profile, attemptId) {
+function retainInitialSegment(outputDirectory, profile, packetFamiliesProfile, attemptId) {
   const segmentOrdinal = 1;
   const segmentDirectoryName = `${profile.outputContract.segmentDirectoryPrefix}${String(
     segmentOrdinal
@@ -192,8 +445,18 @@ function retainInitialSegment(outputDirectory, profile, attemptId) {
   );
 
   fs.mkdirSync(segmentDirectory, { recursive: true });
-  writePlaceholderArtifact(shortArtifactPath, 'successor-short-packet-foundation', segmentId, attemptId);
-  writePlaceholderArtifact(longArtifactPath, 'successor-long-packet-foundation', segmentId, attemptId);
+  const emittedArtifacts = writePacketArtifacts(
+    shortArtifactPath,
+    longArtifactPath,
+    packetFamiliesProfile,
+    segmentId,
+    attemptId
+  );
+  validateArtifactEmission(
+    emittedArtifacts.shortArtifact,
+    emittedArtifacts.longArtifact,
+    packetFamiliesProfile
+  );
 
   const segmentManifest = {
     schemaVersion: expectedSegmentManifestSchema,
@@ -201,11 +464,19 @@ function retainInitialSegment(outputDirectory, profile, attemptId) {
     segmentId,
     segmentOrdinal,
     publicationState: 'sealed-not-yet-published-readable',
-    packetFamilyEmissionStatus: profile.segmentFoundation.packetFamilyEmissionStatus,
+    packetFamilyEmissionStatus: emittedArtifacts.shortArtifact.packetFamilyEmissionStatus,
     shortArtifactRelativePath: path.relative(outputDirectory, shortArtifactPath),
     longArtifactRelativePath: path.relative(outputDirectory, longArtifactPath),
     sharedSegmentIdentityField: profile.segmentFoundation.sharedSegmentIdentityField,
-    targetSegmentDurationSeconds: profile.segmentFoundation.targetSegmentDurationSeconds
+    targetSegmentDurationSeconds: profile.segmentFoundation.targetSegmentDurationSeconds,
+    shortPacketCount: emittedArtifacts.shortArtifact.packetCount,
+    longPacketCount: emittedArtifacts.longArtifact.packetCount,
+    shortSynchronizationPatternCount: emittedArtifacts.shortArtifact.packets.filter(
+      (packet) => packet.packetKind === 'synchronization-pattern'
+    ).length,
+    longSynchronizationPatternCount: emittedArtifacts.longArtifact.packets.filter(
+      (packet) => packet.packetKind === 'synchronization-pattern'
+    ).length
   };
   writeJson(segmentManifestPath, segmentManifest);
 
@@ -215,6 +486,8 @@ function retainInitialSegment(outputDirectory, profile, attemptId) {
     segmentDirectoryName,
     publicationState: segmentManifest.publicationState,
     packetFamilyEmissionStatus: segmentManifest.packetFamilyEmissionStatus,
+    shortPacketCount: segmentManifest.shortPacketCount,
+    longPacketCount: segmentManifest.longPacketCount,
     shortArtifactRelativePath: segmentManifest.shortArtifactRelativePath,
     longArtifactRelativePath: segmentManifest.longArtifactRelativePath,
     segmentManifestRelativePath: path.relative(outputDirectory, segmentManifestPath)
@@ -225,7 +498,8 @@ function buildRuntimeArtifacts(parsed) {
   const profile = loadSuccessorRuntimeSelfTestWriterProfile(parsed.profilePath);
   const schemaProfile = loadSuccessorFeedbackSchemaProfile();
   const pairedProfile = loadSuccessorFeedbackPairedSealedSegmentProfile();
-  validateAlignment(profile, schemaProfile, pairedProfile);
+  const packetFamiliesProfile = loadSuccessorFeedbackPacketFamiliesProfile();
+  validateAlignment(profile, schemaProfile, pairedProfile, packetFamiliesProfile);
 
   const attemptId = resolveAttemptId(parsed, profile);
   const outputDirectory = resolveOutputDirectory(parsed, profile, attemptId);
@@ -237,7 +511,12 @@ function buildRuntimeArtifacts(parsed) {
   );
   writeJson(retainedProfilePath, profile);
 
-  const retainedSegment = retainInitialSegment(outputDirectory, profile, attemptId);
+  const retainedSegment = retainInitialSegment(
+    outputDirectory,
+    profile,
+    packetFamiliesProfile,
+    attemptId
+  );
   const runtimeManifestPath = path.join(
     outputDirectory,
     profile.outputContract.runtimeManifestFileName
@@ -251,7 +530,7 @@ function buildRuntimeArtifacts(parsed) {
     runtimeMode: profile.runtimeBoundary.successorRuntimeMode,
     governedTransportSchemaId: profile.runtimeBoundary.governedTransportSchemaId,
     successorExperimentalSchemaId: profile.runtimeBoundary.successorExperimentalSchemaId,
-    packetFamilyEmissionStatus: profile.segmentFoundation.packetFamilyEmissionStatus,
+    packetFamilyEmissionStatus: retainedSegment.packetFamilyEmissionStatus,
     segmentCount: profile.segmentFoundation.initialSegmentCount,
     segmentsDirectoryName: profile.outputContract.segmentsDirectoryName,
     segments: [retainedSegment]
@@ -275,7 +554,7 @@ function buildRuntimeArtifacts(parsed) {
     successorExperimentalSchemaId: profile.runtimeBoundary.successorExperimentalSchemaId,
     mutatesGovernedTransportSchemaInPlace:
       profile.runtimeBoundary.mutatesGovernedTransportSchemaInPlace,
-    packetFamilyEmissionStatus: profile.segmentFoundation.packetFamilyEmissionStatus,
+    packetFamilyEmissionStatus: retainedSegment.packetFamilyEmissionStatus,
     publicationMode: profile.segmentFoundation.publicationMode,
     targetSegmentDurationSeconds: profile.segmentFoundation.targetSegmentDurationSeconds,
     segmentCount: runtimeManifest.segmentCount,
@@ -316,10 +595,11 @@ if (require.main === module) {
 
 module.exports = {
   buildRuntimeArtifacts,
-  expectedPlaceholderArtifactSchema,
+  expectedLongArtifactSchema,
   expectedReceiptSchema,
   expectedRuntimeManifestSchema,
   expectedSegmentManifestSchema,
+  expectedShortArtifactSchema,
   getUsage,
   parseArgs,
   resolveAttemptId,
