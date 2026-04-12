@@ -155,8 +155,10 @@ in the `vi-history-suite` tranche:
 - one dedicated VirtualBox VM guest preparation procedure lane that waits for
   guest control and governed base readiness, installs VS Code in the Ubuntu
   guest, installs the published Marketplace item
-  `svelderrainruiz.vi-history-suite`, and then hands off to the same guest-
-  ready receipt probe under `E:\VI History Suite\vm-review-capture\guest-preparation-attempts`
+  `svelderrainruiz.vi-history-suite`, can continue through one governed
+  `desktop-replay` fallback when the desktop is visible but guest-control is
+  still unavailable, and then hands off to the same guest-ready receipt probe
+  under `E:\VI History Suite\vm-review-capture\guest-preparation-attempts`
 - one attempt-scoped host operator-event recorder companion plus one governed
   C# operator-event transport packager so the authoritative Windows-host
   capture lane can retain replay-ready cursor, click, replay-compatible
