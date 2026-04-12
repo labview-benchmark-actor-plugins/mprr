@@ -699,6 +699,14 @@ which retains the governed separation between the in-band
 `synchronization-pattern` family and sealed publication authority, plus the
 first `4-phase` writer-or-reader handshake for published-readable paired
 segments and retained acknowledgement or read-position evidence.
+The next implemented branch in that roadmap is now
+`npm run review:capture:self-test:successor-agent-feedback-reader-proof`,
+which proves the sealed-only successor agent-feedback path can resolve a
+packet timestamp to one published-readable paired segment, reconstruct one
+byte-equivalent packet-derived image from long-packet payload, cross-check it
+against one same-segment screenshot fallback proof, and stay within the
+governed `10-second` sealed feedback target for this machine's characterized
+capability.
 The first roadmap stops at the capture or storage substrate and deterministic
 agent-feedback reader path; the dashboard remains a planned consumer rather
 than part of the first implementation slice.

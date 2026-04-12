@@ -167,6 +167,8 @@ can:
    paired segments and retained acknowledgement or read-position evidence.
 
 6. `feature/successor-schema-agent-feedback-reader-proof`
+   Status:
+   Implemented on `develop`.
    Requirements:
    `MPRR-REQ-160`
    Goal:
@@ -179,6 +181,18 @@ can:
      sealed segment
    - stay within the governed `10-second` sealed feedback target for this
      machine's characterized capability
+   Current retained slice:
+   `profiles/review-capture/successor-feedback.agent-feedback-reader-proof.profile.json`,
+   `scripts/loadSuccessorFeedbackAgentFeedbackReaderProofProfile.js`,
+   `scripts/runReviewCaptureSuccessorAgentFeedbackReaderProof.js`,
+   `tests/unit/loadSuccessorFeedbackAgentFeedbackReaderProofProfileScript.test.ts`,
+   and
+   `tests/unit/runReviewCaptureSuccessorAgentFeedbackReaderProofScript.test.ts`
+   now retain one governed proof surface that resolves packet timestamp to one
+   published-readable paired segment, reconstructs one byte-equivalent
+   packet-derived image from long-packet payload, cross-checks it against one
+   same-segment screenshot fallback proof, and proves the path remains within
+   the governed `10-second` sealed feedback target.
 
 ## Notes
 

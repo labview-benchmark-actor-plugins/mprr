@@ -923,8 +923,14 @@ anchored to `ADR-0021`, `ADR-0031`, `ADR-0032`, and `ADR-0041`.
   recovery plus inter-packet timing measurement, and stays separate from the
   sealed publication authority governed by the first `4-phase` writer-or-reader
   handshake
-- `TEST-UNIT-121`: review the same package and prove the first successor
-  4-phase handshake governs published-readable sealed paired-segment
-  publication and consumption with retained acknowledgement or read-position
-  evidence, while screenshot fallback proof is retained once per sealed
-  segment for packet-derived agent-feedback cross-checking
+- `TEST-UNIT-121`: run
+  `tests/unit/loadSuccessorFeedbackAgentFeedbackReaderProofProfileScript.test.ts`,
+  `tests/unit/runReviewCaptureSuccessorAgentFeedbackReaderProofScript.test.ts`,
+  and `tests/unit/mprrTransportDocs.test.ts` and prove the first successor
+  agent-feedback path resolves one packet timestamp to one published-readable
+  paired segment, preserves retained acknowledgement or read-position evidence
+  at that handshake boundary, reconstructs one byte-equivalent packet-derived
+  image from long-packet payload, cross-checks it against one same-segment
+  screenshot fallback proof retained once per sealed segment, and stays within
+  the governed 10-second sealed feedback target for this machine's
+  characterized capability

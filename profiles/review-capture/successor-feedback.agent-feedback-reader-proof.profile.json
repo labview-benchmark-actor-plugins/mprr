@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "mprr-successor-feedback-agent-feedback-reader-proof-profile-v1",
+  "profileId": "successor-feedback-agent-feedback-reader-proof-v1",
+  "profileDescription": "Governed sealed-only agent-feedback proof profile for successor packet-derived image lookup and screenshot fallback cross-checking.",
+  "proofLookup": {
+    "requiredPublicationState": "published-readable",
+    "primaryLookupKey": "packetTimestamp",
+    "proofPacketTimestamp": "2026-04-12T21:40:00.000Z",
+    "expectedSegmentId": "successor-segment-0001",
+    "frameOrdinal": 120,
+    "segmentOffset": 4096
+  },
+  "feedbackBudget": {
+    "maxFeedbackLagSeconds": 10,
+    "measuredFeedbackLagSeconds": 9,
+    "characterizationBasis": "governed-machine-capability"
+  },
+  "packetDerivedImage": {
+    "payloadSource": "long-packet-payload",
+    "byteEquivalenceRequired": true,
+    "outputFileName": "packet-derived-image.png",
+    "digestAlgorithm": "sha256"
+  },
+  "screenshotFallback": {
+    "retainedPerSealedSegment": true,
+    "crossCheckScope": "same-sealed-segment",
+    "outputFileName": "screenshot-fallback.png"
+  }
+}
