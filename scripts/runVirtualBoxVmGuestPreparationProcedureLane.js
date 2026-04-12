@@ -34,6 +34,9 @@ const {
   upsertStage
 } = require('./vmLiveProgressState.js');
 const {
+  assertLiveProgressSurfaceHealthy
+} = require('./startVmAttemptLiveProgressSurface.js');
+const {
   consumeOperatorControlRequest,
   readJsonIfExists: readVmOperatorControlStateIfExists,
   setVmOperatorControlSessionState,
@@ -513,6 +516,10 @@ function updatePreparationLiveProgress(
     return null;
   }
 
+  if (options.progressSurfaceSession) {
+    assertLiveProgressSurfaceHealthy(options.progressSurfaceSession, deps);
+  }
+
   return updateVmLiveProgressState(
     progressStatePath,
     (state) => {
@@ -765,6 +772,7 @@ function resolveEffectiveOptions(parsed, deps = {}) {
     outputRoot,
     outputDirectory,
     progressStatePath: kickoffReceipt?.progressSurface?.statePath ?? null,
+    progressSurfaceSession: kickoffReceipt?.progressSurface ?? null,
     operatorControl: kickoffReceipt?.operatorControl ?? null,
     readyProcedureProfilePath: procedureProfile.guestPreparation.readyProcedureProfilePath,
     files: {

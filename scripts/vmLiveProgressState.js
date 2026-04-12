@@ -6,6 +6,12 @@ const path = require('node:path');
 const stateSchemaVersion = 'vm-live-progress-state-v1';
 const defaultStateFileName = 'vm-live-progress-state.json';
 const defaultSurfaceSessionFileName = 'vm-live-progress-surface-session.json';
+const defaultSurfaceReadyReceiptFileName = 'vm-live-progress-surface-ready.json';
+const defaultSurfaceHeartbeatFileName = 'vm-live-progress-surface-heartbeat.json';
+const defaultSurfaceCrashReceiptFileName = 'vm-live-progress-surface-crash.json';
+const defaultSurfaceFailureReceiptFileName = 'vm-live-progress-surface-failure.json';
+const defaultSurfaceLaunchBoundaryReceiptFileName =
+  'vm-live-progress-surface-launch-boundary.json';
 const maxRetainedEvents = 20;
 const recoveryManagedStageIds = new Set([
   'progress-surface',
@@ -86,7 +92,15 @@ function buildVmLiveProgressPaths(attemptOutputDirectory) {
     outputDirectory,
     statePath: path.join(outputDirectory, defaultStateFileName),
     surfaceDirectory,
-    surfaceSessionReceiptPath: path.join(surfaceDirectory, defaultSurfaceSessionFileName)
+    surfaceSessionReceiptPath: path.join(surfaceDirectory, defaultSurfaceSessionFileName),
+    surfaceReadyReceiptPath: path.join(surfaceDirectory, defaultSurfaceReadyReceiptFileName),
+    surfaceHeartbeatPath: path.join(surfaceDirectory, defaultSurfaceHeartbeatFileName),
+    surfaceCrashReceiptPath: path.join(surfaceDirectory, defaultSurfaceCrashReceiptFileName),
+    surfaceFailureReceiptPath: path.join(surfaceDirectory, defaultSurfaceFailureReceiptFileName),
+    surfaceLaunchBoundaryReceiptPath: path.join(
+      surfaceDirectory,
+      defaultSurfaceLaunchBoundaryReceiptFileName
+    )
   };
 }
 
@@ -423,7 +437,26 @@ function buildInitialVmLiveProgressState(options = {}) {
       statePath: options.statePath ?? path.join(outputDirectory, defaultStateFileName),
       surfaceSessionReceiptPath:
         options.surfaceSessionReceiptPath ??
-        path.join(outputDirectory, 'live-progress-surface', defaultSurfaceSessionFileName)
+        path.join(outputDirectory, 'live-progress-surface', defaultSurfaceSessionFileName),
+      surfaceReadyReceiptPath:
+        options.surfaceReadyReceiptPath ??
+        path.join(outputDirectory, 'live-progress-surface', defaultSurfaceReadyReceiptFileName),
+      surfaceHeartbeatPath:
+        options.surfaceHeartbeatPath ??
+        path.join(outputDirectory, 'live-progress-surface', defaultSurfaceHeartbeatFileName),
+      surfaceCrashReceiptPath:
+        options.surfaceCrashReceiptPath ??
+        path.join(outputDirectory, 'live-progress-surface', defaultSurfaceCrashReceiptFileName),
+      surfaceFailureReceiptPath:
+        options.surfaceFailureReceiptPath ??
+        path.join(outputDirectory, 'live-progress-surface', defaultSurfaceFailureReceiptFileName),
+      surfaceLaunchBoundaryReceiptPath:
+        options.surfaceLaunchBoundaryReceiptPath ??
+        path.join(
+          outputDirectory,
+          'live-progress-surface',
+          defaultSurfaceLaunchBoundaryReceiptFileName
+        )
     }
   };
 }
@@ -458,6 +491,11 @@ module.exports = {
   buildInitialVmLiveProgressState,
   buildVmLiveProgressPaths,
   createStage,
+  defaultSurfaceCrashReceiptFileName,
+  defaultSurfaceFailureReceiptFileName,
+  defaultSurfaceHeartbeatFileName,
+  defaultSurfaceLaunchBoundaryReceiptFileName,
+  defaultSurfaceReadyReceiptFileName,
   defaultStateFileName,
   defaultSurfaceSessionFileName,
   deriveRecoveryAction,

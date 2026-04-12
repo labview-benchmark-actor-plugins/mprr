@@ -53,9 +53,18 @@ change.
    Exit criteria:
    The ready-from-zero lane poisons the attempt instead of continuing whenever
    the live progress surface cannot become or remain authoritative.
+   Current retained slice:
+   `scripts/startVmAttemptLiveProgressSurface.js`,
+   `scripts/runVirtualBoxVmGuestKickoffProcedureLane.js`,
+   `scripts/runVirtualBoxVmGuestPreparationProcedureLane.js`,
+   `scripts/runVirtualBoxVmGuestReadyFromZeroProcedureLane.js`,
+   `tools/review-capture-live-progress-surface/Program.cs`, and the focused
+   live-progress tests now retain ready, heartbeat, crash, launch-boundary,
+   and failure receipts and fail closed when the repo-local debug-DLL path is
+   blocked, never becomes ready, or loses liveness.
    Notes:
-   This branch is expected to block live attempts in the current environment
-   until the published-binary boundary exists. That is intentional.
+   This branch now blocks live attempts in the current environment until the
+   published-binary boundary exists. That is intentional.
 
 3. `feature/live-progress-surface-published-binary-boundary`
    Requirements:

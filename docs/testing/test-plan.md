@@ -804,12 +804,15 @@
   visible real-attempt `post-seal-consolidation` phase with progress and ETA
 - `TEST-UNIT-105`: run
   `tests/unit/startVmAttemptLiveProgressSurfaceScript.test.ts` and
+  `tests/unit/runVirtualBoxVmGuestKickoffProcedureLaneScript.test.ts`,
+  `tests/unit/runVirtualBoxVmGuestPreparationProcedureLaneScript.test.ts`, and
   `tests/unit/runVirtualBoxVmGuestReadyFromZeroProcedureLaneScript.test.ts`
-  and prove the public ready-from-zero lane fails closed when the governed live
-  progress surface never reaches ready, is blocked, or loses liveness while the
-  lane still depends on it
+  and prove the public kickoff, preparation, and ready-from-zero lanes fail
+  closed when the governed live progress surface never reaches ready, is
+  blocked, or loses liveness while the lane still depends on it
 - `TEST-UNIT-106`: run
-  one focused live-progress launch failure proof and prove the retained
+  `tests/unit/startVmAttemptLiveProgressSurfaceScript.test.ts` and
+  `tests/unit/reviewCaptureLiveProgressSurfaceDotnet.test.ts` and prove the retained
   `vm-live-progress-surface-failure.json` classifies launch mode, binary path,
   failure class, process identity when known, and Code Integrity or Windows
   Error Reporting evidence for blocked or crashed live-progress launches
