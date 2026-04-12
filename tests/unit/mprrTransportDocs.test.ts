@@ -1366,6 +1366,7 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedTestPlan).toContain('real-E-full');
     expect(normalizedTestPlan).toContain('100 GB');
     expect(normalizedTestPlan).toContain('150 MB/s');
+    expect(normalizedTestPlan).toContain('failureErrorCode');
     expect(normalizedTestPlan).toContain('reserve-file');
     expect(normalizedTestPlan).toContain('five-second countdown');
     expect(normalizedTestPlan).toContain('emergency abort');

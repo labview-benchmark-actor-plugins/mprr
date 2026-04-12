@@ -127,6 +127,11 @@ The real `E:` storage-fault drills shall:
   near-full transition happens in a practical proof window instead of taking
   most of an hour on the current free-space envelope
 
+That promotion is now proven on the governed `E:` target. On this
+Windows/WSL path, the real full-volume write fault surfaced as `EIO` rather
+than `ENOSPC`, so the harness retains the observed `failureErrorCode`
+explicitly instead of assuming one POSIX-only full-disk code.
+
 ## Integration Boundary
 
 The current zero-copy ring proof tool shall evolve to consume harness output

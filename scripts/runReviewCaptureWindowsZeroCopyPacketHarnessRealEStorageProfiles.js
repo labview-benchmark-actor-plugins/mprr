@@ -26,6 +26,19 @@ const storageProfiles = {
 };
 const supportedProfiles = Object.keys(storageProfiles);
 
+function classifyStorageExhaustionError(error) {
+  if (!error || typeof error !== 'object') {
+    return null;
+  }
+
+  const code = typeof error.code === 'string' ? error.code : null;
+  if (code === 'ENOSPC' || code === 'EIO') {
+    return code;
+  }
+
+  return null;
+}
+
 function sleepMilliseconds(milliseconds) {
   if (milliseconds <= 0) {
     return;
@@ -212,13 +225,15 @@ function writeBytesWithOptionalRateLimit(filePath, requestedBytes, context) {
     };
   }
 
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  const fileDescriptor = fs.openSync(filePath, 'w');
+  const fsOps = context.fsOps ?? fs;
+  fsOps.mkdirSync(path.dirname(filePath), { recursive: true });
+  const fileDescriptor = fsOps.openSync(filePath, 'w');
   const buffer = Buffer.alloc(Math.min(context.chunkBytes, requestedBytes), 0x5a);
   let bytesWritten = 0;
   const startedAt = process.hrtime.bigint();
   let encounteredEnospc = false;
   let firstFailedWriteStage = null;
+  let failureErrorCode = null;
 
   try {
     while (bytesWritten < requestedBytes) {
@@ -238,9 +253,21 @@ function writeBytesWithOptionalRateLimit(filePath, requestedBytes, context) {
         }
       }
 
-      fs.writeSync(fileDescriptor, buffer, 0, currentWriteBytes);
-      bytesWritten += currentWriteBytes;
-      context.state.simulatedBytesWritten += currentWriteBytes;
+      try {
+        const writtenBytes = fsOps.writeSync(fileDescriptor, buffer, 0, currentWriteBytes);
+        bytesWritten += writtenBytes;
+        context.state.simulatedBytesWritten += writtenBytes;
+      } catch (error) {
+        const storageExhaustionErrorCode = classifyStorageExhaustionError(error);
+        if (storageExhaustionErrorCode) {
+          encounteredEnospc = true;
+          firstFailedWriteStage = context.stageName;
+          failureErrorCode = storageExhaustionErrorCode;
+          break;
+        }
+
+        throw error;
+      }
 
       if (context.targetRateBytesPerSecond > 0) {
         const elapsedMilliseconds = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
@@ -252,7 +279,7 @@ function writeBytesWithOptionalRateLimit(filePath, requestedBytes, context) {
       }
     }
   } finally {
-    fs.closeSync(fileDescriptor);
+    fsOps.closeSync(fileDescriptor);
   }
 
   const elapsedMilliseconds = Math.max(
@@ -263,16 +290,22 @@ function writeBytesWithOptionalRateLimit(filePath, requestedBytes, context) {
     bytesWritten,
     encounteredEnospc,
     elapsedMilliseconds,
-    firstFailedWriteStage
+    firstFailedWriteStage,
+    failureErrorCode
   };
 }
 
-function runNearFullProfile(parsed, profile, attemptId, outputDirectory) {
+function runNearFullProfile(parsed, profile, attemptId, outputDirectory, deps = {}) {
   const state = { simulatedBytesWritten: 0 };
-  fs.mkdirSync(parsed.storageRoot, { recursive: true });
-  fs.mkdirSync(outputDirectory, { recursive: true });
+  const mkdirSyncImpl = deps.mkdirSyncImpl ?? fs.mkdirSync;
+  const rmSyncImpl = deps.rmSyncImpl ?? fs.rmSync;
+  const statFreeBytesImpl = deps.statFreeBytesImpl ?? statFreeBytes;
+  const writeBytesWithOptionalRateLimitImpl =
+    deps.writeBytesWithOptionalRateLimitImpl ?? writeBytesWithOptionalRateLimit;
+  mkdirSyncImpl(parsed.storageRoot, { recursive: true });
+  mkdirSyncImpl(outputDirectory, { recursive: true });
 
-  const freeSpaceBeforeBytes = statFreeBytes(parsed.storageRoot, parsed.writableByteBudget, state);
+  const freeSpaceBeforeBytes = statFreeBytesImpl(parsed.storageRoot, parsed.writableByteBudget, state);
   const benchmarkTargetBytes = Math.floor(
     (parsed.benchmarkRateBytesPerSecond * parsed.benchmarkDurationMilliseconds) / 1000
   );
@@ -282,35 +315,56 @@ function runNearFullProfile(parsed, profile, attemptId, outputDirectory) {
   );
 
   const reserveFilePath = path.join(outputDirectory, 'reserve.bin');
-  const reserveWrite = writeBytesWithOptionalRateLimit(reserveFilePath, reserveBytes, {
-    chunkBytes: parsed.chunkBytes,
-    writableByteBudget: parsed.writableByteBudget,
-    targetRateBytesPerSecond: 0,
-    stageName: 'reserve-file-write',
-    state
-  });
-
-  const freeSpaceAfterReserveBytes = statFreeBytes(parsed.storageRoot, parsed.writableByteBudget, state);
   const benchmarkFilePath = path.join(outputDirectory, 'near-full-benchmark.bin');
-  const benchmarkWrite = writeBytesWithOptionalRateLimit(benchmarkFilePath, benchmarkTargetBytes, {
-    chunkBytes: parsed.chunkBytes,
-    writableByteBudget: parsed.writableByteBudget,
-    targetRateBytesPerSecond: parsed.benchmarkRateBytesPerSecond,
-    stageName: 'benchmark-write',
-    state
-  });
-  const freeSpaceAfterBenchmarkBytes = statFreeBytes(parsed.storageRoot, parsed.writableByteBudget, state);
+  let reserveWrite = {
+    bytesWritten: 0,
+    encounteredEnospc: false,
+    elapsedMilliseconds: 0,
+    firstFailedWriteStage: null,
+    failureErrorCode: null
+  };
+  let benchmarkWrite = {
+    bytesWritten: 0,
+    encounteredEnospc: false,
+    elapsedMilliseconds: 0,
+    firstFailedWriteStage: null,
+    failureErrorCode: null
+  };
+  let freeSpaceAfterReserveBytes = freeSpaceBeforeBytes;
+  let freeSpaceAfterBenchmarkBytes = freeSpaceBeforeBytes;
+  let freeSpaceAfterCleanupBytes = freeSpaceBeforeBytes;
+  try {
+    reserveWrite = writeBytesWithOptionalRateLimitImpl(reserveFilePath, reserveBytes, {
+      chunkBytes: parsed.chunkBytes,
+      writableByteBudget: parsed.writableByteBudget,
+      targetRateBytesPerSecond: 0,
+      stageName: 'reserve-file-write',
+      state
+    });
+
+    freeSpaceAfterReserveBytes = statFreeBytesImpl(parsed.storageRoot, parsed.writableByteBudget, state);
+    benchmarkWrite = writeBytesWithOptionalRateLimitImpl(benchmarkFilePath, benchmarkTargetBytes, {
+      chunkBytes: parsed.chunkBytes,
+      writableByteBudget: parsed.writableByteBudget,
+      targetRateBytesPerSecond: parsed.benchmarkRateBytesPerSecond,
+      stageName: 'benchmark-write',
+      state
+    });
+    freeSpaceAfterBenchmarkBytes = statFreeBytesImpl(parsed.storageRoot, parsed.writableByteBudget, state);
+  } finally {
+    rmSyncImpl(benchmarkFilePath, { force: true });
+    rmSyncImpl(reserveFilePath, { force: true });
+    const recoveryBytes = reserveWrite.bytesWritten + benchmarkWrite.bytesWritten;
+    state.simulatedBytesWritten = Math.max(0, state.simulatedBytesWritten - recoveryBytes);
+    freeSpaceAfterCleanupBytes = statFreeBytesImpl(parsed.storageRoot, parsed.writableByteBudget, state);
+  }
 
   const realizedWriteRateBytesPerSecond =
     benchmarkWrite.bytesWritten * 1000 / Math.max(1, benchmarkWrite.elapsedMilliseconds);
   const partialArtifactCount =
     (reserveWrite.bytesWritten > 0 ? 1 : 0) + (benchmarkWrite.bytesWritten > 0 ? 1 : 0);
-
-  fs.rmSync(benchmarkFilePath, { force: true });
-  fs.rmSync(reserveFilePath, { force: true });
-  const recoveryBytes = reserveWrite.bytesWritten + benchmarkWrite.bytesWritten;
-  state.simulatedBytesWritten = Math.max(0, state.simulatedBytesWritten - recoveryBytes);
-  const freeSpaceAfterCleanupBytes = statFreeBytes(parsed.storageRoot, parsed.writableByteBudget, state);
+  const recoveryOutcome =
+    freeSpaceAfterCleanupBytes >= freeSpaceBeforeBytes ? 'recovered-space-restored' : 'recovery-drifted';
 
   return {
     schemaVersion: expectedProfileReceiptSchema,
@@ -333,59 +387,87 @@ function runNearFullProfile(parsed, profile, attemptId, outputDirectory) {
     realizedWriteRateBytesPerSecond,
     firstFailedWriteStage:
       reserveWrite.firstFailedWriteStage ?? benchmarkWrite.firstFailedWriteStage,
+    failureErrorCode: reserveWrite.failureErrorCode ?? benchmarkWrite.failureErrorCode,
     partialArtifactCount,
-    recoveryOutcome:
-      freeSpaceAfterCleanupBytes >= freeSpaceBeforeBytes ? 'recovered-space-restored' : 'recovery-drifted',
+    recoveryOutcome,
     profileOutcome:
+      reserveWrite.firstFailedWriteStage == null &&
       freeSpaceAfterBenchmarkBytes <= parsed.targetFreeBytes &&
       benchmarkWrite.bytesWritten > 0 &&
-      !benchmarkWrite.encounteredEnospc
+      !benchmarkWrite.encounteredEnospc &&
+      recoveryOutcome === 'recovered-space-restored'
         ? 'authoritative'
         : 'non-authoritative'
   };
 }
 
-function runFullProfile(parsed, profile, attemptId, outputDirectory) {
+function runFullProfile(parsed, profile, attemptId, outputDirectory, deps = {}) {
   const state = { simulatedBytesWritten: 0 };
-  fs.mkdirSync(parsed.storageRoot, { recursive: true });
-  fs.mkdirSync(outputDirectory, { recursive: true });
+  const mkdirSyncImpl = deps.mkdirSyncImpl ?? fs.mkdirSync;
+  const rmSyncImpl = deps.rmSyncImpl ?? fs.rmSync;
+  const statFreeBytesImpl = deps.statFreeBytesImpl ?? statFreeBytes;
+  const writeBytesWithOptionalRateLimitImpl =
+    deps.writeBytesWithOptionalRateLimitImpl ?? writeBytesWithOptionalRateLimit;
+  mkdirSyncImpl(parsed.storageRoot, { recursive: true });
+  mkdirSyncImpl(outputDirectory, { recursive: true });
 
-  const freeSpaceBeforeBytes = statFreeBytes(parsed.storageRoot, parsed.writableByteBudget, state);
+  const freeSpaceBeforeBytes = statFreeBytesImpl(parsed.storageRoot, parsed.writableByteBudget, state);
   const reserveBytes = Math.max(0, freeSpaceBeforeBytes - parsed.fullHeadroomBytes);
   const reserveFilePath = path.join(outputDirectory, 'reserve.bin');
-  const reserveWrite = writeBytesWithOptionalRateLimit(reserveFilePath, reserveBytes, {
-    chunkBytes: parsed.chunkBytes,
-    writableByteBudget: parsed.writableByteBudget,
-    targetRateBytesPerSecond: 0,
-    stageName: 'reserve-file-write',
-    state
-  });
-
-  const freeSpaceAfterReserveBytes = statFreeBytes(parsed.storageRoot, parsed.writableByteBudget, state);
   const benchmarkFilePath = path.join(outputDirectory, 'full-benchmark.bin');
-  const benchmarkWrite = writeBytesWithOptionalRateLimit(
-    benchmarkFilePath,
-    reserveBytes + parsed.fullHeadroomBytes + parsed.chunkBytes,
-    {
+  let reserveWrite = {
+    bytesWritten: 0,
+    encounteredEnospc: false,
+    elapsedMilliseconds: 0,
+    firstFailedWriteStage: null,
+    failureErrorCode: null
+  };
+  let benchmarkWrite = {
+    bytesWritten: 0,
+    encounteredEnospc: false,
+    elapsedMilliseconds: 0,
+    firstFailedWriteStage: null,
+    failureErrorCode: null
+  };
+  let freeSpaceAfterReserveBytes = freeSpaceBeforeBytes;
+  let freeSpaceAfterBenchmarkBytes = freeSpaceBeforeBytes;
+  let freeSpaceAfterCleanupBytes = freeSpaceBeforeBytes;
+  try {
+    reserveWrite = writeBytesWithOptionalRateLimitImpl(reserveFilePath, reserveBytes, {
       chunkBytes: parsed.chunkBytes,
       writableByteBudget: parsed.writableByteBudget,
-      targetRateBytesPerSecond: parsed.benchmarkRateBytesPerSecond,
-      stageName: 'benchmark-write',
+      targetRateBytesPerSecond: 0,
+      stageName: 'reserve-file-write',
       state
-    }
-  );
-  const freeSpaceAfterBenchmarkBytes = statFreeBytes(parsed.storageRoot, parsed.writableByteBudget, state);
+    });
+
+    freeSpaceAfterReserveBytes = statFreeBytesImpl(parsed.storageRoot, parsed.writableByteBudget, state);
+    benchmarkWrite = writeBytesWithOptionalRateLimitImpl(
+      benchmarkFilePath,
+      reserveBytes + parsed.fullHeadroomBytes + parsed.chunkBytes,
+      {
+        chunkBytes: parsed.chunkBytes,
+        writableByteBudget: parsed.writableByteBudget,
+        targetRateBytesPerSecond: parsed.benchmarkRateBytesPerSecond,
+        stageName: 'benchmark-write',
+        state
+      }
+    );
+    freeSpaceAfterBenchmarkBytes = statFreeBytesImpl(parsed.storageRoot, parsed.writableByteBudget, state);
+  } finally {
+    rmSyncImpl(benchmarkFilePath, { force: true });
+    rmSyncImpl(reserveFilePath, { force: true });
+    const recoveryBytes = reserveWrite.bytesWritten + benchmarkWrite.bytesWritten;
+    state.simulatedBytesWritten = Math.max(0, state.simulatedBytesWritten - recoveryBytes);
+    freeSpaceAfterCleanupBytes = statFreeBytesImpl(parsed.storageRoot, parsed.writableByteBudget, state);
+  }
 
   const realizedWriteRateBytesPerSecond =
     benchmarkWrite.bytesWritten * 1000 / Math.max(1, benchmarkWrite.elapsedMilliseconds);
   const partialArtifactCount =
     (reserveWrite.bytesWritten > 0 ? 1 : 0) + (benchmarkWrite.bytesWritten > 0 ? 1 : 0);
-
-  fs.rmSync(benchmarkFilePath, { force: true });
-  fs.rmSync(reserveFilePath, { force: true });
-  const recoveryBytes = reserveWrite.bytesWritten + benchmarkWrite.bytesWritten;
-  state.simulatedBytesWritten = Math.max(0, state.simulatedBytesWritten - recoveryBytes);
-  const freeSpaceAfterCleanupBytes = statFreeBytes(parsed.storageRoot, parsed.writableByteBudget, state);
+  const recoveryOutcome =
+    freeSpaceAfterCleanupBytes >= freeSpaceBeforeBytes ? 'recovered-space-restored' : 'recovery-drifted';
 
   return {
     schemaVersion: expectedProfileReceiptSchema,
@@ -410,27 +492,29 @@ function runFullProfile(parsed, profile, attemptId, outputDirectory) {
       reserveWrite.firstFailedWriteStage ??
       benchmarkWrite.firstFailedWriteStage ??
       'benchmark-write',
+    failureErrorCode: reserveWrite.failureErrorCode ?? benchmarkWrite.failureErrorCode,
     partialArtifactCount,
-    recoveryOutcome:
-      freeSpaceAfterCleanupBytes >= freeSpaceBeforeBytes ? 'recovered-space-restored' : 'recovery-drifted',
+    recoveryOutcome,
     profileOutcome:
-      benchmarkWrite.encounteredEnospc || benchmarkWrite.firstFailedWriteStage === 'benchmark-write'
+      reserveWrite.firstFailedWriteStage == null &&
+      (benchmarkWrite.encounteredEnospc || benchmarkWrite.firstFailedWriteStage === 'benchmark-write') &&
+      recoveryOutcome === 'recovered-space-restored'
         ? 'authoritative'
         : 'non-authoritative'
   };
 }
 
-function runStorageProfile(parsed, profileName, attemptId, outputDirectory) {
+function runStorageProfile(parsed, profileName, attemptId, outputDirectory, deps = {}) {
   const profile = storageProfiles[profileName];
   if (!profile) {
     throw new Error(`Unsupported storage profile: ${profileName}`);
   }
 
   if (profileName === 'real-E-near-full') {
-    return runNearFullProfile(parsed, profile, attemptId, outputDirectory);
+    return runNearFullProfile(parsed, profile, attemptId, outputDirectory, deps);
   }
 
-  return runFullProfile(parsed, profile, attemptId, outputDirectory);
+  return runFullProfile(parsed, profile, attemptId, outputDirectory, deps);
 }
 
 function main(argv = process.argv.slice(2), deps = {}) {
@@ -499,6 +583,7 @@ module.exports = {
   parseArgs,
   resolveAttemptId,
   resolveOutputDirectory,
+  writeBytesWithOptionalRateLimit,
   runStorageProfile,
   main
 };

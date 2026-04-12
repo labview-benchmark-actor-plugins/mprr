@@ -607,11 +607,15 @@ which retains governed `steady`, `burst`, `jittered`,
 profile receipts with realized timing and per-stream byte-rate facts, plus a
 delegated storage-pressure helper at
 `npm run review:capture:self-test:windows-zero-copy-packet-harness-real-e-storage`.
-That branch closes `MPRR-REQ-118`. The stricter `MPRR-REQ-120` promotion is
-still reserved for one explicit authoritative run against the governed
+That branch closes `MPRR-REQ-118`. The follow-on promotion for
+`MPRR-REQ-120` is now complete through one retained authoritative run against
+the governed
 `E:\MPRR\review-capture-self-test-surface\packet-harness-storage-pressure`
 target using the default `100 GB` remaining threshold and the governed
-`150 MB/s` benchmark profile. The next implemented branch keeps the public
+`150 MB/s` benchmark profile. The real full-disk boundary on this
+WSL/Windows `E:` path surfaced as `failureErrorCode = EIO`, so the governed
+storage-pressure runner now retains the observed failure code instead of
+assuming `ENOSPC` only. The next implemented branch keeps the public
 entry point at `npm run review:capture:self-test:windows-zero-copy-short-ring`
 but moves the ring proof tool fully behind the packet-harness boundary. The
 ring executable now consumes one staged `packet-harness-manifest.json`,

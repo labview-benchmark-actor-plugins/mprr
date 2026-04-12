@@ -650,7 +650,8 @@
   `E:\MPRR\review-capture-self-test-surface\packet-harness-storage-pressure`
   using one reclaimable reserve-file strategy, default the near-full threshold
   to `100 GB` remaining free space, retain one governed `150 MB/s` benchmark
-  profile, and classify the first failed write stage plus recovery outcome
+  profile, and classify the first failed write stage, observed
+  `failureErrorCode`, and recovery outcome
 
 The Windows-first rolling-block verification package is anchored to
 `ADR-0031`, `ADR-0032`, and the roadmap at

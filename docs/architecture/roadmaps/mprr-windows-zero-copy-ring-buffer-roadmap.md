@@ -771,10 +771,13 @@ ring-buffer-side mutation.
     Note:
     this branch closes `MPRR-REQ-118` by retaining governed steady, burst,
     jittered, boundary-crossing, reclaim-pressure, asymmetric short-vs-long,
-    and delegated storage-pressure profile receipts. `MPRR-REQ-120` remains
-    the next explicit gate until the default real-`E:` threshold and
-    benchmark drill are promoted from the bounded validation path to one
-    retained authoritative run against the governed `E:\MPRR` target.
+    and delegated storage-pressure profile receipts. The follow-on
+    `MPRR-REQ-120` promotion is now complete through one retained
+    authoritative run against the governed `E:\MPRR` target using the
+    default `100 GB` threshold and the governed `150 MB/s` benchmark profile.
+    The real full-disk fault on this Windows/WSL path surfaced as
+    `failureErrorCode = EIO`, and the runner now retains that observed code
+    explicitly alongside the failed write stage and recovery outcome.
 
 12. `feature/windows-zero-copy-ring-consumes-packet-harness`
     Status:
