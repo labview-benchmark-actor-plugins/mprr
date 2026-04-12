@@ -883,6 +883,8 @@ The real-VM guest-preparation automation verification package is anchored to
 `ADR-0017`, `ADR-0018`, `ADR-0033`, `ADR-0036`, and `ADR-0040`.
 The successor-schema deterministic agent-feedback verification package is
 anchored to `ADR-0021`, `ADR-0031`, `ADR-0032`, and `ADR-0041`.
+The successor-runtime implementation verification package is anchored to
+`ADR-0021`, `ADR-0031`, `ADR-0032`, `ADR-0041`, and `ADR-0042`.
 
 - `TEST-UNIT-116`: run
   `tests/unit/loadSuccessorFeedbackSchemaProfileScript.test.ts`,
@@ -934,3 +936,41 @@ anchored to `ADR-0021`, `ADR-0031`, `ADR-0032`, and `ADR-0041`.
   screenshot fallback proof retained once per sealed segment, and stays within
   the governed 10-second sealed feedback target for this machine's
   characterized capability
+- `TEST-UNIT-122`: run
+  `tests/unit/runReviewCaptureSuccessorRuntimeWriterFoundationScript.test.ts`
+  and `tests/unit/mprrTransportDocs.test.ts` and prove the first actual
+  successor runtime starts only on the governed self-test surface, remains
+  explicit opt-in experimental mode, emits paired sealed successor segments,
+  and leaves governed transport schema `1.0` unchanged and non-default
+- `TEST-UNIT-123`: run
+  `tests/unit/runReviewCaptureSuccessorRuntimePacketFamilyEmissionScript.test.ts`
+  and `tests/unit/mprrTransportDocs.test.ts` and prove the successor self-test
+  runtime emits real frame-start benchmark payloads, frame-end header summary
+  plus payload event detail, authoritative long-packet header
+  `payloadByteCount`, and governed in-band synchronization-pattern placement on
+  actual successor artifacts
+- `TEST-UNIT-124`: run
+  `tests/unit/runReviewCaptureSuccessorRuntimeRetentionEvictionScript.test.ts`
+  and `tests/unit/mprrTransportDocs.test.ts` and prove the successor self-test
+  runtime applies time-based segmentation plus storage-budget-based eviction to
+  actual successor artifacts, retains eviction receipts, and preserves
+  explicit `fresh` versus `carried-forward` benchmark semantics
+- `TEST-UNIT-125`: run
+  `tests/unit/runReviewCaptureSuccessorRuntimeHandshakeReaderReceiptsScript.test.ts`
+  and `tests/unit/mprrTransportDocs.test.ts` and prove the real successor
+  runtime retains published-readable receipts plus reader acknowledgement or
+  read-position receipts for real paired sealed segments at the first
+  `4-phase` writer-or-reader handshake boundary
+- `TEST-UNIT-126`: run
+  `tests/unit/runReviewCaptureSuccessorRuntimePacketDerivedImageReaderScript.test.ts`
+  and `tests/unit/mprrTransportDocs.test.ts` and prove the successor reader
+  resolves packet timestamp to one real published-readable paired segment,
+  reconstructs one byte-equivalent packet-derived image from long-packet
+  payload, and cross-checks it against one same-segment screenshot fallback
+  proof retained by the self-test runtime
+- `TEST-UNIT-127`: run
+  `tests/unit/runReviewCaptureSuccessorRuntimeSelfTestProofScript.test.ts` and
+  `tests/unit/mprrTransportDocs.test.ts` and prove the runtime self-test proof
+  characterizes actual sealed feedback lag on this machine, fails closed above
+  the governed `10-second` budget, and rejects runtime drift from the
+  successor contract frozen by `ADR-0041`

@@ -206,3 +206,8 @@ can:
 - If later characterization proves the machine can safely support live tailing
   without damaging capture capability, that should be governed as a follow-on
   roadmap, not folded into this first sealed-only package.
+- The next proposed package after this completed roadmap is
+  `docs/architecture/roadmaps/successor-runtime-implementation-roadmap.md`,
+  which turns the sealed-proof substrate into one actual successor runtime on
+  the governed self-test surface before any dashboard or real fixture-lane
+  adoption is considered.

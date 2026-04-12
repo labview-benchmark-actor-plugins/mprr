@@ -710,6 +710,16 @@ capability.
 The first roadmap stops at the capture or storage substrate and deterministic
 agent-feedback reader path; the dashboard remains a planned consumer rather
 than part of the first implementation slice.
+The next proposed successor runtime package now lives in
+`docs/architecture/adr/ADR-0042-successor-runtime-implementation-beneath-sealed-proof-substrate.md`
+and `docs/architecture/roadmaps/successor-runtime-implementation-roadmap.md`.
+That package turns the sealed-only successor proof substrate into one actual
+successor experimental self-test runtime beneath the governed `mprr`
+self-test surface, keeps governed transport schema `1.0` unchanged, retains
+published-readable receipts plus reader acknowledgement or read-position
+receipts, and requires one machine-characterized fail-closed proof if actual
+sealed feedback exceeds the governed `10-second` budget. It is still not the
+dashboard UI and it still does not authorize real fixture-lane adoption yet.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one
