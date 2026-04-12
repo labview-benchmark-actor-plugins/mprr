@@ -691,9 +691,38 @@
   request, consumes the retained request file, destroys the poisoned lineage,
   and keeps the same operator-control state contract active through
   preparation cleanup
+- `TEST-UNIT-087`: run
+  `tests/unit/runVirtualBoxVmGuestReadyFromZeroLiveSelfTestGateScript.test.ts`
+  and prove the public real VM lane runs one live attempt-scoped pre-kickoff
+  self-test session after operator start acceptance, renders the `mprr`
+  fiducial surface immediately followed by the `mprr` stopwatch surface on the
+  target monitor, and retains one fiducial receipt, one stopwatch receipt, and
+  one live-self-test gate receipt under the same attempt root
+- `TEST-UNIT-088`: run
+  `tests/unit/runVirtualBoxVmGuestReadyFromZeroStaleSelfTestGateScript.test.ts`
+  and prove prior retained self-test receipts or age-based proof checks alone
+  cannot authorize the real VM kickoff when the same attempt does not retain a
+  fresh fiducial receipt and a fresh stopwatch receipt after operator start
+  acceptance
+- `TEST-UNIT-089`: run
+  `tests/unit/runVirtualBoxVmGuestReadyFromZeroLiveSelfTestCrashProof.test.ts`
+  and prove the real VM lane fails closed before kickoff when the
+  operator-control surface, live fiducial surface, or live stopwatch surface
+  throws one unhandled exception, exits early, or when the stopwatch surface
+  does not follow the fiducial surface in the same attempt-scoped session
+- `TEST-UNIT-090`: run
+  `tests/unit/vmOperatorControlActionJournalScript.test.ts` and prove the real
+  VM operator-control session retains durable machine-readable `start`, `stop`,
+  and `abort` evidence even after the control plane consumes the request files
+- `TEST-UNIT-091`: run
+  `tests/unit/runVirtualBoxVmGuestReadyFromZeroGateVisibilityScript.test.ts`
+  and prove the operator-visible pre-kickoff state and receipt package retain
+  the exact `operator control -> fiducial -> stopwatch -> gate outcome`
+  sequence, timestamps, and evidence paths before VirtualBox VM launch is
+  treated as active
 
 The Windows-first rolling-block verification package is anchored to
 `ADR-0031`, `ADR-0032`, and the roadmap at
 `docs/architecture/roadmaps/mprr-windows-zero-copy-ring-buffer-roadmap.md`.
 The real VM operator-control-first verification package is anchored to
-`ADR-0018`, `ADR-0019`, and `ADR-0033`.
+`ADR-0018`, `ADR-0019`, `ADR-0033`, and `ADR-0034`.
