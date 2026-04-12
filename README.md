@@ -559,26 +559,29 @@ from planned to implemented.
 The current pressure-and-gate slice keeps the same short-ring proof path and
 adds one explicit pressure harness plus one downstream zero-copy gate.
 `scripts/runReviewCaptureWindowsZeroCopyPressureProfiles.js` now retains one
-governed receipt set with three profiles: admission-control blocking before
+governed receipt set with four profiles: admission-control blocking before
 capture when the configured byte budget cannot hold the governed three-block
 horizon, deterministic reclaim-pressure classification through one explicit
 persistence-lag harness that protects short-packet continuity and downgrades
-the run before pinned bytes are silently overwritten, and crash-recovery
-classification that still validates incomplete and orphaned artifact handling
-without requiring the recovery run itself to remain fully authoritative on
-pressure. `scripts/runReviewCaptureWindowsZeroCopyFailClosedGate.js` now
+the run before pinned bytes are silently overwritten, one `live-long-pressure`
+profile that delays paired long-packet block persistence until long-packet
+incompleteness is classified before any pinned short-packet bytes could be
+reclaimed, and crash-recovery classification that still validates incomplete
+and orphaned artifact handling without requiring the recovery run itself to
+remain fully authoritative on pressure. `scripts/runReviewCaptureWindowsZeroCopyFailClosedGate.js` now
 treats the latest authoritative short-ring receipt plus the latest
 authoritative pressure receipt set as one lower-layer prerequisite, and
 `scripts/enforceFixtureSelfTestGate.js` binds that prerequisite into the
 `vi-history-suite` fixture gate. Run the new retained proofs with
 `npm run review:capture:self-test:windows-zero-copy-pressure` and
 `npm run review:capture:self-test:windows-zero-copy-gate`. This slice closes
-`MPRR-REQ-110`; `MPRR-REQ-111` remains planned until the follow-on
-packet-harness refoundation lands. That recorded continuation now starts with
-one governed packet-harness contract, generator, prerecorded playback corpus,
-and rate-profile package before the zero-copy tool is switched to consume that
-harness and the later live long-packet pressure proof closes the remaining
-short-protection versus long-completeness lag requirement. The harness package
+`MPRR-REQ-110`. The later packet-harness refoundation is now also in place,
+and the live long-packet pressure slice closes `MPRR-REQ-111` by keeping the
+same bounded-memory short-ring substrate while retaining
+`long-packet/live-blocks/`, `LongPacketLagObserved`,
+`LongPacketIncompleteBlockIds`, `LongPacketLiveBlockPaths`, and
+`PinnedShortOverwritePrevented` inside the governed pressure proof set. The
+harness package
 also now reserves one dedicated real-`E:` storage-pressure target under
 `E:\MPRR\review-capture-self-test-surface\packet-harness-storage-pressure`,
 with one `100 GB` remaining near-full threshold, one `150 MB/s` benchmark
@@ -626,8 +629,10 @@ legacy-compatibility harness plan through the generator CLI, while direct
 governed generator manifests remain lighter non-authoritative proof surfaces
 that still verify manifest consumption, export-lineage preservation, and
 pressure-package compatibility. That branch closes `MPRR-REQ-119`. The next
-remaining lower-layer gate is still `MPRR-REQ-111`, which needs one real live
-long-packet pressure proof beneath the same bounded-memory substrate.
+implemented slice keeps the same public pressure-package entry point but adds
+one governed `live-long-pressure` profile and one live long-packet spool
+beneath the same bounded-memory substrate. That slice closes `MPRR-REQ-111`
+without reopening the current dual-packet artifact contract.
 
 ## Agent-Operated Workflow
 

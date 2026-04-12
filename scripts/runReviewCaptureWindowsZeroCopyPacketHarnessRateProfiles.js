@@ -410,13 +410,16 @@ if (require.main === module) {
 }
 
 module.exports = {
+  allProfileDefinitions,
+  buildProfileConfig,
+  defaultOutputRoot,
+  defaultProfiles,
   expectedReceiptSetSchema,
   expectedProfileReceiptSchema,
-  defaultOutputRoot,
-  supportedProfiles,
-  defaultProfiles,
+  nonStorageProfileDefinitions,
   parseArgs,
   resolveAttemptId,
   resolveOutputDirectory,
-  main
+  main,
+  supportedProfiles
 };

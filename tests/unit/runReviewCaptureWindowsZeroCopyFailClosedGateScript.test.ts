@@ -69,6 +69,7 @@ function seedAuthoritativeWindowsZeroCopyProofSet(tempRoot: string) {
     profileResults: [
       { profileName: 'overflow-pressure', profileOutcome: 'authoritative' },
       { profileName: 'reclaim-pressure', profileOutcome: 'authoritative' },
+      { profileName: 'live-long-pressure', profileOutcome: 'authoritative' },
       { profileName: 'crash-recovery', profileOutcome: 'authoritative' }
     ]
   });
@@ -132,6 +133,7 @@ describe('runReviewCaptureWindowsZeroCopyFailClosedGate script', () => {
       profileResults: [
         { profileName: 'overflow-pressure', profileOutcome: 'authoritative' },
         { profileName: 'reclaim-pressure', profileOutcome: 'non-authoritative' },
+        { profileName: 'live-long-pressure', profileOutcome: 'authoritative' },
         { profileName: 'crash-recovery', profileOutcome: 'authoritative' }
       ]
     });

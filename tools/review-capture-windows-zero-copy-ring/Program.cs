@@ -37,11 +37,13 @@ internal sealed record CliOptions
     public int PersistenceDelayMilliseconds { get; init; }
     public int PersistenceHoldUntilActiveBlockId { get; init; } = -1;
     public bool PressureHarnessEnabled { get; init; }
+    public bool LiveLongPacketPressureEnabled { get; init; }
+    public int LongPacketPersistenceBytesPerSecond { get; init; }
 
     public static string GetUsage()
         => string.Join(
             Environment.NewLine,
-            "Usage: dotnet ReviewCaptureWindowsZeroCopyRing.dll --surface-metadata-path <path> --ground-truth-ledger-path <path> --packet-harness-manifest-path <path> --output-dir <path> --attempt-id <id> [--recovery-fixture-mode <none|mixed>] [--configured-capacity-bytes <n>] [--persistence-delay-milliseconds <n>] [--persistence-hold-until-active-block-id <n>] [--pressure-harness-enabled] [--help]",
+            "Usage: dotnet ReviewCaptureWindowsZeroCopyRing.dll --surface-metadata-path <path> --ground-truth-ledger-path <path> --packet-harness-manifest-path <path> --output-dir <path> --attempt-id <id> [--recovery-fixture-mode <none|mixed>] [--configured-capacity-bytes <n>] [--persistence-delay-milliseconds <n>] [--persistence-hold-until-active-block-id <n>] [--pressure-harness-enabled] [--live-long-packet-pressure-enabled] [--long-packet-persistence-bytes-per-second <n>] [--help]",
             string.Empty,
             "Retain one Windows-hosted short-packet zero-copy ring proof from retained packet-harness inputs with governed lifecycle scenarios, logical block descriptors, current-plus-next pinning, staged block artifacts, persistence-journal receipts, pressure classification, and recovery classification.");
 
@@ -99,6 +101,12 @@ internal sealed record CliOptions
                 case "--pressure-harness-enabled":
                     parsed = parsed with { PressureHarnessEnabled = true };
                     break;
+                case "--live-long-packet-pressure-enabled":
+                    parsed = parsed with { LiveLongPacketPressureEnabled = true };
+                    break;
+                case "--long-packet-persistence-bytes-per-second":
+                    parsed = parsed with { LongPacketPersistenceBytesPerSecond = int.Parse(RequireValue("--long-packet-persistence-bytes-per-second")) };
+                    break;
                 default:
                     throw new ArgumentException($"Unknown argument: {current}{Environment.NewLine}{Environment.NewLine}{GetUsage()}");
             }
@@ -153,6 +161,12 @@ internal sealed record CliOptions
         {
             throw new ArgumentException(
                 $"Persistence hold-until-active-block-id must be >= -1, got {parsed.PersistenceHoldUntilActiveBlockId}.");
+        }
+
+        if (parsed.LongPacketPersistenceBytesPerSecond < 0)
+        {
+            throw new ArgumentException(
+                $"Long-packet persistence bytes per second must be >= 0, got {parsed.LongPacketPersistenceBytesPerSecond}.");
         }
 
         return parsed;
@@ -399,10 +413,14 @@ internal static class WindowsZeroCopyShortRingProof
         Directory.CreateDirectory(options.OutputDirectory);
         var shortPacketDirectory = Path.Combine(options.OutputDirectory, "short-packet");
         var shortPacketBlockDirectory = Path.Combine(shortPacketDirectory, "blocks");
+        var longPacketDirectory = Path.Combine(options.OutputDirectory, "long-packet");
+        var longPacketLiveBlockDirectory = Path.Combine(longPacketDirectory, "live-blocks");
         var harnessInputDirectory = Path.Combine(options.OutputDirectory, "packet-harness-inputs");
         var controlDirectory = Path.Combine(options.OutputDirectory, "control");
         Directory.CreateDirectory(shortPacketDirectory);
         Directory.CreateDirectory(shortPacketBlockDirectory);
+        Directory.CreateDirectory(longPacketDirectory);
+        Directory.CreateDirectory(longPacketLiveBlockDirectory);
         Directory.CreateDirectory(harnessInputDirectory);
         Directory.CreateDirectory(controlDirectory);
 
@@ -417,15 +435,20 @@ internal static class WindowsZeroCopyShortRingProof
         var pressureClassificationPath = Path.Combine(controlDirectory, "pressure-classification.json");
         var recoveryClassificationPath = Path.Combine(controlDirectory, "recovery-classification.json");
         var sourceShortPacketPath = Path.Combine(shortPacketDirectory, "source-short.tdms");
+        var sourceLongPacketPath = Path.Combine(longPacketDirectory, "source-long.tdms");
         var receiptPath = Path.Combine(options.OutputDirectory, "windows-zero-copy-short-ring-receipt.json");
 
         var harnessInputs = StageHarnessInputs(options.PacketHarnessManifestPath, harnessInputDirectory);
         var blockDurationTicks = ConvertMillisecondsToTicks(harnessInputs.Schedule.BlockDurationMilliseconds);
         File.Copy(harnessInputs.SourceShortPath, sourceShortPacketPath, overwrite: true);
+        File.Copy(harnessInputs.SourceLongPath, sourceLongPacketPath, overwrite: true);
         var sourceShortPacketBytes = File.ReadAllBytes(sourceShortPacketPath);
+        var sourceLongPacketBytes = File.ReadAllBytes(sourceLongPacketPath);
         var reader = new DualPacketStreamReader();
         var shortRead = reader.ReadPackets(sourceShortPacketPath);
+        var longRead = reader.ReadPackets(sourceLongPacketPath);
         var packetBuffers = BuildHarnessShortPackets(shortRead, sourceShortPacketBytes);
+        var longPacketBlocks = BuildHarnessLongPacketBlocks(longRead, blockDurationTicks);
         var scenario = ProofScenarioDefinition.Resolve(harnessInputs.Schedule, shortRead.Packets);
         var packetSpacingMilliseconds = EstimateAveragePacketSpacingMilliseconds(packetBuffers);
         var packetPayloadBytes = packetBuffers.Length == 0 ? 0 : packetBuffers.Max(packet => packet.PacketBytes.Length);
@@ -468,6 +491,8 @@ internal static class WindowsZeroCopyShortRingProof
             PersistenceDelayMilliseconds = options.PersistenceDelayMilliseconds,
             PersistenceHoldUntilActiveBlockId = options.PersistenceHoldUntilActiveBlockId,
             PressureHarnessEnabled = options.PressureHarnessEnabled,
+            LiveLongPacketPressureEnabled = options.LiveLongPacketPressureEnabled,
+            LongPacketPersistenceBytesPerSecond = options.LongPacketPersistenceBytesPerSecond,
             Topology = "SPSC",
             StreamId = "short-packet",
             MappingMode = "pagefile-backed-placeholder-double-map",
@@ -494,7 +519,9 @@ internal static class WindowsZeroCopyShortRingProof
             options.OutputDirectory,
             blockDurationTicks,
             sourceShortPacketBytes,
+            sourceLongPacketBytes,
             shortPacketBlockDirectory,
+            longPacketLiveBlockDirectory,
             blockJournal,
             eventJournal,
             persistenceJournal,
@@ -503,6 +530,9 @@ internal static class WindowsZeroCopyShortRingProof
             options.PersistenceDelayMilliseconds,
             options.PersistenceHoldUntilActiveBlockId,
             options.PressureHarnessEnabled,
+            options.LiveLongPacketPressureEnabled,
+            options.LongPacketPersistenceBytesPerSecond,
+            longPacketBlocks,
             options.RecoveryFixtureMode);
 
         state.BeginInitialBlock(0, 0);
@@ -513,12 +543,23 @@ internal static class WindowsZeroCopyShortRingProof
             Name = "mprr-windows-zero-copy-short-ring-consumer"
         };
         consumerThread.Start();
+        Thread? longPacketConsumerThread = null;
+        if (options.LiveLongPacketPressureEnabled)
+        {
+            longPacketConsumerThread = new Thread(() => RunLongPacketPersistenceConsumer(state))
+            {
+                IsBackground = true,
+                Name = "mprr-windows-zero-copy-long-packet-consumer"
+            };
+            longPacketConsumerThread.Start();
+        }
 
         try
         {
             foreach (var packet in packetBuffers)
             {
                 state.AdvanceBlocksToTick(packet.LogicalTick64, ring.HeadPublished);
+                state.AdvanceLongPacketBlocksToTick(packet.LogicalTick64);
                 state.ObserveReclaimPressureThreat(ring.HeadPublished, ring.TailConsumed);
                 if (packet.Spec.PacketKind == DualPacketKind.GovernedTrigger)
                 {
@@ -533,12 +574,14 @@ internal static class WindowsZeroCopyShortRingProof
             state.FinalizeActiveBlock(
                 checked(packetBuffers[^1].LogicalTick64 + (ulong)finalPacketSpacingTicks),
                 ring.HeadPublished);
+            state.FinalizeLongPacketBlocks(checked(packetBuffers[^1].LogicalTick64 + (ulong)finalPacketSpacingTicks));
         }
         finally
         {
             state.MarkProducerCompleted();
             ring.WakeConsumer();
             consumerThread.Join();
+            longPacketConsumerThread?.Join();
         }
 
         InjectRecoveryFixtures(state, options.RecoveryFixtureMode);
@@ -652,6 +695,35 @@ internal static class WindowsZeroCopyShortRingProof
         }
     }
 
+    private static void RunLongPacketPersistenceConsumer(ProofState state)
+    {
+        while (true)
+        {
+            LongPacketBlockRuntime? blockToPersist = null;
+            bool shouldExit;
+            lock (state.SyncRoot)
+            {
+                blockToPersist = state.FindNextPersistableLongPacketBlock();
+                shouldExit = state.ProducerCompleted
+                    && blockToPersist is null
+                    && !state.HasPendingPersistableLongPacketBlocks();
+            }
+
+            if (blockToPersist is not null)
+            {
+                PersistLongPacketBlock(state, blockToPersist);
+                continue;
+            }
+
+            if (shouldExit)
+            {
+                break;
+            }
+
+            Thread.Sleep(10);
+        }
+    }
+
     private static void PersistBlock(ProofState state, WindowsPlaceholderMappedRing ring, LogicalBlockRuntime block)
     {
         var payloadLength = checked((int)(block.EndOffset - block.StartOffset));
@@ -752,6 +824,69 @@ internal static class WindowsZeroCopyShortRingProof
                 PayloadVerifiedAgainstSource = payloadVerified
             });
         }
+    }
+
+    private static void PersistLongPacketBlock(ProofState state, LongPacketBlockRuntime block)
+    {
+        var payloadLength = checked(block.SourceEndOffset - block.SourceStartOffset);
+        var payloadBytes = state.SourceLongPacketBytes.AsSpan(block.SourceStartOffset, payloadLength).ToArray();
+        if (state.LongPacketPersistenceBytesPerSecond > 0)
+        {
+            var delayMilliseconds = checked((int)Math.Ceiling(
+                payloadBytes.Length * 1000.0 / state.LongPacketPersistenceBytesPerSecond));
+            if (delayMilliseconds > 0)
+            {
+                Thread.Sleep(delayMilliseconds);
+            }
+        }
+
+        var payloadCrc32C = Crc32CProof.Compute(payloadBytes);
+        var fileName = $"block-{block.BlockId:D6}-{block.StartTick64:D20}-long.bin";
+        var finalPath = Path.Combine(state.LongPacketLiveBlockDirectory, fileName);
+        Directory.CreateDirectory(state.LongPacketLiveBlockDirectory);
+        state.PressureJournal.Write(new PressureJournalEntry
+        {
+            SchemaVersion = PressureJournalSchema,
+            EntryKind = "long-packet-persist-begin",
+            AttemptId = state.AttemptId,
+            BlockId = block.BlockId,
+            BlockingReason = "background-long-packet-flush",
+            LongPacketPressureDisposition = "flush-in-progress",
+            LongPacketLagObserved = true,
+            LongPacketIncompleteBlockIds = new[] { block.BlockId },
+            RelativeLongPacketBlockPath = Path.GetRelativePath(state.OutputDirectory, finalPath).Replace('\\', '/'),
+            LongPacketPayloadBytes = payloadBytes.Length,
+            LongPacketPayloadCrc32C = payloadCrc32C
+        });
+
+        WriteBlockArtifact(
+            finalPath,
+            block.BlockId,
+            block.StartTick64,
+            block.EndTick64,
+            block.SourceStartOffset,
+            payloadBytes,
+            true);
+
+        lock (state.SyncRoot)
+        {
+            block.MarkPersisted(Path.GetRelativePath(state.OutputDirectory, finalPath).Replace('\\', '/'));
+        }
+
+        state.PressureJournal.Write(new PressureJournalEntry
+        {
+            SchemaVersion = PressureJournalSchema,
+            EntryKind = "long-packet-persisted",
+            AttemptId = state.AttemptId,
+            BlockId = block.BlockId,
+            BlockingReason = "background-long-packet-flush",
+            LongPacketPressureDisposition = "persisted-after-lag",
+            LongPacketLagObserved = true,
+            LongPacketPersistedBlockIds = new[] { block.BlockId },
+            RelativeLongPacketBlockPath = Path.GetRelativePath(state.OutputDirectory, finalPath).Replace('\\', '/'),
+            LongPacketPayloadBytes = payloadBytes.Length,
+            LongPacketPayloadCrc32C = payloadCrc32C
+        });
     }
 
     private static void InjectRecoveryFixtures(ProofState state, string recoveryFixtureMode)
@@ -1685,6 +1820,26 @@ internal static class WindowsZeroCopyShortRingProof
                 })
             .ToArray();
 
+    private static LongPacketBlockRuntime[] BuildHarnessLongPacketBlocks(
+        DualPacketStreamReadResult readResult,
+        long blockDurationTicks)
+        => readResult.Packets
+            .Where(packetRecord => packetRecord.StreamId == DualPacketStreamId.LongPacket)
+            .GroupBy(packetRecord => checked((long)(packetRecord.TimingTicks64 / (ulong)blockDurationTicks)))
+            .OrderBy(group => group.Key)
+            .Select(group =>
+            {
+                var firstOffset = checked((int)group.Min(packetRecord => packetRecord.PacketByteOffset));
+                var finalOffset = checked((int)group.Max(packetRecord => packetRecord.PacketByteOffset + packetRecord.PacketSpanBytes));
+                return new LongPacketBlockRuntime(
+                    group.Key,
+                    checked(group.Key * blockDurationTicks),
+                    checked((group.Key + 1) * blockDurationTicks),
+                    firstOffset,
+                    finalOffset);
+            })
+            .ToArray();
+
     private static int EstimateAveragePacketSpacingMilliseconds(IReadOnlyList<SyntheticShortPacket> packetBuffers)
     {
         if (packetBuffers.Count < 2)
@@ -1767,7 +1922,9 @@ internal sealed class ProofState
         string outputDirectory,
         long blockDurationTicks,
         byte[] sourceShortPacketBytes,
+        byte[] sourceLongPacketBytes,
         string shortPacketBlockDirectory,
+        string longPacketLiveBlockDirectory,
         JsonlJournalWriter blockJournal,
         JsonlJournalWriter eventWindowJournal,
         JsonlJournalWriter persistenceJournal,
@@ -1776,13 +1933,18 @@ internal sealed class ProofState
         int persistenceDelayMilliseconds,
         int persistenceHoldUntilActiveBlockId,
         bool pressureHarnessEnabled,
+        bool liveLongPacketPressureEnabled,
+        int longPacketPersistenceBytesPerSecond,
+        IEnumerable<LongPacketBlockRuntime> longPacketBlocks,
         string recoveryFixtureMode = RecoveryFixtureModes.None)
     {
         AttemptId = attemptId;
         OutputDirectory = outputDirectory;
         BlockDurationTicks = blockDurationTicks;
         SourceShortPacketBytes = sourceShortPacketBytes;
+        SourceLongPacketBytes = sourceLongPacketBytes;
         ShortPacketBlockDirectory = shortPacketBlockDirectory;
+        LongPacketLiveBlockDirectory = longPacketLiveBlockDirectory;
         BlockJournal = blockJournal;
         EventWindowJournal = eventWindowJournal;
         PersistenceJournal = persistenceJournal;
@@ -1791,7 +1953,11 @@ internal sealed class ProofState
         PersistenceDelayMilliseconds = persistenceDelayMilliseconds;
         PersistenceHoldUntilActiveBlockId = persistenceHoldUntilActiveBlockId;
         PressureHarnessEnabled = pressureHarnessEnabled;
+        LiveLongPacketPressureEnabled = liveLongPacketPressureEnabled;
+        LongPacketPersistenceBytesPerSecond = longPacketPersistenceBytesPerSecond;
         RecoveryFixtureMode = recoveryFixtureMode;
+        LongPacketBlocks.AddRange(longPacketBlocks);
+        _longPacketBlocksById = LongPacketBlocks.ToDictionary(block => block.BlockId, block => block);
     }
 
     public object SyncRoot { get; } = new();
@@ -1799,7 +1965,9 @@ internal sealed class ProofState
     public string OutputDirectory { get; }
     public long BlockDurationTicks { get; }
     public byte[] SourceShortPacketBytes { get; }
+    public byte[] SourceLongPacketBytes { get; }
     public string ShortPacketBlockDirectory { get; }
+    public string LongPacketLiveBlockDirectory { get; }
     public JsonlJournalWriter BlockJournal { get; }
     public JsonlJournalWriter EventWindowJournal { get; }
     public JsonlJournalWriter PersistenceJournal { get; }
@@ -1808,8 +1976,11 @@ internal sealed class ProofState
     public int PersistenceDelayMilliseconds { get; }
     public int PersistenceHoldUntilActiveBlockId { get; }
     public bool PressureHarnessEnabled { get; }
+    public bool LiveLongPacketPressureEnabled { get; }
+    public int LongPacketPersistenceBytesPerSecond { get; }
     public string RecoveryFixtureMode { get; }
     public List<LogicalBlockRuntime> Blocks { get; } = new();
+    public List<LongPacketBlockRuntime> LongPacketBlocks { get; } = new();
     public List<EventWindowRuntime> EventWindows { get; } = new();
     public bool WrapObserved { get; private set; }
     public bool ProducerCompleted { get; private set; }
@@ -1828,6 +1999,8 @@ internal sealed class ProofState
     public int ReclaimPressureEventCount { get; private set; }
     public long? OldestBlockedBlockId { get; private set; }
     public string PressureBlockingReason { get; private set; } = string.Empty;
+    public HashSet<long> ObservedLongPacketIncompleteBlockIds { get; } = new();
+    private readonly Dictionary<long, LongPacketBlockRuntime> _longPacketBlocksById = new();
     private long _observedProducerWaitCount;
     private long _activeBlockId;
 
@@ -1884,6 +2057,7 @@ internal sealed class ProofState
             {
                 created.Pin(reservation.EventWindowId, "reserved-next-attached");
                 reservation.AttachReservedNext(created.BlockId);
+                PinLongPacketBlock(created.BlockId, reservation.EventWindowId);
                 EventWindowJournal.Write(new EventWindowJournalEntry
                 {
                     SchemaVersion = "mprr-windows-zero-copy-event-window-journal-v1",
@@ -1922,6 +2096,22 @@ internal sealed class ProofState
         }
     }
 
+    public void AdvanceLongPacketBlocksToTick(ulong logicalTick64)
+    {
+        if (!LiveLongPacketPressureEnabled)
+        {
+            return;
+        }
+
+        foreach (var block in LongPacketBlocks)
+        {
+            if (!block.AvailableForFlush && logicalTick64 >= checked((ulong)block.EndTick64))
+            {
+                block.MarkAvailableForFlush();
+            }
+        }
+    }
+
     public void TriggerSyntheticEvent(SyntheticShortPacket packet)
     {
         if (EventWindows.Count > 0)
@@ -1938,6 +2128,7 @@ internal sealed class ProofState
         BoundaryTriggerPlacementObserved = Scenario.RequiresBoundaryTriggerPlacement
             && TriggerTicksUntilBoundary <= BlockDurationTicks / WindowsZeroCopyShortRingProof.PacketsPerLogicalBlock;
         current.Pin(SyntheticEventWindowId, "current-block-pinned");
+        PinLongPacketBlock(current.BlockId, SyntheticEventWindowId);
         var window = new EventWindowRuntime(
             SyntheticEventWindowId,
             SyntheticEventSource,
@@ -2012,6 +2203,22 @@ internal sealed class ProofState
         });
     }
 
+    public void FinalizeLongPacketBlocks(ulong finalTick64)
+    {
+        if (!LiveLongPacketPressureEnabled)
+        {
+            return;
+        }
+
+        foreach (var block in LongPacketBlocks)
+        {
+            if (!block.AvailableForFlush && finalTick64 >= checked((ulong)block.EndTick64))
+            {
+                block.MarkAvailableForFlush();
+            }
+        }
+    }
+
     public void MarkProducerCompleted()
     {
         lock (SyncRoot)
@@ -2025,6 +2232,12 @@ internal sealed class ProofState
 
     public bool HasPendingPersistableBlocks()
         => Blocks.Any(block => block.State == LogicalBlockStateKind.SealedPendingFlush);
+
+    public LongPacketBlockRuntime? FindNextPersistableLongPacketBlock()
+        => LongPacketBlocks.FirstOrDefault(block => block.IsPendingFlush);
+
+    public bool HasPendingPersistableLongPacketBlocks()
+        => LongPacketBlocks.Any(block => block.IsPendingFlush);
 
     public bool ShouldHoldPersistence()
         => PersistenceHoldUntilActiveBlockId >= 0 && _activeBlockId < PersistenceHoldUntilActiveBlockId;
@@ -2043,9 +2256,9 @@ internal sealed class ProofState
         }
 
         var oldest = liveBlocks[0];
-        if (!oldest.IsReclaimable)
+        if (!IsBlockReclaimable(oldest))
         {
-            RecordReclaimPressure(oldest, liveBlocks.Length, headPublished, tailConsumed);
+            RecordReclaimPressure(oldest, liveBlocks.Length, headPublished, tailConsumed, DescribeBlockingReason(oldest));
         }
     }
 
@@ -2070,9 +2283,9 @@ internal sealed class ProofState
         }
 
         var oldest = liveBlocks[0];
-        if (!oldest.IsReclaimable)
+        if (!IsBlockReclaimable(oldest))
         {
-            RecordReclaimPressure(oldest, liveBlocks.Length, ring.HeadPublished, ring.TailConsumed);
+            RecordReclaimPressure(oldest, liveBlocks.Length, ring.HeadPublished, ring.TailConsumed, DescribeBlockingReason(oldest));
         }
     }
 
@@ -2087,9 +2300,9 @@ internal sealed class ProofState
             }
 
             var oldest = liveBlocks[0];
-            if (!oldest.IsReclaimable)
+            if (!IsBlockReclaimable(oldest))
             {
-                RecordReclaimPressure(oldest, liveBlocks.Length, ring.HeadPublished, ring.TailConsumed);
+                RecordReclaimPressure(oldest, liveBlocks.Length, ring.HeadPublished, ring.TailConsumed, DescribeBlockingReason(oldest));
                 return;
             }
 
@@ -2126,13 +2339,29 @@ internal sealed class ProofState
         WindowsPlaceholderMappedRing ring)
     {
         var producerBlockedUnderPressure = ReclaimPressureObserved && ring.ProducerWaitCount > 0;
+        var longPacketIncompleteBlockIds = ObservedLongPacketIncompleteBlockIds
+            .OrderBy(blockId => blockId)
+            .ToArray();
+        var longPacketPersistedBlockIds = LongPacketBlocks
+            .Where(block => block.EventWindowIds.Count > 0 && block.Persisted)
+            .Select(block => block.BlockId)
+            .OrderBy(blockId => blockId)
+            .ToArray();
+        var longPacketLiveBlockPaths = LongPacketBlocks
+            .Where(block => !string.IsNullOrWhiteSpace(block.RelativeBlockPath))
+            .Select(block => block.RelativeBlockPath!)
+            .OrderBy(relativePath => relativePath, StringComparer.Ordinal)
+            .ToArray();
+        var longPacketLagObserved = longPacketIncompleteBlockIds.Length > 0;
         var shortPacketContinuityStatus = ReclaimPressureObserved
             ? producerBlockedUnderPressure
                 ? "protected-via-producer-wait"
                 : "at-risk"
             : "protected";
         var longPacketPressureDisposition = ReclaimPressureObserved
-            ? "deferred-before-short-overwrite"
+            ? longPacketLagObserved
+                ? "incomplete-before-short-overwrite"
+                : "deferred-before-short-overwrite"
             : "not-evaluated";
 
         return new WindowsZeroCopyPressureClassification
@@ -2154,7 +2383,12 @@ internal sealed class ProofState
             ProducerWaitObserved = ring.ProducerWaitCount > 0,
             ConsumerWaitObserved = ring.ConsumerWaitCount > 0,
             ShortPacketContinuityStatus = shortPacketContinuityStatus,
+            LongPacketLagObserved = longPacketLagObserved,
+            LongPacketIncompleteBlockIds = longPacketIncompleteBlockIds,
+            LongPacketPersistedBlockIds = longPacketPersistedBlockIds,
+            LongPacketLiveBlockPaths = longPacketLiveBlockPaths,
             LongPacketPressureDisposition = longPacketPressureDisposition,
+            PinnedShortOverwritePrevented = producerBlockedUnderPressure && shortPacketContinuityStatus == "protected-via-producer-wait",
             ClassificationOutcome = shortPacketContinuityStatus == "at-risk"
                 ? "non-authoritative"
                 : "authoritative",
@@ -2166,16 +2400,25 @@ internal sealed class ProofState
         LogicalBlockRuntime oldest,
         int liveBlockCount,
         long headPublished,
-        long tailConsumed)
+        long tailConsumed,
+        string blockingReason)
     {
         ReclaimPressureObserved = true;
         ReclaimPressureEventCount += 1;
         OldestBlockedBlockId ??= oldest.BlockId;
         if (string.IsNullOrWhiteSpace(PressureBlockingReason))
         {
-            PressureBlockingReason = "oldest-block-not-reclaimable";
+            PressureBlockingReason = blockingReason;
         }
 
+        var longPacketBlock = FindLongPacketBlock(oldest.BlockId);
+        var longPacketLagObserved = string.Equals(blockingReason, "paired-long-span-incomplete", StringComparison.Ordinal)
+            && longPacketBlock is not null
+            && !longPacketBlock.Persisted;
+        if (longPacketLagObserved)
+        {
+            ObservedLongPacketIncompleteBlockIds.Add(oldest.BlockId);
+        }
         PressureJournal.Write(new PressureJournalEntry
         {
             SchemaVersion = "mprr-windows-zero-copy-pressure-journal-v1",
@@ -2187,9 +2430,73 @@ internal sealed class ProofState
             TailConsumed = tailConsumed,
             BlockingReason = PressureBlockingReason,
             ShortPacketContinuityStatus = "protected-via-producer-wait",
-            LongPacketPressureDisposition = "deferred-before-short-overwrite"
+            LongPacketLagObserved = longPacketLagObserved,
+            LongPacketIncompleteBlockIds = longPacketLagObserved ? new[] { oldest.BlockId } : Array.Empty<long>(),
+            LongPacketPersistedBlockIds = longPacketLagObserved ? Array.Empty<long>() : GetPersistedLongPacketBlockIds(),
+            LongPacketPressureDisposition = longPacketLagObserved
+                ? "incomplete-before-short-overwrite"
+                : "deferred-before-short-overwrite"
         });
     }
+
+    private void PinLongPacketBlock(long blockId, string eventWindowId)
+    {
+        if (!LiveLongPacketPressureEnabled)
+        {
+            return;
+        }
+
+        var block = FindLongPacketBlock(blockId);
+        block?.Pin(eventWindowId);
+    }
+
+    private LongPacketBlockRuntime? FindLongPacketBlock(long blockId)
+        => _longPacketBlocksById.TryGetValue(blockId, out var block) ? block : null;
+
+    private bool IsBlockReclaimable(LogicalBlockRuntime block)
+    {
+        if (block.State == LogicalBlockStateKind.SealedUnpinned)
+        {
+            return true;
+        }
+
+        if (block.State != LogicalBlockStateKind.Persisted)
+        {
+            return false;
+        }
+
+        if (!LiveLongPacketPressureEnabled || block.EventWindowIds.Count == 0)
+        {
+            return true;
+        }
+
+        var longPacketBlock = FindLongPacketBlock(block.BlockId);
+        return longPacketBlock is null || longPacketBlock.Persisted;
+    }
+
+    private string DescribeBlockingReason(LogicalBlockRuntime block)
+    {
+        if (block.State == LogicalBlockStateKind.Persisted)
+        {
+            var longPacketBlock = FindLongPacketBlock(block.BlockId);
+            if (LiveLongPacketPressureEnabled
+                && block.EventWindowIds.Count > 0
+                && longPacketBlock is not null
+                && !longPacketBlock.Persisted)
+            {
+                return "paired-long-span-incomplete";
+            }
+        }
+
+        return "oldest-block-not-reclaimable";
+    }
+
+    private long[] GetPersistedLongPacketBlockIds()
+        => LongPacketBlocks
+            .Where(block => block.Persisted)
+            .Select(block => block.BlockId)
+            .OrderBy(blockId => blockId)
+            .ToArray();
 
     public WindowsZeroCopyActionLogEntry[] BuildActionLogEntries(WindowsZeroCopyDualPacketBridgeRuntime bridgeRuntime)
     {
@@ -2456,7 +2763,11 @@ internal sealed class ProofState
                 ReclaimPressureEventCount = pressureClassification.ReclaimPressureEventCount,
                 ProducerBlockedUnderPressure = pressureClassification.ProducerBlockedUnderPressure,
                 ShortPacketContinuityStatus = pressureClassification.ShortPacketContinuityStatus,
+                LongPacketLagObserved = pressureClassification.LongPacketLagObserved,
+                LongPacketIncompleteBlockIds = pressureClassification.LongPacketIncompleteBlockIds,
+                LongPacketLiveBlockPaths = pressureClassification.LongPacketLiveBlockPaths,
                 LongPacketPressureDisposition = pressureClassification.LongPacketPressureDisposition,
+                PinnedShortOverwritePrevented = pressureClassification.PinnedShortOverwritePrevented,
                 RecommendedRunAuthorityStatus = pressureClassification.RecommendedRunAuthorityStatus
             },
             RecoveryClassificationSummary = new WindowsZeroCopyRecoveryClassificationSummary
@@ -2554,7 +2865,11 @@ internal sealed class ProofState
                     ReclaimPressureEventCount = pressureClassification.ReclaimPressureEventCount,
                     ProducerBlockedUnderPressure = pressureClassification.ProducerBlockedUnderPressure,
                     ShortPacketContinuityStatus = pressureClassification.ShortPacketContinuityStatus,
+                    LongPacketLagObserved = pressureClassification.LongPacketLagObserved,
+                    LongPacketIncompleteBlockIds = pressureClassification.LongPacketIncompleteBlockIds,
+                    LongPacketLiveBlockPaths = pressureClassification.LongPacketLiveBlockPaths,
                     LongPacketPressureDisposition = pressureClassification.LongPacketPressureDisposition,
+                    PinnedShortOverwritePrevented = pressureClassification.PinnedShortOverwritePrevented,
                     RecommendedRunAuthorityStatus = pressureClassification.RecommendedRunAuthorityStatus
                 },
                 RecoveryClassificationSummary = new WindowsZeroCopyRecoveryClassificationSummary
@@ -2749,6 +3064,52 @@ internal sealed class LogicalBlockRuntime
     {
         State = LogicalBlockStateKind.Reclaimed;
         PersistDisposition = "reclaimed";
+    }
+}
+
+internal sealed class LongPacketBlockRuntime
+{
+    public LongPacketBlockRuntime(
+        long blockId,
+        long startTick64,
+        long endTick64,
+        int sourceStartOffset,
+        int sourceEndOffset)
+    {
+        BlockId = blockId;
+        StartTick64 = startTick64;
+        EndTick64 = endTick64;
+        SourceStartOffset = sourceStartOffset;
+        SourceEndOffset = sourceEndOffset;
+    }
+
+    public long BlockId { get; }
+    public long StartTick64 { get; }
+    public long EndTick64 { get; }
+    public int SourceStartOffset { get; }
+    public int SourceEndOffset { get; }
+    public bool AvailableForFlush { get; private set; }
+    public bool Persisted { get; private set; }
+    public string? RelativeBlockPath { get; private set; }
+    public List<string> EventWindowIds { get; } = new();
+
+    public bool IsPendingFlush => EventWindowIds.Count > 0 && AvailableForFlush && !Persisted;
+
+    public void Pin(string eventWindowId)
+    {
+        if (!EventWindowIds.Contains(eventWindowId, StringComparer.Ordinal))
+        {
+            EventWindowIds.Add(eventWindowId);
+        }
+    }
+
+    public void MarkAvailableForFlush()
+        => AvailableForFlush = true;
+
+    public void MarkPersisted(string relativeBlockPath)
+    {
+        RelativeBlockPath = relativeBlockPath;
+        Persisted = true;
     }
 }
 
@@ -3309,6 +3670,8 @@ internal sealed record WindowsZeroCopyRingConfig
     public int PersistenceDelayMilliseconds { get; init; }
     public int PersistenceHoldUntilActiveBlockId { get; init; }
     public bool PressureHarnessEnabled { get; init; }
+    public bool LiveLongPacketPressureEnabled { get; init; }
+    public int LongPacketPersistenceBytesPerSecond { get; init; }
     public string Topology { get; init; } = string.Empty;
     public string StreamId { get; init; } = string.Empty;
     public string MappingMode { get; init; } = string.Empty;
@@ -3435,7 +3798,11 @@ internal sealed record WindowsZeroCopyPressureSummary
     public int ReclaimPressureEventCount { get; init; }
     public bool ProducerBlockedUnderPressure { get; init; }
     public string ShortPacketContinuityStatus { get; init; } = string.Empty;
+    public bool LongPacketLagObserved { get; init; }
+    public long[] LongPacketIncompleteBlockIds { get; init; } = Array.Empty<long>();
+    public string[] LongPacketLiveBlockPaths { get; init; } = Array.Empty<string>();
     public string LongPacketPressureDisposition { get; init; } = string.Empty;
+    public bool PinnedShortOverwritePrevented { get; init; }
     public string RecommendedRunAuthorityStatus { get; init; } = string.Empty;
 }
 
@@ -3583,7 +3950,13 @@ internal sealed record PressureJournalEntry
     public long TailConsumed { get; init; }
     public string BlockingReason { get; init; } = string.Empty;
     public string ShortPacketContinuityStatus { get; init; } = string.Empty;
+    public bool LongPacketLagObserved { get; init; }
+    public long[] LongPacketIncompleteBlockIds { get; init; } = Array.Empty<long>();
+    public long[] LongPacketPersistedBlockIds { get; init; } = Array.Empty<long>();
     public string LongPacketPressureDisposition { get; init; } = string.Empty;
+    public string? RelativeLongPacketBlockPath { get; init; }
+    public int LongPacketPayloadBytes { get; init; }
+    public uint LongPacketPayloadCrc32C { get; init; }
 }
 
 internal sealed record PersistedRangeIndex
@@ -3700,7 +4073,12 @@ internal sealed record WindowsZeroCopyPressureClassification
     public bool ProducerWaitObserved { get; init; }
     public bool ConsumerWaitObserved { get; init; }
     public string ShortPacketContinuityStatus { get; init; } = string.Empty;
+    public bool LongPacketLagObserved { get; init; }
+    public long[] LongPacketIncompleteBlockIds { get; init; } = Array.Empty<long>();
+    public long[] LongPacketPersistedBlockIds { get; init; } = Array.Empty<long>();
+    public string[] LongPacketLiveBlockPaths { get; init; } = Array.Empty<string>();
     public string LongPacketPressureDisposition { get; init; } = string.Empty;
+    public bool PinnedShortOverwritePrevented { get; init; }
     public string ClassificationOutcome { get; init; } = string.Empty;
     public string RecommendedRunAuthorityStatus { get; init; } = string.Empty;
 }

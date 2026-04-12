@@ -67,8 +67,8 @@ function killStaleZeroCopyProcesses() {
 
 describe('runReviewCaptureWindowsZeroCopyPressureProfiles script', () => {
   it(
-    'retains authoritative overflow, reclaim-pressure, and crash-recovery profile evidence',
-    { timeout: 20000 },
+    'retains authoritative overflow, reclaim-pressure, live-long-pressure, and crash-recovery profile evidence',
+    { timeout: 30000 },
     () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-windows-zero-copy-pressure-'));
     const { surfaceMetadataPath, groundTruthLedgerPath } = writeSelfTestInputs(tempRoot);
@@ -106,11 +106,11 @@ describe('runReviewCaptureWindowsZeroCopyPressureProfiles script', () => {
       attemptId: 'mprr-windows-zero-copy-pressure-smoke',
       outputDirectory,
       authoritativeOutcome: 'authoritative',
-      profilesExecuted: ['overflow-pressure', 'reclaim-pressure', 'crash-recovery']
+      profilesExecuted: ['overflow-pressure', 'reclaim-pressure', 'live-long-pressure', 'crash-recovery']
     });
 
     const profileResults = payload.profileResults as Array<Record<string, unknown>>;
-    expect(profileResults).toHaveLength(3);
+    expect(profileResults).toHaveLength(4);
     const byName = new Map(profileResults.map((profile) => [String(profile.profileName), profile]));
 
     expect(byName.get('overflow-pressure')).toMatchObject({
@@ -140,6 +140,15 @@ describe('runReviewCaptureWindowsZeroCopyPressureProfiles script', () => {
       blockingReason: null
     });
 
+    expect(byName.get('live-long-pressure')).toMatchObject({
+      schemaVersion: script.expectedProfileReceiptSchema,
+      profileClass: 'runtime-live-long-pressure',
+      runAuthorityStatus: 'non-authoritative',
+      profileOutcome: 'authoritative',
+      profileExpectationSatisfied: true,
+      blockingReason: null
+    });
+
     const receiptPath = path.join(outputDirectory, 'windows-zero-copy-pressure-receipt-set.json');
     expect(fs.existsSync(receiptPath)).toBe(true);
 
@@ -157,6 +166,33 @@ describe('runReviewCaptureWindowsZeroCopyPressureProfiles script', () => {
       LongPacketPressureDisposition: 'deferred-before-short-overwrite',
       RecommendedRunAuthorityStatus: 'non-authoritative'
     });
+
+    const liveLongProfile = byName.get('live-long-pressure');
+    const liveLongPressureClassificationPath = path.join(
+      outputDirectory,
+      String(liveLongProfile?.pressureClassificationPath)
+    );
+    const liveLongPressureClassification = readJson(liveLongPressureClassificationPath);
+    expect(liveLongPressureClassification).toMatchObject({
+      SchemaVersion: 'mprr-windows-zero-copy-pressure-classification-v1',
+      ReclaimPressureObserved: true,
+      ProducerBlockedUnderPressure: true,
+      ShortPacketContinuityStatus: 'protected-via-producer-wait',
+      LongPacketLagObserved: true,
+      LongPacketPressureDisposition: 'incomplete-before-short-overwrite',
+      PinnedShortOverwritePrevented: true,
+      RecommendedRunAuthorityStatus: 'non-authoritative'
+    });
+    expect(
+      Array.isArray(liveLongPressureClassification.LongPacketIncompleteBlockIds)
+        ? liveLongPressureClassification.LongPacketIncompleteBlockIds.length
+        : 0
+    ).toBeGreaterThan(0);
+    expect(
+      Array.isArray(liveLongPressureClassification.LongPacketLiveBlockPaths)
+        ? liveLongPressureClassification.LongPacketLiveBlockPaths.length
+        : 0
+    ).toBeGreaterThan(0);
 
     const crashProfile = byName.get('crash-recovery');
     const crashRecoveryClassificationPath = path.join(
