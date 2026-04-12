@@ -192,6 +192,12 @@ describe('MPRR transport docs alignment', () => {
     const normalizedSuccessorSchemaFeedbackAdr = normalizeWhitespace(
       successorSchemaFeedbackAdr
     );
+    const successorRuntimeImplementationAdr = read(
+      'docs/architecture/adr/ADR-0042-successor-runtime-implementation-beneath-sealed-proof-substrate.md'
+    );
+    const normalizedSuccessorRuntimeImplementationAdr = normalizeWhitespace(
+      successorRuntimeImplementationAdr
+    );
     const windowsHostCaptureProcedureProfile = read(
       'procedures/vi-history-suite/windows-host-review-capture.procedure-profile.json'
     );
@@ -269,6 +275,12 @@ describe('MPRR transport docs alignment', () => {
     );
     const normalizedSuccessorSchemaFeedbackRoadmap = normalizeWhitespace(
       successorSchemaFeedbackRoadmap
+    );
+    const successorRuntimeImplementationRoadmap = read(
+      'docs/architecture/roadmaps/successor-runtime-implementation-roadmap.md'
+    );
+    const normalizedSuccessorRuntimeImplementationRoadmap = normalizeWhitespace(
+      successorRuntimeImplementationRoadmap
     );
     const windowsZeroCopyResearchIndex = read(
       'docs/research/windows/zero-copy-ring-buffer/README.md'
@@ -1109,8 +1121,44 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedSuccessorSchemaFeedbackAdr).toContain(
       'screenshot fallback proof per sealed segment'
     );
+    expect(normalizedSuccessorRuntimeImplementationAdr).toContain(
+      'actual successor runtime'
+    );
+    expect(normalizedSuccessorRuntimeImplementationAdr).toContain(
+      'governed self-test surface'
+    );
+    expect(normalizedSuccessorRuntimeImplementationAdr).toContain(
+      'not the future dashboard UI'
+    );
+    expect(normalizedSuccessorRuntimeImplementationAdr).toContain(
+      'published-readable receipts'
+    );
+    expect(normalizedSuccessorRuntimeImplementationAdr).toContain(
+      'reader acknowledgement or read-position receipts'
+    );
+    expect(normalizedSuccessorRuntimeImplementationAdr).toContain(
+      'fail closed if characterized sealed feedback exceeds `10` seconds'
+    );
     expect(normalizedSuccessorSchemaFeedbackRoadmap).toContain('Implemented on `develop`');
     expect(normalizedSuccessorSchemaFeedbackRoadmap).toContain('explicit-opt-in experimental-mode');
+    expect(normalizedSuccessorRuntimeImplementationRoadmap).toContain(
+      'feature/successor-runtime-self-test-writer-foundation'
+    );
+    expect(normalizedSuccessorRuntimeImplementationRoadmap).toContain(
+      'feature/successor-runtime-packet-family-emission'
+    );
+    expect(normalizedSuccessorRuntimeImplementationRoadmap).toContain(
+      'feature/successor-runtime-retention-and-eviction'
+    );
+    expect(normalizedSuccessorRuntimeImplementationRoadmap).toContain(
+      'feature/successor-runtime-handshake-and-reader-receipts'
+    );
+    expect(normalizedSuccessorRuntimeImplementationRoadmap).toContain(
+      'feature/successor-runtime-packet-derived-image-reader'
+    );
+    expect(normalizedSuccessorRuntimeImplementationRoadmap).toContain(
+      'feature/successor-runtime-self-test-proof'
+    );
     expect(normalizedRealVmStopwatchTimingSealVisibilityRoadmap).toContain(
       'feature/real-vm-stopwatch-timing-validation-contract'
     );
@@ -1511,7 +1559,13 @@ describe('MPRR transport docs alignment', () => {
       'MPRR-REQ-157',
       'MPRR-REQ-158',
       'MPRR-REQ-159',
-      'MPRR-REQ-160'
+      'MPRR-REQ-160',
+      'MPRR-REQ-161',
+      'MPRR-REQ-162',
+      'MPRR-REQ-163',
+      'MPRR-REQ-164',
+      'MPRR-REQ-165',
+      'MPRR-REQ-166'
     ]) {
       expect(srs).toContain(reqId);
       expect(rtm).toContain(reqId);
@@ -1536,6 +1590,9 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizeWhitespace(srs)).toContain('first 4-phase writer or reader handshake');
     expect(normalizeWhitespace(srs)).toContain('resolve a packet timestamp to one published-readable paired segment');
     expect(normalizeWhitespace(srs)).toContain('cross-check that image against one screenshot fallback proof retained once per sealed segment');
+    expect(normalizeWhitespace(srs)).toContain('actual successor runtime only on the governed self-test surface');
+    expect(normalizeWhitespace(srs)).toContain('reader acknowledgement or read-position receipts');
+    expect(normalizeWhitespace(srs)).toContain('fail closed if that measured lag exceeds `10` seconds');
 
     for (const testId of [
       'TEST-DOC-001',
@@ -1750,6 +1807,12 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('runReviewCaptureSuccessorSealedPublicationHandshakeContractScript.test.ts');
     expect(testPlan).toContain('loadSuccessorFeedbackAgentFeedbackReaderProofProfileScript.test.ts');
     expect(testPlan).toContain('runReviewCaptureSuccessorAgentFeedbackReaderProofScript.test.ts');
+    expect(testPlan).toContain('runReviewCaptureSuccessorRuntimeWriterFoundationScript.test.ts');
+    expect(testPlan).toContain('runReviewCaptureSuccessorRuntimePacketFamilyEmissionScript.test.ts');
+    expect(testPlan).toContain('runReviewCaptureSuccessorRuntimeRetentionEvictionScript.test.ts');
+    expect(testPlan).toContain('runReviewCaptureSuccessorRuntimeHandshakeReaderReceiptsScript.test.ts');
+    expect(testPlan).toContain('runReviewCaptureSuccessorRuntimePacketDerivedImageReaderScript.test.ts');
+    expect(testPlan).toContain('runReviewCaptureSuccessorRuntimeSelfTestProofScript.test.ts');
     expect(normalizedTestPlan).toContain('prerecorded playback corpora');
     expect(normalizedTestPlan).toContain('asymmetric-short-vs-long');
     expect(normalizedTestPlan).toContain('real-E-near-full');
@@ -1777,6 +1840,10 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedTestPlan).toContain('acknowledgement or read-position evidence');
     expect(normalizedTestPlan).toContain('same-segment screenshot fallback proof');
     expect(normalizedTestPlan).toContain('10-second sealed feedback target');
+    expect(normalizedTestPlan).toContain('actual successor runtime');
+    expect(normalizedTestPlan).toContain('governed self-test surface');
+    expect(normalizedTestPlan).toContain('reader acknowledgement or read-position receipts');
+    expect(normalizedTestPlan).toContain('fails closed above the governed `10-second` budget');
     expect(normalizedTestPlan).toContain('five-second countdown');
     expect(normalizedTestPlan).toContain('emergency abort');
     expect(testPlan).toContain('separate packet-structure ADR');
@@ -1817,6 +1884,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('ADR-0039');
     expect(testPlan).toContain('ADR-0040');
     expect(testPlan).toContain('ADR-0041');
+    expect(testPlan).toContain('ADR-0042');
     expect(testPlan).toContain('TEST-UNIT-081');
     expect(testPlan).toContain('TEST-UNIT-083');
     expect(testPlan).toContain('TEST-UNIT-084');
@@ -1857,6 +1925,12 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('TEST-UNIT-119');
     expect(testPlan).toContain('TEST-UNIT-120');
     expect(testPlan).toContain('TEST-UNIT-121');
+    expect(testPlan).toContain('TEST-UNIT-122');
+    expect(testPlan).toContain('TEST-UNIT-123');
+    expect(testPlan).toContain('TEST-UNIT-124');
+    expect(testPlan).toContain('TEST-UNIT-125');
+    expect(testPlan).toContain('TEST-UNIT-126');
+    expect(testPlan).toContain('TEST-UNIT-127');
     expect(testPlan).toContain('TEST-UNIT-076');
     expect(testPlan).toContain('TEST-UNIT-077');
     expect(testPlan).toContain('machine-readable');
