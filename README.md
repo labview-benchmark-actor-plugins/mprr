@@ -665,7 +665,8 @@ and `docs/architecture/roadmaps/successor-schema-feedback-roadmap.md`. That
 package does not reopen governed transport schema `1.0`; it defines one
 successor experimental-mode path for deterministic packet-derived agent
 feedback with paired sealed short and long segments, one `10-second` sealed
-publication target, one in-band synchronization-pattern family, one `1 Hz`
+publication target, one in-band synchronization-pattern family, one
+authoritative long-packet header payload-size field, one `1 Hz`
 Windows-host-plus-capture-volume benchmark overlay, packet timestamp as the
 primary lookup key, and screenshot fallback proof once per sealed segment.
 The first roadmap stops at the capture or storage substrate and deterministic

@@ -68,12 +68,14 @@ can:
    `MPRR-REQ-157`
    Goal:
    Freeze the successor packet-family structures for frame-start payload,
-   frame-end event summary plus payload, long-packet synchronization-pattern
-   placement, and packet-derived image reconstruction.
+   frame-end event summary plus payload, long-packet header payload-size,
+   long-packet synchronization-pattern placement, and packet-derived image
+   reconstruction.
    Exit criteria:
    The governed contract defines:
    - frame-start payload capability
    - frame-end header summary plus payload event detail
+   - authoritative long-packet header payload-size field
    - in-band synchronization-pattern placement
    - byte-equivalent image reconstruction from long-packet payload
 
@@ -127,4 +129,3 @@ can:
 - If later characterization proves the machine can safely support live tailing
   without damaging capture capability, that should be governed as a follow-on
   roadmap, not folded into this first sealed-only package.
-

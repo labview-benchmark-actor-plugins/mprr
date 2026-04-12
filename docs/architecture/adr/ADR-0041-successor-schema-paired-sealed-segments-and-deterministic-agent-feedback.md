@@ -107,6 +107,8 @@ The successor short-packet family shall evolve like this in the first slice:
 The successor long-packet family shall evolve like this in the first slice:
 
 - long-packet payload continues to carry the authoritative image source
+- the long-packet header retains one authoritative payload-size field for the
+  packet payload byte count
 - a synchronization-pattern is written in-band after every long packet
 - that synchronization-pattern serves parsing recovery and inter-packet timing
   measurement, but not segment publication authority
@@ -145,4 +147,3 @@ Negative:
   experimental mode must coexist with current governed `v1`
 - the first slice deliberately stops short of the dashboard UI, which means
   some user-visible benefit remains deferred until the consumer layer is built
-

@@ -1104,6 +1104,7 @@ describe('MPRR transport docs alignment', () => {
       'paired sealed short and long segments'
     );
     expect(normalizedSuccessorSchemaFeedbackAdr).toContain('byte-equivalent');
+    expect(normalizedSuccessorSchemaFeedbackAdr).toContain('payload-size field');
     expect(normalizedSuccessorSchemaFeedbackAdr).toContain(
       'screenshot fallback proof per sealed segment'
     );
@@ -1515,6 +1516,7 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizeWhitespace(srs)).toContain('successor experimental mode');
     expect(normalizeWhitespace(srs)).toContain('authoritative core plus diagnostic overlays');
     expect(normalizeWhitespace(srs)).toContain('paired sealed successor short and long segments');
+    expect(normalizeWhitespace(srs)).toContain('authoritative payload-size field in the successor long-packet header');
     expect(normalizeWhitespace(srs)).toContain('`1 Hz`');
     expect(normalizeWhitespace(srs)).toContain('fresh` versus `carried-forward');
 
@@ -1733,6 +1735,7 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedTestPlan).toContain('successor experimental mode');
     expect(normalizedTestPlan).toContain('paired sealed short and long segments');
     expect(normalizedTestPlan).toContain('packet-derived image');
+    expect(normalizedTestPlan).toContain('payload-size field');
     expect(normalizedTestPlan).toContain('fresh` versus `carried-forward');
     expect(normalizedTestPlan).toContain('five-second countdown');
     expect(normalizedTestPlan).toContain('emergency abort');

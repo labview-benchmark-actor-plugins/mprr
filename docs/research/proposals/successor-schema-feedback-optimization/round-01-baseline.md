@@ -428,3 +428,36 @@ The next step should be one roadmap and ADR package that does at least these thi
 4. define the deterministic agent-feedback read path from timepoint to packet-derived image
 5. define migration from governed `v1` toward successor experimental mode
 
+## Round 6 Recommendation Captured
+
+The user added one further successor packet recommendation after the roadmap
+package was drafted:
+
+- the successor long-packet header should contain one component that signals
+  the size of the long-packet payload
+
+## Round 6 Decision And Recommendation
+
+This recommendation should be accepted and folded into the successor contract.
+
+Decision:
+
+- the successor long-packet header should retain one authoritative payload-size
+  field that reports the payload byte count for that packet
+
+Reasoning:
+
+- deterministic sealed readers should be able to skip, bound, and validate
+  long-packet payloads without guessing
+- parsing recovery should not depend only on the in-band synchronization-pattern
+- byte-equivalent packet-derived image reconstruction is stronger when the
+  packet header itself declares the payload boundary
+- corruption classification is cleaner when header-declared payload size can be
+  compared against the retained packet bytes
+
+Constraint:
+
+- the long-packet header payload-size field should be part of the authoritative
+  packet contract, while the synchronization-pattern remains responsible for
+  in-band separation and inter-packet timing measurement rather than byte-size
+  authority

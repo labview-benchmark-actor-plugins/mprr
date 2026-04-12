@@ -896,8 +896,9 @@ anchored to `ADR-0021`, `ADR-0031`, `ADR-0032`, and `ADR-0041`.
   lookup key, and sealed-only first consumption
 - `TEST-UNIT-118`: review the same package and prove the successor packet
   family gives frame-start general payload capability, frame-end header event
-  summary plus payload event detail, and byte-equivalent packet-derived image
-  reconstruction from long-packet payload
+  summary plus payload event detail, one authoritative long-packet header
+  payload-size field, and byte-equivalent packet-derived image reconstruction
+  from long-packet payload
 - `TEST-UNIT-119`: review the same package and prove the first successor
   benchmark overlay is Windows-host plus governed active capture-volume only,
   sampled at `1 Hz`, with explicit `fresh` versus `carried-forward` semantics
