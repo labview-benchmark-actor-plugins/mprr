@@ -640,7 +640,14 @@ desktop is visible but guest-control is unavailable, install `git` and Docker,
 refresh VS Code into one Docker-reachable execution context, target the
 governed `ni/labview-icon-editor` repo, retain one visible `VI History`
 Explorer right-click proof, and still honor operator `Stop` or `Abort` while
-automation is running.
+automation is running. The first implementation branch is now landed in
+`scripts/runVirtualBoxVmGuestPreparationProcedureLane.js`: preparation retains
+`guest-preparation-dependency-contract.json` and
+`guest-preparation-privileged-helper-receipt.json`, installs the governed
+dependency contract through the guest-control path, and fails closed if that
+contract is not satisfied. The next branch in that roadmap is the governed
+desktop-fallback actuator for the desktop-visible-but-guest-control-
+unavailable state.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one

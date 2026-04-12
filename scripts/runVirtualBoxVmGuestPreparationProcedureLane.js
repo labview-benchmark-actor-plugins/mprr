@@ -44,6 +44,8 @@ const {
 } = require('./vmOperatorControlState.js');
 
 const receiptFileName = 'virtualbox-vm-guest-preparation-receipt.json';
+const dependencyContractFileName = 'guest-preparation-dependency-contract.json';
+const privilegedHelperReceiptFileName = 'guest-preparation-privileged-helper-receipt.json';
 const defaultWaitTimeoutMs = 7200000;
 const defaultPollIntervalMs = 15000;
 const defaultInstallTimeoutMs = 1800000;
@@ -55,7 +57,7 @@ function usage() {
     'Usage:',
     '  node scripts/runVirtualBoxVmGuestPreparationProcedureLane.js --procedure-profile <path> --kickoff-receipt-path <path> [--output-root <path>] [--guest-password-file <path>] [--marketplace-item-name <item>] [--wait-timeout-ms <integer>] [--poll-interval-ms <integer>] [--install-timeout-ms <integer>] [--json]',
     '',
-    'Wait for guest control and base readiness in the governed VirtualBox Ubuntu guest, starting only from one authoritative kickoff receipt for the same governed lineage, install VS Code and the published vi-history-suite Marketplace extension, then retain one authoritative guest-ready handoff receipt or destroy the poisoned VM lineage on failure.'
+    'Wait for guest control and base readiness in the governed VirtualBox Ubuntu guest, starting only from one authoritative kickoff receipt for the same governed lineage, install the governed guest-preparation dependency contract (`git`, VS Code, the published vi-history-suite Marketplace extension, Docker CLI and daemon, Docker group membership, and the post-membership VS Code context refresh), then retain one authoritative guest-ready handoff receipt or destroy the poisoned VM lineage on failure.'
   ].join('\n');
 }
 
@@ -248,24 +250,75 @@ function buildGuestPreparationScript(
 
   return [
     'set -euo pipefail',
+    'export DEBIAN_FRONTEND=noninteractive',
+    'export HISTFILE=/dev/null',
     'if [ -d /snap/bin ]; then export PATH="$PATH:/snap/bin"; fi',
     `pw=${passwordFileQuoted}`,
     `extension_id=${extensionIdQuoted}`,
     `marketplace_item=${marketplaceItemQuoted}`,
+    'current_user=$(id -un)',
     'test -f "$pw"',
+    'sudo_run() { sudo -S -p "" "$@" < "$pw"; }',
+    'clear_history() {',
+    '  history -c >/dev/null 2>&1 || true',
+    '  history -w >/dev/null 2>&1 || true',
+    '  rm -f "$HOME/.bash_history" "$HOME/.zsh_history" >/dev/null 2>&1 || true',
+    '}',
+    'trap clear_history EXIT',
+    'if ! command -v git >/dev/null 2>&1; then',
+    '  sudo_run apt-get update',
+    '  sudo_run apt-get install -y git',
+    'fi',
     'if ! command -v code >/dev/null 2>&1; then',
-    '  if ! command -v snap >/dev/null 2>&1; then',
-    '    sudo -S -p "" apt-get update < "$pw"',
-    '    sudo -S -p "" apt-get install -y snapd < "$pw"',
+      '  if ! command -v snap >/dev/null 2>&1; then',
+    '    sudo_run apt-get update',
+    '    sudo_run apt-get install -y snapd',
     '  fi',
     '  if ! snap list code >/dev/null 2>&1; then',
-    '    sudo -S -p "" snap install code --classic < "$pw"',
+    '    sudo_run snap install code --classic',
     '  fi',
     '  if [ -d /snap/bin ]; then export PATH="$PATH:/snap/bin"; fi',
     'fi',
     'command -v code >/dev/null 2>&1',
     'code --install-extension "$marketplace_item" --force',
     'code --list-extensions --show-versions 2>/dev/null | grep -F "$extension_id" >/dev/null',
+    'if ! command -v docker >/dev/null 2>&1; then',
+    '  sudo_run apt-get update',
+    '  sudo_run apt-get install -y docker.io',
+    'fi',
+    'sudo_run systemctl enable --now docker',
+    'docker_group_members=$(getent group docker | awk -F: \'{print $4}\' || true)',
+    'if ! printf "%s" "$docker_group_members" | tr "," "\\n" | grep -Fx "$current_user" >/dev/null; then',
+    '  sudo_run usermod -aG docker "$current_user"',
+    'fi',
+    'sudo_run -u "$current_user" -g docker bash -lc \'if [ -d /snap/bin ]; then export PATH="$PATH:/snap/bin"; fi; code --version >/dev/null 2>&1; docker --version >/dev/null 2>&1\'',
+    'git_version=$(git --version 2>/dev/null || true)',
+    'code_version=$(code --version 2>/dev/null | head -n 1 || true)',
+    'extension_entry=$(code --list-extensions --show-versions 2>/dev/null | grep -F "$extension_id" | head -n 1 || true)',
+    'docker_version=$(docker --version 2>/dev/null || true)',
+    'docker_daemon_status=$(systemctl is-active docker 2>/dev/null || true)',
+    'docker_group_members=$(getent group docker | awk -F: \'{print $4}\' || true)',
+    'printf "__MPRR_PRIVILEGED_HELPER_ID__=vihs-guest-preparation-sudo-v1\\n"',
+    'printf "__MPRR_SECRET_SOURCE_GUEST_PATH__=%s\\n" "$pw"',
+    'printf "__MPRR_VISIBLE_PASSWORD_ENTRY_INTENDED__=no\\n"',
+    'printf "__MPRR_GUEST_SHELL_HISTORY_CLEAR_ON_EXIT__=yes\\n"',
+    'printf "__MPRR_GIT__=yes\\n"',
+    'printf "__MPRR_GIT_VERSION__=%s\\n" "$git_version"',
+    'printf "__MPRR_CODE__=yes\\n"',
+    'printf "__MPRR_CODE_VERSION__=%s\\n" "$code_version"',
+    'printf "__MPRR_EXTENSION__=yes\\n"',
+    'printf "__MPRR_EXTENSION_ID__=%s\\n" "$extension_id"',
+    'printf "__MPRR_EXTENSION_ENTRY__=%s\\n" "$extension_entry"',
+    'printf "__MPRR_DOCKER_CLI__=yes\\n"',
+    'printf "__MPRR_DOCKER_CLI_VERSION__=%s\\n" "$docker_version"',
+    'printf "__MPRR_DOCKER_DAEMON__=yes\\n"',
+    'printf "__MPRR_DOCKER_DAEMON_STATUS__=%s\\n" "$docker_daemon_status"',
+    'printf "__MPRR_DOCKER_GROUP__=yes\\n"',
+    'printf "__MPRR_DOCKER_GROUP_NAME__=docker\\n"',
+    'printf "__MPRR_DOCKER_GROUP_MEMBERS__=%s\\n" "$docker_group_members"',
+    'printf "__MPRR_VSCODE_CONTEXT_REFRESH__=yes\\n"',
+    'printf "__MPRR_VSCODE_CONTEXT_REFRESH_MODE__=sudo-user-group\\n"',
+    'printf "__MPRR_DEPENDENCY_CONTRACT__=yes\\n"',
     'rm -f "$pw"',
     'printf "__MPRR_GUEST_PREPARED__=yes\\n"'
   ].join('\n');
@@ -352,6 +405,137 @@ function buildGuestBasePreparationBootstrapScript(passwordFilePath) {
     'test -f /var/lib/vihs/base-ready',
     'printf "__MPRR_GUEST_BASE_BOOTSTRAPPED__=yes\\n"'
   ].join('\n');
+}
+
+function buildDependencyStatus(passed, details = {}) {
+  return {
+    status: passed ? 'passed' : 'failed',
+    ...details
+  };
+}
+
+function buildGuestPreparationDependencyContract(
+  parsedOutput,
+  options,
+  expected,
+  guestPasswordFileGuestPath,
+  capturedAt
+) {
+  const gitPassed = parsedOutput.__MPRR_GIT__ === 'yes';
+  const codePassed = parsedOutput.__MPRR_CODE__ === 'yes';
+  const extensionPassed =
+    parsedOutput.__MPRR_EXTENSION__ === 'yes' &&
+    parsedOutput.__MPRR_EXTENSION_ID__ === expected.installedExtensionId;
+  const dockerCliPassed = parsedOutput.__MPRR_DOCKER_CLI__ === 'yes';
+  const dockerDaemonPassed =
+    parsedOutput.__MPRR_DOCKER_DAEMON__ === 'yes' &&
+    parsedOutput.__MPRR_DOCKER_DAEMON_STATUS__ === 'active';
+  const dockerGroupPassed =
+    parsedOutput.__MPRR_DOCKER_GROUP__ === 'yes' &&
+    parsedOutput.__MPRR_DOCKER_GROUP_NAME__ === 'docker';
+  const vscodeContextRefreshPassed = parsedOutput.__MPRR_VSCODE_CONTEXT_REFRESH__ === 'yes';
+
+  const failedChecks = [];
+  if (!gitPassed) {
+    failedChecks.push('git');
+  }
+  if (!codePassed) {
+    failedChecks.push('vscode');
+  }
+  if (!extensionPassed) {
+    failedChecks.push('marketplace-extension');
+  }
+  if (!dockerCliPassed) {
+    failedChecks.push('docker-cli');
+  }
+  if (!dockerDaemonPassed) {
+    failedChecks.push('docker-daemon');
+  }
+  if (!dockerGroupPassed) {
+    failedChecks.push('docker-group-membership');
+  }
+  if (!vscodeContextRefreshPassed) {
+    failedChecks.push('vscode-execution-context-refresh');
+  }
+
+  return {
+    schemaVersion: 'virtualbox-vm-guest-preparation-dependency-contract-v1',
+    capturedAt,
+    contractId: 'real-vm-guest-preparation-dependency-contract-v1',
+    contractStatus: failedChecks.length === 0 ? 'passed' : 'failed',
+    actorPath: 'guest-control',
+    guestUser: options.guestUser,
+    secretSource: {
+      localPasswordFilePath: options.guestPasswordFilePath,
+      guestPasswordFilePath: guestPasswordFileGuestPath
+    },
+    failedChecks,
+    dependencies: {
+      git: buildDependencyStatus(gitPassed, {
+        version: parsedOutput.__MPRR_GIT_VERSION__ ?? null
+      }),
+      vscode: buildDependencyStatus(codePassed, {
+        installChannel: expected.codeInstallChannel,
+        version: parsedOutput.__MPRR_CODE_VERSION__ ?? null
+      }),
+      marketplaceExtension: buildDependencyStatus(extensionPassed, {
+        installedExtensionId: expected.installedExtensionId,
+        marketplaceItemName: options.marketplaceItemName,
+        extensionEntry: parsedOutput.__MPRR_EXTENSION_ENTRY__ ?? null
+      }),
+      dockerCli: buildDependencyStatus(dockerCliPassed, {
+        version: parsedOutput.__MPRR_DOCKER_CLI_VERSION__ ?? null
+      }),
+      dockerDaemon: buildDependencyStatus(dockerDaemonPassed, {
+        serviceStatus: parsedOutput.__MPRR_DOCKER_DAEMON_STATUS__ ?? null
+      }),
+      dockerGroupMembership: buildDependencyStatus(dockerGroupPassed, {
+        groupName: parsedOutput.__MPRR_DOCKER_GROUP_NAME__ ?? 'docker',
+        recordedMembers: parsedOutput.__MPRR_DOCKER_GROUP_MEMBERS__ ?? null
+      }),
+      vscodeExecutionContextRefresh: buildDependencyStatus(vscodeContextRefreshPassed, {
+        refreshMode: parsedOutput.__MPRR_VSCODE_CONTEXT_REFRESH_MODE__ ?? null
+      })
+    }
+  };
+}
+
+function buildGuestPreparationPrivilegedHelperReceipt(
+  parsedOutput,
+  options,
+  guestPasswordFileGuestPath,
+  capturedAt
+) {
+  const helperPassed = Boolean(parsedOutput.__MPRR_PRIVILEGED_HELPER_ID__);
+  const noVisiblePasswordEntry = parsedOutput.__MPRR_VISIBLE_PASSWORD_ENTRY_INTENDED__ === 'no';
+  const historyCleared = parsedOutput.__MPRR_GUEST_SHELL_HISTORY_CLEAR_ON_EXIT__ === 'yes';
+  const failureReasons = [];
+  if (!helperPassed) {
+    failureReasons.push('helper-id-missing');
+  }
+  if (!noVisiblePasswordEntry) {
+    failureReasons.push('visible-password-entry-not-suppressed');
+  }
+  if (!historyCleared) {
+    failureReasons.push('guest-shell-history-clear-on-exit-missing');
+  }
+
+  return {
+    schemaVersion: 'virtualbox-vm-guest-preparation-privileged-helper-receipt-v1',
+    capturedAt,
+    status: failureReasons.length === 0 ? 'passed' : 'failed',
+    helperId: parsedOutput.__MPRR_PRIVILEGED_HELPER_ID__ ?? null,
+    actorPath: 'guest-control',
+    invocationMode: 'sudo -S -p "" < password file',
+    secretSource: {
+      localPasswordFilePath: options.guestPasswordFilePath,
+      guestPasswordFilePath:
+        parsedOutput.__MPRR_SECRET_SOURCE_GUEST_PATH__ ?? guestPasswordFileGuestPath
+    },
+    visiblePasswordEntryIntended: !noVisiblePasswordEntry ? true : false,
+    guestShellHistoryCleared: historyCleared,
+    failureReasons
+  };
 }
 
 function checkStatus(condition) {
@@ -777,6 +961,8 @@ function resolveEffectiveOptions(parsed, deps = {}) {
     readyProcedureProfilePath: procedureProfile.guestPreparation.readyProcedureProfilePath,
     files: {
       receiptPath: path.join(outputDirectory, receiptFileName),
+      dependencyContractPath: path.join(outputDirectory, dependencyContractFileName),
+      privilegedHelperReceiptPath: path.join(outputDirectory, privilegedHelperReceiptFileName),
       pollStdoutPath: path.join(outputDirectory, 'guest-preparation-poll.stdout.log'),
       pollStderrPath: path.join(outputDirectory, 'guest-preparation-poll.stderr.log'),
       bootstrapStdoutPath: path.join(outputDirectory, 'guest-preparation-bootstrap.stdout.log'),
@@ -874,6 +1060,8 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
   let baseBootstrapWorkspace = null;
   let baseBootstrapAttempted = false;
   let installResult = null;
+  let dependencyContract = null;
+  let privilegedHelperReceipt = null;
   let lastVmState = null;
   let restartRecoveryAttemptsSinceRunning = 0;
   const vmLifecycleEvents = [];
@@ -1282,18 +1470,21 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
         options.progressStatePath,
         options,
         (state) => {
-          state.summary = 'Installing VS Code and the published vi-history-suite extension inside the guest.';
+          state.summary =
+            'Installing governed guest dependencies, VS Code, and the published vi-history-suite extension inside the guest.';
           setCurrentPhase(state, {
             id: 'preparation',
             label: 'Preparation',
             status: 'running',
-            detail: 'Installing VS Code and the published vi-history-suite Marketplace extension.',
+            detail:
+              'Installing git, VS Code, the published vi-history-suite Marketplace extension, and the governed Docker dependency contract.',
             progressPercent: 88
           });
           upsertStage(state, 'preparation', {
             label: 'Preparation',
             status: 'running',
-            detail: 'Installing VS Code and the published vi-history-suite Marketplace extension.',
+            detail:
+              'Installing git, VS Code, the published vi-history-suite Marketplace extension, and the governed Docker dependency contract.',
             progressPercent: 88
           });
           return state;
@@ -1339,28 +1530,56 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
       );
       writeText(options.files.installStdoutPath, installResult.stdout, deps);
       writeText(options.files.installStderrPath, installResult.stderr, deps);
+      const installEvidence = parseMachineReadableOutput(installResult.stdout);
+      dependencyContract = buildGuestPreparationDependencyContract(
+        installEvidence,
+        options,
+        expected,
+        guestPasswordFileGuestPath,
+        captureTimestampImpl()
+      );
+      privilegedHelperReceipt = buildGuestPreparationPrivilegedHelperReceipt(
+        installEvidence,
+        options,
+        guestPasswordFileGuestPath,
+        captureTimestampImpl()
+      );
+      writeJson(options.files.dependencyContractPath, dependencyContract, deps);
+      writeJson(options.files.privilegedHelperReceiptPath, privilegedHelperReceipt, deps);
       throwIfOperatorControlInterrupted(options.operatorControl, deps, 'preparation');
       if (installResult.status !== 0) {
         throw new Error(
           `guest-provisioning-failed: ${installResult.stderr.trim() || installResult.stdout.trim() || 'unknown error'}`
         );
       }
+      if (dependencyContract.contractStatus !== 'passed') {
+        throw new Error(
+          `guest-preparation-dependency-contract-failed: ${dependencyContract.failedChecks.join(', ') || 'unknown error'}`
+        );
+      }
+      if (privilegedHelperReceipt.status !== 'passed') {
+        throw new Error(
+          `guest-preparation-privileged-helper-failed: ${privilegedHelperReceipt.failureReasons.join(', ') || 'unknown error'}`
+        );
+      }
       updatePreparationLiveProgress(
         options.progressStatePath,
         options,
         (state) => {
-          state.summary = 'Guest provisioning completed. Running the authoritative guest-ready probe.';
+          state.summary =
+            'Guest dependency contract is satisfied. Running the authoritative guest-ready probe.';
           setCurrentPhase(state, {
             id: 'guest-ready',
             label: 'Guest-ready proof',
             status: 'running',
-            detail: 'Guest provisioning completed. Running the authoritative guest-ready probe.',
+            detail:
+              'Guest dependency contract is satisfied. Running the authoritative guest-ready probe.',
             progressPercent: 94
           });
           upsertStage(state, 'preparation', {
             label: 'Preparation',
             status: 'completed',
-            detail: 'Guest provisioning completed.',
+            detail: 'Guest dependency contract satisfied.',
             progressPercent: 100
           });
           upsertStage(state, 'guest-ready', {
@@ -1444,6 +1663,8 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
       outputDirectory: options.outputDirectory,
       files: {
         receiptPath: options.files.receiptPath,
+        dependencyContractPath: options.files.dependencyContractPath,
+        privilegedHelperReceiptPath: options.files.privilegedHelperReceiptPath,
         vmInfoPath: options.files.vmInfoPath,
         pollStdoutPath: options.files.pollStdoutPath,
         pollStderrPath: options.files.pollStderrPath,
@@ -1472,10 +1693,13 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
       kickoff: kickoffSummary,
       operatorControl: operatorControlSummary,
       preProvisionSummary: lastProbeSummary,
+      dependencyContract,
+      privilegedHelperReceipt,
       guestReadyReceipt: summarizeGuestReadyReceipt(guestReadyReceipt),
       nonAuthoritativeReasons: [],
       cleanup: null,
-      baseBootstrapResult: summarizeVBoxResult(baseBootstrapResult)
+      baseBootstrapResult: summarizeVBoxResult(baseBootstrapResult),
+      installResult: summarizeVBoxResult(installResult)
     };
     writeJson(options.files.receiptPath, receipt, deps);
     return receipt;
@@ -1526,6 +1750,8 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
       outputDirectory: options.outputDirectory,
       files: {
         receiptPath: options.files.receiptPath,
+        dependencyContractPath: options.files.dependencyContractPath,
+        privilegedHelperReceiptPath: options.files.privilegedHelperReceiptPath,
         vmInfoPath: options.files.vmInfoPath,
         pollStdoutPath: options.files.pollStdoutPath,
         pollStderrPath: options.files.pollStderrPath,
@@ -1554,6 +1780,8 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
       kickoff: kickoffSummary,
       operatorControl: summarizeOperatorControlSession(options.operatorControl, deps),
       preProvisionSummary: lastProbeSummary,
+      dependencyContract,
+      privilegedHelperReceipt,
       guestReadyReceipt: guestReadyReceipt ? summarizeGuestReadyReceipt(guestReadyReceipt) : null,
       nonAuthoritativeReasons,
       cleanup: {
@@ -1684,6 +1912,8 @@ if (require.main === module) {
 
 module.exports = {
   buildGuestBasePreparationBootstrapScript,
+  buildGuestPreparationDependencyContract,
+  buildGuestPreparationPrivilegedHelperReceipt,
   buildGuestPreparationScript,
   ensureGuestPreparationWorkspace,
   loadKickoffReceipt,
