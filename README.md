@@ -264,6 +264,15 @@ second upper budget before kickoff, and it also requires the visible
 `MPRR Live Progress` surface to stay explicitly in sealing and cleanup after
 operator `Stop` until review-capture sealing, operator-event transport
 sealing, and cleanup are actually complete.
+The first implementation slice of that follow-on work now lives in
+`scripts/vmLiveSelfTestState.js`,
+`scripts/runVirtualBoxVmGuestReadyFromZeroProcedureLane.js`, and
+`tests/unit/vmLiveSelfTestStateScript.test.ts`. It retains one pending
+attempt-scoped stopwatch timing-validation receipt family plus same-attempt
+image-derived, short-packet, and long-packet evidence paths under
+`lower-layer-live-self-test/stopwatch-timing-validation/`, while leaving the
+authoritative fail-closed timing gate and the stronger post-stop live-progress
+visibility as the next branches.
 The first zero-lineage kickoff step for that guest lane now lives at
 `procedures/vi-history-suite/virtualbox-vm-guest-kickoff.procedure-profile.json`,
 loaded by `scripts/loadProcedureProfile.js` and executed by

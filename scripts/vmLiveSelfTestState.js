@@ -9,11 +9,18 @@ const {
 
 const liveFiducialReceiptSchemaVersion = 'mprr-real-vm-live-fiducial-receipt-v1';
 const liveStopwatchReceiptSchemaVersion = 'mprr-real-vm-live-stopwatch-receipt-v1';
+const liveStopwatchTimingValidationReceiptSchemaVersion =
+  'mprr-real-vm-live-stopwatch-timing-validation-receipt-v1';
 const liveSelfTestGateReceiptSchemaVersion = 'mprr-real-vm-live-self-test-gate-receipt-v1';
 const defaultStopwatchMetadataPath =
   '/mnt/e/VI History Suite/review-capture-stopwatch-surface/surface-metadata.json';
 const defaultFiducialSurfaceId = 'windows-host-primary-monitor-calibration-surface';
 const defaultStopwatchSurfaceId = 'windows-host-stopwatch-primary-monitor';
+const defaultStopwatchTimingValidationWindowSeconds = {
+  minimumVisibleSeconds: 10,
+  targetVisibleSeconds: 12,
+  maximumVisibleSeconds: 15
+};
 
 function writeJson(filePath, value, deps = {}) {
   const mkdirSyncImpl = deps.mkdirSyncImpl ?? fs.mkdirSync;
@@ -39,12 +46,48 @@ function readJsonIfExists(filePath, deps = {}) {
 function buildVmLiveSelfTestPaths(attemptOutputDirectory) {
   const outputDirectory = path.resolve(attemptOutputDirectory);
   const liveSelfTestDirectory = path.join(outputDirectory, 'lower-layer-live-self-test');
+  const stopwatchTimingValidationDirectory = path.join(
+    liveSelfTestDirectory,
+    'stopwatch-timing-validation'
+  );
   return {
     outputDirectory,
     liveSelfTestDirectory,
+    stopwatchTimingValidationDirectory,
     liveFiducialReceiptPath: path.join(liveSelfTestDirectory, 'live-fiducial-receipt.json'),
     liveStopwatchReceiptPath: path.join(liveSelfTestDirectory, 'live-stopwatch-receipt.json'),
+    liveStopwatchTimingValidationReceiptPath: path.join(
+      stopwatchTimingValidationDirectory,
+      'live-stopwatch-timing-validation-receipt.json'
+    ),
     liveSelfTestGateReceiptPath: path.join(liveSelfTestDirectory, 'live-self-test-gate.json')
+  };
+}
+
+function buildStopwatchTimingValidationEvidencePaths(paths = {}) {
+  const stopwatchTimingValidationDirectory =
+    paths.stopwatchTimingValidationDirectory
+    ?? path.join(paths.liveSelfTestDirectory ?? process.cwd(), 'stopwatch-timing-validation');
+  return {
+    stopwatchTimingValidationDirectory,
+    liveStopwatchTimingValidationReceiptPath:
+      paths.liveStopwatchTimingValidationReceiptPath
+      ?? path.join(
+        stopwatchTimingValidationDirectory,
+        'live-stopwatch-timing-validation-receipt.json'
+      ),
+    imageDerivedStopwatchProgressionPath: path.join(
+      stopwatchTimingValidationDirectory,
+      'image-derived-stopwatch-progression.json'
+    ),
+    shortPacketTimingEvidencePath: path.join(
+      stopwatchTimingValidationDirectory,
+      'short-packet-timing-evidence.json'
+    ),
+    longPacketTimingEvidencePath: path.join(
+      stopwatchTimingValidationDirectory,
+      'long-packet-timing-evidence.json'
+    )
   };
 }
 
@@ -94,6 +137,37 @@ function buildPendingStopwatchReceipt(options = {}, now = new Date()) {
   };
 }
 
+function buildPendingStopwatchTimingValidationReceipt(options = {}, paths = {}, now = new Date()) {
+  const evidencePaths = buildStopwatchTimingValidationEvidencePaths(paths);
+  return {
+    schemaVersion: liveStopwatchTimingValidationReceiptSchemaVersion,
+    receiptStatus: 'pending-contract',
+    attemptId: options.attemptId ?? null,
+    createdAtUtc: now.toISOString(),
+    targetMonitor: options.canonicalLiveTarget ?? null,
+    surfaceRole: 'mprr-live-stopwatch-timing-validation',
+    governedCompletionPoint: 'authoritative-timing-validation-retained',
+    enforcementStatus: 'contract-only-until-follow-on-gate',
+    visibilityWindowSeconds: {
+      ...defaultStopwatchTimingValidationWindowSeconds
+    },
+    evidencePaths: {
+      liveFiducialReceiptPath: paths.liveFiducialReceiptPath ?? null,
+      liveStopwatchReceiptPath: paths.liveStopwatchReceiptPath ?? null,
+      imageDerivedStopwatchProgressionPath: evidencePaths.imageDerivedStopwatchProgressionPath,
+      shortPacketTimingEvidencePath: evidencePaths.shortPacketTimingEvidencePath,
+      longPacketTimingEvidencePath: evidencePaths.longPacketTimingEvidencePath
+    },
+    validationOutcome: {
+      authorityStatus: 'pending',
+      reason: 'timing-validation-contract-retained',
+      driftClassification: null,
+      jitterClassification: null,
+      orderingClassification: null
+    }
+  };
+}
+
 function buildPendingLiveSelfTestGateReceipt(options = {}, paths, now = new Date()) {
   return {
     schemaVersion: liveSelfTestGateReceiptSchemaVersion,
@@ -104,9 +178,12 @@ function buildPendingLiveSelfTestGateReceipt(options = {}, paths, now = new Date
     priorRetainedProofPolicy: 'diagnostic-only-for-real-vm-lane',
     authoritativeKickoffRequirement:
       'attempt-scoped-fiducial-and-stopwatch-receipts-after-operator-start-acceptance',
+    timingValidationEnforcementStatus: 'contract-only-until-follow-on-gate',
     requiredReceiptPaths: {
       liveFiducialReceiptPath: paths.liveFiducialReceiptPath,
-      liveStopwatchReceiptPath: paths.liveStopwatchReceiptPath
+      liveStopwatchReceiptPath: paths.liveStopwatchReceiptPath,
+      liveStopwatchTimingValidationReceiptPath:
+        paths.liveStopwatchTimingValidationReceiptPath ?? null
     },
     diagnosticLowerLayerSelfTestGate: options.diagnosticLowerLayerSelfTestGate ?? null,
     preKickoffSequence: [
@@ -147,14 +224,21 @@ function initializeVmLiveSelfTestContract(options = {}, deps = {}) {
   const paths = options.paths ?? buildVmLiveSelfTestPaths(options.outputDirectory ?? process.cwd());
   const fiducialReceipt = buildPendingFiducialReceipt(options, now);
   const stopwatchReceipt = buildPendingStopwatchReceipt(options, now);
+  const stopwatchTimingValidationReceipt = buildPendingStopwatchTimingValidationReceipt(
+    options,
+    paths,
+    now
+  );
   const gateReceipt = buildPendingLiveSelfTestGateReceipt(options, paths, now);
   writeJson(paths.liveFiducialReceiptPath, fiducialReceipt, deps);
   writeJson(paths.liveStopwatchReceiptPath, stopwatchReceipt, deps);
+  writeJson(paths.liveStopwatchTimingValidationReceiptPath, stopwatchTimingValidationReceipt, deps);
   writeJson(paths.liveSelfTestGateReceiptPath, gateReceipt, deps);
   return {
     paths,
     fiducialReceipt,
     stopwatchReceipt,
+    stopwatchTimingValidationReceipt,
     gateReceipt
   };
 }
@@ -165,15 +249,26 @@ function summarizeVmLiveSelfTestContract(contractOrPaths, deps = {}) {
   }
 
   const paths = contractOrPaths.paths ?? contractOrPaths;
+  const stopwatchTimingValidationReceipt =
+    contractOrPaths.stopwatchTimingValidationReceipt
+    ?? readJsonIfExists(paths.liveStopwatchTimingValidationReceiptPath, deps);
   const gateReceipt =
     contractOrPaths.gateReceipt ?? readJsonIfExists(paths.liveSelfTestGateReceiptPath, deps);
   return {
     liveSelfTestDirectory: paths.liveSelfTestDirectory ?? null,
+    stopwatchTimingValidationDirectory: paths.stopwatchTimingValidationDirectory ?? null,
     liveFiducialReceiptPath: paths.liveFiducialReceiptPath ?? null,
     liveStopwatchReceiptPath: paths.liveStopwatchReceiptPath ?? null,
+    liveStopwatchTimingValidationReceiptPath:
+      paths.liveStopwatchTimingValidationReceiptPath ?? null,
     liveSelfTestGateReceiptPath: paths.liveSelfTestGateReceiptPath ?? null,
     gateStatus: gateReceipt?.gateStatus ?? null,
     priorRetainedProofPolicy: gateReceipt?.priorRetainedProofPolicy ?? null,
+    timingValidationStatus: stopwatchTimingValidationReceipt?.receiptStatus ?? null,
+    timingValidationEnforcementStatus:
+      stopwatchTimingValidationReceipt?.enforcementStatus ?? null,
+    timingValidationWindowSeconds:
+      stopwatchTimingValidationReceipt?.visibilityWindowSeconds ?? null,
     preKickoffSequence: gateReceipt?.preKickoffSequence ?? []
   };
 }
@@ -236,6 +331,33 @@ function markLiveSelfTestSurfaceCompleted(receiptPath, surfaceSession, metadata,
       metadataUpdatedAtUtc: metadata?.payload?.updatedAtUtc ?? null,
       metadataPayload: metadata?.payload ?? null,
       metadataReset: surfaceSession?.metadataReset ?? null
+    }),
+    deps
+  );
+}
+
+function primeStopwatchTimingValidationContract(paths, stopwatchSession, stopwatchMetadata, deps = {}) {
+  const evidencePaths = buildStopwatchTimingValidationEvidencePaths(paths);
+  const timingWindowOpenedAtUtc =
+    stopwatchMetadata?.payload?.updatedAtUtc
+    ?? stopwatchSession?.launchedAtUtc
+    ?? (deps.now ?? new Date()).toISOString();
+  return updateLiveSelfTestReceipt(
+    paths.liveStopwatchTimingValidationReceiptPath,
+    (receipt) => ({
+      ...receipt,
+      receiptStatus: 'pending-follow-on-validation',
+      timingWindowOpenedAtUtc,
+      timingWindowSource: {
+        processId: stopwatchSession?.processId ?? null,
+        launchedAtUtc: stopwatchSession?.launchedAtUtc ?? null,
+        metadataPath: stopwatchMetadata?.metadataPath ?? null,
+        metadataUpdatedAtUtc: stopwatchMetadata?.payload?.updatedAtUtc ?? null
+      },
+      evidencePaths: {
+        ...receipt.evidencePaths,
+        ...evidencePaths
+      }
     }),
     deps
   );
@@ -346,18 +468,23 @@ module.exports = {
   buildPendingFiducialReceipt,
   buildPendingLiveSelfTestGateReceipt,
   buildPendingStopwatchReceipt,
+  buildPendingStopwatchTimingValidationReceipt,
+  buildStopwatchTimingValidationEvidencePaths,
   buildVmLiveSelfTestPaths,
   defaultCalibrationMetadataPath,
   defaultFiducialSurfaceId,
   defaultStopwatchMetadataPath,
   defaultStopwatchSurfaceId,
+  defaultStopwatchTimingValidationWindowSeconds,
   evaluateVmLiveSelfTestGate,
   initializeVmLiveSelfTestContract,
   liveFiducialReceiptSchemaVersion,
   liveSelfTestGateReceiptSchemaVersion,
   liveStopwatchReceiptSchemaVersion,
+  liveStopwatchTimingValidationReceiptSchemaVersion,
   markLiveSelfTestGateStep,
   markLiveSelfTestSurfaceCompleted,
+  primeStopwatchTimingValidationContract,
   readJsonIfExists,
   summarizeVmLiveSelfTestContract,
   updateLiveSelfTestReceipt,

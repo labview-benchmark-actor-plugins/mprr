@@ -43,6 +43,7 @@ const {
   initializeVmLiveSelfTestContract,
   markLiveSelfTestGateStep,
   markLiveSelfTestSurfaceCompleted,
+  primeStopwatchTimingValidationContract,
   summarizeVmLiveSelfTestContract,
   waitForSurfaceMetadata
 } = require('./vmLiveSelfTestState.js');
@@ -950,6 +951,12 @@ function runVmLiveSelfTestSequence(options, receipt, deps = {}) {
     {
       evidencePath: options.liveSelfTestPaths.liveStopwatchReceiptPath
     },
+    deps
+  );
+  primeStopwatchTimingValidationContract(
+    options.liveSelfTestPaths,
+    stopwatchSession,
+    stopwatchMetadata,
     deps
   );
   stopWindowsProcessImpl(stopwatchSession.processId, deps);

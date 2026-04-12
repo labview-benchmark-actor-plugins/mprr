@@ -76,10 +76,14 @@ describe('runVirtualBoxVmGuestReadyFromZero live self-test contract', () => {
     expect(paths).toEqual({
       outputDirectory: '/tmp/vihs-attempt',
       liveSelfTestDirectory: '/tmp/vihs-attempt/lower-layer-live-self-test',
+      stopwatchTimingValidationDirectory:
+        '/tmp/vihs-attempt/lower-layer-live-self-test/stopwatch-timing-validation',
       liveFiducialReceiptPath:
         '/tmp/vihs-attempt/lower-layer-live-self-test/live-fiducial-receipt.json',
       liveStopwatchReceiptPath:
         '/tmp/vihs-attempt/lower-layer-live-self-test/live-stopwatch-receipt.json',
+      liveStopwatchTimingValidationReceiptPath:
+        '/tmp/vihs-attempt/lower-layer-live-self-test/stopwatch-timing-validation/live-stopwatch-timing-validation-receipt.json',
       liveSelfTestGateReceiptPath:
         '/tmp/vihs-attempt/lower-layer-live-self-test/live-self-test-gate.json'
     });
@@ -251,6 +255,11 @@ describe('runVirtualBoxVmGuestReadyFromZero live self-test contract', () => {
 
     const liveSelfTestSummary = summarizeVmLiveSelfTestContract({
       liveSelfTestDirectory: path.join(attemptRoot, 'lower-layer-live-self-test'),
+      stopwatchTimingValidationDirectory: path.join(
+        attemptRoot,
+        'lower-layer-live-self-test',
+        'stopwatch-timing-validation'
+      ),
       liveFiducialReceiptPath: path.join(
         attemptRoot,
         'lower-layer-live-self-test',
@@ -260,6 +269,12 @@ describe('runVirtualBoxVmGuestReadyFromZero live self-test contract', () => {
         attemptRoot,
         'lower-layer-live-self-test',
         'live-stopwatch-receipt.json'
+      ),
+      liveStopwatchTimingValidationReceiptPath: path.join(
+        attemptRoot,
+        'lower-layer-live-self-test',
+        'stopwatch-timing-validation',
+        'live-stopwatch-timing-validation-receipt.json'
       ),
       liveSelfTestGateReceiptPath: path.join(
         attemptRoot,
@@ -281,6 +296,15 @@ describe('runVirtualBoxVmGuestReadyFromZero live self-test contract', () => {
     expect(receipt.lowerLayerLiveSelfTest).toEqual(liveSelfTestSummary);
     expect(liveSelfTestSummary.gateStatus).toBe('authoritative');
     expect(liveSelfTestSummary.priorRetainedProofPolicy).toBe('diagnostic-only-for-real-vm-lane');
+    expect(liveSelfTestSummary.timingValidationStatus).toBe('pending-follow-on-validation');
+    expect(liveSelfTestSummary.timingValidationEnforcementStatus).toBe(
+      'contract-only-until-follow-on-gate'
+    );
+    expect(liveSelfTestSummary.timingValidationWindowSeconds).toEqual({
+      minimumVisibleSeconds: 10,
+      targetVisibleSeconds: 12,
+      maximumVisibleSeconds: 15
+    });
     expect(liveSelfTestSummary.preKickoffSequence).toEqual([
       expect.objectContaining({
         id: 'operator-control-start-accepted',
@@ -305,6 +329,7 @@ describe('runVirtualBoxVmGuestReadyFromZero live self-test contract', () => {
 
     expect(fs.existsSync(liveSelfTestSummary.liveFiducialReceiptPath)).toBe(true);
     expect(fs.existsSync(liveSelfTestSummary.liveStopwatchReceiptPath)).toBe(true);
+    expect(fs.existsSync(liveSelfTestSummary.liveStopwatchTimingValidationReceiptPath)).toBe(true);
     expect(fs.existsSync(liveSelfTestSummary.liveSelfTestGateReceiptPath)).toBe(true);
   });
 });
