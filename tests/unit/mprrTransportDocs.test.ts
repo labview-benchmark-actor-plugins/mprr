@@ -818,6 +818,12 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedWindowsZeroCopyRoadmap).toContain('action-log.jsonl');
     expect(normalizedWindowsZeroCopyRoadmap).toContain('persisted-range-intents.json');
     expect(normalizedWindowsZeroCopyRoadmap).toContain('event-window-classifier-receipt.json');
+    expect(normalizedVmLiveProgressAdr).toContain(
+      'completed `mprr` lower-layer gate stage and gate-passed summary'
+    );
+    expect(normalizedDualPacketFailClosedGateAdr).toContain(
+      'kickoff live-progress state and kickoff receipt shall surface that authoritative gate outcome'
+    );
     expect(normalizedWindowsZeroCopyRoadmap).toContain('Recommended First Slice');
     expect(normalizedWindowsZeroCopyRoadmap).toContain('three logical time blocks');
     expect(normalizedWindowsZeroCopyRoadmap).toContain('steady-state-current-plus-next');
@@ -1176,7 +1182,8 @@ describe('MPRR transport docs alignment', () => {
       'MPRR-REQ-111',
       'MPRR-REQ-112',
       'MPRR-REQ-113',
-      'MPRR-REQ-114'
+      'MPRR-REQ-114',
+      'MPRR-REQ-121'
     ]) {
       expect(srs).toContain(reqId);
       expect(rtm).toContain(reqId);
@@ -1272,6 +1279,7 @@ describe('MPRR transport docs alignment', () => {
       'TEST-UNIT-080',
       'TEST-UNIT-081',
       'TEST-UNIT-082',
+      'TEST-UNIT-083',
       'TEST-INTEG-001',
       'TEST-INTEG-002'
     ]) {
@@ -1403,6 +1411,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('ADR-0031');
     expect(testPlan).toContain('ADR-0032');
     expect(testPlan).toContain('TEST-UNIT-081');
+    expect(testPlan).toContain('TEST-UNIT-083');
     expect(testPlan).toContain('TEST-UNIT-076');
     expect(testPlan).toContain('TEST-UNIT-077');
     expect(testPlan).toContain('machine-readable');

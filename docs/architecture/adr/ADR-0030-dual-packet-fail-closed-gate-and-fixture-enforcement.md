@@ -76,6 +76,13 @@ The fixture entrypoints shall continue to enforce the lower-layer gate through:
 When the gate is blocked, the public fixture procedure lane shall fail closed
 before it spends downstream operator or fixture time.
 
+When the gate is authoritative and the downstream lane proceeds, the governed
+kickoff live-progress state and kickoff receipt shall surface that
+authoritative gate outcome and the retained gate receipt path before the real
+`vi-history-suite` VM surface is treated as the next operator boundary. The
+fiducial and timing proof remains one `mprr` responsibility even when the next
+surface is one downstream fixture procedure.
+
 ## Blocking Rules
 
 The gate shall block downstream promotion when any required proof item is:

@@ -662,6 +662,14 @@
   `LongPacketLiveBlockPaths`, and `PinnedShortOverwritePrevented`, and emits
   retained `long-packet/live-blocks/*.bin` artifacts beneath the same
   bounded-memory substrate
+- `TEST-UNIT-083`: run
+  `tests/unit/runVirtualBoxVmGuestKickoffProcedureLaneScript.test.ts` and
+  prove the kickoff lane surfaces one completed operator-visible
+  `lower-layer-gate` stage, one `MPRR lower-layer self-test gate passed`
+  summary, one retained `lowerLayerSelfTestGate` block in the live-progress
+  state, and one authoritative gate summary in the kickoff receipt before the
+  real downstream `vi-history-suite` VM surface is treated as the next
+  operator boundary
 
 The Windows-first rolling-block verification package is anchored to
 `ADR-0031`, `ADR-0032`, and the roadmap at

@@ -970,6 +970,31 @@ function updateKickoffLiveProgress(options, updater, deps = {}, eventMessage = n
   );
 }
 
+function buildLowerLayerGateOperatorSummary(fixtureSelfTestGateReceipt) {
+  const gateStatus = fixtureSelfTestGateReceipt?.gateStatus ?? 'unknown';
+  const gateReceiptPath = fixtureSelfTestGateReceipt?.outputPath ?? null;
+  const dualPacketStatus = fixtureSelfTestGateReceipt?.dualPacketGate?.gateStatus ?? 'unknown';
+  const windowsZeroCopyStatus =
+    fixtureSelfTestGateReceipt?.windowsZeroCopyGate?.gateStatus ?? 'unknown';
+
+  return {
+    gateStatus,
+    gateReceiptPath,
+    summary:
+      gateStatus === 'authoritative'
+        ? 'MPRR lower-layer self-test gate passed before downstream VI History Suite promotion.'
+        : 'MPRR lower-layer self-test gate did not pass before downstream promotion.',
+    detail:
+      gateStatus === 'authoritative'
+        ? `Dual-packet gate=${dualPacketStatus}; windows-zero-copy gate=${windowsZeroCopyStatus}; receipt=${gateReceiptPath ?? 'unknown'}.`
+        : `Gate status=${gateStatus}; receipt=${gateReceiptPath ?? 'unknown'}.`,
+    operatorMessage:
+      gateStatus === 'authoritative'
+        ? 'MPRR lower-layer self-test gate is authoritative. Wait while the fresh VM kickoff starts the governed capture, recorder, and VM launch surfaces.'
+        : 'MPRR lower-layer self-test gate is not authoritative. Downstream promotion must not continue.'
+  };
+}
+
 function resolveEffectiveOptions(parsed, deps = {}) {
   const now = deps.now ?? new Date();
   const loadProcedureProfileImpl = deps.loadProcedureProfileImpl ?? loadProcedureProfile;
@@ -1050,6 +1075,8 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
       now
     }
   );
+  const lowerLayerGateOperatorSummary =
+    buildLowerLayerGateOperatorSummary(fixtureSelfTestGateReceipt);
   const runBootstrapImpl = deps.runBootstrapImpl ?? runBootstrap;
   const generateAutoinstallSeedImpl = deps.generateAutoinstallSeedImpl ?? generateAutoinstallSeed;
   const startVmAttemptReviewCaptureImpl =
@@ -1121,20 +1148,29 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
   updateKickoffLiveProgress(
     options,
     (state) => {
-      state.summary = 'Starting zero-lineage VirtualBox VM kickoff.';
+      state.summary = `${lowerLayerGateOperatorSummary.summary} Starting zero-lineage VirtualBox VM kickoff.`;
+      state.lowerLayerSelfTestGate = summarizeFixtureSelfTestGate(fixtureSelfTestGateReceipt);
       state.overallStatus = 'running';
       setCurrentPhase(state, {
         id: 'kickoff',
         label: 'Kickoff',
         status: 'running',
-        detail: 'Creating the fresh VM shell and starting the governed supporting runtime.',
+        detail: `${lowerLayerGateOperatorSummary.summary} Creating the fresh VM shell and starting the governed supporting runtime.`,
         progressPercent: 5
       });
       setOperatorAction(
         state,
         'wait',
-        'Wait while the fresh VM kickoff starts the governed capture, recorder, and VM launch surfaces.'
+        lowerLayerGateOperatorSummary.operatorMessage
       );
+      upsertStage(state, 'lower-layer-gate', {
+        label: 'MPRR lower-layer gate',
+        status: 'completed',
+        detail: lowerLayerGateOperatorSummary.detail,
+        progressPercent: 100,
+        startedAt: fixtureSelfTestGateReceipt?.evaluatedAtUtc ?? null,
+        lastAdvancedAt: fixtureSelfTestGateReceipt?.evaluatedAtUtc ?? null
+      });
       upsertStage(state, 'progress-surface', {
         label: 'Live progress surface',
         status: 'running',
@@ -1160,7 +1196,7 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
       return state;
     },
     deps,
-    'Kickoff attempt initialized.'
+    'MPRR lower-layer self-test gate passed and downstream promotion is allowed.'
   );
 
   try {
@@ -1833,18 +1869,20 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
           detail: 'Kickoff completed. Continue the governed Ubuntu install in the VM on the laptop screen.',
           progressPercent: 100
         });
-        state.summary = 'Kickoff completed and the manual Ubuntu install window is active.';
+        state.summary =
+          'MPRR lower-layer self-test gate passed. Kickoff completed and the manual Ubuntu install window is active.';
         setCurrentPhase(state, {
           id: 'kickoff-complete',
           label: 'Kickoff complete',
           status: 'completed',
-          detail: 'The VM is launched and the manual Ubuntu install can proceed on the laptop screen.',
+          detail:
+            'MPRR already passed the lower-layer fiducial and timing gate. The VM is launched and the manual Ubuntu install can proceed on the laptop screen.',
           progressPercent: 100
         });
         setOperatorAction(
           state,
           'attention',
-          'Use the VM on the laptop screen to continue the governed Ubuntu install. Keep Task Manager and agent instructions on the secondary monitor.'
+          'MPRR already passed the lower-layer fiducial and timing gate. Continue the Ubuntu install in the VM on the laptop screen. Keep Task Manager and agent instructions on the secondary monitor.'
         );
         return state;
       },

@@ -226,6 +226,11 @@ not pretend the current Windows-host capture surface is already guest-native.
 Instead, it fails closed until one authoritative guest-ready receipt proves
 the governed Ubuntu VM, VirtualBox guest surface, and installed
 `vi-history-suite` extension are ready before a guest-scoped procedure starts.
+The zero-lineage kickoff live progress now also surfaces one explicit `mprr`
+lower-layer gate-passed boundary before the real downstream VM surface is
+treated as the next operator handoff, so the fiducial and timing proof remains
+visibly owned by `mprr` instead of being inferred from hidden gate receipts or
+mistakenly attributed to `vi-history-suite`.
 The first zero-lineage kickoff step for that guest lane now lives at
 `procedures/vi-history-suite/virtualbox-vm-guest-kickoff.procedure-profile.json`,
 loaded by `scripts/loadProcedureProfile.js` and executed by
