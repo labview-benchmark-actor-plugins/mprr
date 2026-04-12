@@ -825,6 +825,8 @@ ring-buffer-side mutation.
     slice remains the next explicit gate for `MPRR-REQ-111`.
 
 13. `feature/windows-zero-copy-live-long-pressure`
+    Status:
+    Implemented
     Objective:
     close `MPRR-REQ-111` by proving one real live long-packet lag and
     degradation path beneath the bounded-memory substrate
@@ -843,6 +845,18 @@ ring-buffer-side mutation.
     Must test:
     live long-packet persistence lag, coupled reclaim pressure, short/long
     classification order, and fixture-gate enforcement of the new proof set
+    Focused proof:
+    `tests/unit/runReviewCaptureWindowsZeroCopyPressureProfilesScript.test.ts`
+    and `tests/unit/reviewCaptureWindowsZeroCopyLiveLongPressure.test.ts`
+    Retained artifacts:
+    `control/pressure-journal.jsonl`,
+    `control/pressure-classification.json`, and
+    `long-packet/live-blocks/*.bin`
+    Note:
+    this branch closes `MPRR-REQ-111` by making reclaim eligibility for
+    pinned short blocks depend on paired long-packet block persistence when
+    the governed live-long-pressure harness is enabled, while still failing
+    closed before any pinned short-packet bytes are silently overwritten
 
 ## Recommended First Slice
 

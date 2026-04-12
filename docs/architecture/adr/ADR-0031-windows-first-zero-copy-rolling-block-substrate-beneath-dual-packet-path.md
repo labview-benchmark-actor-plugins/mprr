@@ -317,3 +317,16 @@ dual-packet export family. The focused proof for this slice lives in
 `tests/unit/runReviewCaptureWindowsZeroCopyRingConsumesHarnessScript.test.ts`,
 `tests/unit/reviewCaptureWindowsZeroCopyShortRingDotnet.test.ts`, and
 `tests/unit/runReviewCaptureWindowsZeroCopyPressureProfilesScript.test.ts`.
+The thirteenth roadmap slice is now implemented. The same public pressure
+package now retains one governed `live-long-pressure` profile that keeps the
+short-packet ring as the primary bounded-memory substrate while adding one
+live long-packet spool beneath `long-packet/live-blocks/`. Reclaim
+eligibility for pinned short blocks now depends on paired long-packet block
+persistence when the long-pressure harness is enabled, so the proof can record
+`LongPacketLagObserved`, `LongPacketIncompleteBlockIds`,
+`LongPacketLiveBlockPaths`, and `PinnedShortOverwritePrevented` before any
+pinned short-packet bytes are silently reclaimed. The focused proof for this
+slice lives in `tests/unit/runReviewCaptureWindowsZeroCopyPressureProfilesScript.test.ts`
+and `tests/unit/reviewCaptureWindowsZeroCopyLiveLongPressure.test.ts`, and it
+closes `MPRR-REQ-111` without reopening the frozen transport schema `1.0` or
+the governed dual-packet artifact family.

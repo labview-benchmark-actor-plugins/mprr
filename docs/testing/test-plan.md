@@ -652,6 +652,16 @@
   to `100 GB` remaining free space, retain one governed `150 MB/s` benchmark
   profile, and classify the first failed write stage, observed
   `failureErrorCode`, and recovery outcome
+- `TEST-UNIT-082`: run
+  `tests/unit/runReviewCaptureWindowsZeroCopyPressureProfilesScript.test.ts`
+  and `tests/unit/reviewCaptureWindowsZeroCopyLiveLongPressure.test.ts` and
+  prove the pressure package retains one governed `live-long-pressure` profile
+  that keeps pinned short-packet continuity protected via producer wait,
+  classifies long-packet incompleteness before pinned short-packet overwrite,
+  retains `LongPacketLagObserved`, `LongPacketIncompleteBlockIds`,
+  `LongPacketLiveBlockPaths`, and `PinnedShortOverwritePrevented`, and emits
+  retained `long-packet/live-blocks/*.bin` artifacts beneath the same
+  bounded-memory substrate
 
 The Windows-first rolling-block verification package is anchored to
 `ADR-0031`, `ADR-0032`, and the roadmap at

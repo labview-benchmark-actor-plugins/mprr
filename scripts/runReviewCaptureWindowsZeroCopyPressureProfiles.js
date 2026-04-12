@@ -33,6 +33,28 @@ const profileDefinitions = {
     persistenceHoldUntilActiveBlockId: 5,
     scenarioId: 'steady-state-current-plus-next'
   },
+  'live-long-pressure': {
+    profileName: 'live-long-pressure',
+    profileClass: 'runtime-live-long-pressure',
+    inputProvisioningMode: 'legacy-compatibility',
+    configuredCapacityBytes: 58_000,
+    blockDurationMilliseconds: 120,
+    packetCount: 24,
+    packetSpacingMilliseconds: 40,
+    packetPayloadBytes: 6_144,
+    scenarioId: 'late-steady-state-current-plus-next',
+    harnessRateProfileConfig: {
+      schemaVersion: 'mprr-windows-zero-copy-packet-harness-rate-profile-v1',
+      profileName: 'live-long-pressure',
+      profileClass: 'packet-rate-live-long-pressure',
+      description:
+        'Governed 24-frame legacy-compatibility workload with oversized long-packet payloads for live lag classification.',
+      payloadPaddingBytes: 262144,
+      timingAdjustmentsMilliseconds: Array.from({ length: 24 }, () => 0)
+    },
+    liveLongPacketPressureEnabled: true,
+    longPacketPersistenceBytesPerSecond: 500_000
+  },
   'crash-recovery': {
     profileName: 'crash-recovery',
     profileClass: 'recovery-classification',
@@ -52,7 +74,7 @@ function getUsage() {
   return [
     'Usage: node scripts/runReviewCaptureWindowsZeroCopyPressureProfiles.js [--surface-metadata-path <path>] [--ground-truth-ledger-path <path>] [--output-dir <path>] [--attempt-id <id>] [--profile <name>] [--json] [--help]',
     '',
-    'Retain Windows zero-copy overflow-pressure, reclaim-pressure, and crash-recovery profile receipts plus one authoritative receipt set.',
+    'Retain Windows zero-copy overflow-pressure, reclaim-pressure, live-long-pressure, and crash-recovery profile receipts plus one authoritative receipt set.',
     '',
     `Supported profiles: ${supportedProfiles.join(', ')}, all`
   ].join('\n');
@@ -165,6 +187,12 @@ function runShortRingProfile(parsed, profile, rootAttemptId, outputDirectory, de
   const attemptId = `${rootAttemptId}-${profile.profileName}`;
   const profileOutputDirectory = path.join(outputDirectory, profile.profileName);
   fs.mkdirSync(profileOutputDirectory, { recursive: true });
+  let profileConfigPath = null;
+
+  if (profile.harnessRateProfileConfig) {
+    profileConfigPath = path.join(profileOutputDirectory, 'rate-profile-config.json');
+    writeJson(profileConfigPath, profile.harnessRateProfileConfig);
+  }
 
   const profileArgs = {
     helpRequested: false,
@@ -172,11 +200,12 @@ function runShortRingProfile(parsed, profile, rootAttemptId, outputDirectory, de
     surfaceMetadataPath: parsed.surfaceMetadataPath,
     groundTruthLedgerPath: parsed.groundTruthLedgerPath,
     packetHarnessManifestPath: null,
-    inputProvisioningMode: 'legacy-compatibility',
+    inputProvisioningMode: profile.inputProvisioningMode ?? 'legacy-compatibility',
     payloadSourceMode: 'generated-synthetic',
     payloadCorpusId: 'generated-synthetic-v1',
     payloadCorpusRoot: null,
-    rateProfileId: 'steady',
+    profileConfigPath,
+    rateProfileId: profile.harnessRateProfileConfig?.profileName ?? 'steady',
     outputDirectory: profileOutputDirectory,
     attemptId,
     scenarioId: profile.scenarioId ?? 'warmup-current-plus-next',
@@ -188,7 +217,9 @@ function runShortRingProfile(parsed, profile, rootAttemptId, outputDirectory, de
     packetPayloadBytes: profile.packetPayloadBytes,
     persistenceDelayMilliseconds: profile.persistenceDelayMilliseconds ?? 0,
     persistenceHoldUntilActiveBlockId: profile.persistenceHoldUntilActiveBlockId ?? -1,
-    pressureHarnessEnabled: true
+    pressureHarnessEnabled: true,
+    liveLongPacketPressureEnabled: Boolean(profile.liveLongPacketPressureEnabled),
+    longPacketPersistenceBytesPerSecond: profile.longPacketPersistenceBytesPerSecond ?? 0
   };
 
   try {
@@ -282,6 +313,46 @@ function evaluateProfile(parsed, profileName, rootAttemptId, outputDirectory, de
       profileOutcome: expectationSatisfied ? 'authoritative' : 'non-authoritative',
       profileExpectationSatisfied: expectationSatisfied,
       blockingReason: expectationSatisfied ? null : 'unexpected-reclaim-pressure-classification',
+      shortRingReceiptPath: path.relative(outputDirectory, shortRingReceiptPath).replace(/\\/g, '/'),
+      pressureClassificationPath: path.relative(outputDirectory, pressureClassificationPath).replace(/\\/g, '/'),
+      recoveryClassificationPath: path
+        .relative(outputDirectory, path.join(run.outputDirectory, String(run.summary.recoveryClassificationPath)))
+        .replace(/\\/g, '/')
+    };
+  }
+
+  if (profileName === 'live-long-pressure') {
+    const pressureClassificationPath = path.join(
+      run.outputDirectory,
+      String(run.summary.pressureClassificationPath)
+    );
+    const pressureClassification = readJson(pressureClassificationPath);
+    const expectationSatisfied =
+      receipt.AuthoritativeOutcome === 'non-authoritative' &&
+      pressureClassification.SchemaVersion === expectedPressureClassificationSchema &&
+      pressureClassification.ReclaimPressureObserved === true &&
+      pressureClassification.ProducerBlockedUnderPressure === true &&
+      pressureClassification.ShortPacketContinuityStatus === 'protected-via-producer-wait' &&
+      pressureClassification.LongPacketLagObserved === true &&
+      pressureClassification.LongPacketPressureDisposition === 'incomplete-before-short-overwrite' &&
+      pressureClassification.PinnedShortOverwritePrevented === true &&
+      Array.isArray(pressureClassification.LongPacketIncompleteBlockIds) &&
+      pressureClassification.LongPacketIncompleteBlockIds.length > 0 &&
+      Array.isArray(pressureClassification.LongPacketLiveBlockPaths) &&
+      pressureClassification.LongPacketLiveBlockPaths.length > 0 &&
+      pressureClassification.RecommendedRunAuthorityStatus === 'non-authoritative';
+
+    return {
+      schemaVersion: expectedProfileReceiptSchema,
+      generatedAtUtc: new Date().toISOString(),
+      profileName,
+      profileClass: profile.profileClass,
+      attemptId: run.attemptId,
+      outputDirectory: run.outputDirectory,
+      runAuthorityStatus: String(receipt.AuthoritativeOutcome),
+      profileOutcome: expectationSatisfied ? 'authoritative' : 'non-authoritative',
+      profileExpectationSatisfied: expectationSatisfied,
+      blockingReason: expectationSatisfied ? null : 'unexpected-live-long-pressure-classification',
       shortRingReceiptPath: path.relative(outputDirectory, shortRingReceiptPath).replace(/\\/g, '/'),
       pressureClassificationPath: path.relative(outputDirectory, pressureClassificationPath).replace(/\\/g, '/'),
       recoveryClassificationPath: path

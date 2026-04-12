@@ -1270,6 +1270,8 @@ describe('MPRR transport docs alignment', () => {
       'TEST-UNIT-078',
       'TEST-UNIT-079',
       'TEST-UNIT-080',
+      'TEST-UNIT-081',
+      'TEST-UNIT-082',
       'TEST-INTEG-001',
       'TEST-INTEG-002'
     ]) {
@@ -1283,6 +1285,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('runReviewCaptureDualPacketTriggerHandshakeContractScript.test.ts');
     expect(testPlan).toContain('runReviewCaptureDualPacketOperatorControlContractScript.test.ts');
     expect(testPlan).toContain('runReviewCaptureDualPacketPostSealConsolidationScript.test.ts');
+    expect(testPlan).toContain('reviewCaptureWindowsZeroCopyLiveLongPressure.test.ts');
     expect(testPlan).toContain('runReviewCaptureDualPacketFailClosedGateScript.test.ts');
     expect(testPlan).toContain('runReviewCaptureWindowsZeroCopyShortRingScript.test.ts');
     expect(testPlan).toContain('reviewCaptureWindowsZeroCopyShortRingDotnet.test.ts');

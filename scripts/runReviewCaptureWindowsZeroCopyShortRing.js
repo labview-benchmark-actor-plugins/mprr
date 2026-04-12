@@ -34,7 +34,7 @@ const defaultOutputRoot = '/mnt/e/MPRR/review-capture-self-test-surface/windows-
 
 function usage() {
   return [
-    'Usage: node scripts/runReviewCaptureWindowsZeroCopyShortRing.js [--surface-metadata-path <path>] [--ground-truth-ledger-path <path>] [--packet-harness-manifest-path <path>] [--input-provisioning-mode <generator-cli|legacy-compatibility>] [--payload-source-mode <generated-synthetic|prerecorded-playback>] [--payload-corpus-id <id>] [--payload-corpus-root <path>] [--rate-profile-id <id>] [--output-dir <path>] [--attempt-id <id>] [--scenario <id>] [--recovery-fixture-mode <none|mixed>] [--configured-capacity-bytes <n>] [--block-duration-milliseconds <n>] [--packet-count <n>] [--packet-spacing-milliseconds <n>] [--packet-payload-bytes <n>] [--persistence-delay-milliseconds <n>] [--persistence-hold-until-active-block-id <n>] [--pressure-harness-enabled] [--json] [--help]',
+    'Usage: node scripts/runReviewCaptureWindowsZeroCopyShortRing.js [--surface-metadata-path <path>] [--ground-truth-ledger-path <path>] [--packet-harness-manifest-path <path>] [--input-provisioning-mode <generator-cli|legacy-compatibility>] [--payload-source-mode <generated-synthetic|prerecorded-playback>] [--payload-corpus-id <id>] [--payload-corpus-root <path>] [--profile-config-path <path>] [--rate-profile-id <id>] [--output-dir <path>] [--attempt-id <id>] [--scenario <id>] [--recovery-fixture-mode <none|mixed>] [--configured-capacity-bytes <n>] [--block-duration-milliseconds <n>] [--packet-count <n>] [--packet-spacing-milliseconds <n>] [--packet-payload-bytes <n>] [--persistence-delay-milliseconds <n>] [--persistence-hold-until-active-block-id <n>] [--pressure-harness-enabled] [--live-long-packet-pressure-enabled] [--long-packet-persistence-bytes-per-second <n>] [--json] [--help]',
     '',
     'Retain one Windows-hosted short-packet zero-copy ring proof with governed lifecycle scenarios, logical block descriptors, current-plus-next pinning, staged spool artifacts, persistence-journal receipts, recovery classification, replay-oriented action-log retention, and the governed dual-packet export bridge.'
   ].join('\n');
@@ -51,6 +51,7 @@ function parseArgs(argv) {
     payloadSourceMode: 'generated-synthetic',
     payloadCorpusId: 'generated-synthetic-v1',
     payloadCorpusRoot: null,
+    profileConfigPath: null,
     rateProfileId: 'steady',
     outputDirectory: null,
     attemptId: null,
@@ -63,7 +64,9 @@ function parseArgs(argv) {
     packetPayloadBytes: 6144,
     persistenceDelayMilliseconds: 0,
     persistenceHoldUntilActiveBlockId: -1,
-    pressureHarnessEnabled: false
+    pressureHarnessEnabled: false,
+    liveLongPacketPressureEnabled: false,
+    longPacketPersistenceBytesPerSecond: 0
   };
 
   for (let index = 0; index < argv.length; index += 1) {
@@ -112,6 +115,10 @@ function parseArgs(argv) {
     }
     if (current === '--payload-corpus-root') {
       parsed.payloadCorpusRoot = path.resolve(requireValue('--payload-corpus-root'));
+      continue;
+    }
+    if (current === '--profile-config-path') {
+      parsed.profileConfigPath = path.resolve(requireValue('--profile-config-path'));
       continue;
     }
     if (current === '--rate-profile-id') {
@@ -173,6 +180,17 @@ function parseArgs(argv) {
     }
     if (current === '--pressure-harness-enabled') {
       parsed.pressureHarnessEnabled = true;
+      continue;
+    }
+    if (current === '--live-long-packet-pressure-enabled') {
+      parsed.liveLongPacketPressureEnabled = true;
+      continue;
+    }
+    if (current === '--long-packet-persistence-bytes-per-second') {
+      parsed.longPacketPersistenceBytesPerSecond = Number.parseInt(
+        requireValue('--long-packet-persistence-bytes-per-second'),
+        10
+      );
       continue;
     }
 
@@ -368,6 +386,9 @@ function preparePacketHarnessInputs(parsed, attemptId, outputDirectory, deps = {
   if (parsed.payloadCorpusRoot) {
     generatorArgs.push('--payload-corpus-root', parsed.payloadCorpusRoot);
   }
+  if (parsed.profileConfigPath) {
+    generatorArgs.push('--profile-config-path', parsed.profileConfigPath);
+  }
 
   if (parsed.inputProvisioningMode === 'legacy-compatibility') {
     const compatibilityPlanPath = path.join(harnessInputDirectory, 'compatibility-plan.json');
@@ -507,6 +528,15 @@ function runWindowsProof(parsed, attemptId, outputDirectory, deps = {}) {
   ];
   if (parsed.pressureHarnessEnabled) {
     windowsArgs.push('--pressure-harness-enabled');
+  }
+  if (parsed.liveLongPacketPressureEnabled) {
+    windowsArgs.push('--live-long-packet-pressure-enabled');
+  }
+  if (parsed.longPacketPersistenceBytesPerSecond > 0) {
+    windowsArgs.push(
+      '--long-packet-persistence-bytes-per-second',
+      String(parsed.longPacketPersistenceBytesPerSecond)
+    );
   }
   const command = buildRunCommand(windowsAssemblyPath, windowsArgs);
 

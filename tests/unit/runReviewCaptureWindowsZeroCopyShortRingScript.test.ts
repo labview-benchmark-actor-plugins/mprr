@@ -25,6 +25,7 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
       payloadSourceMode: 'generated-synthetic',
       payloadCorpusId: 'generated-synthetic-v1',
       payloadCorpusRoot: null,
+      profileConfigPath: null,
       rateProfileId: 'steady',
       outputDirectory: null,
       attemptId: null,
@@ -37,7 +38,9 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
       packetPayloadBytes: 6144,
       persistenceDelayMilliseconds: 0,
       persistenceHoldUntilActiveBlockId: -1,
-      pressureHarnessEnabled: false
+      pressureHarnessEnabled: false,
+      liveLongPacketPressureEnabled: false,
+      longPacketPersistenceBytesPerSecond: 0
     });
   });
 
