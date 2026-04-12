@@ -1,0 +1,50 @@
+{
+  "schemaVersion": "mprr-successor-fixture-shadow-contract-profile-v1",
+  "profileId": "successor-fixture-shadow-contract-v1",
+  "profileDescription": "Explicit opt-in shadow adoption contract for successor runtime artifacts on the real VM guest-ready-from-zero lane.",
+  "fixtureLaneBoundary": {
+    "laneId": "virtualbox-vm-guest-ready-from-zero",
+    "procedureKind": "virtualbox-vm-guest-ready-from-zero",
+    "shadowActivationMode": "explicit-opt-in-only",
+    "defaultShadowMode": "disabled",
+    "enabledShadowMode": "successor-shadow",
+    "captureActivationPhase": "capture-live",
+    "sameAttemptRootRequired": true,
+    "activationInputs": {
+      "profileFlag": "--successor-shadow-profile",
+      "profileEnvVar": "MPRR_SUCCESSOR_SHADOW_PROFILE"
+    }
+  },
+  "attemptRootContract": {
+    "shadowDirectoryName": "successor-shadow",
+    "segmentsDirectoryName": "segments",
+    "writerPublicationReceiptsDirectoryName": "writer-publication-receipts",
+    "readerEvidenceReceiptsDirectoryName": "reader-evidence-receipts",
+    "contractReceiptFileName": "successor-fixture-shadow-contract-receipt.json",
+    "retainedProfileFileName": "successor-fixture-shadow-contract-profile.json",
+    "shadowActivationContractFileName": "successor-fixture-shadow-activation.contract.json",
+    "authorityFloorContractFileName": "successor-fixture-shadow-authority-floor.contract.json",
+    "attemptRootBoundaryContractFileName": "successor-fixture-shadow-attempt-root.contract.json"
+  },
+  "schemaBoundary": {
+    "governedTransportSchemaId": "1.0",
+    "successorExperimentalSchemaId": "successor-feedback-experimental-v1",
+    "mutatesGovernedTransportSchemaInPlace": false,
+    "replacesCurrentRawReplayAuthorityFloor": false
+  },
+  "authorityFloor": {
+    "requiredAuthoritativeSurfaces": [
+      "current-governed-capture",
+      "raw-replay-family",
+      "stop-path-authority"
+    ],
+    "shadowClassification": "advisory-only",
+    "allowsShadowToReplaceAuthorityFloor": false,
+    "requiresExplicitShadowOutcomeRetention": true
+  },
+  "provenRuntimeSource": {
+    "runtimeScope": "governed-self-test-proven",
+    "sourceProfileId": "successor-runtime-self-test-writer-v1",
+    "sourceProofRequirement": "MPRR-REQ-166"
+  }
+}

@@ -45,7 +45,7 @@ that can:
 
 1. `feature/successor-fixture-shadow-contract-and-attempt-root`
    Status:
-   Planned.
+   Implemented.
    Requirements:
    `MPRR-REQ-167`
    Goal:
@@ -54,6 +54,11 @@ that can:
    The public `virtualbox-vm-guest-ready-from-zero` lane retains one successor
    shadow contract beneath the real attempt root, and that contract keeps the
    current governed capture plus raw replay family as the authority floor.
+   Implemented in:
+   `profiles/review-capture/successor-fixture-shadow.contract.profile.json`,
+   `scripts/loadSuccessorFixtureShadowContractProfile.js`,
+   `scripts/vmSuccessorShadowState.js`, and
+   `scripts/runReviewCaptureSuccessorFixtureShadowContract.js`.
 
 2. `feature/successor-fixture-shadow-segment-emission`
    Status:

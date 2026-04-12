@@ -765,6 +765,12 @@ That package adopts the proven successor runtime into the public
 path for real agent feedback, keeps governed transport schema `1.0`, the raw
 replay family, and the current stop-path authority as the floor, and defers
 the dashboard until one real downstream shadow proof exists.
+The first implemented branch in that roadmap is now
+`npm run review:capture:self-test:successor-fixture-shadow-contract`, which
+retains one machine-readable successor shadow boundary under one real-attempt-
+root-shaped fixture layout, keeps the public lane explicit-opt-in only, and
+preserves the current governed capture plus raw replay family as the authority
+floor.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one
