@@ -42,6 +42,14 @@ actually complete.
    The governed package defines one retained timing-validation outcome that
    compares image-derived stopwatch progression with same-attempt short-packet
    and long-packet timing evidence before kickoff is allowed.
+   Current retained slice:
+   `scripts/vmLiveSelfTestState.js`,
+   `scripts/runVirtualBoxVmGuestReadyFromZeroProcedureLane.js`, and
+   `tests/unit/vmLiveSelfTestStateScript.test.ts` now retain one pending
+   attempt-scoped stopwatch timing-validation receipt family plus same-attempt
+   evidence paths under `lower-layer-live-self-test/stopwatch-timing-validation/`.
+   The contract is in place, but the gate is not yet fail-closed on that
+   receipt.
 
 2. `feature/real-vm-stopwatch-timing-validation-fail-closed-gate`
    Requirements:
