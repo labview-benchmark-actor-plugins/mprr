@@ -981,11 +981,15 @@ The successor-runtime implementation verification package is anchored to
   `published-readable` receipt to the packet-derived image proof on this
   machine, fails closed above the governed `10-second` budget, and rejects
   runtime drift from the successor contract frozen by `ADR-0041`
-- `TEST-UNIT-128`: run `tests/unit/mprrTransportDocs.test.ts` and prove the
-  first downstream successor adoption remains one explicit-opt-in shadow path
-  on `virtualbox-vm-guest-ready-from-zero`, under the same real attempt root,
-  without mutating governed transport schema `1.0` or replacing the current raw
-  replay family as the authority floor
+- `TEST-UNIT-128`: run
+  `tests/unit/loadSuccessorFixtureShadowContractProfileScript.test.ts`,
+  `tests/unit/runReviewCaptureSuccessorFixtureShadowContractScript.test.ts`, and
+  `tests/unit/mprrTransportDocs.test.ts` and prove the first downstream
+  successor adoption remains one explicit-opt-in shadow path on
+  `virtualbox-vm-guest-ready-from-zero`, retains one machine-readable shadow
+  contract beneath the same attempt root, and does so without mutating
+  governed transport schema `1.0` or replacing the current raw replay family
+  as the authority floor
 - `TEST-UNIT-129`: run `tests/unit/mprrTransportDocs.test.ts` and prove the
   downstream shadow path is planned to emit paired sealed successor short and
   long artifacts under the same real attempt root with shared `segmentId`,
