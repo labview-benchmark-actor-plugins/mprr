@@ -202,3 +202,92 @@ Still open:
 
 6. Do you want the reconstructed image to be byte-equivalent to the long-packet payload image representation, or is visual equivalence sufficient for the first slice?
 
+## Round 3 Answers Captured
+
+Answered:
+1. The user delegated the authoritative first-slice benchmark-source decision to the assistant.
+2. The user delegated the synchronization-pattern storage-form decision to the assistant.
+3. The user delegated the first determinism target for the 4-phase handshake to the assistant.
+4. The user delegated the authority split decision to the assistant.
+5. Highest acceptable sealed feedback lag target for the first slice: `10 seconds`.
+6. The user delegated the reconstructed-image equivalence decision to the assistant.
+
+## Round 3 Decisions And Recommendations
+
+These are the current assistant decisions after the third answer set.
+
+1. First-slice benchmark authority should be Windows host plus governed active capture volume only.
+   The first slice should not include guest metrics. The benchmark authority should stay on:
+   - Windows host CPU and RAM usage
+   - governed active capture volume metrics such as active-time, transfer-rate, and available storage
+   This keeps the first slice aligned with the actual capture writer and avoids cross-machine timebase and privilege complexity too early.
+
+2. The synchronization-pattern should not be a standalone third TDMS in the first slice.
+   It should remain a real governed packet family with its own ADR and successor contract, but it should be embedded in-band within the successor packet streams rather than written to its own third TDMS initially.
+   Reason:
+   - the stated purpose is to create explicit packet separation and measure timing between adjacent packet boundaries
+   - a separate TDMS would weaken that physical adjacency goal and add another join problem for readers
+   - the first slice should minimize extra multi-file correlation burden while the successor schema is still being defined
+
+3. The first 4-phase handshake target should be writer/publisher to reader/consumer coordination.
+   Specifically:
+   - writer assembles a readable sealed segment
+   - writer publishes that segment as ready
+   - reader consumes only published-readable segments
+   - reader acknowledges read completion or current read position
+   This is the most immediately useful determinism boundary for both agent feedback and later dashboard work.
+
+4. The successor design should be split into authoritative core plus diagnostic overlays.
+   Current recommended split:
+   - authoritative core:
+     successor short-packet family, successor long-packet family, successor synchronization-pattern family, shared timing source, sealing/publication boundary, packet/image lookup rules
+   - diagnostic overlays:
+     benchmark datapoints, performance graphs, dashboard affordances, and comparative screenshot cross-checks
+
+5. The first-slice sealed feedback target should be engineered toward `10 seconds` maximum lag.
+   This should be treated as an engineering target for first-slice segmentation and publication policy, then validated by characterization on this machine.
+
+6. Reconstructed images should be byte-equivalent to the long-packet payload representation in the first slice.
+   Visual equivalence alone is weaker than needed for deterministic agent feedback. The packet-derived image should be reproduced exactly from the stored payload representation, and the screenshot should remain a fallback proof and cross-check surface.
+
+## Round 3 Working Architecture Direction
+
+With the current answers and assistant decisions, the working direction is:
+
+- successor schema effort, not an in-place optimization
+- screenshots remain as fallback proof, but not the primary agent feedback source
+- sealed-only first consumer path
+- first-slice feedback target of `10 seconds`
+- host-plus-capture-volume benchmark authority only in the first slice
+- in-band synchronization-pattern family, not a separate third TDMS in the first slice
+- authoritative core plus diagnostic overlays
+- packet-derived image reconstruction must be byte-equivalent to the long-packet payload representation
+
+## Round 3 Open Questions
+
+Still open and now narrower:
+
+1. Should benchmark datapoints ride on every published frame pair, or should they be sampled at a lower cadence and explicitly marked as carried-forward versus freshly measured?
+
+2. For the successor short-packet family, where should user events live?
+   - only frame-end payload
+   - both frame-end header summary plus frame-end payload
+   - separate event packet family
+
+3. For the successor short-packet family, do you want frame-start to gain a payload only for benchmark data, or do you want frame-start payload capacity as a general successor capability?
+
+4. For the successor long-packet family, what is the exact role of the in-band synchronization-pattern after every long packet?
+   - parsing recovery
+   - inter-packet timing measurement
+   - publication/read boundary marker
+   - all three
+
+5. Do you want continuous measurement retention to be count-based, time-based, storage-budget-based, or a combination?
+   Right now the proposal implies time-based segmentation plus deletion, but the retention rule is still not explicit enough for a roadmap.
+
+6. When an agent asks for a point in time inside the sealed-only first slice, what should be the primary lookup key?
+   - packet timestamp
+   - frame ordinal
+   - published segment id plus offset
+   - all of the above
+
