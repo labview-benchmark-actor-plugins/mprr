@@ -287,6 +287,15 @@ describe('runVirtualBoxVmGuestCaptureProcedureLane script', () => {
               'fixture-manifest.json'
             )
           }
+        }),
+        runReviewCaptureRealAttemptDualPacketExportImpl: () => ({
+          status: 'completed',
+          authoritativeOutcome: 'authoritative',
+          manifestPath: 'dual-packet-manifest.json',
+          correlationReceiptPath: 'dual-packet-correlation-receipt.json',
+          shortPacketAnalysisSummaryPath: 'short-packet-analysis-summary.json',
+          shortPacketCount: 491,
+          longPacketCount: 243
         })
       }
     );
@@ -303,10 +312,26 @@ describe('runVirtualBoxVmGuestCaptureProcedureLane script', () => {
       guestReadiness: {
         guestReadyReceiptPath,
         authorityStatus: 'authoritative'
+      },
+      dualPacketExport: {
+        authoritativeOutcome: 'authoritative',
+        manifestPath: 'dual-packet-manifest.json',
+        correlationReceiptPath: 'dual-packet-correlation-receipt.json',
+        shortPacketAnalysisSummaryPath: 'short-packet-analysis-summary.json',
+        shortPacketCount: 491,
+        longPacketCount: 243
       }
     });
 
     expect(receipt.files.receiptPath).toBe(path.join(outputDirectory, stopProcedureReceiptFileName));
+    expect(receipt.files.dualPacketExportReceiptPath).toBe(
+      path.join(outputDirectory, 'real-attempt-dual-packet-export-receipt.json')
+    );
+    expect(receipt.files.dualPacketManifestPath).toBe(
+      path.join(outputDirectory, 'dual-packet-manifest.json')
+    );
+    expect(receipt.files.shortPacketPath).toBe(path.join(outputDirectory, 'short.tdms'));
+    expect(receipt.files.longPacketPath).toBe(path.join(outputDirectory, 'long.tdms'));
     expect(fs.existsSync(receipt.files.receiptPath)).toBe(true);
   });
 

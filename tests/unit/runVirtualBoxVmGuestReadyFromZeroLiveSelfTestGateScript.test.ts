@@ -305,7 +305,17 @@ describe('runVirtualBoxVmGuestReadyFromZero live self-test contract', () => {
             vmProfileId: 'ubuntu-24.04-lts-desktop-amd64',
             vmName: 'vi-history-suite-ubuntu-24.04.4',
             outputDirectory: path.join(tempRoot, 'kickoff-output'),
-            kickoffDirectory: path.join(tempRoot, 'kickoff')
+            kickoffDirectory: path.join(tempRoot, 'kickoff'),
+            reviewCapture: {
+              sessionReceiptPath: path.join(tempRoot, 'kickoff', 'review-capture-session.json')
+            },
+            operatorEventRecorder: {
+              sessionReceiptPath: path.join(
+                tempRoot,
+                'kickoff',
+                'operator-event-recorder-session.json'
+              )
+            }
           };
         }),
         runVirtualBoxVmGuestPreparationProcedureLaneImpl: vi.fn(() => ({
@@ -324,6 +334,32 @@ describe('runVirtualBoxVmGuestReadyFromZero live self-test contract', () => {
             installedExtensionId: 'svelderrainruiz.vi-history-suite',
             capturedAt: '2026-04-11T07:18:00.000Z'
           }
+        })),
+        stopVmAttemptReviewCaptureImpl: vi.fn(() => ({
+          authorityStatus: 'authoritative',
+          finalStatus: 'sealed',
+          outputDirectory: path.join(tempRoot, 'kickoff-output')
+        })),
+        stopVmAttemptOperatorEventRecorderImpl: vi.fn(() => ({
+          authorityStatus: 'authoritative',
+          status: 'sealed',
+          files: {
+            finalReceiptPath: path.join(
+              tempRoot,
+              'kickoff-output',
+              'operator-event-recorder',
+              'operator-event-recorder-final.json'
+            )
+          }
+        })),
+        runReviewCaptureRealAttemptDualPacketExportImpl: vi.fn(() => ({
+          status: 'completed',
+          authoritativeOutcome: 'authoritative',
+          manifestPath: 'dual-packet-manifest.json',
+          correlationReceiptPath: 'dual-packet-correlation-receipt.json',
+          shortPacketAnalysisSummaryPath: 'short-packet-analysis-summary.json',
+          shortPacketCount: 19,
+          longPacketCount: 8
         }))
       }
     );

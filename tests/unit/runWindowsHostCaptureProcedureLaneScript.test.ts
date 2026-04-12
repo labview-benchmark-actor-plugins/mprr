@@ -278,7 +278,16 @@ describe('runWindowsHostCaptureProcedureLane script', () => {
               )
             }
           };
-        }
+        },
+        runReviewCaptureRealAttemptDualPacketExportImpl: () => ({
+          status: 'completed',
+          authoritativeOutcome: 'authoritative',
+          manifestPath: 'dual-packet-manifest.json',
+          correlationReceiptPath: 'dual-packet-correlation-receipt.json',
+          shortPacketAnalysisSummaryPath: 'short-packet-analysis-summary.json',
+          shortPacketCount: 491,
+          longPacketCount: 243
+        })
       }
     );
 
@@ -306,6 +315,14 @@ describe('runWindowsHostCaptureProcedureLane script', () => {
         status: 'sealed',
         totalCapturedInputEventCount: 3,
         packetCount: 5
+      },
+      dualPacketExport: {
+        authoritativeOutcome: 'authoritative',
+        manifestPath: 'dual-packet-manifest.json',
+        correlationReceiptPath: 'dual-packet-correlation-receipt.json',
+        shortPacketAnalysisSummaryPath: 'short-packet-analysis-summary.json',
+        shortPacketCount: 491,
+        longPacketCount: 243
       }
     });
 
@@ -316,6 +333,14 @@ describe('runWindowsHostCaptureProcedureLane script', () => {
     expect(receipt.files.operatorEventTransportReceiptPath).toBe(
       path.join(outputDirectory, 'operator-event-transport', 'operator-event-transport-receipt.json')
     );
+    expect(receipt.files.dualPacketExportReceiptPath).toBe(
+      path.join(outputDirectory, 'real-attempt-dual-packet-export-receipt.json')
+    );
+    expect(receipt.files.dualPacketManifestPath).toBe(
+      path.join(outputDirectory, 'dual-packet-manifest.json')
+    );
+    expect(receipt.files.shortPacketPath).toBe(path.join(outputDirectory, 'short.tdms'));
+    expect(receipt.files.longPacketPath).toBe(path.join(outputDirectory, 'long.tdms'));
     expect(fs.existsSync(receipt.files.receiptPath)).toBe(true);
   });
 

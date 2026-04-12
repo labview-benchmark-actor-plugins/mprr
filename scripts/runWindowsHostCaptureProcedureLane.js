@@ -13,6 +13,9 @@ const {
   stopVmAttemptOperatorEventRecorder
 } = require('./stopVmAttemptOperatorEventRecorder.js');
 const {
+  runReviewCaptureRealAttemptDualPacketExport
+} = require('./runReviewCaptureRealAttemptDualPacketExport.js');
+const {
   enforceFixtureSelfTestGate,
   summarizeFixtureSelfTestGate
 } = require('./enforceFixtureSelfTestGate.js');
@@ -316,6 +319,8 @@ function runWindowsHostCaptureProcedureLane(parsed, deps = {}) {
     deps.stopVmAttemptReviewCaptureImpl ?? stopVmAttemptReviewCapture;
   const stopVmAttemptOperatorEventRecorderImpl =
     deps.stopVmAttemptOperatorEventRecorderImpl ?? stopVmAttemptOperatorEventRecorder;
+  const runReviewCaptureRealAttemptDualPacketExportImpl =
+    deps.runReviewCaptureRealAttemptDualPacketExportImpl ?? runReviewCaptureRealAttemptDualPacketExport;
   const captureSessionReceipt = readJson(options.sessionReceiptPath, deps);
   const operatorEventRecorderSessionPath =
     captureSessionReceipt.operatorEventRecorder?.sessionReceiptPath ??
@@ -343,10 +348,21 @@ function runWindowsHostCaptureProcedureLane(parsed, deps = {}) {
         deps
       )
     : null;
+  const dualPacketExportReceipt = operatorEventRecorderFinalReceipt?.files?.finalReceiptPath
+    ? runReviewCaptureRealAttemptDualPacketExportImpl(
+        {
+          reviewCaptureFinalReceiptPath: finalReceiptPath,
+          operatorEventFinalReceiptPath: operatorEventRecorderFinalReceipt.files.finalReceiptPath,
+          outputDirectory: finalReceipt.outputDirectory
+        },
+        deps
+      )
+    : null;
   const receiptPath = path.join(finalReceipt.outputDirectory, stopProcedureReceiptFileName);
   const authorityStatus = combineAuthorityStatuses(
     finalReceipt.authorityStatus ?? null,
-    operatorEventRecorderFinalReceipt?.authorityStatus ?? null
+    operatorEventRecorderFinalReceipt?.authorityStatus ?? null,
+    dualPacketExportReceipt?.authoritativeOutcome ?? null
   );
   const procedureReceipt = {
     schemaVersion: 'windows-host-capture-procedure-lane-runner-v1',
@@ -371,7 +387,17 @@ function runWindowsHostCaptureProcedureLane(parsed, deps = {}) {
       operatorEventTransportReceiptPath:
         operatorEventRecorderFinalReceipt?.files?.transportReceiptPath ?? null,
       operatorEventTransportManifestPath:
-        operatorEventRecorderFinalReceipt?.files?.fixtureManifestPath ?? null
+        operatorEventRecorderFinalReceipt?.files?.fixtureManifestPath ?? null,
+      dualPacketExportReceiptPath:
+        dualPacketExportReceipt
+          ? path.join(finalReceipt.outputDirectory, 'real-attempt-dual-packet-export-receipt.json')
+          : null,
+      dualPacketManifestPath:
+        dualPacketExportReceipt ? path.join(finalReceipt.outputDirectory, 'dual-packet-manifest.json') : null,
+      shortPacketPath:
+        dualPacketExportReceipt ? path.join(finalReceipt.outputDirectory, 'short.tdms') : null,
+      longPacketPath:
+        dualPacketExportReceipt ? path.join(finalReceipt.outputDirectory, 'long.tdms') : null
     },
     operatorWorkflow: options.procedureProfile.operatorWorkflow,
     lowerLayerSelfTestGate: null,
@@ -412,7 +438,20 @@ function runWindowsHostCaptureProcedureLane(parsed, deps = {}) {
       : {
           authorityStatus: 'unknown',
           status: 'not-configured'
+        },
+    dualPacketExport: dualPacketExportReceipt
+      ? {
+          authoritativeOutcome: dualPacketExportReceipt.authoritativeOutcome,
+          manifestPath: dualPacketExportReceipt.manifestPath ?? 'dual-packet-manifest.json',
+          correlationReceiptPath:
+            dualPacketExportReceipt.correlationReceiptPath ?? 'dual-packet-correlation-receipt.json',
+          shortPacketAnalysisSummaryPath:
+            dualPacketExportReceipt.shortPacketAnalysisSummaryPath
+              ?? 'short-packet-analysis-summary.json',
+          shortPacketCount: dualPacketExportReceipt.shortPacketCount ?? null,
+          longPacketCount: dualPacketExportReceipt.longPacketCount ?? null
         }
+      : null
   };
 
   writeJson(receiptPath, procedureReceipt, deps);

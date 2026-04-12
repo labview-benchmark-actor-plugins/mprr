@@ -761,9 +761,31 @@
   surface stays explicitly in sealing and cleanup with active stage progress
   plus ETA until review-capture sealing, operator-event transport sealing, and
   cleanup all finish instead of collapsing early into one final failed summary
+- `TEST-UNIT-099`: run
+  `tests/unit/runReviewCaptureRealAttemptDualPacketExportScript.test.ts`
+  and prove that one sealed real-attempt-like fixture is exported into
+  `short.tdms`, `long.tdms`, `dual-packet-manifest.json`,
+  `dual-packet-correlation-receipt.json`,
+  `short-packet-analysis-summary.json`, and
+  `real-attempt-dual-packet-export-receipt.json` without reopening transport
+  schema `1.0`
+- `TEST-UNIT-100`: run
+  `tests/unit/runWindowsHostCaptureProcedureLaneScript.test.ts` and
+  `tests/unit/runVirtualBoxVmGuestCaptureProcedureLaneScript.test.ts`
+  and prove the real Windows-host and VM guest stop receipts retain the
+  dual-packet export receipt path, raw artifact paths, export summary, and
+  combined authority classification
+- `TEST-UNIT-101`: run
+  `tests/unit/runVirtualBoxVmGuestReadyFromZeroProcedureLaneScript.test.ts`
+  and prove the real zero-lineage supporting-runtime cleanup path fails closed
+  when an otherwise-authoritative cleanup cannot retain one authoritative raw
+  dual-packet export boundary, while retaining the export receipt and artifact
+  paths when the export succeeds
 
 The Windows-first rolling-block verification package is anchored to
 `ADR-0031`, `ADR-0032`, and the roadmap at
 `docs/architecture/roadmaps/mprr-windows-zero-copy-ring-buffer-roadmap.md`.
 The real VM operator-control-first verification package is anchored to
 `ADR-0018`, `ADR-0019`, `ADR-0033`, `ADR-0034`, `ADR-0035`, and `ADR-0036`.
+The real-attempt raw dual-packet export verification package is anchored to
+`ADR-0023` and `ADR-0037`.
