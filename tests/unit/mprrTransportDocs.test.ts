@@ -156,6 +156,12 @@ describe('MPRR transport docs alignment', () => {
     const normalizedRealVmOperatorControlReadyAdr = normalizeWhitespace(
       realVmOperatorControlReadyAdr
     );
+    const realVmStopwatchTimingSealVisibilityAdr = read(
+      'docs/architecture/adr/ADR-0036-real-vm-stopwatch-timing-validation-and-post-stop-seal-visibility.md'
+    );
+    const normalizedRealVmStopwatchTimingSealVisibilityAdr = normalizeWhitespace(
+      realVmStopwatchTimingSealVisibilityAdr
+    );
     const windowsHostCaptureProcedureProfile = read(
       'procedures/vi-history-suite/windows-host-review-capture.procedure-profile.json'
     );
@@ -197,6 +203,12 @@ describe('MPRR transport docs alignment', () => {
     );
     const normalizedRealVmLiveSelfTestGateRoadmap = normalizeWhitespace(
       realVmLiveSelfTestGateRoadmap
+    );
+    const realVmStopwatchTimingSealVisibilityRoadmap = read(
+      'docs/architecture/roadmaps/real-vm-stopwatch-timing-and-seal-visibility-roadmap.md'
+    );
+    const normalizedRealVmStopwatchTimingSealVisibilityRoadmap = normalizeWhitespace(
+      realVmStopwatchTimingSealVisibilityRoadmap
     );
     const windowsZeroCopyResearchIndex = read(
       'docs/research/windows/zero-copy-ring-buffer/README.md'
@@ -278,8 +290,12 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain(
       'ADR-0035-real-vm-operator-control-ready-heartbeat-and-crash-receipts.md'
     );
+    expect(readme).toContain(
+      'ADR-0036-real-vm-stopwatch-timing-validation-and-post-stop-seal-visibility.md'
+    );
     expect(readme).toContain('mprr-windows-zero-copy-ring-buffer-roadmap.md');
     expect(readme).toContain('real-vm-live-self-test-gate-roadmap.md');
+    expect(readme).toContain('real-vm-stopwatch-timing-and-seal-visibility-roadmap.md');
     expect(readme).toContain('docs/research/windows/zero-copy-ring-buffer/');
     expect(normalizedReadme).toContain('machine-readable provenance manifest');
     expect(normalizedReadme).toContain('page-topic and diagram index');
@@ -979,6 +995,24 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedRealVmOperatorControlReadyAdr).toContain(
       'vm-operator-control-surface-heartbeat.json'
     );
+    expect(normalizedRealVmStopwatchTimingSealVisibilityAdr).toContain(
+      '`10` seconds'
+    );
+    expect(normalizedRealVmStopwatchTimingSealVisibilityAdr).toContain(
+      '`15` seconds'
+    );
+    expect(normalizedRealVmStopwatchTimingSealVisibilityAdr).toContain(
+      'image-derived stopwatch progression'
+    );
+    expect(normalizedRealVmStopwatchTimingSealVisibilityAdr).toContain(
+      'sealing and cleanup phase'
+    );
+    expect(normalizedRealVmStopwatchTimingSealVisibilityRoadmap).toContain(
+      'feature/real-vm-stopwatch-timing-validation-contract'
+    );
+    expect(normalizedRealVmStopwatchTimingSealVisibilityRoadmap).toContain(
+      'feature/real-vm-stop-seal-live-progress-visibility'
+    );
     expect(normalizedRealVmOperatorControlReadyAdr).toContain(
       'vm-operator-control-surface-crash.json'
     );
@@ -1273,7 +1307,10 @@ describe('MPRR transport docs alignment', () => {
       'MPRR-REQ-130',
       'MPRR-REQ-131',
       'MPRR-REQ-132',
-      'MPRR-REQ-133'
+      'MPRR-REQ-133',
+      'MPRR-REQ-134',
+      'MPRR-REQ-135',
+      'MPRR-REQ-136'
     ]) {
       expect(srs).toContain(reqId);
       expect(rtm).toContain(reqId);
@@ -1521,6 +1558,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('ADR-0033');
     expect(testPlan).toContain('ADR-0034');
     expect(testPlan).toContain('ADR-0035');
+    expect(testPlan).toContain('ADR-0036');
     expect(testPlan).toContain('TEST-UNIT-081');
     expect(testPlan).toContain('TEST-UNIT-083');
     expect(testPlan).toContain('TEST-UNIT-084');
@@ -1535,6 +1573,9 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('TEST-UNIT-093');
     expect(testPlan).toContain('TEST-UNIT-094');
     expect(testPlan).toContain('TEST-UNIT-095');
+    expect(testPlan).toContain('TEST-UNIT-096');
+    expect(testPlan).toContain('TEST-UNIT-097');
+    expect(testPlan).toContain('TEST-UNIT-098');
     expect(testPlan).toContain('TEST-UNIT-076');
     expect(testPlan).toContain('TEST-UNIT-077');
     expect(testPlan).toContain('machine-readable');

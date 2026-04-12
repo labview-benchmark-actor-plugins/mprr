@@ -253,6 +253,17 @@ alone. The follow-on correction in
 requires one explicit operator-control `ready` receipt, one live heartbeat,
 and one crash receipt so `mprr` cannot tell the operator to press `Start`
 unless that surface is currently alive.
+The next trust-boundary correction now lives in
+`docs/architecture/adr/ADR-0036-real-vm-stopwatch-timing-validation-and-post-stop-seal-visibility.md`
+and
+`docs/architecture/roadmaps/real-vm-stopwatch-timing-and-seal-visibility-roadmap.md`.
+That follow-on slice strengthens the real VM stopwatch from one brief
+sequence-health marker into one attempt-scoped timing-validation gate with a
+governed `10` second minimum visible window, `12` second target, and `15`
+second upper budget before kickoff, and it also requires the visible
+`MPRR Live Progress` surface to stay explicitly in sealing and cleanup after
+operator `Stop` until review-capture sealing, operator-event transport
+sealing, and cleanup are actually complete.
 The first zero-lineage kickoff step for that guest lane now lives at
 `procedures/vi-history-suite/virtualbox-vm-guest-kickoff.procedure-profile.json`,
 loaded by `scripts/loadProcedureProfile.js` and executed by
@@ -492,6 +503,12 @@ The current corrective slice for that same boundary now lives in
 `docs/architecture/adr/ADR-0035-real-vm-operator-control-ready-heartbeat-and-crash-receipts.md`.
 It makes the real VM lane prove the operator-control surface is actually ready
 and still alive before `mprr` ever prompts the operator to press `Start`.
+The next follow-on roadmap for that same real VM trust boundary now lives in
+`docs/architecture/adr/ADR-0036-real-vm-stopwatch-timing-validation-and-post-stop-seal-visibility.md`
+and
+`docs/architecture/roadmaps/real-vm-stopwatch-timing-and-seal-visibility-roadmap.md`.
+It governs the stronger stopwatch timing-validation window and the missing
+operator-visible sealing progress after `Stop`.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one
