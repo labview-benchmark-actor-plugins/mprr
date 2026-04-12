@@ -122,3 +122,8 @@ heartbeat, and one fail-closed crash boundary.
   layer.
 - Prior retained self-test receipts remain useful for diagnostics and drift
   review, but they are no longer sufficient as the real VM kickoff gate.
+- The follow-on work that turns the stopwatch into one governed timing-
+  validation gate and keeps post-stop sealing visibly active now lives in
+  `docs/architecture/adr/ADR-0036-real-vm-stopwatch-timing-validation-and-post-stop-seal-visibility.md`
+  and
+  `docs/architecture/roadmaps/real-vm-stopwatch-timing-and-seal-visibility-roadmap.md`.

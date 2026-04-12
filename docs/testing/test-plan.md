@@ -742,9 +742,28 @@
   and prove the ready-from-zero lane revalidates heartbeat freshness and
   process liveness while waiting in `armed` or `countdown-running`, failing
   closed instead of asking the operator to press `Start` on one dead surface
+- `TEST-UNIT-096`: run
+  `tests/unit/runVirtualBoxVmGuestReadyFromZeroStopwatchTimingValidationScript.test.ts`
+  and prove the real VM lane keeps the live stopwatch visible for at least
+  `10` seconds, targets one `12` second timing-validation window, retains one
+  attempt-scoped timing-validation receipt, and compares image-derived
+  stopwatch progression against same-attempt short-packet and long-packet
+  timing evidence before kickoff is allowed
+- `TEST-UNIT-097`: run
+  `tests/unit/runVirtualBoxVmGuestReadyFromZeroStopwatchTimingBudgetGateScript.test.ts`
+  and prove the real VM lane fails closed before kickoff when the live
+  stopwatch interval is shorter than `10` seconds, exceeds `15` seconds
+  without one authoritative timing-validation result, or cannot retain one
+  authoritative same-attempt packet-timing comparison
+- `TEST-UNIT-098`: run
+  `tests/unit/runVirtualBoxVmGuestReadyFromZeroStopSealVisibilityScript.test.ts`
+  and prove that after operator `Stop`, the visible `MPRR Live Progress`
+  surface stays explicitly in sealing and cleanup with active stage progress
+  plus ETA until review-capture sealing, operator-event transport sealing, and
+  cleanup all finish instead of collapsing early into one final failed summary
 
 The Windows-first rolling-block verification package is anchored to
 `ADR-0031`, `ADR-0032`, and the roadmap at
 `docs/architecture/roadmaps/mprr-windows-zero-copy-ring-buffer-roadmap.md`.
 The real VM operator-control-first verification package is anchored to
-`ADR-0018`, `ADR-0019`, `ADR-0033`, `ADR-0034`, and `ADR-0035`.
+`ADR-0018`, `ADR-0019`, `ADR-0033`, `ADR-0034`, `ADR-0035`, and `ADR-0036`.
