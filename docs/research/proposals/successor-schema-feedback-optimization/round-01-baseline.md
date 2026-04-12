@@ -291,3 +291,84 @@ Still open and now narrower:
    - published segment id plus offset
    - all of the above
 
+## Round 4 Answers Captured
+
+Answered:
+1. The user delegated the benchmark-cadence storage decision to the assistant.
+2. The user delegated the successor short-packet event-placement decision to the assistant.
+3. The user delegated the successor frame-start payload-scope decision to the assistant.
+4. The user delegated the exact role of the long-packet synchronization-pattern to the assistant.
+5. The user delegated the continuous-measurement retention-model decision to the assistant.
+6. The user delegated the primary lookup-key decision to the assistant.
+
+## Round 4 Decisions And Recommendations
+
+These are the current assistant decisions after the fourth answer set.
+
+1. Benchmark datapoints should be sampled at a lower cadence and explicitly marked as `fresh` versus `carried-forward`.
+   Recommended first-slice rule:
+   - benchmark measurements are sampled at a lower governed cadence than frame cadence
+   - every published frame pair carries benchmark continuity metadata
+   - only measurement frames carry fresh benchmark values
+   - non-measurement frames carry the previous benchmark sample id plus a `carried-forward` marker
+   This preserves graph continuity without pretending every frame performed a fresh measurement.
+
+2. Successor short-packet user events should live in both frame-end header summary and frame-end payload.
+   Recommended split:
+   - frame-end header summary:
+     event-present flag, event-count summary, compact classifier bits for fast navigation
+   - frame-end payload:
+     authoritative detailed event records
+   This keeps the short stream useful for indexing and selection while moving exact event detail out of the constrained header.
+
+3. Frame-start should gain payload capacity as a general successor capability, but the first authoritative use should be benchmark data.
+   This avoids locking the successor schema into a one-purpose frame-start payload while still keeping first-slice scope disciplined.
+
+4. The in-band synchronization-pattern after every long packet should serve parsing recovery and inter-packet timing measurement, but not segment publication authority.
+   Segment publication/read authority should stay at the sealed segment handshake boundary, not at the per-packet synchronization-pattern level.
+
+5. Continuous-measurement retention should use a combination of time-based segmentation plus storage-budget-based eviction.
+   Recommended rule:
+   - time-based sealed segments with a governed target duration
+   - rolling retention constrained by a governed storage budget on the active capture volume
+   - count of retained files is derived from those two rules, not the primary retention control
+
+6. The primary lookup key for agent and dashboard timepoint queries should be packet timestamp.
+   Secondary indexes should still be retained for:
+   - frame ordinal
+   - sealed segment id plus intra-segment offset
+   The public first-class lookup surface should remain time-based because that matches the user's intended graph-navigation model.
+
+## Round 4 Working Design Direction
+
+With the current answers and assistant decisions, the working successor direction is:
+
+- successor schema with general-capability frame-start payloads
+- successor short-packet frame-end header summary plus frame-end payload for events
+- successor long-packet payload as the authoritative image source
+- in-band synchronization-pattern family used inside packet streams
+- synchronization-pattern used for parsing recovery and inter-packet timing measurement
+- segment publication authority handled separately by the 4-phase writer/reader handshake
+- sealed-only first consumer path
+- time-based segment publication with storage-budget-based retention eviction
+- packet timestamp as the primary external lookup key
+
+## Round 4 Open Questions
+
+The proposal is narrower now, but a few decisions still matter before a roadmap can be honest:
+
+1. What should the first-slice governed benchmark sampling cadence be?
+   Recommendation is to start with one explicit default, not leave it vague.
+
+2. What should the first-slice sealed segment target duration be for continuous measurement?
+   There is already a user-acceptable feedback ceiling of `10 seconds`, but the first publication target still needs to be chosen.
+
+3. Should successor continuous measurement publish paired short/long sealed segments under one shared segment identity, or publish them independently and correlate by timing only?
+
+4. Should the screenshot fallback proof be taken once per sealed segment, once per operator event, or by another governed rule in the successor design?
+
+5. How should the current governed `v1` transport coexist with the successor schema during migration?
+   - dual-write for a period
+   - successor only in experimental mode first
+   - offline export from current `v1`
+
