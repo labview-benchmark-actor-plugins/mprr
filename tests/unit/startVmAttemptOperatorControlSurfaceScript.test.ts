@@ -111,7 +111,11 @@ describe('startVmAttemptOperatorControlSurface script', () => {
 
     expect(spawnImpl).toHaveBeenCalledWith(
       'powershell.exe',
-      ['-NoProfile', '-Command', expect.stringContaining("Start-Process -FilePath 'dotnet'")],
+      [
+        '-NoProfile',
+        '-Command',
+        expect.stringContaining('[System.Diagnostics.ProcessStartInfo]::new()')
+      ],
       expect.objectContaining({ cwd: '/mnt/c', shell: false })
     );
     expect(result).toMatchObject({
@@ -141,5 +145,29 @@ describe('startVmAttemptOperatorControlSurface script', () => {
       heartbeatPath,
       crashReceiptPath
     });
+  });
+
+  it('builds one PowerShell launch command that preserves spaced arguments through ProcessStartInfo.Arguments', () => {
+    const command = script.buildLaunchCommand(
+      'C:\\tmp\\ReviewCaptureVmOperatorControlSurface.dll',
+      'C:\\Users\\sveld\\AppData\\Local\\Temp\\mprr\\operator-control\\vm-operator-control-state.json',
+      'C:\\Users\\sveld\\AppData\\Local\\Temp\\mprr\\operator-control\\surface\\vm-operator-control-surface-session.json',
+      'C:\\Users\\sveld\\AppData\\Local\\Temp\\mprr\\operator-control\\surface\\vm-operator-control-surface-ready.json',
+      'C:\\Users\\sveld\\AppData\\Local\\Temp\\mprr\\operator-control\\surface\\vm-operator-control-surface-heartbeat.json',
+      'C:\\Users\\sveld\\AppData\\Local\\Temp\\mprr\\operator-control\\surface\\vm-operator-control-surface-crash.json',
+      'C:\\Users\\sveld\\AppData\\Local\\Temp\\mprr\\operator-control\\requests\\start-request.json',
+      'C:\\Users\\sveld\\AppData\\Local\\Temp\\mprr\\operator-control\\requests\\stop-request.json',
+      'C:\\Users\\sveld\\AppData\\Local\\Temp\\mprr\\operator-control\\requests\\abort-request.json',
+      'MPRR Operator Control · attempt',
+      5
+    );
+
+    expect(command).toContain('[System.Diagnostics.ProcessStartInfo]::new()');
+    expect(command).toContain('$startInfo.Arguments =');
+    expect(command).not.toContain('ArgumentList.Add');
+    expect(command).toContain(
+      'C:\\tmp\\ReviewCaptureVmOperatorControlSurface.dll --state-path C:\\Users\\sveld\\AppData\\Local\\Temp\\mprr\\operator-control\\vm-operator-control-state.json'
+    );
+    expect(command).toContain('--window-title "MPRR Operator Control · attempt"');
   });
 });

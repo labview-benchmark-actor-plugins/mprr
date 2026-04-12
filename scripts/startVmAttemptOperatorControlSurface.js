@@ -178,32 +178,95 @@ function buildLaunchCommand(
   windowTitle,
   countdownSeconds
 ) {
-  const escapedAssemblyPath = windowsAssemblyPath.replace(/'/g, "''");
-  const escapedStatePath = windowsStatePath.replace(/'/g, "''");
-  const escapedSessionReceiptPath = windowsSessionReceiptPath.replace(/'/g, "''");
-  const escapedReadyReceiptPath = windowsReadyReceiptPath.replace(/'/g, "''");
-  const escapedHeartbeatPath = windowsHeartbeatPath.replace(/'/g, "''");
-  const escapedCrashReceiptPath = windowsCrashReceiptPath.replace(/'/g, "''");
-  const escapedStartRequestPath = windowsStartRequestPath.replace(/'/g, "''");
-  const escapedStopRequestPath = windowsStopRequestPath.replace(/'/g, "''");
-  const escapedAbortRequestPath = windowsAbortRequestPath.replace(/'/g, "''");
+  const quotePowerShellString = (value) => `'${String(value).replace(/'/g, "''")}'`;
+  const quoteWindowsProcessArgument = (value) => {
+    const normalized = String(value);
+    if (normalized.length === 0) {
+      return '""';
+    }
+
+    if (!/[\s"]/u.test(normalized)) {
+      return normalized;
+    }
+
+    let escaped = '"';
+    let pendingBackslashes = 0;
+    for (const character of normalized) {
+      if (character === '\\') {
+        pendingBackslashes += 1;
+        continue;
+      }
+
+      if (character === '"') {
+        escaped += '\\'.repeat(pendingBackslashes * 2 + 1);
+        escaped += '"';
+        pendingBackslashes = 0;
+        continue;
+      }
+
+      if (pendingBackslashes > 0) {
+        escaped += '\\'.repeat(pendingBackslashes);
+        pendingBackslashes = 0;
+      }
+
+      escaped += character;
+    }
+
+    if (pendingBackslashes > 0) {
+      escaped += '\\'.repeat(pendingBackslashes * 2);
+    }
+
+    escaped += '"';
+    return escaped;
+  };
+
+  const escapedArgumentString = quotePowerShellString(
+    [
+      windowsAssemblyPath,
+      '--state-path',
+      windowsStatePath,
+      '--session-receipt-path',
+      windowsSessionReceiptPath,
+      '--ready-receipt-path',
+      windowsReadyReceiptPath,
+      '--heartbeat-path',
+      windowsHeartbeatPath,
+      '--crash-receipt-path',
+      windowsCrashReceiptPath,
+      '--start-request-path',
+      windowsStartRequestPath,
+      '--stop-request-path',
+      windowsStopRequestPath,
+      '--abort-request-path',
+      windowsAbortRequestPath,
+      '--window-title',
+      windowTitle,
+      '--countdown-seconds',
+      String(countdownSeconds)
+    ]
+      .map(quoteWindowsProcessArgument)
+      .join(' ')
+  );
+
   const escapedTitle = windowTitle.replace(/'/g, "''");
   return [
     `$existing = Get-Process dotnet -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq '${escapedTitle}' };`,
     'if ($existing) { $existing | Stop-Process -Force; Start-Sleep -Milliseconds 250 };',
-    "$process = Start-Process -FilePath 'dotnet'",
-    `-ArgumentList @('${escapedAssemblyPath}','--state-path','${escapedStatePath}','--session-receipt-path','${escapedSessionReceiptPath}','--ready-receipt-path','${escapedReadyReceiptPath}','--heartbeat-path','${escapedHeartbeatPath}','--crash-receipt-path','${escapedCrashReceiptPath}','--start-request-path','${escapedStartRequestPath}','--stop-request-path','${escapedStopRequestPath}','--abort-request-path','${escapedAbortRequestPath}','--window-title','${escapedTitle}','--countdown-seconds','${String(countdownSeconds)}')`,
-    '-PassThru;',
+    '$startInfo = [System.Diagnostics.ProcessStartInfo]::new();',
+    "$startInfo.FileName = 'dotnet';",
+    '$startInfo.UseShellExecute = $true;',
+    `$startInfo.Arguments = ${escapedArgumentString};`,
+    '$process = [System.Diagnostics.Process]::Start($startInfo);',
     '[pscustomobject]@{',
     '  processId = $process.Id;',
-    `  statePath = '${escapedStatePath}';`,
-    `  sessionReceiptPath = '${escapedSessionReceiptPath}';`,
-    `  readyReceiptPath = '${escapedReadyReceiptPath}';`,
-    `  heartbeatPath = '${escapedHeartbeatPath}';`,
-    `  crashReceiptPath = '${escapedCrashReceiptPath}';`,
-    `  startRequestPath = '${escapedStartRequestPath}';`,
-    `  stopRequestPath = '${escapedStopRequestPath}';`,
-    `  abortRequestPath = '${escapedAbortRequestPath}';`,
+    `  statePath = ${quotePowerShellString(windowsStatePath)};`,
+    `  sessionReceiptPath = ${quotePowerShellString(windowsSessionReceiptPath)};`,
+    `  readyReceiptPath = ${quotePowerShellString(windowsReadyReceiptPath)};`,
+    `  heartbeatPath = ${quotePowerShellString(windowsHeartbeatPath)};`,
+    `  crashReceiptPath = ${quotePowerShellString(windowsCrashReceiptPath)};`,
+    `  startRequestPath = ${quotePowerShellString(windowsStartRequestPath)};`,
+    `  stopRequestPath = ${quotePowerShellString(windowsStopRequestPath)};`,
+    `  abortRequestPath = ${quotePowerShellString(windowsAbortRequestPath)};`,
     `  windowTitle = '${escapedTitle}';`,
     "  targetMonitorPolicy = 'primary-start-plus-secondary-stop';",
     '} | ConvertTo-Json -Compress'
@@ -309,7 +372,7 @@ function startVmAttemptOperatorControlSurface(options, deps = {}) {
     stopRequestPath: options.stopRequestPath,
     abortRequestPath: options.abortRequestPath,
     sessionReceiptPath,
-    windowTitle: payload.windowTitle ?? windowTitle,
+    windowTitle,
     countdownSeconds: options.countdownSeconds ?? 5,
     targetMonitorPolicy: payload.targetMonitorPolicy ?? 'primary-start-plus-secondary-stop'
   };
