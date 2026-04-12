@@ -280,6 +280,99 @@ function buildOperatorControlGateDeps(tempRoot: string) {
   };
 }
 
+function buildLiveProgressSurfaceSession(
+  tempRoot: string,
+  attemptId: string,
+  progressStatePath: string,
+  processId = 7171
+) {
+  const surfaceDirectory = path.join(path.dirname(progressStatePath), 'live-progress-surface');
+  fs.mkdirSync(surfaceDirectory, { recursive: true });
+  const liveAtUtc = new Date().toISOString();
+  const sessionReceiptPath = path.join(surfaceDirectory, 'vm-live-progress-surface-session.json');
+  const readyReceiptPath = path.join(surfaceDirectory, 'vm-live-progress-surface-ready.json');
+  const heartbeatPath = path.join(surfaceDirectory, 'vm-live-progress-surface-heartbeat.json');
+  const crashReceiptPath = path.join(surfaceDirectory, 'vm-live-progress-surface-crash.json');
+  const failureReceiptPath = path.join(surfaceDirectory, 'vm-live-progress-surface-failure.json');
+  const launchBoundaryReceiptPath = path.join(
+    surfaceDirectory,
+    'vm-live-progress-surface-launch-boundary.json'
+  );
+
+  fs.writeFileSync(
+    readyReceiptPath,
+    `${JSON.stringify(
+      {
+        schemaVersion: 'vm-live-progress-surface-ready-v1',
+        readyAtUtc: liveAtUtc,
+        processId,
+        statePath: progressStatePath
+      },
+      null,
+      2
+    )}\n`,
+    'utf8'
+  );
+  fs.writeFileSync(
+    heartbeatPath,
+    `${JSON.stringify(
+      {
+        schemaVersion: 'vm-live-progress-surface-heartbeat-v1',
+        lastSeenAliveAtUtc: liveAtUtc,
+        processId,
+        statePath: progressStatePath,
+        surfacePhase: 'ready'
+      },
+      null,
+      2
+    )}\n`,
+    'utf8'
+  );
+  fs.writeFileSync(
+    sessionReceiptPath,
+    `${JSON.stringify(
+      {
+        schemaVersion: 'vm-live-progress-surface-session-v1',
+        attemptId,
+        processId,
+        statePath: progressStatePath,
+        status: 'ready',
+        readyAtUtc: liveAtUtc,
+        lastObservedAtUtc: liveAtUtc,
+        sessionReceiptPath,
+        readyReceiptPath,
+        heartbeatPath,
+        crashReceiptPath,
+        failureReceiptPath,
+        launchBoundaryReceiptPath,
+        launchMode: 'repo-local-debug-dll-via-dotnet',
+        binaryBoundaryClass: 'diagnostic-only',
+        linuxBinaryPath: '/tmp/ReviewCaptureLiveProgressSurface.dll',
+        windowsBinaryPath: 'C:\\tmp\\ReviewCaptureLiveProgressSurface.dll'
+      },
+      null,
+      2
+    )}\n`,
+    'utf8'
+  );
+
+  return {
+    statePath: progressStatePath,
+    processId,
+    sessionReceiptPath,
+    readyReceiptPath,
+    heartbeatPath,
+    crashReceiptPath,
+    failureReceiptPath,
+    launchBoundaryReceiptPath,
+    launchMode: 'repo-local-debug-dll-via-dotnet',
+    binaryBoundaryClass: 'diagnostic-only',
+    linuxBinaryPath: '/tmp/ReviewCaptureLiveProgressSurface.dll',
+    windowsBinaryPath: 'C:\\tmp\\ReviewCaptureLiveProgressSurface.dll',
+    launchedAt: liveAtUtc
+  };
+}
+
 describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
   it('derives the governed ready-from-zero defaults from the procedure profile', () => {
     const parsed = parseArgs([
@@ -605,6 +698,7 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-ready-from-zero-'));
     const kickoffReceiptPath = path.join(tempRoot, 'kickoff', 'kickoff-receipt.json');
     const captureFinalReceiptPath = path.join(tempRoot, 'kickoff-output', 'review-capture-final.json');
+    const progressStatePath = path.join(tempRoot, 'kickoff-output', 'vm-live-progress-state.json');
     fs.mkdirSync(path.dirname(captureFinalReceiptPath), { recursive: true });
     fs.writeFileSync(
       captureFinalReceiptPath,
@@ -631,6 +725,11 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
           vmName: 'vi-history-suite-ubuntu-24.04.4',
           outputDirectory: path.join(tempRoot, 'kickoff-output'),
           kickoffDirectory: path.join(tempRoot, 'kickoff'),
+          progressSurface: buildLiveProgressSurfaceSession(
+            tempRoot,
+            'vihs-vm-guest-ready-from-zero-smoke',
+            progressStatePath
+          ),
           reviewCapture: {
             sessionReceiptPath: path.join(tempRoot, 'kickoff', 'review-capture-session.json'),
             finalReceiptPath: captureFinalReceiptPath
@@ -692,7 +791,8 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
           consolidationReceiptPath: 'dual-packet-consolidation-receipt.json',
           verificationReceiptPath: 'dual-packet-verification-receipt.json',
           reason: null
-        }))
+        })),
+        spawnImpl: vi.fn(() => ({ status: 0, stdout: 'alive\n', stderr: '' }))
       }
     );
 
@@ -839,9 +939,11 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
           vmName: 'vi-history-suite-ubuntu-24.04.4',
           outputDirectory: path.join(tempRoot, 'kickoff-output'),
           kickoffDirectory: path.join(tempRoot, 'kickoff'),
-          progressSurface: {
-            statePath: progressStatePath
-          },
+          progressSurface: buildLiveProgressSurfaceSession(
+            tempRoot,
+            'vihs-vm-guest-ready-from-zero-cleanup',
+            progressStatePath
+          ),
           reviewCapture: {
             sessionReceiptPath: path.join(tempRoot, 'kickoff', 'review-capture-session.json'),
             finalReceiptPath: captureFinalReceiptPath
@@ -881,6 +983,7 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
           verificationReceiptPath: 'dual-packet-verification-receipt.json',
           reason: null
         })),
+        spawnImpl: vi.fn(() => ({ status: 0, stdout: 'alive\n', stderr: '' })),
         killImpl
       }
     );

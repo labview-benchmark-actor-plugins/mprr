@@ -10,6 +10,7 @@ const {
 const {
   buildVmLiveProgressPaths,
   buildInitialVmLiveProgressState,
+  readJsonIfExists,
   writeJson
 } = require('./vmLiveProgressState.js');
 
@@ -29,10 +30,13 @@ const assemblyPath = path.join(
   'net8.0-windows',
   'ReviewCaptureLiveProgressSurface.dll'
 );
+const liveProgressSurfaceReadyTimeoutMs = 5000;
+const liveProgressSurfaceHeartbeatFreshnessMs = 5000;
+const liveProgressSurfacePollIntervalMs = 200;
 
 function getUsage() {
   return [
-    'Usage: node scripts/startVmAttemptLiveProgressSurface.js --attempt-id <id> --state-path <path> [--session-receipt-path <path>] [--window-title <title>] [--json] [--help]',
+    'Usage: node scripts/startVmAttemptLiveProgressSurface.js --attempt-id <id> --state-path <path> [--session-receipt-path <path>] [--ready-receipt-path <path>] [--heartbeat-path <path>] [--failure-receipt-path <path>] [--launch-boundary-receipt-path <path>] [--window-title <title>] [--json] [--help]',
     '',
     'Build and launch the governed Windows-host live progress surface for one attempt-scoped state file.'
   ].join('\n');
@@ -54,6 +58,10 @@ function parseArgs(argv) {
     attemptId: null,
     statePath: null,
     sessionReceiptPath: null,
+    readyReceiptPath: null,
+    heartbeatPath: null,
+    failureReceiptPath: null,
+    launchBoundaryReceiptPath: null,
     windowTitle: null
   };
 
@@ -82,6 +90,28 @@ function parseArgs(argv) {
       index += 1;
       continue;
     }
+    if (current === '--ready-receipt-path') {
+      parsed.readyReceiptPath = path.resolve(requireValue(argv, index, '--ready-receipt-path'));
+      index += 1;
+      continue;
+    }
+    if (current === '--heartbeat-path') {
+      parsed.heartbeatPath = path.resolve(requireValue(argv, index, '--heartbeat-path'));
+      index += 1;
+      continue;
+    }
+    if (current === '--failure-receipt-path') {
+      parsed.failureReceiptPath = path.resolve(requireValue(argv, index, '--failure-receipt-path'));
+      index += 1;
+      continue;
+    }
+    if (current === '--launch-boundary-receipt-path') {
+      parsed.launchBoundaryReceiptPath = path.resolve(
+        requireValue(argv, index, '--launch-boundary-receipt-path')
+      );
+      index += 1;
+      continue;
+    }
     if (current === '--window-title') {
       parsed.windowTitle = requireValue(argv, index, '--window-title');
       index += 1;
@@ -101,6 +131,489 @@ function parseArgs(argv) {
   }
 
   return parsed;
+}
+
+function removeFileIfExists(filePath, deps = {}) {
+  const existsSyncImpl = deps.existsSyncImpl ?? fs.existsSync;
+  const rmSyncImpl = deps.rmSyncImpl ?? fs.rmSync;
+  if (!filePath || !existsSyncImpl(filePath)) {
+    return false;
+  }
+
+  rmSyncImpl(filePath, { force: true });
+  return true;
+}
+
+function sleepSync(milliseconds) {
+  if (!Number.isFinite(milliseconds) || milliseconds <= 0) {
+    return;
+  }
+
+  const signal = new Int32Array(new SharedArrayBuffer(4));
+  Atomics.wait(signal, 0, 0, Math.max(1, Math.trunc(milliseconds)));
+}
+
+function escapePowerShellString(value) {
+  return `'${String(value).replace(/'/g, "''")}'`;
+}
+
+function isWindowsProcessAlive(processId, spawnImpl = spawnSync) {
+  if (!Number.isInteger(processId) || processId <= 0) {
+    return false;
+  }
+
+  const result = spawnImpl(
+    'powershell.exe',
+    [
+      '-NoProfile',
+      '-Command',
+      `if (Get-Process -Id ${processId} -ErrorAction SilentlyContinue) { 'alive' } else { 'dead' }`
+    ],
+    {
+      cwd: '/mnt/c',
+      encoding: 'utf8',
+      shell: false
+    }
+  );
+
+  if ((result.status ?? 1) !== 0) {
+    return false;
+  }
+
+  return String(result.stdout ?? '').trim() === 'alive';
+}
+
+function collectWindowsEventEvidence(
+  windowsBinaryPath,
+  observedAfterUtc,
+  spawnImpl = spawnSync
+) {
+  if (!windowsBinaryPath || !observedAfterUtc) {
+    return {
+      collectionStatus: 'skipped',
+      reason: 'missing-binary-path-or-observed-after'
+    };
+  }
+
+  const command = [
+    `$start = [DateTimeOffset]::Parse(${escapePowerShellString(observedAfterUtc)}).UtcDateTime;`,
+    `$binary = ${escapePowerShellString(String(windowsBinaryPath).toLowerCase())};`,
+    '$ci = Get-WinEvent -FilterHashtable @{LogName="Microsoft-Windows-CodeIntegrity/Operational"; StartTime=$start} -ErrorAction SilentlyContinue |',
+    '  Where-Object {',
+    '    $message = [string]$_.Message;',
+    '    ($message.ToLowerInvariant().Contains($binary)) -or',
+    '    ($message -match "Smart App Control Block|Code Integrity determined that a process")',
+    '  } |',
+    '  Select-Object -First 12 TimeCreated, Id, LevelDisplayName, Message;',
+    '$app = Get-WinEvent -FilterHashtable @{LogName="Application"; StartTime=$start} -ErrorAction SilentlyContinue |',
+    '  Where-Object {',
+    '    $message = [string]$_.Message;',
+    '    ($message.ToLowerInvariant().Contains($binary)) -or',
+    '    ($message -match "Application Control policy has blocked this file|FileLoadException|APPCRASH")',
+    '  } |',
+    '  Select-Object -First 12 TimeCreated, ProviderName, Id, LevelDisplayName, Message;',
+    '[pscustomobject]@{',
+    '  collectionStatus = "collected";',
+    '  observedAfterUtc = [DateTimeOffset]::Parse(' +
+      escapePowerShellString(observedAfterUtc) +
+      ').ToString("O");',
+    '  codeIntegrityEvents = @($ci);',
+    '  applicationEvents = @($app);',
+    '} | ConvertTo-Json -Depth 8 -Compress'
+  ].join(' ');
+
+  const result = spawnImpl('powershell.exe', ['-NoProfile', '-Command', command], {
+    cwd: '/mnt/c',
+    encoding: 'utf8',
+    shell: false
+  });
+
+  if ((result.status ?? 1) !== 0) {
+    return {
+      collectionStatus: 'command-failed',
+      observedAfterUtc,
+      stderr: String(result.stderr ?? '').trim(),
+      stdout: String(result.stdout ?? '').trim()
+    };
+  }
+
+  try {
+    return JSON.parse(String(result.stdout ?? '').trim());
+  } catch (error) {
+    return {
+      collectionStatus: 'parse-failed',
+      observedAfterUtc,
+      stdout: String(result.stdout ?? '').trim(),
+      errorMessage: error instanceof Error ? error.message : String(error)
+    };
+  }
+}
+
+function classifyFailureFromEvidence(eventEvidence = {}) {
+  const messages = [];
+  for (const entry of eventEvidence.codeIntegrityEvents ?? []) {
+    messages.push(String(entry?.Message ?? ''));
+  }
+  for (const entry of eventEvidence.applicationEvents ?? []) {
+    messages.push(String(entry?.Message ?? ''));
+  }
+
+  const normalized = messages.join('\n').toLowerCase();
+  if (
+    normalized.includes('smart app control block') ||
+    normalized.includes('application control policy has blocked this file') ||
+    normalized.includes('code integrity determined that a process')
+  ) {
+    return 'windows-application-control-blocked';
+  }
+
+  return null;
+}
+
+function updateLaunchBoundaryStatus(launchBoundaryReceiptPath, patch, deps = {}) {
+  const existing = readJsonIfExists(launchBoundaryReceiptPath, deps) ?? {};
+  const next = {
+    ...existing,
+    ...patch
+  };
+  writeJson(launchBoundaryReceiptPath, next, deps);
+  return next;
+}
+
+function updateSurfaceSessionStatus(sessionReceiptPath, patch, deps = {}) {
+  const existing = readJsonIfExists(sessionReceiptPath, deps) ?? {};
+  const next = {
+    ...existing,
+    ...patch
+  };
+  writeJson(sessionReceiptPath, next, deps);
+  return next;
+}
+
+function writeSurfaceFailureReceipt(context, patch, deps = {}) {
+  const existing = readJsonIfExists(context.failureReceiptPath, deps);
+  if (existing) {
+    return existing;
+  }
+
+  const payload = {
+    schemaVersion: 'vm-live-progress-surface-failure-v1',
+    attemptId: context.attemptId,
+    failedAtUtc: patch.failedAtUtc,
+    processId: context.processId ?? null,
+    launchMode: context.launchMode,
+    binaryBoundaryClass: context.binaryBoundaryClass,
+    linuxBinaryPath: context.linuxBinaryPath,
+    windowsBinaryPath: context.windowsBinaryPath,
+    statePath: context.statePath,
+    sessionReceiptPath: context.sessionReceiptPath,
+    readyReceiptPath: context.readyReceiptPath,
+    heartbeatPath: context.heartbeatPath,
+    crashReceiptPath: context.crashReceiptPath,
+    launchBoundaryReceiptPath: context.launchBoundaryReceiptPath,
+    failureClass: patch.failureClass,
+    message: patch.message ?? null,
+    surfacePhase: patch.surfacePhase ?? 'pre-ready',
+    crashReceipt: patch.crashReceipt ?? null,
+    windowsEventEvidence: patch.windowsEventEvidence ?? null
+  };
+  writeJson(context.failureReceiptPath, payload, deps);
+  return payload;
+}
+
+function waitForSurfaceReady(context, deps = {}) {
+  const readJsonIfExistsImpl = deps.readJsonIfExistsImpl ?? readJsonIfExists;
+  const sleepImpl = deps.sleepImpl ?? sleepSync;
+  const isWindowsProcessAliveImpl = deps.isWindowsProcessAliveImpl ?? isWindowsProcessAlive;
+  const collectWindowsEventEvidenceImpl =
+    deps.collectWindowsEventEvidenceImpl ?? collectWindowsEventEvidence;
+  const nowImpl = deps.nowImpl ?? (() => new Date());
+  const timeoutMs = deps.readyTimeoutMs ?? liveProgressSurfaceReadyTimeoutMs;
+  const pollIntervalMs = deps.pollIntervalMs ?? liveProgressSurfacePollIntervalMs;
+
+  const deadlineMs = context.launchedAt.getTime() + timeoutMs;
+  while (Date.now() <= deadlineMs) {
+    const readyReceipt = readJsonIfExistsImpl(context.readyReceiptPath, deps);
+    if (readyReceipt) {
+      const readyAtUtc = String(
+        readyReceipt.readyAtUtc ?? readyReceipt.lastSeenAliveAtUtc ?? nowImpl().toISOString()
+      );
+      updateSurfaceSessionStatus(
+        context.sessionReceiptPath,
+        {
+          status: 'ready',
+          readyAtUtc,
+          lastObservedAtUtc: readyAtUtc
+        },
+        deps
+      );
+      updateLaunchBoundaryStatus(
+        context.launchBoundaryReceiptPath,
+        {
+          status: 'ready',
+          readyAtUtc
+        },
+        deps
+      );
+      return readyReceipt;
+    }
+
+    const crashReceipt = readJsonIfExistsImpl(context.crashReceiptPath, deps);
+    if (crashReceipt) {
+      const failedAtUtc = String(crashReceipt.crashedAtUtc ?? nowImpl().toISOString());
+      const failureReceipt = writeSurfaceFailureReceipt(
+        context,
+        {
+          failedAtUtc,
+          failureClass: `surface-${crashReceipt.failureClass ?? 'crashed'}`,
+          message: crashReceipt.message ?? 'The live progress surface crashed before readiness.',
+          surfacePhase: crashReceipt.surfacePhase ?? 'pre-ready',
+          crashReceipt
+        },
+        deps
+      );
+      updateSurfaceSessionStatus(
+        context.sessionReceiptPath,
+        {
+          status: 'crashed',
+          crashedAtUtc: failedAtUtc,
+          lastObservedAtUtc: failedAtUtc
+        },
+        deps
+      );
+      updateLaunchBoundaryStatus(
+        context.launchBoundaryReceiptPath,
+        {
+          status: 'failed',
+          failedAtUtc,
+          failureClass: failureReceipt.failureClass
+        },
+        deps
+      );
+      throw new Error(`live-progress-surface-failed-closed: ${failureReceipt.failureClass}`);
+    }
+
+    if (!isWindowsProcessAliveImpl(context.processId, deps.spawnImpl ?? spawnSync)) {
+      const eventEvidence = collectWindowsEventEvidenceImpl(
+        context.windowsBinaryPath,
+        context.launchedAt.toISOString(),
+        deps.spawnImpl ?? spawnSync
+      );
+      const failureClass =
+        classifyFailureFromEvidence(eventEvidence) ?? 'surface-process-exited-before-ready';
+      const failedAtUtc = nowImpl().toISOString();
+      const failureReceipt = writeSurfaceFailureReceipt(
+        context,
+        {
+          failedAtUtc,
+          failureClass,
+          message: `The live progress surface process exited before readiness (${failureClass}).`,
+          surfacePhase: 'pre-ready',
+          windowsEventEvidence: eventEvidence
+        },
+        deps
+      );
+      updateSurfaceSessionStatus(
+        context.sessionReceiptPath,
+        {
+          status: failureClass === 'windows-application-control-blocked' ? 'blocked' : 'crashed',
+          crashedAtUtc: failedAtUtc,
+          lastObservedAtUtc: failedAtUtc
+        },
+        deps
+      );
+      updateLaunchBoundaryStatus(
+        context.launchBoundaryReceiptPath,
+        {
+          status: 'failed',
+          failedAtUtc,
+          failureClass: failureReceipt.failureClass
+        },
+        deps
+      );
+      throw new Error(`live-progress-surface-failed-closed: ${failureReceipt.failureClass}`);
+    }
+
+    sleepImpl(pollIntervalMs);
+  }
+
+  const eventEvidence = collectWindowsEventEvidenceImpl(
+    context.windowsBinaryPath,
+    context.launchedAt.toISOString(),
+    deps.spawnImpl ?? spawnSync
+  );
+  const failureClass = classifyFailureFromEvidence(eventEvidence) ?? 'surface-ready-timeout';
+  const failedAtUtc = nowImpl().toISOString();
+  const failureReceipt = writeSurfaceFailureReceipt(
+    context,
+    {
+      failedAtUtc,
+      failureClass,
+      message: `The live progress surface did not become ready within ${timeoutMs} ms.`,
+      surfacePhase: 'pre-ready',
+      windowsEventEvidence: eventEvidence
+    },
+    deps
+  );
+  updateSurfaceSessionStatus(
+    context.sessionReceiptPath,
+    {
+      status: failureClass === 'windows-application-control-blocked' ? 'blocked' : 'failed-closed',
+      crashedAtUtc: failedAtUtc,
+      lastObservedAtUtc: failedAtUtc
+    },
+    deps
+  );
+  updateLaunchBoundaryStatus(
+    context.launchBoundaryReceiptPath,
+    {
+      status: 'failed',
+      failedAtUtc,
+      failureClass: failureReceipt.failureClass
+    },
+    deps
+  );
+  throw new Error(`live-progress-surface-failed-closed: ${failureReceipt.failureClass}`);
+}
+
+function assertLiveProgressSurfaceHealthy(session, deps = {}) {
+  const readJsonIfExistsImpl = deps.readJsonIfExistsImpl ?? readJsonIfExists;
+  const isWindowsProcessAliveImpl = deps.isWindowsProcessAliveImpl ?? isWindowsProcessAlive;
+  const collectWindowsEventEvidenceImpl =
+    deps.collectWindowsEventEvidenceImpl ?? collectWindowsEventEvidence;
+  const nowImpl = deps.nowImpl ?? (() => new Date());
+  const heartbeatFreshnessMs =
+    deps.heartbeatFreshnessMs ?? liveProgressSurfaceHeartbeatFreshnessMs;
+
+  const existingFailure = readJsonIfExistsImpl(session.failureReceiptPath, deps);
+  if (existingFailure?.failureClass) {
+    throw new Error(`live-progress-surface-failed-closed: ${existingFailure.failureClass}`);
+  }
+
+  const crashReceipt = readJsonIfExistsImpl(session.crashReceiptPath, deps);
+  if (crashReceipt) {
+    const failedAtUtc = String(crashReceipt.crashedAtUtc ?? nowImpl().toISOString());
+    const failureReceipt = writeSurfaceFailureReceipt(
+      {
+        attemptId: session.attemptId,
+        processId: session.processId,
+        launchMode: session.launchMode,
+        binaryBoundaryClass: session.binaryBoundaryClass,
+        linuxBinaryPath: session.linuxBinaryPath,
+        windowsBinaryPath: session.windowsBinaryPath,
+        statePath: session.statePath,
+        sessionReceiptPath: session.sessionReceiptPath,
+        readyReceiptPath: session.readyReceiptPath,
+        heartbeatPath: session.heartbeatPath,
+        crashReceiptPath: session.crashReceiptPath,
+        failureReceiptPath: session.failureReceiptPath,
+        launchBoundaryReceiptPath: session.launchBoundaryReceiptPath
+      },
+      {
+        failedAtUtc,
+        failureClass: `surface-${crashReceipt.failureClass ?? 'crashed'}`,
+        message: crashReceipt.message ?? 'The live progress surface crashed after launch.',
+        surfacePhase: crashReceipt.surfacePhase ?? 'post-ready',
+        crashReceipt
+      },
+      deps
+    );
+    updateSurfaceSessionStatus(
+      session.sessionReceiptPath,
+      {
+        status: 'crashed',
+        crashedAtUtc: failedAtUtc,
+        lastObservedAtUtc: failedAtUtc
+      },
+      deps
+    );
+    updateLaunchBoundaryStatus(
+      session.launchBoundaryReceiptPath,
+      {
+        status: 'failed',
+        failedAtUtc,
+        failureClass: failureReceipt.failureClass
+      },
+      deps
+    );
+    throw new Error(`live-progress-surface-failed-closed: ${failureReceipt.failureClass}`);
+  }
+
+  const readyReceipt = readJsonIfExistsImpl(session.readyReceiptPath, deps);
+  if (!readyReceipt) {
+    throw new Error('live-progress-surface-failed-closed: surface-ready-receipt-missing');
+  }
+
+  const heartbeatReceipt = readJsonIfExistsImpl(session.heartbeatPath, deps);
+  if (!heartbeatReceipt?.lastSeenAliveAtUtc) {
+    throw new Error('live-progress-surface-failed-closed: surface-heartbeat-missing');
+  }
+
+  const lastSeenMs = Date.parse(String(heartbeatReceipt.lastSeenAliveAtUtc));
+  const nowMs = nowImpl().getTime();
+  if (!Number.isFinite(lastSeenMs) || nowMs - lastSeenMs > heartbeatFreshnessMs) {
+    throw new Error('live-progress-surface-failed-closed: surface-heartbeat-stale');
+  }
+
+  if (!isWindowsProcessAliveImpl(session.processId, deps.spawnImpl ?? spawnSync)) {
+    const eventEvidence = collectWindowsEventEvidenceImpl(
+      session.windowsBinaryPath,
+      session.launchedAt ?? nowImpl().toISOString(),
+      deps.spawnImpl ?? spawnSync
+    );
+    const failureClass =
+      classifyFailureFromEvidence(eventEvidence) ?? 'surface-process-exited-after-ready';
+    const failedAtUtc = nowImpl().toISOString();
+    const failureReceipt = writeSurfaceFailureReceipt(
+      {
+        attemptId: session.attemptId,
+        processId: session.processId,
+        launchMode: session.launchMode,
+        binaryBoundaryClass: session.binaryBoundaryClass,
+        linuxBinaryPath: session.linuxBinaryPath,
+        windowsBinaryPath: session.windowsBinaryPath,
+        statePath: session.statePath,
+        sessionReceiptPath: session.sessionReceiptPath,
+        readyReceiptPath: session.readyReceiptPath,
+        heartbeatPath: session.heartbeatPath,
+        crashReceiptPath: session.crashReceiptPath,
+        failureReceiptPath: session.failureReceiptPath,
+        launchBoundaryReceiptPath: session.launchBoundaryReceiptPath
+      },
+      {
+        failedAtUtc,
+        failureClass,
+        message: `The live progress surface process exited after readiness (${failureClass}).`,
+        surfacePhase: 'post-ready',
+        windowsEventEvidence: eventEvidence
+      },
+      deps
+    );
+    updateSurfaceSessionStatus(
+      session.sessionReceiptPath,
+      {
+        status: failureClass === 'windows-application-control-blocked' ? 'blocked' : 'crashed',
+        crashedAtUtc: failedAtUtc,
+        lastObservedAtUtc: failedAtUtc
+      },
+      deps
+    );
+    updateLaunchBoundaryStatus(
+      session.launchBoundaryReceiptPath,
+      {
+        status: 'failed',
+        failedAtUtc,
+        failureClass: failureReceipt.failureClass
+      },
+      deps
+    );
+    throw new Error(`live-progress-surface-failed-closed: ${failureReceipt.failureClass}`);
+  }
+
+  return {
+    readyReceipt,
+    heartbeatReceipt
+  };
 }
 
 function buildSurfaceExecutable(spawnImpl = spawnSync, existsImpl = fs.existsSync) {
@@ -123,19 +636,35 @@ function buildSurfaceExecutable(spawnImpl = spawnSync, existsImpl = fs.existsSyn
   return assemblyPath;
 }
 
-function buildLaunchCommand(windowsAssemblyPath, windowsStatePath, windowTitle) {
+function buildLaunchCommand(
+  windowsAssemblyPath,
+  windowsStatePath,
+  windowsSessionReceiptPath,
+  windowsReadyReceiptPath,
+  windowsHeartbeatPath,
+  windowsCrashReceiptPath,
+  windowTitle
+) {
   const escapedAssemblyPath = windowsAssemblyPath.replace(/'/g, "''");
   const escapedStatePath = windowsStatePath.replace(/'/g, "''");
+  const escapedSessionReceiptPath = windowsSessionReceiptPath.replace(/'/g, "''");
+  const escapedReadyReceiptPath = windowsReadyReceiptPath.replace(/'/g, "''");
+  const escapedHeartbeatPath = windowsHeartbeatPath.replace(/'/g, "''");
+  const escapedCrashReceiptPath = windowsCrashReceiptPath.replace(/'/g, "''");
   const escapedTitle = windowTitle.replace(/'/g, "''");
   return [
     `$existing = Get-Process dotnet -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq '${escapedTitle}' };`,
     'if ($existing) { $existing | Stop-Process -Force; Start-Sleep -Milliseconds 250 };',
     "$process = Start-Process -FilePath 'dotnet'",
-    `-ArgumentList @('${escapedAssemblyPath}','--state-path','${escapedStatePath}','--window-title','${escapedTitle}')`,
+    `-ArgumentList @('${escapedAssemblyPath}','--state-path','${escapedStatePath}','--session-receipt-path','${escapedSessionReceiptPath}','--ready-receipt-path','${escapedReadyReceiptPath}','--heartbeat-path','${escapedHeartbeatPath}','--crash-receipt-path','${escapedCrashReceiptPath}','--window-title','${escapedTitle}')`,
     '-PassThru;',
     '[pscustomobject]@{',
     '  processId = $process.Id;',
     `  statePath = '${escapedStatePath}';`,
+    `  sessionReceiptPath = '${escapedSessionReceiptPath}';`,
+    `  readyReceiptPath = '${escapedReadyReceiptPath}';`,
+    `  heartbeatPath = '${escapedHeartbeatPath}';`,
+    `  crashReceiptPath = '${escapedCrashReceiptPath}';`,
     `  windowTitle = '${escapedTitle}';`,
     "  targetMonitorPolicy = 'secondary-monitor-then-primary';",
     '} | ConvertTo-Json -Compress'
@@ -152,6 +681,16 @@ function startVmAttemptLiveProgressSurface(options, deps = {}) {
   const surfacePaths = buildVmLiveProgressPaths(path.dirname(resolvedStatePath));
   const sessionReceiptPath =
     options.sessionReceiptPath ?? surfacePaths.surfaceSessionReceiptPath;
+  const readyReceiptPath =
+    options.readyReceiptPath ?? surfacePaths.surfaceReadyReceiptPath;
+  const heartbeatPath =
+    options.heartbeatPath ?? surfacePaths.surfaceHeartbeatPath;
+  const crashReceiptPath =
+    options.crashReceiptPath ?? surfacePaths.surfaceCrashReceiptPath;
+  const failureReceiptPath =
+    options.failureReceiptPath ?? surfacePaths.surfaceFailureReceiptPath;
+  const launchBoundaryReceiptPath =
+    options.launchBoundaryReceiptPath ?? surfacePaths.surfaceLaunchBoundaryReceiptPath;
   const windowTitle = options.windowTitle ?? `MPRR Live Progress · ${options.attemptId}`;
 
   if (!fs.existsSync(resolvedStatePath)) {
@@ -164,18 +703,50 @@ function startVmAttemptLiveProgressSurface(options, deps = {}) {
         windowTitle,
         outputDirectory: path.dirname(resolvedStatePath),
         statePath: resolvedStatePath,
-        surfaceSessionReceiptPath: sessionReceiptPath
+        surfaceSessionReceiptPath: sessionReceiptPath,
+        surfaceReadyReceiptPath: readyReceiptPath,
+        surfaceHeartbeatPath: heartbeatPath,
+        surfaceCrashReceiptPath: crashReceiptPath,
+        surfaceFailureReceiptPath: failureReceiptPath,
+        surfaceLaunchBoundaryReceiptPath: launchBoundaryReceiptPath
       }),
       deps
     );
   }
 
+  for (const candidatePath of [
+    sessionReceiptPath,
+    readyReceiptPath,
+    heartbeatPath,
+    failureReceiptPath,
+    launchBoundaryReceiptPath,
+    crashReceiptPath
+  ]) {
+    removeFileIfExists(candidatePath, deps);
+  }
+
   const builtAssemblyPath = buildSurfaceExecutableImpl();
   const windowsAssemblyPath = translateLinuxPathToWindowsImpl(builtAssemblyPath, spawnImpl);
   const windowsStatePath = translateLinuxPathToWindowsImpl(resolvedStatePath, spawnImpl);
+  const windowsSessionReceiptPath = translateLinuxPathToWindowsImpl(sessionReceiptPath, spawnImpl);
+  const windowsReadyReceiptPath = translateLinuxPathToWindowsImpl(readyReceiptPath, spawnImpl);
+  const windowsHeartbeatPath = translateLinuxPathToWindowsImpl(heartbeatPath, spawnImpl);
+  const windowsCrashReceiptPath = translateLinuxPathToWindowsImpl(crashReceiptPath, spawnImpl);
   const result = spawnImpl(
     'powershell.exe',
-    ['-NoProfile', '-Command', buildLaunchCommand(windowsAssemblyPath, windowsStatePath, windowTitle)],
+    [
+      '-NoProfile',
+      '-Command',
+      buildLaunchCommand(
+        windowsAssemblyPath,
+        windowsStatePath,
+        windowsSessionReceiptPath,
+        windowsReadyReceiptPath,
+        windowsHeartbeatPath,
+        windowsCrashReceiptPath,
+        windowTitle
+      )
+    ],
     {
       cwd: '/mnt/c',
       encoding: 'utf8',
@@ -186,23 +757,117 @@ function startVmAttemptLiveProgressSurface(options, deps = {}) {
   if ((result.status ?? 1) !== 0) {
     const stderr = String(result.stderr ?? '').trim();
     const stdout = String(result.stdout ?? '').trim();
-    throw new Error(stderr || stdout || 'Failed to launch the live progress surface.');
+    const failureMessage = stderr || stdout || 'Failed to launch the live progress surface.';
+    const failureReceipt = writeSurfaceFailureReceipt(
+      {
+        attemptId: options.attemptId,
+        processId: null,
+        launchMode: 'repo-local-debug-dll-via-dotnet',
+        binaryBoundaryClass: 'diagnostic-only',
+        linuxBinaryPath: builtAssemblyPath,
+        windowsBinaryPath: windowsAssemblyPath,
+        statePath: resolvedStatePath,
+        sessionReceiptPath,
+        readyReceiptPath,
+        heartbeatPath,
+        crashReceiptPath,
+        failureReceiptPath,
+        launchBoundaryReceiptPath
+      },
+      {
+        failedAtUtc: now.toISOString(),
+        failureClass: 'launch-command-failed',
+        message: failureMessage,
+        surfacePhase: 'pre-ready'
+      },
+      deps
+    );
+    writeJson(
+      launchBoundaryReceiptPath,
+      {
+        schemaVersion: 'vm-live-progress-surface-launch-boundary-v1',
+        attemptId: options.attemptId,
+        launchedAtUtc: now.toISOString(),
+        status: 'failed',
+        launchMode: 'repo-local-debug-dll-via-dotnet',
+        binaryBoundaryClass: 'diagnostic-only',
+        linuxBinaryPath: builtAssemblyPath,
+        windowsBinaryPath: windowsAssemblyPath,
+        statePath: resolvedStatePath,
+        sessionReceiptPath,
+        readyReceiptPath,
+        heartbeatPath,
+        crashReceiptPath,
+        failureReceiptPath,
+        failureClass: failureReceipt.failureClass
+      },
+      deps
+    );
+    throw new Error(failureMessage);
   }
 
   const payload = JSON.parse(String(result.stdout ?? '').trim());
+  const launchContext = {
+    attemptId: options.attemptId,
+    processId: payload.processId,
+    launchMode: 'repo-local-debug-dll-via-dotnet',
+    binaryBoundaryClass: 'diagnostic-only',
+    linuxBinaryPath: builtAssemblyPath,
+    windowsBinaryPath: windowsAssemblyPath,
+    statePath: resolvedStatePath,
+    sessionReceiptPath,
+    readyReceiptPath,
+    heartbeatPath,
+    crashReceiptPath,
+    failureReceiptPath,
+    launchBoundaryReceiptPath,
+    launchedAt: now
+  };
   const receipt = {
     schemaVersion: 'vm-live-progress-surface-session-v1',
     attemptId: options.attemptId,
     launchedAt: now.toISOString(),
-    status: 'running',
+    status: 'launching',
     processId: payload.processId,
     statePath: resolvedStatePath,
     sessionReceiptPath,
+    readyReceiptPath,
+    heartbeatPath,
+    crashReceiptPath,
+    failureReceiptPath,
+    launchBoundaryReceiptPath,
+    launchMode: launchContext.launchMode,
+    binaryBoundaryClass: launchContext.binaryBoundaryClass,
+    linuxBinaryPath: launchContext.linuxBinaryPath,
+    windowsBinaryPath: launchContext.windowsBinaryPath,
     windowTitle: payload.windowTitle ?? windowTitle,
     targetMonitorPolicy: payload.targetMonitorPolicy ?? 'secondary-monitor-then-primary'
   };
   writeJson(sessionReceiptPath, receipt, deps);
-  return receipt;
+  writeJson(
+    launchBoundaryReceiptPath,
+    {
+      schemaVersion: 'vm-live-progress-surface-launch-boundary-v1',
+      attemptId: options.attemptId,
+      launchedAtUtc: now.toISOString(),
+      status: 'launching',
+      processId: payload.processId,
+      launchMode: launchContext.launchMode,
+      binaryBoundaryClass: launchContext.binaryBoundaryClass,
+      linuxBinaryPath: launchContext.linuxBinaryPath,
+      windowsBinaryPath: launchContext.windowsBinaryPath,
+      statePath: resolvedStatePath,
+      sessionReceiptPath,
+      readyReceiptPath,
+      heartbeatPath,
+      crashReceiptPath,
+      failureReceiptPath,
+      readinessTimeoutMilliseconds: liveProgressSurfaceReadyTimeoutMs
+    },
+    deps
+  );
+  waitForSurfaceReady(launchContext, deps);
+  return readJsonIfExists(sessionReceiptPath, deps) ?? receipt;
 }
 
 function main(argv = process.argv.slice(2), deps = {}) {
@@ -235,6 +900,7 @@ if (require.main === module) {
 
 module.exports = {
   assemblyPath,
+  assertLiveProgressSurfaceHealthy,
   buildLaunchCommand,
   buildSurfaceExecutable,
   getUsage,

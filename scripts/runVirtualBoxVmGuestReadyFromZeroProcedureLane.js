@@ -67,6 +67,9 @@ const {
   retainVmLiveStopwatchTimingValidation
 } = require('./vmLiveStopwatchTimingValidation.js');
 const {
+  assertLiveProgressSurfaceHealthy
+} = require('./startVmAttemptLiveProgressSurface.js');
+const {
   classifyZeroLineagePoisonedReceipt
 } = require('./zeroLineagePoisonedReceiptClassifier.js');
 
@@ -1049,8 +1052,12 @@ function cleanupKickoffSupportingRuntime(kickoffReceipt, reason, deps = {}) {
   const progressOutput = deps.progressOutput ?? null;
   const progressStatePath = kickoffReceipt?.progressSurface?.statePath ?? null;
   if (progressStatePath) {
-    updateVmLiveProgressState(
+    updateReadyFromZeroLiveProgress(
       progressStatePath,
+      kickoffReceipt?.progressSurface ?? null,
+      kickoffReceipt?.attemptId ?? 'guest-ready',
+      'VirtualBox VM guest ready from zero',
+      kickoffReceipt?.outputDirectory ?? process.cwd(),
       (state) => {
         state.summary = 'Sealing kickoff support runtime after the guest-ready control plane finished.';
         setCurrentPhase(state, {
@@ -1073,15 +1080,6 @@ function cleanupKickoffSupportingRuntime(kickoffReceipt, reason, deps = {}) {
         );
         pushLiveProgressEvent(state, `Supporting kickoff runtime cleanup started: ${reason}`);
         return state;
-      },
-      {
-        initialState: buildInitialVmLiveProgressState({
-          attemptId: kickoffReceipt?.attemptId ?? null,
-          laneId: 'virtualbox-vm-guest-ready-from-zero',
-          procedureLabel: 'VirtualBox VM guest ready from zero',
-          windowTitle: `MPRR Live Progress · ${kickoffReceipt?.attemptId ?? 'guest-ready'}`,
-          outputDirectory: kickoffReceipt?.outputDirectory ?? process.cwd()
-        })
       },
       deps
     );
@@ -1254,8 +1252,50 @@ function buildPortableReplaySummary(cleanup = null) {
   }
 }
 
+function updateReadyFromZeroLiveProgress(
+  progressStatePath,
+  progressSurfaceSession,
+  attemptId,
+  procedureLabel,
+  outputDirectory,
+  updater,
+  deps = {},
+  eventMessage = null,
+  level = 'info'
+) {
+  if (!progressStatePath) {
+    return null;
+  }
+
+  if (progressSurfaceSession) {
+    assertLiveProgressSurfaceHealthy(progressSurfaceSession, deps);
+  }
+
+  return updateVmLiveProgressState(
+    progressStatePath,
+    (state) => {
+      const nextState = updater(state) ?? state;
+      if (eventMessage) {
+        pushLiveProgressEvent(nextState, eventMessage, level);
+      }
+      return nextState;
+    },
+    {
+      initialState: buildInitialVmLiveProgressState({
+        attemptId,
+        laneId: 'virtualbox-vm-guest-ready-from-zero',
+        procedureLabel,
+        windowTitle: `MPRR Live Progress · ${attemptId}`,
+        outputDirectory
+      })
+    },
+    deps
+  );
+}
+
 function retainStopSealLiveProgressCompletion(
   progressStatePath,
+  progressSurfaceSession,
   attemptId,
   procedureLabel,
   outputDirectory,
@@ -1266,8 +1306,12 @@ function retainStopSealLiveProgressCompletion(
     return null;
   }
 
-  return updateVmLiveProgressState(
+  return updateReadyFromZeroLiveProgress(
     progressStatePath,
+    progressSurfaceSession,
+    attemptId,
+    procedureLabel,
+    outputDirectory,
     (state) => {
       state.overallStatus = 'stopped';
       state.summary =
@@ -1296,15 +1340,6 @@ function retainStopSealLiveProgressCompletion(
         'info'
       );
       return state;
-    },
-    {
-      initialState: buildInitialVmLiveProgressState({
-        attemptId,
-        laneId: 'virtualbox-vm-guest-ready-from-zero',
-        procedureLabel,
-        windowTitle: `MPRR Live Progress · ${attemptId}`,
-        outputDirectory
-      })
     },
     deps
   );
@@ -1527,8 +1562,12 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
       );
     }
     if (kickoffReceipt?.progressSurface?.statePath) {
-      updateVmLiveProgressState(
+      updateReadyFromZeroLiveProgress(
         kickoffReceipt.progressSurface.statePath,
+        kickoffReceipt.progressSurface,
+        options.attemptId,
+        options.procedureProfile.procedureLabel,
+        options.outputDirectory,
         (state) => {
           state.overallStatus = 'ready';
           state.summary = `Zero-lineage guest-ready control plane completed and the supporting kickoff runtime sealed the raw replay export cleanly while ${buildPortableReplaySummary(receipt.supportingRuntimeCleanup)}.`;
@@ -1552,15 +1591,6 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
           );
           pushLiveProgressEvent(state, 'Zero-lineage guest-ready control plane completed.');
           return state;
-        },
-        {
-          initialState: buildInitialVmLiveProgressState({
-            attemptId: options.attemptId,
-            laneId: 'virtualbox-vm-guest-ready-from-zero',
-            procedureLabel: options.procedureProfile.procedureLabel,
-            windowTitle: `MPRR Live Progress · ${options.attemptId}`,
-            outputDirectory: options.outputDirectory
-          })
         },
         deps
       );
@@ -1653,6 +1683,7 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
           : 'Operator stop was acknowledged before supporting runtime cleanup was needed.';
         retainStopSealLiveProgressCompletion(
           kickoffReceipt.progressSurface.statePath,
+          kickoffReceipt.progressSurface,
           options.attemptId,
           options.procedureProfile.procedureLabel,
           options.outputDirectory,
@@ -1660,8 +1691,12 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
           deps
         );
       } else {
-        updateVmLiveProgressState(
+        updateReadyFromZeroLiveProgress(
           kickoffReceipt.progressSurface.statePath,
+          kickoffReceipt.progressSurface,
+          options.attemptId,
+          options.procedureProfile.procedureLabel,
+          options.outputDirectory,
           (state) => {
             state.overallStatus = 'poisoned';
             state.summary = `Zero-lineage guest-ready control plane poisoned: ${reason}`;
@@ -1687,15 +1722,6 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
             );
             pushLiveProgressEvent(state, `Zero-lineage guest-ready control plane poisoned: ${reason}`, 'error');
             return state;
-          },
-          {
-            initialState: buildInitialVmLiveProgressState({
-              attemptId: options.attemptId,
-              laneId: 'virtualbox-vm-guest-ready-from-zero',
-              procedureLabel: options.procedureProfile.procedureLabel,
-              windowTitle: `MPRR Live Progress · ${options.attemptId}`,
-              outputDirectory: options.outputDirectory
-            })
           },
           deps
         );

@@ -45,6 +45,7 @@ const {
   updateVmOperatorControlState
 } = require('./vmOperatorControlState.js');
 const {
+  assertLiveProgressSurfaceHealthy,
   startVmAttemptLiveProgressSurface
 } = require('./startVmAttemptLiveProgressSurface.js');
 const {
@@ -957,6 +958,10 @@ function summarizeProcedureFailure(error) {
 }
 
 function updateKickoffLiveProgress(options, updater, deps = {}, eventMessage = null, level = 'info') {
+  if (options.liveProgressSurfaceSession && options.enforceProgressSurfaceHealth !== false) {
+    assertLiveProgressSurfaceHealthy(options.liveProgressSurfaceSession, deps);
+  }
+
   return updateVmLiveProgressState(
     options.files.progressStatePath,
     (state) => {
@@ -975,6 +980,11 @@ function updateKickoffLiveProgress(options, updater, deps = {}, eventMessage = n
         outputDirectory: options.attemptOutputDirectory,
         statePath: options.files.progressStatePath,
         surfaceSessionReceiptPath: options.files.progressSurfaceSessionPath,
+        surfaceReadyReceiptPath: options.files.progressSurfaceReadyPath,
+        surfaceHeartbeatPath: options.files.progressSurfaceHeartbeatPath,
+        surfaceCrashReceiptPath: options.files.progressSurfaceCrashPath,
+        surfaceFailureReceiptPath: options.files.progressSurfaceFailurePath,
+        surfaceLaunchBoundaryReceiptPath: options.files.progressSurfaceLaunchBoundaryPath,
         operatorMessage:
           'Wait while the fresh VM kickoff starts the governed capture and VM launch surfaces.'
       })
@@ -1195,6 +1205,11 @@ function resolveEffectiveOptions(parsed, deps = {}) {
       hostWindowNormalizedPath: path.join(kickoffDirectory, 'host-window-normalized.json'),
       progressStatePath: liveProgressPaths.statePath,
       progressSurfaceSessionPath: liveProgressPaths.surfaceSessionReceiptPath,
+      progressSurfaceReadyPath: liveProgressPaths.surfaceReadyReceiptPath,
+      progressSurfaceHeartbeatPath: liveProgressPaths.surfaceHeartbeatPath,
+      progressSurfaceCrashPath: liveProgressPaths.surfaceCrashReceiptPath,
+      progressSurfaceFailurePath: liveProgressPaths.surfaceFailureReceiptPath,
+      progressSurfaceLaunchBoundaryPath: liveProgressPaths.surfaceLaunchBoundaryReceiptPath,
       startupWatchdogReceiptPath: startupWatchdogPaths.receiptPath,
       startupWatchdogStopFilePath: startupWatchdogPaths.stopFilePath
     }
@@ -1367,14 +1382,23 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
         attemptId: options.attemptId,
         statePath: options.files.progressStatePath,
         sessionReceiptPath: options.files.progressSurfaceSessionPath,
+        readyReceiptPath: options.files.progressSurfaceReadyPath,
+        heartbeatPath: options.files.progressSurfaceHeartbeatPath,
+        failureReceiptPath: options.files.progressSurfaceFailurePath,
+        launchBoundaryReceiptPath: options.files.progressSurfaceLaunchBoundaryPath,
         windowTitle: `MPRR Live Progress · ${options.attemptId}`
       },
       interruptAwareDeps
     );
+    options.liveProgressSurfaceSession = progressSurfaceSession;
     receipt.progressSurface = progressSurfaceSession;
     retainBoundary('live-progress-surface-started', {
       outcome: 'succeeded',
       sessionReceiptPath: progressSurfaceSession.sessionReceiptPath,
+      readyReceiptPath: progressSurfaceSession.readyReceiptPath,
+      heartbeatPath: progressSurfaceSession.heartbeatPath,
+      failureReceiptPath: progressSurfaceSession.failureReceiptPath,
+      launchBoundaryReceiptPath: progressSurfaceSession.launchBoundaryReceiptPath,
       statePath: progressSurfaceSession.statePath,
       processId: progressSurfaceSession.processId
     });
@@ -1385,13 +1409,13 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
         upsertStage(state, 'progress-surface', {
           label: 'Live progress surface',
           status: 'completed',
-          detail: `Launched operator-visible progress surface pid=${progressSurfaceSession.processId}.`,
+          detail: `Operator-visible progress surface became ready with pid=${progressSurfaceSession.processId}.`,
           progressPercent: 100
         });
         return state;
       },
       interruptAwareDeps,
-      'Live progress surface launched.'
+      'Live progress surface became ready.'
     );
     startupWatchdogSession = startZeroLineageStartupWatchdogImpl(
       {
@@ -2122,6 +2146,10 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
     return receipt;
   } catch (error) {
     const nonAuthoritativeReason = summarizeProcedureFailure(error);
+    const progressSurfaceFailure = nonAuthoritativeReason.startsWith(
+      'live-progress-surface-failed-closed:'
+    );
+    options.enforceProgressSurfaceHealth = false;
     receipt.authorityStatus = 'non-authoritative';
     receipt.kickoffStatus = 'poisoned';
     receipt.nonAuthoritativeReasons.push(nonAuthoritativeReason);
@@ -2307,6 +2335,15 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
       updateKickoffLiveProgress(
         options,
         (state) => {
+          if (progressSurfaceFailure) {
+            upsertStage(state, 'progress-surface', {
+              label: 'Live progress surface',
+              status: 'failed',
+              detail: nonAuthoritativeReason,
+              progressPercent: 100,
+              failureClass: 'live-progress-surface-failed-closed'
+            });
+          }
           upsertStage(state, 'cleanup', {
             label: 'Cleanup',
             status: 'completed',

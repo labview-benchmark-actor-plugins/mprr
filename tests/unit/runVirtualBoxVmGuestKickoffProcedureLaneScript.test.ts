@@ -93,6 +93,102 @@ function buildCaptureSurface() {
   };
 }
 
+function buildReadyLiveProgressSurfaceSession(
+  tempRoot: string,
+  attemptId: string,
+  processId: number
+) {
+  const surfaceRoot = path.join(tempRoot, attemptId, 'live-progress-surface');
+  fs.mkdirSync(surfaceRoot, { recursive: true });
+  const sessionReceiptPath = path.join(surfaceRoot, 'vm-live-progress-surface-session.json');
+  const readyReceiptPath = path.join(surfaceRoot, 'vm-live-progress-surface-ready.json');
+  const heartbeatPath = path.join(surfaceRoot, 'vm-live-progress-surface-heartbeat.json');
+  const crashReceiptPath = path.join(surfaceRoot, 'vm-live-progress-surface-crash.json');
+  const failureReceiptPath = path.join(surfaceRoot, 'vm-live-progress-surface-failure.json');
+  const launchBoundaryReceiptPath = path.join(
+    surfaceRoot,
+    'vm-live-progress-surface-launch-boundary.json'
+  );
+  const statePath = path.join(tempRoot, attemptId, 'vm-live-progress-state.json');
+  const liveAtUtc = new Date().toISOString();
+
+  fs.writeFileSync(
+    readyReceiptPath,
+    `${JSON.stringify(
+      {
+        schemaVersion: 'vm-live-progress-surface-ready-v1',
+        readyAtUtc: liveAtUtc,
+        processId,
+        statePath
+      },
+      null,
+      2
+    )}\n`,
+    'utf8'
+  );
+  fs.writeFileSync(
+    heartbeatPath,
+    `${JSON.stringify(
+      {
+        schemaVersion: 'vm-live-progress-surface-heartbeat-v1',
+        lastSeenAliveAtUtc: liveAtUtc,
+        processId,
+        statePath,
+        surfacePhase: 'ready'
+      },
+      null,
+      2
+    )}\n`,
+    'utf8'
+  );
+  fs.writeFileSync(
+    sessionReceiptPath,
+    `${JSON.stringify(
+      {
+        schemaVersion: 'vm-live-progress-surface-session-v1',
+        attemptId,
+        processId,
+        statePath,
+        status: 'ready',
+        readyAtUtc: liveAtUtc,
+        lastObservedAtUtc: liveAtUtc,
+        sessionReceiptPath,
+        readyReceiptPath,
+        heartbeatPath,
+        crashReceiptPath,
+        failureReceiptPath,
+        launchBoundaryReceiptPath,
+        launchMode: 'repo-local-debug-dll-via-dotnet',
+        binaryBoundaryClass: 'diagnostic-only',
+        linuxBinaryPath: '/tmp/ReviewCaptureLiveProgressSurface.dll',
+        windowsBinaryPath: 'C:\\tmp\\ReviewCaptureLiveProgressSurface.dll',
+        targetMonitorPolicy: 'secondary-monitor-then-primary'
+      },
+      null,
+      2
+    )}\n`,
+    'utf8'
+  );
+
+  return {
+    processId,
+    sessionReceiptPath,
+    readyReceiptPath,
+    heartbeatPath,
+    crashReceiptPath,
+    failureReceiptPath,
+    launchBoundaryReceiptPath,
+    statePath,
+    windowTitle: `MPRR Live Progress · ${attemptId}`,
+    targetMonitorPolicy: 'secondary-monitor-then-primary',
+    launchMode: 'repo-local-debug-dll-via-dotnet',
+    binaryBoundaryClass: 'diagnostic-only',
+    linuxBinaryPath: '/tmp/ReviewCaptureLiveProgressSurface.dll',
+    windowsBinaryPath: 'C:\\tmp\\ReviewCaptureLiveProgressSurface.dll',
+    launchedAt: liveAtUtc
+  };
+}
+
 describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
   it('derives the governed kickoff defaults from the procedure profile', () => {
     const parsed = parseArgs([
@@ -216,6 +312,7 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
       }
       return { status: 0, stdout: '', stderr: '' };
     });
+    const spawnImpl = vi.fn(() => ({ status: 0, stdout: 'alive\n', stderr: '' }));
 
     const receipt = await runVirtualBoxVmGuestKickoffProcedureLane(
       {
@@ -269,17 +366,12 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
             }
           }
         }),
-        startVmAttemptLiveProgressSurfaceImpl: () => ({
-          processId: 1111,
-          sessionReceiptPath: path.join(
+        startVmAttemptLiveProgressSurfaceImpl: () =>
+          buildReadyLiveProgressSurfaceSession(
             tempRoot,
-            'live-progress-surface',
-            'vm-live-progress-surface-session.json'
+            'vihs-vm-guest-kickoff-smoke',
+            1111
           ),
-          statePath: progressStatePath,
-          windowTitle: 'MPRR Live Progress · vihs-vm-guest-kickoff-smoke',
-          targetMonitorPolicy: 'secondary-monitor-then-primary'
-        }),
         startVmAttemptReviewCaptureImpl: () => ({
           sessionReceiptPath: path.join(tempRoot, 'kickoff', 'review-capture-session.json'),
           outputDirectory: path.join(tempRoot, 'vihs-vm-guest-kickoff-smoke', 'full-attempt'),
@@ -374,6 +466,7 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
           },
           evaluatedAtUtc: '2026-04-11T05:10:00.000Z'
         }),
+        spawnImpl,
         spawnSyncImpl,
         sleepImpl: () => {}
       }
@@ -449,6 +542,7 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
       }
       return { status: 0, stdout: '', stderr: '' };
     });
+    const spawnImpl = vi.fn(() => ({ status: 0, stdout: 'alive\n', stderr: '' }));
 
     const receipt = await runVirtualBoxVmGuestKickoffProcedureLane(
       {
@@ -502,17 +596,12 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
             }
           }
         }),
-        startVmAttemptLiveProgressSurfaceImpl: () => ({
-          processId: 1212,
-          sessionReceiptPath: path.join(
+        startVmAttemptLiveProgressSurfaceImpl: () =>
+          buildReadyLiveProgressSurfaceSession(
             tempRoot,
-            'live-progress-surface',
-            'vm-live-progress-surface-session.json'
+            'vihs-vm-guest-kickoff-transient',
+            1212
           ),
-          statePath: path.join(tempRoot, 'vihs-vm-guest-kickoff-transient', 'vm-live-progress-state.json'),
-          windowTitle: 'MPRR Live Progress · vihs-vm-guest-kickoff-transient',
-          targetMonitorPolicy: 'secondary-monitor-then-primary'
-        }),
         startVmAttemptReviewCaptureImpl: () => ({
           sessionReceiptPath: path.join(tempRoot, 'kickoff', 'review-capture-session.json'),
           outputDirectory: path.join(tempRoot, 'vihs-vm-guest-kickoff-transient', 'full-attempt'),
@@ -606,6 +695,7 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
             lines: []
           };
         },
+        spawnImpl,
         spawnSyncImpl,
         sleepImpl: () => {}
       }
@@ -672,6 +762,7 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
       }
       return { status: 0, stdout: '', stderr: '' };
     });
+    const spawnImpl = vi.fn(() => ({ status: 0, stdout: 'alive\n', stderr: '' }));
 
     const receipt = await runVirtualBoxVmGuestKickoffProcedureLane(
       {
@@ -725,17 +816,12 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
             }
           }
         }),
-        startVmAttemptLiveProgressSurfaceImpl: () => ({
-          processId: 1313,
-          sessionReceiptPath: path.join(
+        startVmAttemptLiveProgressSurfaceImpl: () =>
+          buildReadyLiveProgressSurfaceSession(
             tempRoot,
-            'live-progress-surface',
-            'vm-live-progress-surface-session.json'
+            'vihs-vm-guest-kickoff-fail',
+            1313
           ),
-          statePath: path.join(tempRoot, 'vihs-vm-guest-kickoff-fail', 'vm-live-progress-state.json'),
-          windowTitle: 'MPRR Live Progress · vihs-vm-guest-kickoff-fail',
-          targetMonitorPolicy: 'secondary-monitor-then-primary'
-        }),
         startVmAttemptReviewCaptureImpl: () => ({
           sessionReceiptPath: path.join(tempRoot, 'kickoff', 'review-capture-session.json'),
           outputDirectory: path.join(tempRoot, 'vihs-vm-guest-kickoff-fail', 'full-attempt'),
@@ -767,6 +853,7 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
         launchVmFrontendImpl: () => {
           throw new Error('frontend launch failed');
         },
+        spawnImpl,
         spawnSyncImpl,
         killImpl,
         sleepImpl: () => {}
@@ -806,6 +893,7 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
       receiptPath: path.join(tempRoot, 'watchdog-supervisor', 'zero-lineage-startup-watchdog-receipt.json'),
       stopFilePath: path.join(tempRoot, 'watchdog-supervisor', 'zero-lineage-startup-watchdog-stop.json')
     }));
+    const spawnImpl = vi.fn(() => ({ status: 0, stdout: 'alive\n', stderr: '' }));
 
     const receipt = await runVirtualBoxVmGuestKickoffProcedureLane(
       {
@@ -819,24 +907,16 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
         runBootstrapImpl: async () => {
           throw new Error('bootstrap shell failed');
         },
-        startVmAttemptLiveProgressSurfaceImpl: () => ({
-          processId: 1414,
-          sessionReceiptPath: path.join(
-            tempRoot,
-            'live-progress-surface',
-            'vm-live-progress-surface-session.json'
-          ),
-          statePath: path.join(
+        startVmAttemptLiveProgressSurfaceImpl: () =>
+          buildReadyLiveProgressSurfaceSession(
             tempRoot,
             'vihs-vm-guest-kickoff-bootstrap-fail',
-            'vm-live-progress-state.json'
+            1414
           ),
-          windowTitle: 'MPRR Live Progress · vihs-vm-guest-kickoff-bootstrap-fail',
-          targetMonitorPolicy: 'secondary-monitor-then-primary'
-        }),
         startZeroLineageStartupWatchdogImpl,
         stopZeroLineageStartupWatchdogImpl,
         resolveVBoxManageCommandImpl: () => 'VBoxManage.exe',
+        spawnImpl,
         spawnSyncImpl: () => ({ status: 1, stdout: '', stderr: 'VBOX_E_OBJECT_NOT_FOUND' }),
         sleepImpl: () => {}
       }
@@ -853,6 +933,67 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
     );
     expect(receipt.poisonedAttemptClassification?.evidenceBoundary.kind).toBe(
       'late-stage-evidence'
+    );
+  });
+
+  it('fails closed when the live progress surface is blocked before readiness', async () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-kickoff-progress-blocked-'));
+
+    const receipt = await runVirtualBoxVmGuestKickoffProcedureLane(
+      {
+        procedureProfilePath: '/tmp/vihs-vm-guest-kickoff-procedure-profile.json',
+        attemptId: 'vihs-vm-guest-kickoff-progress-blocked',
+        outputRoot: tempRoot
+      },
+      {
+        now: new Date('2026-04-11T05:18:00.000Z'),
+        loadProcedureProfileImpl: () => buildKickoffProfile(),
+        enforceFixtureSelfTestGateImpl: () => ({
+          gateStatus: 'authoritative',
+          nextAdvisedAction: 'allow-downstream-promotion',
+          blockingReasons: [],
+          requiredProofSet: ['dual-packet', 'windows-zero-copy'],
+          outputPath: path.join(tempRoot, 'self-test-gate', 'fixture-self-test-gate.json'),
+          dualPacketGate: {
+            gateStatus: 'authoritative'
+          },
+          windowsZeroCopyGate: {
+            gateStatus: 'authoritative'
+          },
+          evaluatedAtUtc: '2026-04-11T05:18:00.000Z'
+        }),
+        startVmAttemptLiveProgressSurfaceImpl: () => {
+          throw new Error(
+            'live-progress-surface-failed-closed: windows-application-control-blocked'
+          );
+        },
+        sleepImpl: () => {}
+      }
+    );
+
+    expect(receipt.authorityStatus).toBe('non-authoritative');
+    expect(receipt.kickoffStatus).toBe('poisoned');
+    expect(receipt.nonAuthoritativeReasons[0]).toContain(
+      'live-progress-surface-failed-closed: windows-application-control-blocked'
+    );
+    expect(receipt.progressSurface).toBeNull();
+    expect(receipt.startupWatchdog).toBeNull();
+    expect(receipt.cleanup.destroyVmLineage.status).toBe('skipped');
+
+    const progressStatePath = path.join(
+      tempRoot,
+      'vihs-vm-guest-kickoff-progress-blocked',
+      'vm-live-progress-state.json'
+    );
+    const progressState = JSON.parse(fs.readFileSync(progressStatePath, 'utf8'));
+    expect(progressState.stages).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'progress-surface',
+          status: 'failed',
+          failureClass: 'live-progress-surface-failed-closed'
+        })
+      ])
     );
   });
 });

@@ -10,6 +10,10 @@ const script = require('../../scripts/startVmAttemptLiveProgressSurface.js') as 
   buildLaunchCommand: (
     windowsAssemblyPath: string,
     windowsStatePath: string,
+    windowsSessionReceiptPath: string,
+    windowsReadyReceiptPath: string,
+    windowsHeartbeatPath: string,
+    windowsCrashReceiptPath: string,
     windowTitle: string
   ) => string;
   buildSurfaceExecutable: (
@@ -47,6 +51,16 @@ describe('startVmAttemptLiveProgressSurface script', () => {
       'live-progress-surface',
       'vm-live-progress-surface-session.json'
     );
+    const readyReceiptPath = path.join(
+      tempRoot,
+      'live-progress-surface',
+      'vm-live-progress-surface-ready.json'
+    );
+    const heartbeatPath = path.join(
+      tempRoot,
+      'live-progress-surface',
+      'vm-live-progress-surface-heartbeat.json'
+    );
     const spawnImpl = vi.fn(() => ({
       status: 0,
       stdout: JSON.stringify({
@@ -72,7 +86,23 @@ describe('startVmAttemptLiveProgressSurface script', () => {
           }
           return 'C:\\tmp\\vm-live-progress-state.json';
         },
-        spawnImpl
+        spawnImpl,
+        readJsonIfExistsImpl: (candidatePath: string) => {
+          if (candidatePath === readyReceiptPath) {
+            const payload = {
+              schemaVersion: 'vm-live-progress-surface-ready-v1',
+              readyAtUtc: '2026-04-12T17:20:00.000Z',
+              lastSeenAliveAtUtc: '2026-04-12T17:20:00.000Z'
+            };
+            fs.mkdirSync(path.dirname(readyReceiptPath), { recursive: true });
+            fs.writeFileSync(readyReceiptPath, JSON.stringify(payload, null, 2), 'utf8');
+            return payload;
+          }
+          if (!fs.existsSync(candidatePath)) {
+            return null;
+          }
+          return JSON.parse(fs.readFileSync(candidatePath, 'utf8'));
+        }
       }
     );
 
@@ -97,8 +127,90 @@ describe('startVmAttemptLiveProgressSurface script', () => {
       schemaVersion: 'vm-live-progress-state-v1'
     });
     expect(JSON.parse(fs.readFileSync(sessionReceiptPath, 'utf8'))).toMatchObject({
+      status: 'ready',
       processId: 4242,
-      targetMonitorPolicy: 'secondary-monitor-then-primary'
+      targetMonitorPolicy: 'secondary-monitor-then-primary',
+      readyReceiptPath,
+      heartbeatPath
+    });
+    expect(JSON.parse(fs.readFileSync(readyReceiptPath, 'utf8'))).toMatchObject({
+      schemaVersion: 'vm-live-progress-surface-ready-v1'
+    });
+  });
+
+  it('fails closed and retains one failure receipt when Windows blocks the surface before ready', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-live-progress-surface-blocked-'));
+    const statePath = path.join(tempRoot, 'vm-live-progress-state.json');
+    const failureReceiptPath = path.join(
+      tempRoot,
+      'live-progress-surface',
+      'vm-live-progress-surface-failure.json'
+    );
+    const launchBoundaryReceiptPath = path.join(
+      tempRoot,
+      'live-progress-surface',
+      'vm-live-progress-surface-launch-boundary.json'
+    );
+
+    expect(() =>
+      script.startVmAttemptLiveProgressSurface(
+        {
+          attemptId: 'vihs-live-progress-blocked',
+          statePath
+        },
+        {
+          buildSurfaceExecutableImpl: () => '/tmp/ReviewCaptureLiveProgressSurface.dll',
+          translateLinuxPathToWindowsImpl: (linuxPath: string) => {
+            if (linuxPath === '/tmp/ReviewCaptureLiveProgressSurface.dll') {
+              return 'C:\\tmp\\ReviewCaptureLiveProgressSurface.dll';
+            }
+            return 'C:\\tmp\\vm-live-progress-state.json';
+          },
+          spawnImpl: vi.fn(() => ({
+            status: 0,
+            stdout: JSON.stringify({
+              processId: 5252,
+              statePath: 'C:\\tmp\\vm-live-progress-state.json',
+              windowTitle: 'MPRR Live Progress · attempt',
+              targetMonitorPolicy: 'secondary-monitor-then-primary'
+            }),
+            stderr: ''
+          })),
+          isWindowsProcessAliveImpl: () => false,
+          collectWindowsEventEvidenceImpl: () => ({
+            collectionStatus: 'collected',
+            codeIntegrityEvents: [
+              {
+                Id: 3033,
+                Message:
+                  'Code Integrity determined that a process attempted to load a file that did not meet the security requirements.'
+              }
+            ],
+            applicationEvents: [
+              {
+                Id: 1026,
+                Message:
+                  'Application Control policy has blocked this file. FileLoadException ReviewCaptureLiveProgressSurface.dll'
+              }
+            ]
+          }),
+          pollIntervalMs: 1,
+          readyTimeoutMs: 5
+        }
+      )
+    ).toThrow('live-progress-surface-failed-closed: windows-application-control-blocked');
+
+    expect(JSON.parse(fs.readFileSync(failureReceiptPath, 'utf8'))).toMatchObject({
+      schemaVersion: 'vm-live-progress-surface-failure-v1',
+      failureClass: 'windows-application-control-blocked',
+      processId: 5252,
+      launchMode: 'repo-local-debug-dll-via-dotnet',
+      binaryBoundaryClass: 'diagnostic-only'
+    });
+    expect(JSON.parse(fs.readFileSync(launchBoundaryReceiptPath, 'utf8'))).toMatchObject({
+      schemaVersion: 'vm-live-progress-surface-launch-boundary-v1',
+      status: 'failed',
+      failureClass: 'windows-application-control-blocked'
     });
   });
 });

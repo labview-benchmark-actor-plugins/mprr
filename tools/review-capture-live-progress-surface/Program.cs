@@ -1,10 +1,21 @@
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.Json.Nodes;
 using System.Text.Json;
 using System.Windows.Forms;
 
-var options = LiveProgressOptions.Parse(args);
+LiveProgressOptions options;
+try
+{
+    options = LiveProgressOptions.Parse(args);
+}
+catch (Exception ex)
+{
+    Console.Error.WriteLine(ex.Message);
+    return;
+}
+
 ApplicationConfiguration.Initialize();
 NativeMethods.SetProcessDPIAware();
 Application.Run(new LiveProgressForm(options));
@@ -18,6 +29,10 @@ internal static class NativeMethods
 internal sealed class LiveProgressOptions
 {
     internal string StatePath { get; set; } = string.Empty;
+    internal string SessionReceiptPath { get; set; } = string.Empty;
+    internal string ReadyReceiptPath { get; set; } = string.Empty;
+    internal string HeartbeatPath { get; set; } = string.Empty;
+    internal string CrashReceiptPath { get; set; } = string.Empty;
 
     internal string WindowTitle { get; set; } = "MPRR Live Progress";
 
@@ -43,6 +58,30 @@ internal sealed class LiveProgressOptions
                 continue;
             }
 
+            if (argument is "--session-receipt-path")
+            {
+                parsed.SessionReceiptPath = RequireValue(argument, args, ref index);
+                continue;
+            }
+
+            if (argument is "--ready-receipt-path")
+            {
+                parsed.ReadyReceiptPath = RequireValue(argument, args, ref index);
+                continue;
+            }
+
+            if (argument is "--heartbeat-path")
+            {
+                parsed.HeartbeatPath = RequireValue(argument, args, ref index);
+                continue;
+            }
+
+            if (argument is "--crash-receipt-path")
+            {
+                parsed.CrashReceiptPath = RequireValue(argument, args, ref index);
+                continue;
+            }
+
             if (argument is "--poll-interval-ms")
             {
                 parsed.PollIntervalMilliseconds = int.Parse(RequireValue(argument, args, ref index));
@@ -58,7 +97,7 @@ internal sealed class LiveProgressOptions
             if (argument is "--help" or "-h")
             {
                 throw new InvalidOperationException(
-                    "Usage: ReviewCaptureLiveProgressSurface.dll --state-path <path> [--window-title <title>] [--poll-interval-ms <integer>] [--close-after-terminal-seconds <integer>]");
+                    "Usage: ReviewCaptureLiveProgressSurface.dll --state-path <path> --session-receipt-path <path> --ready-receipt-path <path> --heartbeat-path <path> --crash-receipt-path <path> [--window-title <title>] [--poll-interval-ms <integer>] [--close-after-terminal-seconds <integer>]");
             }
 
             throw new InvalidOperationException($"Unknown argument: {argument}");
@@ -67,6 +106,14 @@ internal sealed class LiveProgressOptions
         if (string.IsNullOrWhiteSpace(parsed.StatePath))
         {
             throw new InvalidOperationException("--state-path is required.");
+        }
+        if (string.IsNullOrWhiteSpace(parsed.SessionReceiptPath)
+            || string.IsNullOrWhiteSpace(parsed.ReadyReceiptPath)
+            || string.IsNullOrWhiteSpace(parsed.HeartbeatPath)
+            || string.IsNullOrWhiteSpace(parsed.CrashReceiptPath))
+        {
+            throw new InvalidOperationException(
+                "--session-receipt-path, --ready-receipt-path, --heartbeat-path, and --crash-receipt-path are required.");
         }
 
         return parsed;
@@ -97,8 +144,11 @@ internal sealed class LiveProgressForm : Form
     private readonly TextBox eventTextBox;
     private readonly Label footerLabel;
     private DateTimeOffset? terminalObservedAt;
+    private DateTimeOffset? readyObservedAt;
     private string? lastLoadedHash;
     private string? lastOverallStatus;
+    private bool crashReceiptWritten;
+    private bool exitRequested;
 
     internal LiveProgressForm(LiveProgressOptions options)
     {
@@ -107,6 +157,15 @@ internal sealed class LiveProgressForm : Form
         {
             Interval = Math.Max(200, options.PollIntervalMilliseconds)
         };
+
+        Application.ThreadException += (_, eventArgs) =>
+            TryWriteCrashReceipt("ui-thread-exception", eventArgs.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, eventArgs) =>
+            TryWriteCrashReceipt(
+                "unhandled-exception",
+                eventArgs.ExceptionObject as Exception
+                ?? new InvalidOperationException(Convert.ToString(eventArgs.ExceptionObject) ?? "unknown-unhandled-exception")
+            );
 
         Text = options.WindowTitle;
         StartPosition = FormStartPosition.Manual;
@@ -231,6 +290,7 @@ internal sealed class LiveProgressForm : Form
         timer.Tick += (_, _) => RefreshState();
         Shown += (_, _) =>
         {
+            EmitReadyReceipt();
             RefreshState();
             timer.Start();
         };
@@ -238,6 +298,10 @@ internal sealed class LiveProgressForm : Form
         {
             timer.Stop();
             timer.Dispose();
+            if (!exitRequested && !IsTerminal(lastOverallStatus))
+            {
+                TryWriteCrashReceipt("form-closed", null);
+            }
         };
     }
 
@@ -259,6 +323,152 @@ internal sealed class LiveProgressForm : Form
     {
         var secondaryScreen = Screen.AllScreens.FirstOrDefault(screen => !screen.Primary);
         return (secondaryScreen ?? Screen.PrimaryScreen ?? Screen.AllScreens[0]).WorkingArea;
+    }
+
+    private void EmitReadyReceipt()
+    {
+        if (readyObservedAt is not null)
+        {
+            return;
+        }
+
+        var state = LoadState();
+        var now = DateTimeOffset.UtcNow;
+        readyObservedAt = now;
+        var payload = new JsonObject
+        {
+            ["schemaVersion"] = "vm-live-progress-surface-ready-v1",
+            ["readyAtUtc"] = now.ToString("O"),
+            ["processId"] = Environment.ProcessId,
+            ["statePath"] = options.StatePath,
+            ["sessionReceiptPath"] = options.SessionReceiptPath,
+            ["readyReceiptPath"] = options.ReadyReceiptPath,
+            ["heartbeatPath"] = options.HeartbeatPath,
+            ["crashReceiptPath"] = options.CrashReceiptPath,
+            ["windowTitle"] = options.WindowTitle,
+            ["overallStatus"] = state?.OverallStatus ?? "unknown",
+            ["currentPhaseId"] = state?.CurrentPhase?.Id ?? "unknown"
+        };
+        WriteJson(options.ReadyReceiptPath, payload);
+        UpdateSessionReceiptStatus("ready", now);
+        WriteHeartbeat(state);
+    }
+
+    private void WriteHeartbeat(LiveProgressState? state = null)
+    {
+        if (readyObservedAt is null || crashReceiptWritten)
+        {
+            return;
+        }
+
+        var effectiveState = state ?? LoadState();
+        var now = DateTimeOffset.UtcNow;
+        var payload = new JsonObject
+        {
+            ["schemaVersion"] = "vm-live-progress-surface-heartbeat-v1",
+            ["lastSeenAliveAtUtc"] = now.ToString("O"),
+            ["processId"] = Environment.ProcessId,
+            ["statePath"] = options.StatePath,
+            ["readyReceiptPath"] = options.ReadyReceiptPath,
+            ["overallStatus"] = effectiveState?.OverallStatus ?? "unknown",
+            ["currentPhaseId"] = effectiveState?.CurrentPhase?.Id ?? "unknown",
+            ["surfacePhase"] = readyObservedAt is null ? "launching" : "ready"
+        };
+        WriteJson(options.HeartbeatPath, payload);
+        UpdateSessionReceiptStatus("running", now);
+    }
+
+    private void TryWriteCrashReceipt(string failureClass, Exception? exception)
+    {
+        if (crashReceiptWritten)
+        {
+            return;
+        }
+
+        crashReceiptWritten = true;
+        var state = LoadState();
+        var now = DateTimeOffset.UtcNow;
+        var payload = new JsonObject
+        {
+            ["schemaVersion"] = "vm-live-progress-surface-crash-v1",
+            ["crashedAtUtc"] = now.ToString("O"),
+            ["processId"] = Environment.ProcessId,
+            ["statePath"] = options.StatePath,
+            ["sessionReceiptPath"] = options.SessionReceiptPath,
+            ["readyReceiptPath"] = options.ReadyReceiptPath,
+            ["heartbeatPath"] = options.HeartbeatPath,
+            ["failureClass"] = failureClass,
+            ["surfacePhase"] = readyObservedAt is null ? "pre-ready" : "post-ready",
+            ["overallStatus"] = state?.OverallStatus ?? "unknown",
+            ["currentPhaseId"] = state?.CurrentPhase?.Id ?? "unknown",
+            ["exceptionType"] = exception?.GetType().FullName,
+            ["message"] = exception?.Message,
+            ["stackTrace"] = exception?.StackTrace
+        };
+        WriteJson(options.CrashReceiptPath, payload);
+        UpdateSessionReceiptStatus("crashed", now);
+    }
+
+    private void UpdateSessionReceiptStatus(string status, DateTimeOffset observedAt)
+    {
+        JsonObject sessionReceipt;
+        if (File.Exists(options.SessionReceiptPath))
+        {
+            var existing = TryReadSharedText(options.SessionReceiptPath);
+            sessionReceipt = string.IsNullOrWhiteSpace(existing)
+                ? new JsonObject()
+                : JsonNode.Parse(existing)?.AsObject() ?? new JsonObject();
+        }
+        else
+        {
+            sessionReceipt = new JsonObject();
+        }
+
+        sessionReceipt["status"] = status;
+        sessionReceipt["processId"] = Environment.ProcessId;
+        sessionReceipt["readyReceiptPath"] = options.ReadyReceiptPath;
+        sessionReceipt["heartbeatPath"] = options.HeartbeatPath;
+        sessionReceipt["crashReceiptPath"] = options.CrashReceiptPath;
+        if (readyObservedAt is not null)
+        {
+            sessionReceipt["readyAtUtc"] = readyObservedAt.Value.ToString("O");
+        }
+
+        sessionReceipt["lastObservedAtUtc"] = observedAt.ToString("O");
+        if (status == "crashed")
+        {
+            sessionReceipt["crashedAtUtc"] = observedAt.ToString("O");
+        }
+
+        WriteJson(options.SessionReceiptPath, sessionReceipt);
+    }
+
+    private LiveProgressState? LoadState()
+    {
+        if (!File.Exists(options.StatePath))
+        {
+            return null;
+        }
+
+        var json = TryReadSharedText(options.StatePath);
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return null;
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<LiveProgressState>(
+                json,
+                new JsonSerializerOptions
+                {
+                    PropertyNameCaseInsensitive = true
+                });
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     private void RefreshState()
@@ -319,6 +529,7 @@ internal sealed class LiveProgressForm : Form
         eventTextBox.Text = BuildEventText(state);
         footerLabel.Text = BuildFooterText(state);
         lastOverallStatus = state.OverallStatus;
+        WriteHeartbeat(state);
 
         EvaluateTerminalAutoClose(state.OverallStatus);
     }
@@ -334,6 +545,8 @@ internal sealed class LiveProgressForm : Form
         terminalObservedAt ??= DateTimeOffset.UtcNow;
         if (DateTimeOffset.UtcNow - terminalObservedAt >= TimeSpan.FromSeconds(options.CloseAfterTerminalSeconds))
         {
+            exitRequested = true;
+            UpdateSessionReceiptStatus("terminal", DateTimeOffset.UtcNow);
             Close();
         }
     }
@@ -351,6 +564,42 @@ internal sealed class LiveProgressForm : Form
         eventTextBox.Text = string.Empty;
         footerLabel.Text = DateTimeOffset.UtcNow.ToString("u");
         terminalObservedAt = null;
+    }
+
+    private static void WriteJson(string filePath, JsonNode payload)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
+        File.WriteAllText(
+            filePath,
+            payload.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + Environment.NewLine);
+    }
+
+    private static string? TryReadSharedText(string filePath, int maxAttempts = 5, int delayMilliseconds = 25)
+    {
+        for (var attempt = 0; attempt < maxAttempts; attempt += 1)
+        {
+            try
+            {
+                using var stream = new FileStream(
+                    filePath,
+                    FileMode.Open,
+                    FileAccess.Read,
+                    FileShare.ReadWrite | FileShare.Delete);
+                using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+                return reader.ReadToEnd();
+            }
+            catch (IOException)
+            {
+                if (attempt >= maxAttempts - 1)
+                {
+                    return null;
+                }
+
+                Thread.Sleep(delayMilliseconds);
+            }
+        }
+
+        return null;
     }
 
     private static bool IsTerminal(string? overallStatus)

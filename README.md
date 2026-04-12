@@ -612,6 +612,14 @@ blocked `ReviewCaptureLiveProgressSurface.dll` from the repo-local debug
 output while the lane still continued. The governed follow-on is now split
 into four branches: fail-closed live-progress gating, blocked-launch evidence,
 published Windows binary launch boundary, and proof or gate-promotion.
+The blocked-launch detection branch is now implemented: the kickoff,
+preparation, and ready-from-zero lanes fail closed when the live progress
+surface never becomes ready, is blocked, or loses liveness, and the retained
+receipt family now includes `vm-live-progress-surface-launch-boundary.json`
+and `vm-live-progress-surface-failure.json` with Windows event evidence when
+available. The next branch is the published Windows binary boundary, because
+the current `bin/Debug/net8.0-windows/ReviewCaptureLiveProgressSurface.dll`
+launch remains diagnostic-only.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one
