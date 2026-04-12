@@ -1534,6 +1534,8 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizeWhitespace(srs)).toContain('fresh` versus `carried-forward');
     expect(normalizeWhitespace(srs)).toContain('stay separate from the sealed segment publication authority');
     expect(normalizeWhitespace(srs)).toContain('first 4-phase writer or reader handshake');
+    expect(normalizeWhitespace(srs)).toContain('resolve a packet timestamp to one published-readable paired segment');
+    expect(normalizeWhitespace(srs)).toContain('cross-check that image against one screenshot fallback proof retained once per sealed segment');
 
     for (const testId of [
       'TEST-DOC-001',
@@ -1746,6 +1748,8 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('runReviewCaptureSuccessorBenchmarkOverlayRetentionContractScript.test.ts');
     expect(testPlan).toContain('loadSuccessorFeedbackSealedPublicationHandshakeProfileScript.test.ts');
     expect(testPlan).toContain('runReviewCaptureSuccessorSealedPublicationHandshakeContractScript.test.ts');
+    expect(testPlan).toContain('loadSuccessorFeedbackAgentFeedbackReaderProofProfileScript.test.ts');
+    expect(testPlan).toContain('runReviewCaptureSuccessorAgentFeedbackReaderProofScript.test.ts');
     expect(normalizedTestPlan).toContain('prerecorded playback corpora');
     expect(normalizedTestPlan).toContain('asymmetric-short-vs-long');
     expect(normalizedTestPlan).toContain('real-E-near-full');
@@ -1771,6 +1775,8 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedTestPlan).toContain('time-based');
     expect(normalizedTestPlan).toContain('published-readable');
     expect(normalizedTestPlan).toContain('acknowledgement or read-position evidence');
+    expect(normalizedTestPlan).toContain('same-segment screenshot fallback proof');
+    expect(normalizedTestPlan).toContain('10-second sealed feedback target');
     expect(normalizedTestPlan).toContain('five-second countdown');
     expect(normalizedTestPlan).toContain('emergency abort');
     expect(testPlan).toContain('separate packet-structure ADR');
