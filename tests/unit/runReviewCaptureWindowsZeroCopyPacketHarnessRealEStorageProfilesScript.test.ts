@@ -16,6 +16,18 @@ const scriptPath = path.resolve(
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const script = require(scriptPath) as {
   expectedReceiptSetSchema: string;
+  writeBytesWithOptionalRateLimit: (
+    filePath: string,
+    requestedBytes: number,
+    context: Record<string, unknown>
+  ) => Record<string, unknown>;
+  runStorageProfile: (
+    parsed: Record<string, unknown>,
+    profileName: string,
+    attemptId: string,
+    outputDirectory: string,
+    deps?: Record<string, unknown>
+  ) => Record<string, unknown>;
 };
 
 describe('runReviewCaptureWindowsZeroCopyPacketHarnessRealEStorageProfiles script', () => {
@@ -129,4 +141,72 @@ describe('runReviewCaptureWindowsZeroCopyPacketHarnessRealEStorageProfiles scrip
       expect(Number(profile.partialArtifactCount)).toBeGreaterThan(0);
     }
   );
+
+  it('classifies actual storage-exhaustion faults on the benchmark write and cleans up reserve artifacts', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-zero-copy-real-e-enospc-'));
+    const outputDirectory = path.join(tempRoot, 'storage-output');
+    const storageRoot = path.join(tempRoot, 'storage-root');
+    fs.mkdirSync(storageRoot, { recursive: true });
+    fs.mkdirSync(outputDirectory, { recursive: true });
+
+    let writeCallCount = 0;
+
+    const profile = script.runStorageProfile(
+      {
+        storageRoot,
+        writableByteBudget: null,
+        targetFreeBytes: 4 * 1024 * 1024,
+        benchmarkRateBytesPerSecond: 2 * 1024 * 1024,
+        benchmarkDurationMilliseconds: 1000,
+        chunkBytes: 16 * 1024 * 1024,
+        fullHeadroomBytes: 2 * 1024 * 1024
+      },
+      'real-E-full',
+      'mprr-zero-copy-real-e-enospc',
+      outputDirectory,
+      {
+        statFreeBytesImpl: () => 10 * 1024 * 1024,
+        writeBytesWithOptionalRateLimitImpl: (
+          filePath: string,
+          requestedBytes: number,
+          context: Record<string, unknown>
+        ) =>
+          script.writeBytesWithOptionalRateLimit(filePath, requestedBytes, {
+            ...context,
+            fsOps: {
+              mkdirSync: fs.mkdirSync.bind(fs),
+              openSync: fs.openSync.bind(fs),
+              closeSync: fs.closeSync.bind(fs),
+              writeSync: (
+                fd: number,
+                buffer: NodeJS.ArrayBufferView,
+                offset: number,
+                length: number,
+                position?: number | null
+              ) => {
+                writeCallCount += 1;
+                if (writeCallCount === 2) {
+                  const error = new Error('disk full') as NodeJS.ErrnoException;
+                  error.code = 'EIO';
+                  throw error;
+                }
+
+                return fs.writeSync(fd, buffer, offset, length, position);
+              }
+            }
+          })
+      }
+    );
+
+    expect(profile).toMatchObject({
+      profileName: 'real-E-full',
+      profileOutcome: 'authoritative',
+      firstFailedWriteStage: 'benchmark-write',
+      failureErrorCode: 'EIO',
+      recoveryOutcome: 'recovered-space-restored'
+    });
+    expect(Number(profile.partialArtifactCount)).toBeGreaterThan(0);
+    expect(fs.existsSync(path.join(outputDirectory, 'reserve.bin'))).toBe(false);
+    expect(fs.existsSync(path.join(outputDirectory, 'full-benchmark.bin'))).toBe(false);
+  });
 });
