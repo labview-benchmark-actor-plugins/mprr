@@ -20,6 +20,9 @@ const {
   stopVmAttemptOperatorEventRecorder
 } = require('./stopVmAttemptOperatorEventRecorder.js');
 const {
+  runReviewCaptureRealAttemptDualPacketExport
+} = require('./runReviewCaptureRealAttemptDualPacketExport.js');
+const {
   buildInitialVmLiveProgressState,
   pushLiveProgressEvent,
   setCurrentPhase,
@@ -1032,6 +1035,8 @@ function cleanupKickoffSupportingRuntime(kickoffReceipt, reason, deps = {}) {
     deps.stopVmAttemptReviewCaptureImpl ?? stopVmAttemptReviewCapture;
   const stopVmAttemptOperatorEventRecorderImpl =
     deps.stopVmAttemptOperatorEventRecorderImpl ?? stopVmAttemptOperatorEventRecorder;
+  const runReviewCaptureRealAttemptDualPacketExportImpl =
+    deps.runReviewCaptureRealAttemptDualPacketExportImpl ?? runReviewCaptureRealAttemptDualPacketExport;
   const progressOutput = deps.progressOutput ?? null;
   const progressStatePath = kickoffReceipt?.progressSurface?.statePath ?? null;
   if (progressStatePath) {
@@ -1043,19 +1048,19 @@ function cleanupKickoffSupportingRuntime(kickoffReceipt, reason, deps = {}) {
           id: 'cleanup',
           label: 'Cleanup',
           status: 'running',
-          detail: 'Stopping review capture, sealing operator-event transport, and terminating the seed server.',
+          detail: 'Stopping review capture, sealing operator-event transport, exporting dual-packet replay artifacts, and terminating the seed server.',
           progressPercent: 92
         });
         upsertStage(state, 'cleanup', {
           label: 'Cleanup',
           status: 'running',
-          detail: 'Stopping review capture, sealing operator-event transport, and terminating the seed server.',
+          detail: 'Stopping review capture, sealing operator-event transport, exporting dual-packet replay artifacts, and terminating the seed server.',
           progressPercent: 92
         });
         setOperatorAction(
           state,
           'wait',
-          'Wait while the supporting kickoff runtime seals retained evidence and terminates cleanly.'
+          'Wait while the supporting kickoff runtime seals retained evidence, exports replay artifacts, and terminates cleanly.'
         );
         pushLiveProgressEvent(state, `Supporting kickoff runtime cleanup started: ${reason}`);
         return state;
@@ -1137,6 +1142,36 @@ function cleanupKickoffSupportingRuntime(kickoffReceipt, reason, deps = {}) {
         status: 'skipped',
         reason: 'operator-event-recorder-not-started'
       };
+  const dualPacketExport = operatorEventRecorderStop?.files?.finalReceiptPath
+    && reviewCaptureStop?.outputDirectory
+    ? (() => {
+        try {
+          return runReviewCaptureRealAttemptDualPacketExportImpl(
+            {
+              reviewCaptureFinalReceiptPath: path.join(
+                reviewCaptureStop.outputDirectory,
+                'review-capture-final.json'
+              ),
+              operatorEventFinalReceiptPath: operatorEventRecorderStop.files.finalReceiptPath,
+              outputDirectory: reviewCaptureStop.outputDirectory,
+              statePath: progressStatePath
+            },
+            deps
+          );
+        } catch (error) {
+          return {
+            attempted: true,
+            status: 'error',
+            authoritativeOutcome: 'non-authoritative',
+            reason: error instanceof Error ? error.message : String(error)
+          };
+        }
+      })()
+    : {
+        attempted: false,
+        status: 'skipped',
+        reason: 'dual-packet-export-prerequisites-unavailable'
+      };
 
   return {
     seedServerTermination: kickoffReceipt?.autoinstallSeed?.serverPid
@@ -1147,7 +1182,8 @@ function cleanupKickoffSupportingRuntime(kickoffReceipt, reason, deps = {}) {
           reason: 'seed-server-not-started'
         },
     reviewCaptureStop,
-    operatorEventRecorderStop
+    operatorEventRecorderStop,
+    dualPacketExport
   };
 }
 
@@ -1418,12 +1454,17 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
       'guest-ready-from-zero-complete',
       deps
     );
+    if (receipt.supportingRuntimeCleanup?.dualPacketExport?.authoritativeOutcome !== 'authoritative') {
+      throw new Error(
+        `supporting-runtime-cleanup-not-authoritative: ${receipt.supportingRuntimeCleanup?.dualPacketExport?.reason ?? 'dual-packet-export-not-authoritative'}`
+      );
+    }
     if (kickoffReceipt?.progressSurface?.statePath) {
       updateVmLiveProgressState(
         kickoffReceipt.progressSurface.statePath,
         (state) => {
           state.overallStatus = 'ready';
-          state.summary = 'Zero-lineage guest-ready control plane completed and the supporting kickoff runtime sealed cleanly.';
+          state.summary = 'Zero-lineage guest-ready control plane completed and the supporting kickoff runtime sealed the replay export cleanly.';
           setCurrentPhase(state, {
             id: 'guest-ready-complete',
             label: 'Guest-ready complete',
@@ -1434,7 +1475,7 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
           upsertStage(state, 'cleanup', {
             label: 'Cleanup',
             status: 'completed',
-            detail: 'Supporting kickoff runtime sealed cleanly.',
+            detail: 'Supporting kickoff runtime sealed review capture, operator-event transport, and dual-packet replay artifacts cleanly.',
             progressPercent: 100
           });
           setOperatorAction(
@@ -1541,7 +1582,7 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
     if (kickoffReceipt?.progressSurface?.statePath) {
       if (isOperatorControlStopReason(reason)) {
         const cleanupSummary = receipt.supportingRuntimeCleanup
-          ? 'Review-capture sealing, operator-event transport sealing, and supporting runtime cleanup finished after operator stop.'
+          ? 'Review-capture sealing, operator-event transport sealing, dual-packet export, and supporting runtime cleanup finished after operator stop.'
           : 'Operator stop was acknowledged before supporting runtime cleanup was needed.';
         retainStopSealLiveProgressCompletion(
           kickoffReceipt.progressSurface.statePath,

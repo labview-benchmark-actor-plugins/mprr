@@ -304,7 +304,15 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane stop seal visibility', 
       });
       return {
         authorityStatus: 'authoritative',
-        status: 'sealed'
+        status: 'sealed',
+        files: {
+          finalReceiptPath: path.join(
+            tempRoot,
+            'kickoff-output',
+            'operator-event-recorder',
+            'operator-event-recorder-final.json'
+          )
+        }
       };
     });
 
@@ -349,6 +357,15 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane stop seal visibility', 
         })),
         stopVmAttemptReviewCaptureImpl,
         stopVmAttemptOperatorEventRecorderImpl,
+        runReviewCaptureRealAttemptDualPacketExportImpl: vi.fn(() => ({
+          status: 'completed',
+          authoritativeOutcome: 'authoritative',
+          manifestPath: 'dual-packet-manifest.json',
+          correlationReceiptPath: 'dual-packet-correlation-receipt.json',
+          shortPacketAnalysisSummaryPath: 'short-packet-analysis-summary.json',
+          shortPacketCount: 203,
+          longPacketCount: 100
+        })),
         killImpl: vi.fn()
       }
     );

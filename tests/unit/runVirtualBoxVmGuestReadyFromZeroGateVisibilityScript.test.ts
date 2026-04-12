@@ -75,6 +75,12 @@ describe('runVirtualBoxVmGuestReadyFromZero gate visibility', () => {
       vmName: 'vi-history-suite-ubuntu-24.04.4',
       outputDirectory: path.join(tempRoot, 'kickoff-output'),
       kickoffDirectory: path.join(tempRoot, 'kickoff'),
+      reviewCapture: {
+        sessionReceiptPath: path.join(tempRoot, 'kickoff', 'review-capture-session.json')
+      },
+      operatorEventRecorder: {
+        sessionReceiptPath: path.join(tempRoot, 'kickoff', 'operator-event-recorder-session.json')
+      },
       preKickoffLiveSelfTest: options.preKickoffLiveSelfTest
     }));
 
@@ -268,6 +274,32 @@ describe('runVirtualBoxVmGuestReadyFromZero gate visibility', () => {
             installedExtensionId: 'svelderrainruiz.vi-history-suite',
             capturedAt: '2026-04-11T08:08:00.000Z'
           }
+        })),
+        stopVmAttemptReviewCaptureImpl: vi.fn(() => ({
+          authorityStatus: 'authoritative',
+          finalStatus: 'sealed',
+          outputDirectory: path.join(tempRoot, 'kickoff-output')
+        })),
+        stopVmAttemptOperatorEventRecorderImpl: vi.fn(() => ({
+          authorityStatus: 'authoritative',
+          status: 'sealed',
+          files: {
+            finalReceiptPath: path.join(
+              tempRoot,
+              'kickoff-output',
+              'operator-event-recorder',
+              'operator-event-recorder-final.json'
+            )
+          }
+        })),
+        runReviewCaptureRealAttemptDualPacketExportImpl: vi.fn(() => ({
+          status: 'completed',
+          authoritativeOutcome: 'authoritative',
+          manifestPath: 'dual-packet-manifest.json',
+          correlationReceiptPath: 'dual-packet-correlation-receipt.json',
+          shortPacketAnalysisSummaryPath: 'short-packet-analysis-summary.json',
+          shortPacketCount: 19,
+          longPacketCount: 8
         }))
       }
     );

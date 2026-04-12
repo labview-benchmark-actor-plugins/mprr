@@ -604,6 +604,13 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
   it('retains one authoritative combined receipt when kickoff and preparation both succeed', async () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-ready-from-zero-'));
     const kickoffReceiptPath = path.join(tempRoot, 'kickoff', 'kickoff-receipt.json');
+    const captureFinalReceiptPath = path.join(tempRoot, 'kickoff-output', 'review-capture-final.json');
+    fs.mkdirSync(path.dirname(captureFinalReceiptPath), { recursive: true });
+    fs.writeFileSync(
+      captureFinalReceiptPath,
+      `${JSON.stringify({ authorityStatus: 'authoritative', finalStatus: 'sealed', frameCount: 100 })}\n`,
+      'utf8'
+    );
 
     const receipt = await runVirtualBoxVmGuestReadyFromZeroProcedureLane(
       {
@@ -623,7 +630,14 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
           vmProfileId: 'ubuntu-24.04-lts-desktop-amd64',
           vmName: 'vi-history-suite-ubuntu-24.04.4',
           outputDirectory: path.join(tempRoot, 'kickoff-output'),
-          kickoffDirectory: path.join(tempRoot, 'kickoff')
+          kickoffDirectory: path.join(tempRoot, 'kickoff'),
+          reviewCapture: {
+            sessionReceiptPath: path.join(tempRoot, 'kickoff', 'review-capture-session.json'),
+            finalReceiptPath: captureFinalReceiptPath
+          },
+          operatorEventRecorder: {
+            sessionReceiptPath: path.join(tempRoot, 'kickoff', 'operator-event-recorder-session.json')
+          }
         })),
         runVirtualBoxVmGuestPreparationProcedureLaneImpl: vi.fn(() => ({
           files: { receiptPath: path.join(tempRoot, 'prep', 'prep-receipt.json') },
@@ -641,6 +655,32 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
             installedExtensionId: 'svelderrainruiz.vi-history-suite',
             capturedAt: '2026-04-11T06:08:00.000Z'
           }
+        })),
+        stopVmAttemptReviewCaptureImpl: vi.fn(() => ({
+          authorityStatus: 'authoritative',
+          finalStatus: 'sealed',
+          outputDirectory: path.join(tempRoot, 'kickoff-output')
+        })),
+        stopVmAttemptOperatorEventRecorderImpl: vi.fn(() => ({
+          authorityStatus: 'authoritative',
+          status: 'sealed',
+          files: {
+            finalReceiptPath: path.join(
+              tempRoot,
+              'kickoff-output',
+              'operator-event-recorder',
+              'operator-event-recorder-final.json'
+            )
+          }
+        })),
+        runReviewCaptureRealAttemptDualPacketExportImpl: vi.fn(() => ({
+          status: 'completed',
+          authoritativeOutcome: 'authoritative',
+          manifestPath: 'dual-packet-manifest.json',
+          correlationReceiptPath: 'dual-packet-correlation-receipt.json',
+          shortPacketAnalysisSummaryPath: 'short-packet-analysis-summary.json',
+          shortPacketCount: 203,
+          longPacketCount: 100
         }))
       }
     );
@@ -720,9 +760,20 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
     }));
     const stopVmAttemptOperatorEventRecorderImpl = vi.fn(() => ({
       authorityStatus: 'authoritative',
-      status: 'sealed'
+      status: 'sealed',
+      files: {
+        finalReceiptPath: path.join(
+          tempRoot,
+          'kickoff-output',
+          'operator-event-recorder',
+          'operator-event-recorder-final.json'
+        )
+      }
     }));
-    const killImpl = vi.fn();
+    const killImpl = vi.fn(() => ({
+      attempted: true,
+      status: 'terminated'
+    }));
     const progressStatePath = path.join(tempRoot, 'kickoff-output', 'vm-live-progress-state.json');
     fs.mkdirSync(path.dirname(progressStatePath), { recursive: true });
     fs.writeFileSync(
@@ -796,6 +847,15 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
         })),
         stopVmAttemptReviewCaptureImpl,
         stopVmAttemptOperatorEventRecorderImpl,
+        runReviewCaptureRealAttemptDualPacketExportImpl: vi.fn(() => ({
+          status: 'completed',
+          authoritativeOutcome: 'authoritative',
+          manifestPath: 'dual-packet-manifest.json',
+          correlationReceiptPath: 'dual-packet-correlation-receipt.json',
+          shortPacketAnalysisSummaryPath: 'short-packet-analysis-summary.json',
+          shortPacketCount: 203,
+          longPacketCount: 100
+        })),
         killImpl
       }
     );
@@ -804,6 +864,9 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
     expect(receipt.readyStatus).toBe('poisoned');
     expect(receipt.supportingRuntimeCleanup?.reviewCaptureStop?.finalStatus).toBe('sealed');
     expect(receipt.supportingRuntimeCleanup?.operatorEventRecorderStop?.status).toBe('sealed');
+    expect(receipt.supportingRuntimeCleanup?.dualPacketExport?.authoritativeOutcome).toBe(
+      'authoritative'
+    );
     expect(receipt.poisonedAttemptClassification?.lastCompletedStage?.stageId).toBe('kickoff');
     expect(receipt.poisonedAttemptClassification?.firstMissingOrFailedStage?.stageId).toBe(
       'preparation'

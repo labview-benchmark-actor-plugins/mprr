@@ -162,6 +162,11 @@ in the `vi-history-suite` tranche:
   capture lane can retain replay-ready cursor, click, replay-compatible
   keyboard, and automatic governed start/stop trigger transport lineage
   alongside the authoritative screen-evidence lane
+- one streaming-safe real-attempt dual-packet export boundary so the
+  Windows-host capture stop lane, VM guest capture stop lane, and real
+  zero-lineage supporting-runtime cleanup path retain `short.tdms`,
+  `long.tdms`, and the raw dual-packet replay family under the real attempt
+  root instead of stopping at screen evidence plus operator-event transport
 - VM review-capture runtime and VirtualBox bootstrap proof surfaces
 
 The current Windows-host replay script and artifact names keep the
@@ -537,6 +542,23 @@ when that receipt is too short, over budget, or non-authoritative, keeps the
 visible live progress surface in explicit sealing and cleanup after `Stop`,
 and now retains one combined proof receipt through
 `npm run fixture:vihs:proof:real-vm-stopwatch-seal`.
+The next replay-boundary correction now lives in
+`docs/architecture/adr/ADR-0037-real-attempt-raw-dual-packet-export-integration-for-replay-capable-capture-lanes.md`
+and
+`docs/architecture/roadmaps/real-vm-dual-packet-export-integration-roadmap.md`.
+That slice adds one streaming-safe raw exporter in
+`tools/review-capture-real-attempt-dual-packet-exporter/Program.cs` and the
+wrapper `scripts/runReviewCaptureRealAttemptDualPacketExport.js` so real
+Windows-host stop, real VM guest stop, and real zero-lineage supporting-
+runtime cleanup now retain `short.tdms`, `long.tdms`,
+`dual-packet-manifest.json`, `dual-packet-correlation-receipt.json`,
+`short-packet-analysis-summary.json`, and
+`real-attempt-dual-packet-export-receipt.json` under the same attempt root.
+This correction intentionally stops at the raw export family. It preserves the
+current raw artifact names and transport schema `1.0`, classifies
+authoritative versus non-authoritative export outcome instead of omitting the
+files, and does not yet promise `consolidated.tdms` for large real-attempt
+long-packet streams.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one
@@ -764,6 +786,7 @@ npm run review:capture:vm-operator-control:host -- --attempt-id <id> --state-pat
 npm run fixture:vihs:procedure:vm-guest-kickoff -- --json
 npm run fixture:vihs:procedure:vm-guest-ready -- --json
 npm run fixture:vihs:proof:real-vm-stopwatch-seal -- --attempt-id <id> --json
+npm run review:capture:real-attempt:dual-packet-export -- --review-capture-final-receipt-path <path> --operator-event-final-receipt-path <path> --output-dir <path> --json
 npm run fixture:vihs:procedure:vm-guest-ready-probe -- --json
 npm run fixture:vihs:procedure:vm-guest-ready-probe -- --destroy-on-non-authoritative --json
 npm run fixture:vihs:procedure:vm-guest-ready-probe -- --vm-name <name> --json
