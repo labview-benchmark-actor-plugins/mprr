@@ -86,6 +86,14 @@ function computeIntervalJitter(samples, observedField, expectedField) {
   return computeStandardDeviation(residuals);
 }
 
+function parseEpochMilliseconds(value) {
+  if (typeof value !== 'string' || !value.trim()) {
+    return Number.NaN;
+  }
+
+  return Date.parse(value);
+}
+
 function ensureDirectory(directoryPath) {
   fs.mkdirSync(directoryPath, { recursive: true });
 }
@@ -294,8 +302,25 @@ function buildTimingValidationSamplePlan(windowConfig = defaultStopwatchTimingVa
   return Array.from(new Set(plan)).sort((left, right) => left - right);
 }
 
+function normalizeStopwatchSamples(samples) {
+  const firstObservedMilliseconds = samples[0]?.observedDisplayMilliseconds ?? 0;
+  const normalizedSamples = samples.map((sample) => ({
+    ...sample,
+    observedRelativeMilliseconds: sample.observedDisplayMilliseconds - firstObservedMilliseconds
+  }));
+  const observedWindowMilliseconds =
+    normalizedSamples[normalizedSamples.length - 1]?.observedRelativeMilliseconds ?? 0;
+  return {
+    normalizedSamples,
+    observedWindowMilliseconds
+  };
+}
+
 function captureImageDerivedStopwatchProgression(options, deps = {}) {
-  const samplePlanMilliseconds = options.samplePlanMilliseconds ?? buildTimingValidationSamplePlan();
+  const windowConfig = options.visibilityWindowSeconds ?? defaultStopwatchTimingValidationWindowSeconds;
+  const samplePlanMilliseconds = Array.from(
+    new Set(options.samplePlanMilliseconds ?? buildTimingValidationSamplePlan(windowConfig))
+  ).sort((left, right) => left - right);
   const captureScreenshotImpl =
     deps.captureScreenshotImpl ?? captureWindowsPrimaryMonitorReferenceScreenshot;
   const sleepImpl = deps.sleepImpl ?? sleepMs;
@@ -307,12 +332,15 @@ function captureImageDerivedStopwatchProgression(options, deps = {}) {
 
   const captureBounds = options.stopwatchMetadata?.payload?.screenBounds ?? null;
   const screenBoundsJson = captureBounds ? JSON.stringify(captureBounds) : null;
-  const windowStartedAtEpoch = nowMsImpl();
+  const sleepReferenceEpoch = nowMsImpl();
+  const captureReferenceEpoch = parseEpochMilliseconds(options.timingWindowOpenedAtUtc);
+  const maximumVisibleMilliseconds = windowConfig.maximumVisibleSeconds * 1000;
+  const minimumVisibleMilliseconds = windowConfig.minimumVisibleSeconds * 1000;
   const samples = [];
 
   for (let index = 0; index < samplePlanMilliseconds.length; index += 1) {
     const targetRelativeMilliseconds = samplePlanMilliseconds[index];
-    const deadline = windowStartedAtEpoch + targetRelativeMilliseconds;
+    const deadline = sleepReferenceEpoch + targetRelativeMilliseconds;
     const remainingMilliseconds = deadline - nowMsImpl();
     if (remainingMilliseconds > 0) {
       sleepImpl(remainingMilliseconds);
@@ -330,13 +358,29 @@ function captureImageDerivedStopwatchProgression(options, deps = {}) {
     );
 
     const preprocessedPath = path.join(sampleRootDirectory, `frame-${String(index).padStart(4, '0')}.pgm`);
-    preprocessStopwatchImageForBinaryStrip(imagePath, translator, preprocessedPath, deps);
-    const reading = extractBinaryStripReadingFromPortableGrayMap(parsePortableGrayMap(preprocessedPath));
-    const capturedAtEpoch = nowMsImpl();
+    (
+      deps.preprocessStopwatchImageForBinaryStripImpl ?? preprocessStopwatchImageForBinaryStrip
+    )(imagePath, translator, preprocessedPath, deps);
+    const reading = (
+      deps.extractBinaryStripReadingFromPortableGrayMapImpl
+      ?? extractBinaryStripReadingFromPortableGrayMap
+    )(
+      (
+        deps.parsePortableGrayMapImpl
+        ?? parsePortableGrayMap
+      )(preprocessedPath)
+    );
+    const capturedAtEpoch = Number.isFinite(captureReferenceEpoch)
+      ? parseEpochMilliseconds(screenshotReceipt.capturedAtUtc)
+      : nowMsImpl();
+    const relativeCaptureMilliseconds = Number.isFinite(captureReferenceEpoch)
+      && Number.isFinite(capturedAtEpoch)
+      ? Math.max(0, capturedAtEpoch - captureReferenceEpoch)
+      : Math.max(0, nowMsImpl() - sleepReferenceEpoch);
     samples.push({
       sampleId: `stopwatch-sample-${String(index).padStart(4, '0')}`,
       targetRelativeMilliseconds,
-      captureRelativeMilliseconds: Math.max(0, capturedAtEpoch - windowStartedAtEpoch),
+      captureRelativeMilliseconds: relativeCaptureMilliseconds,
       observedDisplayMilliseconds: reading.observedMilliseconds,
       observedCentiseconds: reading.observedCentiseconds,
       observedText: formatStopwatchTextFromMilliseconds(reading.observedMilliseconds),
@@ -345,15 +389,18 @@ function captureImageDerivedStopwatchProgression(options, deps = {}) {
       receiptPath,
       imageSha256: screenshotReceipt.sha256 ?? null
     });
+
+    const { observedWindowMilliseconds } = normalizeStopwatchSamples(samples);
+    const canUseMaximumBudgetSample =
+      index === samplePlanMilliseconds.length - 1
+      && observedWindowMilliseconds < minimumVisibleMilliseconds
+      && targetRelativeMilliseconds < maximumVisibleMilliseconds;
+    if (canUseMaximumBudgetSample) {
+      samplePlanMilliseconds.push(maximumVisibleMilliseconds);
+    }
   }
 
-  const firstObservedMilliseconds = samples[0]?.observedDisplayMilliseconds ?? 0;
-  const normalizedSamples = samples.map((sample) => ({
-    ...sample,
-    observedRelativeMilliseconds: sample.observedDisplayMilliseconds - firstObservedMilliseconds
-  }));
-  const observedWindowMilliseconds =
-    normalizedSamples[normalizedSamples.length - 1]?.observedRelativeMilliseconds ?? 0;
+  const { normalizedSamples, observedWindowMilliseconds } = normalizeStopwatchSamples(samples);
   const progression = {
     schemaVersion: imageDerivedStopwatchProgressionSchemaVersion,
     attemptId: options.attemptId ?? null,
@@ -542,12 +589,14 @@ function retainVmLiveStopwatchTimingValidation(options = {}, deps = {}) {
       },
       deps
     );
+    const effectiveSamplePlanMilliseconds =
+      imageProgression.samplePlanMilliseconds ?? samplePlanMilliseconds;
     const shortPacketEvidence = (
       deps.buildShortPacketTimingEvidenceImpl ?? buildShortPacketTimingEvidence
     )({
       attemptId: options.attemptId,
       shortPacketTimingEvidencePath: evidencePaths.shortPacketTimingEvidencePath,
-      samplePlanMilliseconds
+      samplePlanMilliseconds: effectiveSamplePlanMilliseconds
     });
     const longPacketEvidence = (
       deps.buildLongPacketTimingEvidenceImpl ?? buildLongPacketTimingEvidence
@@ -577,16 +626,22 @@ function retainVmLiveStopwatchTimingValidation(options = {}, deps = {}) {
     if (imageProgression.observedWindowMilliseconds > (windowConfig.maximumVisibleSeconds * 1000)) {
       blockingReasons.push('live-stopwatch-visible-window-exceeded-maximum');
     }
-    if ((imageProgression.samples ?? []).length !== samplePlanMilliseconds.length) {
+    if ((imageProgression.samples ?? []).length !== effectiveSamplePlanMilliseconds.length) {
       blockingReasons.push('image-derived-stopwatch-progression-sample-count-mismatch');
     }
     if (nonMonotonicImageProgression) {
       blockingReasons.push('image-derived-stopwatch-progression-regressed');
     }
-    if (comparisons.shortPacketTimingComparison.comparedSampleCount !== samplePlanMilliseconds.length) {
+    if (
+      comparisons.shortPacketTimingComparison.comparedSampleCount
+      !== effectiveSamplePlanMilliseconds.length
+    ) {
       blockingReasons.push('short-packet-timing-comparison-missing-samples');
     }
-    if (comparisons.longPacketTimingComparison.comparedSampleCount !== samplePlanMilliseconds.length) {
+    if (
+      comparisons.longPacketTimingComparison.comparedSampleCount
+      !== effectiveSamplePlanMilliseconds.length
+    ) {
       blockingReasons.push('long-packet-timing-comparison-missing-samples');
     }
     if (comparisons.orderingInvalid) {
@@ -625,11 +680,11 @@ function retainVmLiveStopwatchTimingValidation(options = {}, deps = {}) {
               ? 'authoritative-same-attempt-stopwatch-timing-validation-retained'
               : blockingReasons[0],
           driftClassification:
-            comparisons.shortPacketTimingComparison.comparedSampleCount === samplePlanMilliseconds.length
+            comparisons.shortPacketTimingComparison.comparedSampleCount === effectiveSamplePlanMilliseconds.length
               ? 'same-attempt-image-to-short-packet-comparison-retained'
               : 'same-attempt-image-to-short-packet-comparison-missing',
           jitterClassification:
-            comparisons.longPacketTimingComparison.comparedSampleCount === samplePlanMilliseconds.length
+            comparisons.longPacketTimingComparison.comparedSampleCount === effectiveSamplePlanMilliseconds.length
               ? 'same-attempt-image-to-long-packet-comparison-retained'
               : 'same-attempt-image-to-long-packet-comparison-missing',
           orderingClassification: comparisons.orderingInvalid
