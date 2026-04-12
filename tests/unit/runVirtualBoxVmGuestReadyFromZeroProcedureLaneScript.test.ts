@@ -55,6 +55,8 @@ function buildReadyFromZeroProfile(
         requireStartGateBeforeKickoff: true,
         countdownSeconds: 5,
         startAcceptanceTimeoutMs: 7200000,
+        surfaceReadyTimeoutMs: 15000,
+        heartbeatStaleAfterMs: 5000,
         targetMonitorControlId: 'target-monitor-start-control',
         offTargetStopControlId: 'off-target-stop-control',
         emergencyAbortHotkey: 'Ctrl+Shift+F12'
@@ -99,17 +101,41 @@ function buildOperatorControlGateDeps(tempRoot: string) {
   return {
     startVmAttemptOperatorControlSurfaceImpl: vi.fn((options: Record<string, unknown>) => {
       fs.mkdirSync(path.dirname(options.statePath as string), { recursive: true });
+      const surfaceDirectory = path.join(path.dirname(options.statePath as string), 'surface');
+      const readyReceiptPath = path.join(
+        surfaceDirectory,
+        'vm-operator-control-surface-ready.json'
+      );
+      const heartbeatPath = path.join(
+        surfaceDirectory,
+        'vm-operator-control-surface-heartbeat.json'
+      );
+      fs.mkdirSync(surfaceDirectory, { recursive: true });
       fs.writeFileSync(
         options.statePath as string,
         `${JSON.stringify(
           {
             schemaVersion: 'vm-operator-control-state-v1',
             controlSessionState: 'armed',
-            authoritativeOutcome: 'pending'
+            authoritativeOutcome: 'pending',
+            operatorPromptEligible: true,
+            surfaceStatus: 'ready',
+            surfaceReadyAtUtc: '2026-04-11T06:05:01.000Z',
+            surfaceLastSeenAliveAtUtc: '2026-04-11T06:05:01.000Z'
           },
           null,
           2
         )}\n`,
+        'utf8'
+      );
+      fs.writeFileSync(
+        readyReceiptPath,
+        `${JSON.stringify({ readyAtUtc: '2026-04-11T06:05:01.000Z' }, null, 2)}\n`,
+        'utf8'
+      );
+      fs.writeFileSync(
+        heartbeatPath,
+        `${JSON.stringify({ lastSeenAliveAtUtc: '2026-04-11T06:05:01.000Z' }, null, 2)}\n`,
         'utf8'
       );
       return {
@@ -121,9 +147,13 @@ function buildOperatorControlGateDeps(tempRoot: string) {
         stopRequestPath: options.stopRequestPath,
         abortRequestPath: options.abortRequestPath,
         sessionReceiptPath: options.sessionReceiptPath,
+        readyReceiptPath,
+        heartbeatPath,
+        crashReceiptPath: path.join(surfaceDirectory, 'vm-operator-control-surface-crash.json'),
         countdownSeconds: 5
       };
     }),
+    waitForVmOperatorControlSurfaceReadyImpl: vi.fn(),
     waitForVmOperatorStartAcceptanceImpl: vi.fn(),
     runVmLiveSelfTestSequenceImpl: vi.fn(() => {
       writeLiveSelfTestFiles();
@@ -231,17 +261,41 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
     const startVmAttemptOperatorControlSurfaceImpl = vi.fn((options: Record<string, unknown>) => {
       events.push('surface-started');
       fs.mkdirSync(path.dirname(options.statePath as string), { recursive: true });
+      const surfaceDirectory = path.join(path.dirname(options.statePath as string), 'surface');
+      const readyReceiptPath = path.join(
+        surfaceDirectory,
+        'vm-operator-control-surface-ready.json'
+      );
+      const heartbeatPath = path.join(
+        surfaceDirectory,
+        'vm-operator-control-surface-heartbeat.json'
+      );
+      fs.mkdirSync(surfaceDirectory, { recursive: true });
       fs.writeFileSync(
         options.statePath as string,
         `${JSON.stringify(
           {
             schemaVersion: 'vm-operator-control-state-v1',
             controlSessionState: 'armed',
-            authoritativeOutcome: 'pending'
+            authoritativeOutcome: 'pending',
+            operatorPromptEligible: true,
+            surfaceStatus: 'ready',
+            surfaceReadyAtUtc: '2026-04-11T06:05:01.000Z',
+            surfaceLastSeenAliveAtUtc: '2026-04-11T06:05:01.000Z'
           },
           null,
           2
         )}\n`,
+        'utf8'
+      );
+      fs.writeFileSync(
+        readyReceiptPath,
+        `${JSON.stringify({ readyAtUtc: '2026-04-11T06:05:01.000Z' }, null, 2)}\n`,
+        'utf8'
+      );
+      fs.writeFileSync(
+        heartbeatPath,
+        `${JSON.stringify({ lastSeenAliveAtUtc: '2026-04-11T06:05:01.000Z' }, null, 2)}\n`,
         'utf8'
       );
       return {
@@ -253,8 +307,14 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
         stopRequestPath: options.stopRequestPath,
         abortRequestPath: options.abortRequestPath,
         sessionReceiptPath: options.sessionReceiptPath,
+        readyReceiptPath,
+        heartbeatPath,
+        crashReceiptPath: path.join(surfaceDirectory, 'vm-operator-control-surface-crash.json'),
         countdownSeconds: 5
       };
+    });
+    const waitForVmOperatorControlSurfaceReadyImpl = vi.fn(() => {
+      events.push('surface-ready');
     });
     const waitForVmOperatorStartAcceptanceImpl = vi.fn(() => {
       events.push('start-accepted');
@@ -422,6 +482,7 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
         now: new Date('2026-04-11T06:05:00.000Z'),
         loadProcedureProfileImpl: () => buildReadyFromZeroProfile(),
         startVmAttemptOperatorControlSurfaceImpl,
+        waitForVmOperatorControlSurfaceReadyImpl,
         waitForVmOperatorStartAcceptanceImpl,
         initializeVmLiveSelfTestContractImpl,
         runVmLiveSelfTestSequenceImpl,
@@ -449,12 +510,14 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
 
     expect(events).toEqual([
       'surface-started',
+      'surface-ready',
       'start-accepted',
       'contract-retained',
       'sequence-completed',
       'kickoff-started'
     ]);
     expect(startVmAttemptOperatorControlSurfaceImpl).toHaveBeenCalledTimes(1);
+    expect(waitForVmOperatorControlSurfaceReadyImpl).toHaveBeenCalledTimes(1);
     expect(waitForVmOperatorStartAcceptanceImpl).toHaveBeenCalledTimes(1);
     expect(initializeVmLiveSelfTestContractImpl).toHaveBeenCalledTimes(1);
     expect(runVmLiveSelfTestSequenceImpl).toHaveBeenCalledTimes(1);

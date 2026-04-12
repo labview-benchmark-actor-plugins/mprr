@@ -247,6 +247,12 @@ intended promotion boundary on their own; after operator start acceptance,
 `mprr` must run one live attempt-scoped fiducial immediately followed by the
 `mprr` stopwatch surface and retain durable `start`, `stop`, and `abort`
 action evidence before zero-lineage kickoff is treated as trustworthy.
+The first visible gate is also no longer allowed to rely on one launch receipt
+alone. The follow-on correction in
+`docs/architecture/adr/ADR-0035-real-vm-operator-control-ready-heartbeat-and-crash-receipts.md`
+requires one explicit operator-control `ready` receipt, one live heartbeat,
+and one crash receipt so `mprr` cannot tell the operator to press `Start`
+unless that surface is currently alive.
 The first zero-lineage kickoff step for that guest lane now lives at
 `procedures/vi-history-suite/virtualbox-vm-guest-kickoff.procedure-profile.json`,
 loaded by `scripts/loadProcedureProfile.js` and executed by
@@ -482,6 +488,10 @@ followed by one live attempt-scoped `mprr` stopwatch surface before real VM
 kickoff, rejects stale-proof-only promotion for that lane, and adds durable
 operator-action evidence instead of relying only on the consumed request files
 or the state timeline.
+The current corrective slice for that same boundary now lives in
+`docs/architecture/adr/ADR-0035-real-vm-operator-control-ready-heartbeat-and-crash-receipts.md`.
+It makes the real VM lane prove the operator-control surface is actually ready
+and still alive before `mprr` ever prompts the operator to press `Start`.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one

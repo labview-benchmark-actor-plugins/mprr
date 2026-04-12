@@ -10,6 +10,10 @@ const script = require('../../scripts/startVmAttemptOperatorControlSurface.js') 
   buildLaunchCommand: (
     windowsAssemblyPath: string,
     windowsStatePath: string,
+    windowsSessionReceiptPath: string,
+    windowsReadyReceiptPath: string,
+    windowsHeartbeatPath: string,
+    windowsCrashReceiptPath: string,
     windowsStartRequestPath: string,
     windowsStopRequestPath: string,
     windowsAbortRequestPath: string,
@@ -55,6 +59,24 @@ describe('startVmAttemptOperatorControlSurface script', () => {
       'surface',
       'vm-operator-control-surface-session.json'
     );
+    const readyReceiptPath = path.join(
+      tempRoot,
+      'operator-control',
+      'surface',
+      'vm-operator-control-surface-ready.json'
+    );
+    const heartbeatPath = path.join(
+      tempRoot,
+      'operator-control',
+      'surface',
+      'vm-operator-control-surface-heartbeat.json'
+    );
+    const crashReceiptPath = path.join(
+      tempRoot,
+      'operator-control',
+      'surface',
+      'vm-operator-control-surface-crash.json'
+    );
     const spawnImpl = vi.fn(() => ({
       status: 0,
       stdout: JSON.stringify({
@@ -96,18 +118,28 @@ describe('startVmAttemptOperatorControlSurface script', () => {
       schemaVersion: 'vm-operator-control-surface-session-v1',
       attemptId: 'vihs-vm-operator-control-smoke',
       processId: 5252,
+      status: 'launched-awaiting-ready',
       statePath,
       sessionReceiptPath,
+      readyReceiptPath,
+      heartbeatPath,
+      crashReceiptPath,
       countdownSeconds: 5
     });
     expect(JSON.parse(fs.readFileSync(statePath, 'utf8'))).toMatchObject({
       schemaVersion: 'vm-operator-control-state-v1',
       attemptId: 'vihs-vm-operator-control-smoke',
-      controlSessionState: 'armed'
+      controlSessionState: 'armed',
+      surfaceStatus: 'launching',
+      operatorPromptEligible: false
     });
     expect(JSON.parse(fs.readFileSync(sessionReceiptPath, 'utf8'))).toMatchObject({
       processId: 5252,
-      targetMonitorPolicy: 'primary-start-plus-secondary-stop'
+      status: 'launched-awaiting-ready',
+      targetMonitorPolicy: 'primary-start-plus-secondary-stop',
+      readyReceiptPath,
+      heartbeatPath,
+      crashReceiptPath
     });
   });
 });

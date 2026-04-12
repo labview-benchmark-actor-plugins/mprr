@@ -386,6 +386,16 @@ function normalizeProcedureProfile(payload, profilePath, deps = {}) {
               'operatorWorkflow.operatorControl.startAcceptanceTimeoutMs',
               1
             ),
+            surfaceReadyTimeoutMs: requireInteger(
+              operatorControl.surfaceReadyTimeoutMs,
+              'operatorWorkflow.operatorControl.surfaceReadyTimeoutMs',
+              1
+            ),
+            heartbeatStaleAfterMs: requireInteger(
+              operatorControl.heartbeatStaleAfterMs,
+              'operatorWorkflow.operatorControl.heartbeatStaleAfterMs',
+              1
+            ),
             targetMonitorControlId: requireNonEmptyString(
               operatorControl.targetMonitorControlId,
               'operatorWorkflow.operatorControl.targetMonitorControlId'

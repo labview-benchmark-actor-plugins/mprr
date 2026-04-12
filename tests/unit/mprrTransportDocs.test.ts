@@ -150,6 +150,12 @@ describe('MPRR transport docs alignment', () => {
     const normalizedRealVmLiveSelfTestGateAdr = normalizeWhitespace(
       realVmLiveSelfTestGateAdr
     );
+    const realVmOperatorControlReadyAdr = read(
+      'docs/architecture/adr/ADR-0035-real-vm-operator-control-ready-heartbeat-and-crash-receipts.md'
+    );
+    const normalizedRealVmOperatorControlReadyAdr = normalizeWhitespace(
+      realVmOperatorControlReadyAdr
+    );
     const windowsHostCaptureProcedureProfile = read(
       'procedures/vi-history-suite/windows-host-review-capture.procedure-profile.json'
     );
@@ -268,6 +274,9 @@ describe('MPRR transport docs alignment', () => {
     );
     expect(readme).toContain(
       'ADR-0034-live-attempt-scoped-fiducial-stopwatch-gate-before-real-vm-kickoff.md'
+    );
+    expect(readme).toContain(
+      'ADR-0035-real-vm-operator-control-ready-heartbeat-and-crash-receipts.md'
     );
     expect(readme).toContain('mprr-windows-zero-copy-ring-buffer-roadmap.md');
     expect(readme).toContain('real-vm-live-self-test-gate-roadmap.md');
@@ -961,6 +970,22 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedRealVmLiveSelfTestGateAdr).toContain('fiducial surface');
     expect(normalizedRealVmLiveSelfTestGateAdr).toContain('stopwatch surface');
     expect(normalizedRealVmLiveSelfTestGateAdr).toContain('not sufficient by themselves');
+    expect(normalizedRealVmOperatorControlReadyAdr).toContain(
+      'Real VM Operator-Control Ready Heartbeat And Crash Receipts'
+    );
+    expect(normalizedRealVmOperatorControlReadyAdr).toContain(
+      'vm-operator-control-surface-ready.json'
+    );
+    expect(normalizedRealVmOperatorControlReadyAdr).toContain(
+      'vm-operator-control-surface-heartbeat.json'
+    );
+    expect(normalizedRealVmOperatorControlReadyAdr).toContain(
+      'vm-operator-control-surface-crash.json'
+    );
+    expect(normalizedRealVmOperatorControlReadyAdr).toContain('operator-prompt-eligible');
+    expect(normalizedRealVmLiveSelfTestGateRoadmap).toContain(
+      'feature/real-vm-operator-control-ready-crash-proof'
+    );
     expect(normalizedRealVmLiveSelfTestGateRoadmap).toContain(
       'feature/real-vm-live-self-test-contract'
     );
@@ -1118,6 +1143,8 @@ describe('MPRR transport docs alignment', () => {
     expect(vmGuestReadyFromZeroProcedureProfile).toContain(
       '"preparationProcedureProfilePath": "procedures/vi-history-suite/virtualbox-vm-guest-preparation.procedure-profile.json"'
     );
+    expect(vmGuestReadyFromZeroProcedureProfile).toContain('"surfaceReadyTimeoutMs": 15000');
+    expect(vmGuestReadyFromZeroProcedureProfile).toContain('"heartbeatStaleAfterMs": 5000');
 
     for (const reqId of [
       'MPRR-REQ-001',
@@ -1242,7 +1269,11 @@ describe('MPRR transport docs alignment', () => {
       'MPRR-REQ-126',
       'MPRR-REQ-127',
       'MPRR-REQ-128',
-      'MPRR-REQ-129'
+      'MPRR-REQ-129',
+      'MPRR-REQ-130',
+      'MPRR-REQ-131',
+      'MPRR-REQ-132',
+      'MPRR-REQ-133'
     ]) {
       expect(srs).toContain(reqId);
       expect(rtm).toContain(reqId);
@@ -1347,6 +1378,10 @@ describe('MPRR transport docs alignment', () => {
       'TEST-UNIT-089',
       'TEST-UNIT-090',
       'TEST-UNIT-091',
+      'TEST-UNIT-092',
+      'TEST-UNIT-093',
+      'TEST-UNIT-094',
+      'TEST-UNIT-095',
       'TEST-INTEG-001',
       'TEST-INTEG-002'
     ]) {
@@ -1414,6 +1449,9 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('vmOperatorControlStateScript.test.ts');
     expect(testPlan).toContain('startVmAttemptOperatorControlSurfaceScript.test.ts');
     expect(testPlan).toContain('reviewCaptureVmOperatorControlSurfaceDotnet.test.ts');
+    expect(testPlan).toContain('runVirtualBoxVmGuestReadyFromZeroOperatorControlReadyGateScript.test.ts');
+    expect(testPlan).toContain('runVirtualBoxVmGuestReadyFromZeroOperatorControlCrashReceiptScript.test.ts');
+    expect(testPlan).toContain('runVirtualBoxVmGuestReadyFromZeroOperatorControlHeartbeatScript.test.ts');
     expect(testPlan).toContain('runZeroLineageStartupWatchdogScript.test.ts');
     expect(testPlan).toContain('zeroLineageStalledKickoffProof.test.ts');
     expect(testPlan).toContain('runVirtualBoxVmGuestCaptureProcedureLaneScript.test.ts');
@@ -1482,6 +1520,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('ADR-0032');
     expect(testPlan).toContain('ADR-0033');
     expect(testPlan).toContain('ADR-0034');
+    expect(testPlan).toContain('ADR-0035');
     expect(testPlan).toContain('TEST-UNIT-081');
     expect(testPlan).toContain('TEST-UNIT-083');
     expect(testPlan).toContain('TEST-UNIT-084');
@@ -1492,6 +1531,10 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('TEST-UNIT-089');
     expect(testPlan).toContain('TEST-UNIT-090');
     expect(testPlan).toContain('TEST-UNIT-091');
+    expect(testPlan).toContain('TEST-UNIT-092');
+    expect(testPlan).toContain('TEST-UNIT-093');
+    expect(testPlan).toContain('TEST-UNIT-094');
+    expect(testPlan).toContain('TEST-UNIT-095');
     expect(testPlan).toContain('TEST-UNIT-076');
     expect(testPlan).toContain('TEST-UNIT-077');
     expect(testPlan).toContain('machine-readable');

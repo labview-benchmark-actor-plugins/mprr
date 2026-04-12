@@ -46,6 +46,12 @@ describe('vmOperatorControlState helper', () => {
       actionJournalPath: '/tmp/vihs-attempt/operator-control/vm-operator-control-action-journal.jsonl',
       surfaceSessionReceiptPath:
         '/tmp/vihs-attempt/operator-control/surface/vm-operator-control-surface-session.json',
+      surfaceReadyReceiptPath:
+        '/tmp/vihs-attempt/operator-control/surface/vm-operator-control-surface-ready.json',
+      surfaceHeartbeatPath:
+        '/tmp/vihs-attempt/operator-control/surface/vm-operator-control-surface-heartbeat.json',
+      surfaceCrashReceiptPath:
+        '/tmp/vihs-attempt/operator-control/surface/vm-operator-control-surface-crash.json',
       startRequestPath: '/tmp/vihs-attempt/operator-control/requests/start-request.json',
       stopRequestPath: '/tmp/vihs-attempt/operator-control/requests/stop-request.json',
       abortRequestPath: '/tmp/vihs-attempt/operator-control/requests/abort-request.json'
@@ -99,8 +105,19 @@ describe('vmOperatorControlState helper', () => {
     expect(JSON.parse(fs.readFileSync(statePath, 'utf8'))).toMatchObject({
       controlSessionState: 'countdown-running',
       summary: 'Countdown running.',
+      surfaceStatus: 'launching',
+      operatorPromptEligible: false,
       files: {
-        actionJournalPath: expect.stringContaining('/operator-control/vm-operator-control-action-journal.jsonl')
+        actionJournalPath: expect.stringContaining('/operator-control/vm-operator-control-action-journal.jsonl'),
+        surfaceReadyReceiptPath: expect.stringContaining(
+          '/operator-control/surface/vm-operator-control-surface-ready.json'
+        ),
+        surfaceHeartbeatPath: expect.stringContaining(
+          '/operator-control/surface/vm-operator-control-surface-heartbeat.json'
+        ),
+        surfaceCrashReceiptPath: expect.stringContaining(
+          '/operator-control/surface/vm-operator-control-surface-crash.json'
+        )
       }
     });
   });
