@@ -27,6 +27,14 @@
   "operatorWorkflow": {
     "canonicalLiveTarget": "windows-primary-laptop-screen",
     "operatorObservationSurface": "secondary-monitor",
-    "requiresSecondaryMonitorForObservation": true
+    "requiresSecondaryMonitorForObservation": true,
+    "operatorControl": {
+      "requireStartGateBeforeKickoff": true,
+      "countdownSeconds": 5,
+      "startAcceptanceTimeoutMs": 7200000,
+      "targetMonitorControlId": "target-monitor-start-control",
+      "offTargetStopControlId": "off-target-stop-control",
+      "emergencyAbortHotkey": "Ctrl+Shift+F12"
+    }
   }
 }

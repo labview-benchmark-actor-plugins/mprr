@@ -670,7 +670,30 @@
   state, and one authoritative gate summary in the kickoff receipt before the
   real downstream `vi-history-suite` VM surface is treated as the next
   operator boundary
+- `TEST-UNIT-084`: run
+  `tests/unit/loadProcedureProfileScript.test.ts`,
+  `tests/unit/startVmAttemptOperatorControlSurfaceScript.test.ts`,
+  `tests/unit/reviewCaptureVmOperatorControlSurfaceDotnet.test.ts`, and
+  `tests/unit/runVirtualBoxVmGuestReadyFromZeroProcedureLaneScript.test.ts`
+  and prove the public real VM ready-from-zero lane launches one separate
+  operator-control surface before kickoff, retains one attempt-scoped
+  `vm-operator-control-state.json` plus one surface-session receipt, and
+  requires governed start acceptance before zero-lineage kickoff begins
+- `TEST-UNIT-085`: run
+  `tests/unit/runVirtualBoxVmGuestKickoffProcedureLaneScript.test.ts` and
+  prove the kickoff lane honors one shared real-VM operator-control stop
+  request before bootstrapping, acknowledges that request in the retained
+  operator-control state, and fails closed instead of continuing kickoff
+- `TEST-UNIT-086`: run
+  `tests/unit/vmOperatorControlStateScript.test.ts` and
+  `tests/unit/runVirtualBoxVmGuestPreparationProcedureLaneScript.test.ts` and
+  prove the preparation lane honors one shared real-VM operator-control stop
+  request, consumes the retained request file, destroys the poisoned lineage,
+  and keeps the same operator-control state contract active through
+  preparation cleanup
 
 The Windows-first rolling-block verification package is anchored to
 `ADR-0031`, `ADR-0032`, and the roadmap at
 `docs/architecture/roadmaps/mprr-windows-zero-copy-ring-buffer-roadmap.md`.
+The real VM operator-control-first verification package is anchored to
+`ADR-0018`, `ADR-0019`, and `ADR-0033`.

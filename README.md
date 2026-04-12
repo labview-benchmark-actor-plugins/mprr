@@ -231,6 +231,12 @@ lower-layer gate-passed boundary before the real downstream VM surface is
 treated as the next operator handoff, so the fiducial and timing proof remains
 visibly owned by `mprr` instead of being inferred from hidden gate receipts or
 mistakenly attributed to `vi-history-suite`.
+The public `vm-guest-ready` lane now also launches one separate
+attempt-scoped VM operator-control surface before kickoff begins, requires one
+governed operator start acceptance plus the five-second countdown there, and
+keeps stop or abort control on that same retained surface through kickoff and
+preparation instead of asking the operator to stop the real VM lane through
+chat.
 The first zero-lineage kickoff step for that guest lane now lives at
 `procedures/vi-history-suite/virtualbox-vm-guest-kickoff.procedure-profile.json`,
 loaded by `scripts/loadProcedureProfile.js` and executed by
@@ -452,6 +458,16 @@ contract now live in
 `docs/architecture/adr/ADR-0027-dual-packet-operator-control-session-and-start-stop-contract.md`
 and can be retained through
 `npm run review:capture:self-test:dual-packet-operator-control`.
+The real VM operator-control-first boundary now lives in
+`docs/architecture/adr/ADR-0033-real-vm-operator-control-first-gate-before-zero-lineage-kickoff.md`,
+and the governed host launcher for that surface is
+`scripts/startVmAttemptOperatorControlSurface.js`, exposed as
+`npm run review:capture:vm-operator-control:host`.
+The real VM operator-control-first boundary now lives in
+`docs/architecture/adr/ADR-0033-real-vm-operator-control-first-gate-before-zero-lineage-kickoff.md`,
+and the governed host launcher for that surface is
+`scripts/startVmAttemptOperatorControlSurface.js`, exposed as
+`npm run review:capture:vm-operator-control:host`.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one
@@ -675,6 +691,7 @@ npm run fixture:vihs:procedure:windows-host-replay -- --fixture-manifest <path> 
 npm run fixture:vihs:procedure:windows-host-capture -- --phase start --attempt-id <id> --json
 npm run fixture:vihs:procedure:windows-host-capture -- --phase stop --session-receipt-path <path> --json
 npm run review:capture:live-progress:host -- --attempt-id <id> --state-path <path> --json
+npm run review:capture:vm-operator-control:host -- --attempt-id <id> --state-path <path> --start-request-path <path> --stop-request-path <path> --abort-request-path <path> --json
 npm run fixture:vihs:procedure:vm-guest-kickoff -- --json
 npm run fixture:vihs:procedure:vm-guest-ready -- --json
 npm run fixture:vihs:procedure:vm-guest-ready-probe -- --json

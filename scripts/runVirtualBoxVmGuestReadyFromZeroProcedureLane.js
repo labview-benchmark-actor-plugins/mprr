@@ -27,6 +27,16 @@ const {
   upsertStage
 } = require('./vmLiveProgressState.js');
 const {
+  buildVmOperatorControlPaths,
+  consumeOperatorControlRequest,
+  readJsonIfExists: readVmOperatorControlStateIfExists,
+  setVmOperatorControlSessionState,
+  updateVmOperatorControlState
+} = require('./vmOperatorControlState.js');
+const {
+  startVmAttemptOperatorControlSurface
+} = require('./startVmAttemptOperatorControlSurface.js');
+const {
   classifyZeroLineagePoisonedReceipt
 } = require('./zeroLineagePoisonedReceiptClassifier.js');
 
@@ -151,6 +161,10 @@ function writeJson(filePath, value, deps = {}) {
   writeFileSyncImpl(filePath, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
 }
 
+function sleepMs(milliseconds) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
+}
+
 function resolveEffectiveOptions(parsed, deps = {}) {
   const now = deps.now ?? new Date();
   const loadProcedureProfileImpl = deps.loadProcedureProfileImpl ?? loadProcedureProfile;
@@ -185,6 +199,10 @@ function resolveEffectiveOptions(parsed, deps = {}) {
     waitTimeoutMs: parsed.waitTimeoutMs ?? procedureProfile.defaults.waitTimeoutMs,
     pollIntervalMs: parsed.pollIntervalMs ?? procedureProfile.defaults.pollIntervalMs,
     installTimeoutMs: parsed.installTimeoutMs ?? procedureProfile.defaults.installTimeoutMs,
+    operatorControlPaths:
+      procedureProfile.operatorWorkflow.operatorControl?.requireStartGateBeforeKickoff
+        ? buildVmOperatorControlPaths(outputDirectory)
+        : null,
     files: {
       receiptPath: path.join(outputDirectory, receiptFileName)
     }
@@ -226,6 +244,274 @@ function summarizePreparationReceipt(receipt) {
     outputDirectory: receipt.outputDirectory ?? null,
     guestReadyReceipt: receipt.guestReadyReceipt ?? null
   };
+}
+
+function summarizeOperatorControlSession(sessionReceipt, deps = {}) {
+  if (!sessionReceipt) {
+    return null;
+  }
+
+  const state = readVmOperatorControlStateIfExists(sessionReceipt.statePath, deps);
+  return {
+    sessionReceiptPath: sessionReceipt.sessionReceiptPath ?? null,
+    statePath: sessionReceipt.statePath ?? null,
+    startRequestPath: sessionReceipt.startRequestPath ?? null,
+    stopRequestPath: sessionReceipt.stopRequestPath ?? null,
+    abortRequestPath: sessionReceipt.abortRequestPath ?? null,
+    processId: sessionReceipt.processId ?? null,
+    countdownSeconds: sessionReceipt.countdownSeconds ?? null,
+    controlSessionState: state?.controlSessionState ?? null,
+    finalStopDisposition: state?.finalStopDisposition ?? null,
+    authoritativeOutcome: state?.authoritativeOutcome ?? null
+  };
+}
+
+function waitForVmOperatorStartAcceptance(options, deps = {}) {
+  const operatorControl = options.procedureProfile.operatorWorkflow.operatorControl;
+  const operatorControlPaths = options.operatorControlPaths;
+  if (!operatorControl || !operatorControlPaths) {
+    return null;
+  }
+
+  const nowMsImpl = deps.nowMsImpl ?? Date.now;
+  const sleepImpl = deps.sleepImpl ?? sleepMs;
+  const detailSuffix =
+    'MPRR is waiting for operator authorization before the zero-lineage VM kickoff begins.';
+  updateVmOperatorControlState(
+    operatorControlPaths.statePath,
+    (state) => {
+      state.summary = 'MPRR operator control is armed. Waiting for operator start acceptance.';
+      state.operatorInstruction =
+        'Press Start on the laptop screen when you want MPRR to begin the zero-lineage VM procedure.';
+      return state;
+    },
+    {},
+    deps
+  );
+
+  const deadline = nowMsImpl() + operatorControl.startAcceptanceTimeoutMs;
+  while (nowMsImpl() <= deadline) {
+    const abortRequest = consumeOperatorControlRequest(operatorControlPaths.abortRequestPath, deps);
+    if (abortRequest) {
+      updateVmOperatorControlState(
+        operatorControlPaths.statePath,
+        (state) => {
+          setVmOperatorControlSessionState(
+            state,
+            'cancelled-before-start',
+            {
+              actor: 'operator',
+              detail: 'Operator abort request arrived before the zero-lineage kickoff began.',
+              summary: 'Operator abort accepted before kickoff. MPRR will not begin the VM attempt.',
+              operatorInstruction: 'The attempt was aborted before kickoff.',
+              finalStopDisposition: 'abort-requested',
+              authoritativeOutcome: 'non-authoritative'
+            }
+          );
+          return state;
+        },
+        {},
+        deps
+      );
+      throw new Error('operator-control-abort-requested-before-kickoff');
+    }
+
+    const stopRequest = consumeOperatorControlRequest(operatorControlPaths.stopRequestPath, deps);
+    if (stopRequest) {
+      updateVmOperatorControlState(
+        operatorControlPaths.statePath,
+        (state) => {
+          setVmOperatorControlSessionState(
+            state,
+            'cancelled-before-start',
+            {
+              actor: 'operator',
+              detail: 'Operator stop request arrived before the zero-lineage kickoff began.',
+              summary: 'Operator stop accepted before kickoff. MPRR will not begin the VM attempt.',
+              operatorInstruction: 'The attempt was cancelled before kickoff.',
+              finalStopDisposition: 'operator-stop-requested',
+              authoritativeOutcome: 'non-authoritative'
+            }
+          );
+          return state;
+        },
+        {},
+        deps
+      );
+      throw new Error('operator-control-stop-requested-before-kickoff');
+    }
+
+    const startRequest = consumeOperatorControlRequest(operatorControlPaths.startRequestPath, deps);
+    if (!startRequest) {
+      sleepImpl(250);
+      continue;
+    }
+
+    const countdownStartedAtMs = nowMsImpl();
+    const countdownEndsAtMs = countdownStartedAtMs + operatorControl.countdownSeconds * 1000;
+    updateVmOperatorControlState(
+      operatorControlPaths.statePath,
+      (state) => {
+        setVmOperatorControlSessionState(
+          state,
+          'countdown-running',
+          {
+            actor: 'operator',
+            detail: `Start accepted. Running the governed ${operatorControl.countdownSeconds}-second countdown before kickoff.`,
+            summary: `Operator start accepted. Countdown running before kickoff begins. ${detailSuffix}`,
+            operatorInstruction:
+              'Countdown running. Keep the laptop screen clear while MPRR prepares to begin the zero-lineage kickoff.',
+            countdownRemainingSeconds: operatorControl.countdownSeconds,
+            countdownEndsAtUtc: new Date(countdownEndsAtMs).toISOString()
+          }
+        );
+        return state;
+      },
+      {},
+      deps
+    );
+
+    for (let remaining = operatorControl.countdownSeconds; remaining > 0; remaining -= 1) {
+      updateVmOperatorControlState(
+        operatorControlPaths.statePath,
+        (state) => {
+          state.summary = `Operator start accepted. Countdown running before kickoff begins. ${detailSuffix}`;
+          state.operatorInstruction =
+            'Countdown running. Keep the laptop screen clear while MPRR prepares to begin the zero-lineage kickoff.';
+          state.countdownRemainingSeconds = remaining;
+          state.countdownEndsAtUtc = new Date(countdownEndsAtMs).toISOString();
+          return state;
+        },
+        {},
+        deps
+      );
+
+      const stepDeadline = nowMsImpl() + 1000;
+      while (nowMsImpl() < stepDeadline) {
+        const midAbortRequest = consumeOperatorControlRequest(operatorControlPaths.abortRequestPath, deps);
+        if (midAbortRequest) {
+          updateVmOperatorControlState(
+            operatorControlPaths.statePath,
+            (state) => {
+              setVmOperatorControlSessionState(
+                state,
+                'cancelled-before-start',
+                {
+                  actor: 'operator',
+                  detail: 'Operator abort request arrived during the governed start countdown.',
+                  summary: 'Operator abort accepted during countdown. MPRR will not begin the VM attempt.',
+                  operatorInstruction: 'The attempt was aborted before kickoff.',
+                  finalStopDisposition: 'abort-requested',
+                  authoritativeOutcome: 'non-authoritative'
+                }
+              );
+              return state;
+            },
+            {},
+            deps
+          );
+          throw new Error('operator-control-abort-requested-during-countdown');
+        }
+
+        const midStopRequest = consumeOperatorControlRequest(operatorControlPaths.stopRequestPath, deps);
+        if (midStopRequest) {
+          updateVmOperatorControlState(
+            operatorControlPaths.statePath,
+            (state) => {
+              setVmOperatorControlSessionState(
+                state,
+                'cancelled-before-start',
+                {
+                  actor: 'operator',
+                  detail: 'Operator stop request arrived during the governed start countdown.',
+                  summary: 'Operator stop accepted during countdown. MPRR will not begin the VM attempt.',
+                  operatorInstruction: 'The attempt was cancelled before kickoff.',
+                  finalStopDisposition: 'operator-stop-requested',
+                  authoritativeOutcome: 'non-authoritative'
+                }
+              );
+              return state;
+            },
+            {},
+            deps
+          );
+          throw new Error('operator-control-stop-requested-during-countdown');
+        }
+
+        sleepImpl(Math.min(250, Math.max(1, stepDeadline - nowMsImpl())));
+      }
+    }
+
+    return updateVmOperatorControlState(
+      operatorControlPaths.statePath,
+      (state) => {
+        setVmOperatorControlSessionState(
+          state,
+          'start-accepted',
+          {
+            actor: 'operator',
+            detail: 'The governed start countdown completed. MPRR can now authorize the zero-lineage kickoff.',
+            summary: 'Operator start accepted. MPRR can now authorize the zero-lineage kickoff.',
+            operatorInstruction:
+              'Wait while MPRR evaluates the lower-layer gate and authorizes the zero-lineage VM kickoff.'
+          }
+        );
+        return state;
+      },
+      {},
+      deps
+    );
+  }
+
+  updateVmOperatorControlState(
+    operatorControlPaths.statePath,
+    (state) => {
+      setVmOperatorControlSessionState(
+        state,
+        'failed-closed',
+        {
+          actor: 'system',
+          detail: 'The operator did not accept the governed start gate before the retained timeout expired.',
+          summary: 'Operator start acceptance timed out before kickoff.',
+          operatorInstruction: 'Start a fresh attempt when you are ready to authorize kickoff.',
+          finalStopDisposition: 'failed-closed',
+          authoritativeOutcome: 'non-authoritative'
+        }
+      );
+      return state;
+    },
+    {},
+    deps
+  );
+  throw new Error('operator-control-start-timeout-before-kickoff');
+}
+
+function finalizeVmOperatorControlSession(operatorControlSummary, nextState, options = {}, deps = {}) {
+  const statePath = operatorControlSummary?.statePath ?? null;
+  if (!statePath) {
+    return null;
+  }
+
+  return updateVmOperatorControlState(
+    statePath,
+    (state) => {
+      setVmOperatorControlSessionState(
+        state,
+        nextState,
+        {
+          actor: options.actor ?? 'system',
+          detail: options.detail ?? null,
+          summary: options.summary ?? state.summary,
+          operatorInstruction: options.operatorInstruction ?? state.operatorInstruction,
+          finalStopDisposition: options.finalStopDisposition ?? null,
+          authoritativeOutcome: options.authoritativeOutcome ?? null
+        }
+      );
+      return state;
+    },
+    {},
+    deps
+  );
 }
 
 function terminateProcess(processId, deps = {}) {
@@ -406,6 +692,7 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
     vmProfileId: options.procedureProfile.defaults.vmProfileId,
     vmName: options.procedureProfile.defaults.vmName,
     outputDirectory: options.outputDirectory,
+    operatorControl: null,
     kickoff: null,
     preparation: null,
     guestReadyReceipt: null,
@@ -415,18 +702,62 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
   };
 
   let kickoffReceipt = null;
+  let operatorControlSession = null;
   try {
+    if (options.operatorControlPaths) {
+      const startVmAttemptOperatorControlSurfaceImpl =
+        deps.startVmAttemptOperatorControlSurfaceImpl ?? startVmAttemptOperatorControlSurface;
+      operatorControlSession = startVmAttemptOperatorControlSurfaceImpl(
+        {
+          attemptId: options.attemptId,
+          statePath: options.operatorControlPaths.statePath,
+          startRequestPath: options.operatorControlPaths.startRequestPath,
+          stopRequestPath: options.operatorControlPaths.stopRequestPath,
+          abortRequestPath: options.operatorControlPaths.abortRequestPath,
+          sessionReceiptPath: options.operatorControlPaths.surfaceSessionReceiptPath,
+          countdownSeconds: options.procedureProfile.operatorWorkflow.operatorControl.countdownSeconds
+        },
+        deps
+      );
+      receipt.operatorControl = summarizeOperatorControlSession(operatorControlSession, deps);
+      const waitForVmOperatorStartAcceptanceImpl =
+        deps.waitForVmOperatorStartAcceptanceImpl ?? waitForVmOperatorStartAcceptance;
+      waitForVmOperatorStartAcceptanceImpl(options, deps);
+      updateVmOperatorControlState(
+        options.operatorControlPaths.statePath,
+        (state) => {
+          setVmOperatorControlSessionState(
+            state,
+            'trigger-issued',
+            {
+              actor: 'system',
+              detail: 'MPRR accepted the start gate and is authorizing the zero-lineage VM kickoff.',
+              summary: 'Operator start accepted. MPRR is authorizing the zero-lineage VM kickoff.',
+              operatorInstruction:
+                'Wait while MPRR evaluates the lower-layer gate and starts the zero-lineage kickoff.'
+            }
+          );
+          return state;
+        },
+        {},
+        deps
+      );
+      receipt.operatorControl = summarizeOperatorControlSession(operatorControlSession, deps);
+    }
+
     kickoffReceipt = await runKickoffImpl(
       {
         procedureProfilePath: options.procedureProfile.zeroLineageReady.kickoffProcedureProfilePath,
         attemptId: options.attemptId,
         targetFps: options.targetFps,
         guestPasswordFile: options.guestPasswordFilePath,
-        seedPort: options.seedPort
+        seedPort: options.seedPort,
+        operatorControl: receipt.operatorControl
       },
       deps
     );
     receipt.kickoff = summarizeKickoffReceipt(kickoffReceipt);
+    receipt.operatorControl = receipt.operatorControl ?? kickoffReceipt.operatorControl ?? null;
     if (kickoffReceipt.authorityStatus !== 'authoritative') {
       throw new Error(
         `kickoff-not-authoritative: ${(kickoffReceipt.nonAuthoritativeReasons ?? []).join('; ') || 'unknown'}`
@@ -499,6 +830,21 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
     receipt.authorityStatus = 'authoritative';
     receipt.readyStatus = 'ready';
     receipt.completedAt = (deps.now ?? new Date()).toISOString();
+    if (receipt.operatorControl?.statePath) {
+      finalizeVmOperatorControlSession(
+        receipt.operatorControl,
+        'sealed',
+        {
+          detail: 'Zero-lineage guest-ready control plane completed successfully.',
+          summary: 'MPRR completed the zero-lineage guest-ready procedure.',
+          operatorInstruction: 'The VM operator-control session is complete.',
+          finalStopDisposition: 'sealed',
+          authoritativeOutcome: 'authoritative'
+        },
+        deps
+      );
+      receipt.operatorControl = summarizeOperatorControlSession(receipt.operatorControl, deps);
+    }
     writeJson(options.files.receiptPath, receipt, deps);
     return receipt;
   } catch (error) {
@@ -511,9 +857,57 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
     }
     receipt.authorityStatus = 'non-authoritative';
     receipt.readyStatus = 'poisoned';
-    receipt.nonAuthoritativeReasons.push(error instanceof Error ? error.message : String(error));
+    const reason = error instanceof Error ? error.message : String(error);
+    receipt.nonAuthoritativeReasons.push(reason);
+    if (receipt.operatorControl?.statePath) {
+      if (reason.startsWith('operator-control-stop-requested')) {
+        finalizeVmOperatorControlSession(
+          receipt.operatorControl,
+          'sealed',
+          {
+            actor: 'system',
+            detail: 'Operator stop request acknowledged. The zero-lineage VM procedure was sealed and cleaned up.',
+            summary: 'Operator stop acknowledged. MPRR cleaned up the zero-lineage VM procedure.',
+            operatorInstruction: 'The attempt stopped at operator request.',
+            finalStopDisposition: 'operator-stop-requested',
+            authoritativeOutcome: 'non-authoritative'
+          },
+          deps
+        );
+      } else if (reason.startsWith('operator-control-abort-requested')) {
+        finalizeVmOperatorControlSession(
+          receipt.operatorControl,
+          'aborted',
+          {
+            actor: 'system',
+            detail: 'Operator abort request acknowledged. The zero-lineage VM procedure was aborted and cleaned up.',
+            summary: 'Operator abort acknowledged. MPRR aborted the zero-lineage VM procedure.',
+            operatorInstruction: 'The attempt aborted at operator request.',
+            finalStopDisposition: 'abort-requested',
+            authoritativeOutcome: 'non-authoritative'
+          },
+          deps
+        );
+      } else if (!reason.startsWith('operator-control-stop-requested-before-kickoff')
+        && !reason.startsWith('operator-control-abort-requested-before-kickoff')
+        && !reason.startsWith('operator-control-start-timeout-before-kickoff')) {
+        finalizeVmOperatorControlSession(
+          receipt.operatorControl,
+          'failed-closed',
+          {
+            actor: 'system',
+            detail: `Zero-lineage VM procedure failed closed: ${reason}`,
+            summary: `MPRR failed closed: ${reason}`,
+            operatorInstruction: 'Start a fresh zero-lineage attempt instead of reusing this lineage.',
+            finalStopDisposition: 'failed-closed',
+            authoritativeOutcome: 'non-authoritative'
+          },
+          deps
+        );
+      }
+      receipt.operatorControl = summarizeOperatorControlSession(receipt.operatorControl, deps);
+    }
     if (kickoffReceipt?.progressSurface?.statePath) {
-      const reason = error instanceof Error ? error.message : String(error);
       updateVmLiveProgressState(
         kickoffReceipt.progressSurface.statePath,
         (state) => {

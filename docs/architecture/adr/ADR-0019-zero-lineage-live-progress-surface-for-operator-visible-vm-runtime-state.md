@@ -38,6 +38,9 @@ The progress surface:
 - is updated by the zero-lineage kickoff runner, the guest preparation helper,
   the ready-from-zero control plane cleanup, the review-capture stop path, and
   the operator-event recorder stop path
+- remains observational while the separate real-VM operator-control surface
+  owns the governed start, stop, and abort boundary for the public
+  ready-from-zero lane
 - publishes retained phase, stage, operator-action, and wait-budget facts
   without changing the retained final receipt schemas
 - now surfaces one completed `mprr` lower-layer gate stage and gate-passed
@@ -79,6 +82,9 @@ Positive:
 - the operator can see that `mprr` already passed the lower-layer fiducial and
   timing gate before the real fixture surface starts, instead of having to
   infer that trust boundary from hidden receipts or chat memory
+- the operator can distinguish the governed start or stop boundary from the
+  observational status boundary because the two surfaces no longer share the
+  same responsibility
 - the agent gets one clearer handoff boundary for when operator action is
   required
 - the wait-budget progress from review-capture sealing is now visible in the

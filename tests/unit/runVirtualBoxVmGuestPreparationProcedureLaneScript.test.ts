@@ -441,6 +441,97 @@ describe('runVirtualBoxVmGuestPreparationProcedureLane script', () => {
     );
   });
 
+  it('fails closed and destroys the lineage when the shared operator-control session requests stop during preparation', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-preparation-stop-'));
+    const guestPasswordFile = path.join(tempRoot, 'vihs-password.txt');
+    const operatorControlRoot = path.join(tempRoot, 'operator-control');
+    const statePath = path.join(operatorControlRoot, 'vm-operator-control-state.json');
+    const stopRequestPath = path.join(operatorControlRoot, 'requests', 'stop-request.json');
+    fs.mkdirSync(path.dirname(statePath), { recursive: true });
+    fs.mkdirSync(path.dirname(stopRequestPath), { recursive: true });
+    fs.writeFileSync(guestPasswordFile, 'secret\n', 'utf8');
+    fs.writeFileSync(
+      statePath,
+      `${JSON.stringify(
+        {
+          schemaVersion: 'vm-operator-control-state-v1',
+          controlSessionState: 'capture-live',
+          authoritativeOutcome: 'pending',
+          finalStopDisposition: null
+        },
+        null,
+        2
+      )}\n`,
+      'utf8'
+    );
+    fs.writeFileSync(
+      stopRequestPath,
+      `${JSON.stringify(
+        {
+          schemaVersion: 'vm-operator-control-request-v1',
+          requestType: 'stop',
+          requestedAtUtc: '2026-04-11T05:58:00.000Z',
+          sourceControlId: 'off-target-stop-control'
+        },
+        null,
+        2
+      )}\n`,
+      'utf8'
+    );
+
+    const runVBoxManageImpl = vi.fn((_command: string, args: string[]) => {
+      if (args[0] === 'showvminfo') {
+        return {
+          status: 0,
+          stdout: 'name="vi-history-suite-ubuntu-24.04.4"\nVMState="running"\n',
+          stderr: ''
+        };
+      }
+      return {
+        status: 0,
+        stdout: '',
+        stderr: ''
+      };
+    });
+
+    const receipt = runVirtualBoxVmGuestPreparationProcedureLane(
+      {
+        procedureProfilePath: '/tmp/vihs-vm-guest-preparation-procedure-profile.json',
+        outputRoot: tempRoot,
+        guestPasswordFile,
+        kickoffReceiptPath: '/tmp/virtualbox-vm-guest-kickoff-receipt.json'
+      },
+      {
+        now: new Date('2026-04-11T05:58:00.000Z'),
+        loadProcedureProfileImpl: () => buildGuestPreparationProfile(),
+        loadKickoffReceiptImpl: () =>
+          buildKickoffReceipt({
+            operatorControl: {
+              statePath,
+              stopRequestPath,
+              abortRequestPath: path.join(operatorControlRoot, 'requests', 'abort-request.json')
+            }
+          }),
+        resolveVBoxManageCommandImpl: () => 'VBoxManage.exe',
+        translateAnyPathToWindowsImpl: (value: string) => value.replace(/\//g, '\\'),
+        runVBoxManageImpl,
+        sleepImpl: () => {}
+      }
+    );
+
+    expect(receipt.authorityStatus).toBe('non-authoritative');
+    expect(receipt.nonAuthoritativeReasons).toEqual(
+      expect.arrayContaining(['operator-control-stop-requested-during-preparation'])
+    );
+    expect(receipt.cleanup.destroyResult.status).toBe('destroyed');
+    expect(JSON.parse(fs.readFileSync(statePath, 'utf8'))).toMatchObject({
+      controlSessionState: 'stop-requested',
+      finalStopDisposition: null,
+      authoritativeOutcome: 'pending'
+    });
+    expect(fs.existsSync(stopRequestPath)).toBe(false);
+  });
+
   it('fails closed and destroys the running lineage when kickoff evidence is missing or drifted', () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-preparation-kickoff-'));
     const guestPasswordFile = path.join(tempRoot, 'vihs-password.txt');

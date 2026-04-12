@@ -32,7 +32,8 @@ zero-lineage guest-ready entrypoint.
 - that combined lane shall load one dedicated machine-readable procedure
   profile at
   `procedures/vi-history-suite/virtualbox-vm-guest-ready-from-zero.procedure-profile.json`
-- the combined lane shall start from zero, run the governed kickoff lane,
+- the combined lane shall launch the governed real-VM operator-control surface
+  before kickoff begins, start from zero, run the governed kickoff lane,
   continue into the governed preparation helper, and retain one combined
   ready-from-zero receipt under the governed guest-ready root
 - when the combined lane completes or poisons after kickoff launched the seed
@@ -66,3 +67,7 @@ sequence instead of expecting the agent to remember it correctly. It also owns
 the supporting-runtime cleanup boundary, so a poisoned combined run no longer
 leaves the kickoff seed server, review-capture engine, or operator-event
 recorder detached from the retained receipt lineage.
+
+ADR-0033 now tightens that public entrypoint further by making the real VM
+operator-control surface the first control boundary before kickoff, instead of
+allowing the public lane to auto-begin the zero-lineage VM attempt.

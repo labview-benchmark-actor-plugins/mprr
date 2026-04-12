@@ -40,6 +40,11 @@ const {
   upsertStage
 } = require('./vmLiveProgressState.js');
 const {
+  consumeOperatorControlRequest,
+  setVmOperatorControlSessionState,
+  updateVmOperatorControlState
+} = require('./vmOperatorControlState.js');
+const {
   startVmAttemptLiveProgressSurface
 } = require('./startVmAttemptLiveProgressSurface.js');
 const {
@@ -589,7 +594,9 @@ function waitForHostWindowTransition(vmName, timeoutMs, launchStartedAt, before,
   const sleepImpl = deps.sleepImpl ?? sleepMs;
   const deadline = Date.now() + timeoutMs;
   while (Date.now() <= deadline) {
+    deps.beforePollImpl?.();
     sleepImpl(defaultPollIntervalMs);
+    deps.beforePollImpl?.();
     const after = readHostWindowInfo(vmName, deps);
     if (after.Found) {
       const detectedAt = new Date();
@@ -646,6 +653,7 @@ function waitForPrimaryMonitorClassification(outputDirectory, vmName, options, d
   const maxAttempts = Math.max(1, Math.floor(timeoutMs / pollIntervalMs) + 1);
   let lastObservation = null;
   for (let index = 0; index < maxAttempts; index += 1) {
+    deps.beforePollImpl?.();
     lastObservation = captureAndClassifyPrimaryMonitor(
       outputDirectory,
       vmName,
@@ -658,6 +666,7 @@ function waitForPrimaryMonitorClassification(outputDirectory, vmName, options, d
       return lastObservation;
     }
     if (index < maxAttempts - 1) {
+      deps.beforePollImpl?.();
       sleepImpl(pollIntervalMs);
     }
   }
@@ -684,6 +693,7 @@ function waitForHostReviewSurfaceReady(outputDirectory, vmName, initialWindowInf
   let lastWindowInfo = initialWindowInfo ?? null;
   const transientCaptureErrors = [];
   while (Date.now() <= deadline) {
+    deps.beforePollImpl?.();
     const hostWindowInfo = readHostWindowInfo(vmName, deps);
     if (hostWindowInfo?.Found) {
       lastWindowInfo = hostWindowInfo;
@@ -713,6 +723,7 @@ function waitForHostReviewSurfaceReady(outputDirectory, vmName, initialWindowInf
         lastWindowInfo
       });
     }
+    deps.beforePollImpl?.();
     sleepImpl(defaultPollIntervalMs);
   }
 
@@ -733,9 +744,11 @@ function waitForReceiptFile(filePath, timeoutMs, deps = {}) {
   const sleepImpl = deps.sleepImpl ?? sleepMs;
   const deadline = Date.now() + timeoutMs;
   while (Date.now() <= deadline) {
+    deps.beforePollImpl?.();
     if (existsSyncImpl(filePath)) {
       return JSON.parse(String(readFileSyncImpl(filePath, 'utf8')));
     }
+    deps.beforePollImpl?.();
     sleepImpl(250);
   }
 
@@ -995,6 +1008,93 @@ function buildLowerLayerGateOperatorSummary(fixtureSelfTestGateReceipt) {
   };
 }
 
+function summarizeOperatorControlSession(operatorControl, deps = {}) {
+  if (!operatorControl?.statePath) {
+    return null;
+  }
+
+  const state = deps.readJsonIfExistsImpl
+    ? deps.readJsonIfExistsImpl(operatorControl.statePath)
+    : JSON.parse(fs.readFileSync(operatorControl.statePath, 'utf8'));
+  return {
+    statePath: operatorControl.statePath,
+    sessionReceiptPath: operatorControl.sessionReceiptPath ?? null,
+    startRequestPath: operatorControl.startRequestPath ?? null,
+    stopRequestPath: operatorControl.stopRequestPath ?? null,
+    abortRequestPath: operatorControl.abortRequestPath ?? null,
+    processId: operatorControl.processId ?? null,
+    countdownSeconds: operatorControl.countdownSeconds ?? null,
+    controlSessionState: state?.controlSessionState ?? null,
+    finalStopDisposition: state?.finalStopDisposition ?? null,
+    authoritativeOutcome: state?.authoritativeOutcome ?? null
+  };
+}
+
+function updateOperatorControlState(operatorControl, updater, deps = {}) {
+  if (!operatorControl?.statePath) {
+    return null;
+  }
+
+  return updateVmOperatorControlState(
+    operatorControl.statePath,
+    updater,
+    {},
+    deps
+  );
+}
+
+function throwIfOperatorControlInterrupted(operatorControl, deps = {}, location = 'kickoff') {
+  if (!operatorControl?.statePath) {
+    return null;
+  }
+
+  const abortRequest = consumeOperatorControlRequest(operatorControl.abortRequestPath, deps);
+  if (abortRequest) {
+    updateOperatorControlState(
+      operatorControl,
+      (state) => {
+        setVmOperatorControlSessionState(
+          state,
+          'abort-requested',
+          {
+            actor: 'operator',
+            detail: `Operator abort requested while ${location} was active.`,
+            summary: 'Operator abort requested. MPRR is stopping the zero-lineage VM attempt.',
+            operatorInstruction: 'Wait while MPRR aborts the VM attempt and cleans up the active lineage.'
+          }
+        );
+        return state;
+      },
+      deps
+    );
+    throw new Error(`operator-control-abort-requested-during-${location}`);
+  }
+
+  const stopRequest = consumeOperatorControlRequest(operatorControl.stopRequestPath, deps);
+  if (stopRequest) {
+    updateOperatorControlState(
+      operatorControl,
+      (state) => {
+        setVmOperatorControlSessionState(
+          state,
+          'stop-requested',
+          {
+            actor: 'operator',
+            detail: `Operator stop requested while ${location} was active.`,
+            summary: 'Operator stop requested. MPRR is sealing and stopping the zero-lineage VM attempt.',
+            operatorInstruction: 'Wait while MPRR stops the VM attempt and cleans up the active lineage.'
+          }
+        );
+        return state;
+      },
+      deps
+    );
+    throw new Error(`operator-control-stop-requested-during-${location}`);
+  }
+
+  return null;
+}
+
 function resolveEffectiveOptions(parsed, deps = {}) {
   const now = deps.now ?? new Date();
   const loadProcedureProfileImpl = deps.loadProcedureProfileImpl ?? loadProcedureProfile;
@@ -1040,6 +1140,7 @@ function resolveEffectiveOptions(parsed, deps = {}) {
     seedRoot: procedureProfile.fixtureArtifactRoots.vmAutoinstallSeedRoot,
     seedPort: parsed.seedPort ?? procedureProfile.defaults.seedPort ?? DEFAULT_PORT,
     guestHost: procedureProfile.defaults.guestHost ?? DEFAULT_GUEST_HOST,
+    operatorControl: parsed.operatorControl ?? null,
     files: {
       receiptPath: path.join(kickoffDirectory, receiptFileName),
       reviewCaptureSessionPath: path.join(kickoffDirectory, 'review-capture-session.json'),
@@ -1064,6 +1165,14 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
 
   const mkdirSyncImpl = deps.mkdirSyncImpl ?? fs.mkdirSync;
   mkdirSyncImpl(options.kickoffDirectory, { recursive: true });
+
+  const interruptAwareDeps = options.operatorControl
+    ? {
+        ...deps,
+        beforePollImpl: () =>
+          throwIfOperatorControlInterrupted(options.operatorControl, deps, 'kickoff')
+      }
+    : deps;
 
   const now = deps.now ?? new Date();
   const enforceFixtureSelfTestGateImpl =
@@ -1118,6 +1227,7 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
     },
     fixture: options.procedureProfile.fixture,
     lowerLayerSelfTestGate: summarizeFixtureSelfTestGate(fixtureSelfTestGateReceipt),
+    operatorControl: summarizeOperatorControlSession(options.operatorControl, deps),
     operatorWorkflow: options.procedureProfile.operatorWorkflow,
     vmProfileId: options.vmProfileId,
     vmName: options.vmName,
@@ -1144,6 +1254,8 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
   function retainBoundary(id, value) {
     proofBoundaries[id] = value;
   }
+
+  throwIfOperatorControlInterrupted(options.operatorControl, deps, 'kickoff');
 
   updateKickoffLiveProgress(
     options,
@@ -1207,7 +1319,7 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
         sessionReceiptPath: options.files.progressSurfaceSessionPath,
         windowTitle: `MPRR Live Progress · ${options.attemptId}`
       },
-      deps
+      interruptAwareDeps
     );
     receipt.progressSurface = progressSurfaceSession;
     retainBoundary('live-progress-surface-started', {
@@ -1228,7 +1340,7 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
         });
         return state;
       },
-      deps,
+      interruptAwareDeps,
       'Live progress surface launched.'
     );
     startupWatchdogSession = startZeroLineageStartupWatchdogImpl(
@@ -1239,7 +1351,7 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
         stopFilePath: options.files.startupWatchdogStopFilePath,
         supervisedProcessId: process.pid
       },
-      deps
+      interruptAwareDeps
     );
     receipt.startupWatchdog = startupWatchdogSession;
     retainBoundary('startup-watchdog-started', {
@@ -1263,10 +1375,11 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
         });
         return state;
       },
-      deps,
+      interruptAwareDeps,
       'Zero-lineage startup watchdog is supervising bootstrap-shell completion.'
     );
 
+    throwIfOperatorControlInterrupted(options.operatorControl, deps, 'kickoff');
     vboxManageCommand = resolveVBoxManageCommandImpl(deps);
     if (!vboxManageCommand) {
       throw new Error('VBoxManage is unavailable on this host.');
@@ -1275,7 +1388,7 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
     const staleVmLookup = runVBoxManageCommand(
       vboxManageCommand,
       ['showvminfo', options.vmName, '--machinereadable'],
-      deps
+      interruptAwareDeps
     );
     if (staleVmLookup.status === 0) {
       const staleVmInfo = parseMachineReadableOutput(staleVmLookup.stdout);
@@ -1310,7 +1423,7 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
         json: false,
         helpRequested: false
       },
-      deps
+      interruptAwareDeps
     );
     currentVmState = bootstrapResult?.result?.finalVmInfo?.VMState ?? 'poweroff';
     retainBoundary('bootstrap-shell-succeeded', {
@@ -1357,7 +1470,7 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
         });
         return state;
       },
-      deps,
+      interruptAwareDeps,
       'Fresh VM shell created.'
     );
 
@@ -1383,7 +1496,7 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
         updates: 'security',
         shutdown: 'poweroff'
       },
-      deps
+      interruptAwareDeps
     );
     retainBoundary('autoinstall-seed-prepared', {
       outcome: 'succeeded',
@@ -1403,7 +1516,7 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
         });
         return state;
       },
-      deps,
+      interruptAwareDeps,
       'Autoinstall seed prepared.'
     );
 
@@ -1415,7 +1528,7 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
         guestHost: options.guestHost,
         kickoffDirectory: options.kickoffDirectory
       },
-      deps
+      interruptAwareDeps
     );
     retainBoundary('autoinstall-seed-server-started', {
       outcome: 'succeeded',
@@ -1443,7 +1556,7 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
         });
         return state;
       },
-      deps,
+      interruptAwareDeps,
       'Autoinstall seed server is healthy.'
     );
 
@@ -1455,7 +1568,7 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
         targetFps: options.targetFps,
         liveProgressStatePath: options.files.progressStatePath
       },
-      deps
+      interruptAwareDeps
     );
     retainBoundary('review-capture-session-started', {
       outcome: 'succeeded',
@@ -1475,7 +1588,7 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
         });
         return state;
       },
-      deps,
+      interruptAwareDeps,
       'Review capture engine started.'
     );
     operatorEventRecorderSession = startVmAttemptOperatorEventRecorderImpl(
@@ -1486,7 +1599,7 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
         sourceMonitorBoundsJson: JSON.stringify(reviewCaptureSession.primaryMonitorBounds ?? {}),
         liveProgressStatePath: options.files.progressStatePath
       },
-      deps
+      interruptAwareDeps
     );
     const linkedCaptureSessionReceipt = {
       ...(fs.existsSync(options.files.reviewCaptureSessionPath)
@@ -1525,10 +1638,29 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
         });
         return state;
       },
-      deps,
+      interruptAwareDeps,
       'Operator-event recorder started.'
     );
+    updateOperatorControlState(
+      options.operatorControl,
+      (state) => {
+        setVmOperatorControlSessionState(
+          state,
+          'capture-live',
+          {
+            actor: 'system',
+            detail: 'Kickoff review capture and operator-event recording are live.',
+            summary: 'MPRR kickoff runtime is live and the VM frontend is being launched.',
+            operatorInstruction:
+              'Wait while MPRR launches the VM on the laptop screen and routes the governed GRUB autoinstall sequence.'
+          }
+        );
+        return state;
+      },
+      deps
+    );
 
+    throwIfOperatorControlInterrupted(options.operatorControl, deps, 'kickoff');
     const virtualBoxVmCommand = resolveVirtualBoxVmCommandImpl(deps);
     if (!virtualBoxVmCommand) {
       throw new Error('VirtualBoxVM is unavailable on this host.');
@@ -1552,7 +1684,7 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
         '--start-running'
       ],
       'Start VM fullscreen for autoinstall boot entry',
-      deps
+      interruptAwareDeps
     );
     retainBoundary('vm-frontend-launch-returned', {
       outcome: 'succeeded',
@@ -1570,7 +1702,7 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
         });
         return state;
       },
-      deps,
+      interruptAwareDeps,
       'VirtualBox frontend launched.'
     );
 
@@ -1579,7 +1711,7 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
       defaultWindowAppearTimeoutMs,
       launchStartedAt,
       hostWindowBeforeLaunch,
-      { ...deps, sleepImpl }
+      { ...interruptAwareDeps, sleepImpl }
     );
     writeJson(options.files.hostWindowTransitionPath, hostWindowTransition, deps);
     retainBoundary('host-window-detect-succeeded', {
@@ -1597,7 +1729,7 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
         });
         return state;
       },
-      deps,
+      interruptAwareDeps,
       'Host window transition retained.'
     );
 
@@ -1605,10 +1737,13 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
     let normalizedWindow = null;
     if (launchedOffPrimary) {
       const moveResult = moveWindowToPrimary(options.vmName, deps);
+      throwIfOperatorControlInterrupted(options.operatorControl, deps, 'kickoff');
       sleepImpl(750);
       const viewMenu = sendHostKeys(options.vmName, '%v', deps);
+      throwIfOperatorControlInterrupted(options.operatorControl, deps, 'kickoff');
       sleepImpl(250);
       const fullscreenToggle = sendHostKeys(options.vmName, 'f', deps);
+      throwIfOperatorControlInterrupted(options.operatorControl, deps, 'kickoff');
       sleepImpl(1500);
       normalizedWindow = {
         action: 'host-remediate-off-primary-fullscreen-launch',
@@ -1631,7 +1766,7 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
       'host-primary-monitor-proof.png',
       'host-primary-monitor-proof.json',
       (ocr) => classifyHostReviewSurfaceTransition(normalizedWindowInfo, ocr),
-      deps
+      interruptAwareDeps
     );
     writeJson(
       options.files.hostWindowNormalizedPath,
@@ -1674,7 +1809,7 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
             options.vmName,
             normalizedWindowInfo,
             defaultHostReviewSurfaceTimeoutMs,
-            { ...deps, sleepImpl }
+            { ...interruptAwareDeps, sleepImpl }
           );
     retainBoundary('host-review-surface-ready-classified', {
       outcome: hostReviewSurfaceReady.classification.outcome,
@@ -1700,10 +1835,11 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
         });
         return state;
       },
-      deps,
+      interruptAwareDeps,
       'Host-visible GRUB review surface became authoritative.'
     );
 
+    throwIfOperatorControlInterrupted(options.operatorControl, deps, 'kickoff');
     sleepImpl(defaultInitialMenuWaitMs);
     const grubPlan = buildGrubCommandPlan(seedServerSession.serverReceipt.guestSeedUrl);
     retainBoundary('grub-entry-started', {
@@ -1718,7 +1854,7 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
       vboxManageCommand,
       ['controlvm', options.vmName, 'keyboardputstring', grubPlan.openConsoleKey],
       'Open GRUB command line',
-      deps
+      interruptAwareDeps
     );
 
     const grubConsoleReady = waitForPrimaryMonitorClassification(
@@ -1732,7 +1868,7 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
         timeoutMs: defaultCommandPromptReadyTimeoutMs,
         pollIntervalMs: defaultPollIntervalMs
       },
-      { ...deps, sleepImpl }
+      { ...interruptAwareDeps, sleepImpl }
     );
     retainBoundary('grub-console-ready-classified', {
       outcome: grubConsoleReady.classification.outcome,
@@ -1745,7 +1881,7 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
       options.vmName,
       grubPlan.linuxCommandChunks,
       'Type GRUB linux command',
-      { ...deps, sleepImpl }
+      { ...interruptAwareDeps, sleepImpl }
     );
     const grubLinuxCommandRendered = waitForPrimaryMonitorClassification(
       options.kickoffDirectory,
@@ -1758,7 +1894,7 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
         timeoutMs: defaultLinuxCommandRenderTimeoutMs,
         pollIntervalMs: defaultPollIntervalMs
       },
-      { ...deps, sleepImpl }
+      { ...interruptAwareDeps, sleepImpl }
     );
     retainBoundary('grub-linux-command-rendered-classified', {
       outcome: grubLinuxCommandRendered.classification.outcome,
@@ -1769,8 +1905,9 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
       vboxManageCommand,
       ['controlvm', options.vmName, 'keyboardputscancode', '1c', '9c'],
       'Submit GRUB linux command',
-      deps
+      interruptAwareDeps
     );
+    throwIfOperatorControlInterrupted(options.operatorControl, deps, 'kickoff');
     sleepImpl(defaultCommandApplyWaitMs);
 
     sendKeyboardChunks(
@@ -1778,14 +1915,15 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
       options.vmName,
       grubPlan.initrdCommandChunks,
       'Type GRUB initrd command',
-      { ...deps, sleepImpl }
+      { ...interruptAwareDeps, sleepImpl }
     );
     runVBoxCommandOrThrow(
       vboxManageCommand,
       ['controlvm', options.vmName, 'keyboardputscancode', '1c', '9c'],
       'Submit GRUB initrd command',
-      deps
+      interruptAwareDeps
     );
+    throwIfOperatorControlInterrupted(options.operatorControl, deps, 'kickoff');
     sleepImpl(defaultCommandApplyWaitMs);
 
     sendKeyboardChunks(
@@ -1793,14 +1931,15 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
       options.vmName,
       grubPlan.bootCommandChunks,
       'Type GRUB boot command',
-      { ...deps, sleepImpl }
+      { ...interruptAwareDeps, sleepImpl }
     );
     runVBoxCommandOrThrow(
       vboxManageCommand,
       ['controlvm', options.vmName, 'keyboardputscancode', '1c', '9c'],
       'Submit GRUB boot command',
-      deps
+      interruptAwareDeps
     );
+    throwIfOperatorControlInterrupted(options.operatorControl, deps, 'kickoff');
     sleepImpl(defaultCommandApplyWaitMs);
     retainBoundary('grub-entry-finished-or-failed', {
       outcome: 'finished',
@@ -1819,7 +1958,7 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
         });
         return state;
       },
-      deps,
+      interruptAwareDeps,
       'GRUB command sequence submitted.'
     );
 
@@ -1836,7 +1975,7 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
           timeoutMs: defaultPostRouteOutcomeTimeoutMs,
           pollIntervalMs: defaultPollIntervalMs
         },
-        { ...deps, sleepImpl }
+        { ...interruptAwareDeps, sleepImpl }
       );
     } catch (error) {
       postRouteOutcomeObservation = error?.lastObservation ?? null;
@@ -1886,12 +2025,24 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
         );
         return state;
       },
-      deps,
+      interruptAwareDeps,
       'Kickoff completed and the operator install window is active.'
+    );
+    updateOperatorControlState(
+      options.operatorControl,
+      (state) => {
+        state.summary =
+          'MPRR lower-layer gate passed. Kickoff completed and the Ubuntu install window is active on the laptop screen.';
+        state.operatorInstruction =
+          'Continue the Ubuntu install on the laptop screen. Use the off-target stop or abort controls if you need MPRR to stop this zero-lineage attempt.';
+        return state;
+      },
+      deps
     );
 
     receipt.authorityStatus = 'authoritative';
     receipt.kickoffStatus = 'launched';
+    receipt.operatorControl = summarizeOperatorControlSession(options.operatorControl, deps);
     receipt.reviewCapture = {
       sessionReceiptPath: reviewCaptureSession.sessionReceiptPath,
       outputDirectory: reviewCaptureSession.outputDirectory,
@@ -1924,6 +2075,54 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
     receipt.authorityStatus = 'non-authoritative';
     receipt.kickoffStatus = 'poisoned';
     receipt.nonAuthoritativeReasons.push(nonAuthoritativeReason);
+    if (nonAuthoritativeReason.startsWith('operator-control-stop-requested')) {
+      updateOperatorControlState(
+        options.operatorControl,
+        (state) => {
+          setVmOperatorControlSessionState(
+            state,
+            'stop-acknowledged',
+            {
+              actor: 'system',
+              detail: 'MPRR acknowledged the operator stop request and is cleaning up the zero-lineage VM attempt.',
+              summary: 'Operator stop acknowledged. MPRR is cleaning up the zero-lineage VM attempt.',
+              operatorInstruction: 'Wait while MPRR seals supporting runtime and destroys the active VM lineage.'
+            }
+          );
+          return state;
+        },
+        deps
+      );
+    } else if (nonAuthoritativeReason.startsWith('operator-control-abort-requested')) {
+      updateOperatorControlState(
+        options.operatorControl,
+        (state) => {
+          setVmOperatorControlSessionState(
+            state,
+            'stop-acknowledged',
+            {
+              actor: 'system',
+              detail: 'MPRR acknowledged the operator abort request and is cleaning up the zero-lineage VM attempt.',
+              summary: 'Operator abort acknowledged. MPRR is cleaning up the zero-lineage VM attempt.',
+              operatorInstruction: 'Wait while MPRR seals supporting runtime and destroys the active VM lineage.'
+            }
+          );
+          return state;
+        },
+        deps
+      );
+    } else {
+      updateOperatorControlState(
+        options.operatorControl,
+        (state) => {
+          state.summary = `MPRR failed closed during kickoff: ${nonAuthoritativeReason}`;
+          state.operatorInstruction =
+            'Wait while MPRR cleans up the poisoned zero-lineage attempt. Start a fresh attempt instead of reusing this lineage.';
+          return state;
+        },
+        deps
+      );
+    }
     if (startupWatchdogSession && !startupWatchdogFinalReceipt) {
       startupWatchdogFinalReceipt = stopZeroLineageStartupWatchdogImpl(
         {
@@ -2096,6 +2295,7 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
       },
       deps
     );
+    receipt.operatorControl = summarizeOperatorControlSession(options.operatorControl, deps);
     writeJson(options.files.receiptPath, receipt, deps);
     return receipt;
   }
