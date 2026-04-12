@@ -174,6 +174,12 @@ describe('MPRR transport docs alignment', () => {
     const normalizedRealAttemptStreamingConsolidationAdr = normalizeWhitespace(
       realAttemptStreamingConsolidationAdr
     );
+    const realVmLiveProgressHardGateAdr = read(
+      'docs/architecture/adr/ADR-0039-real-vm-live-progress-surface-hard-gate-and-published-binary-boundary.md'
+    );
+    const normalizedRealVmLiveProgressHardGateAdr = normalizeWhitespace(
+      realVmLiveProgressHardGateAdr
+    );
     const windowsHostCaptureProcedureProfile = read(
       'procedures/vi-history-suite/windows-host-review-capture.procedure-profile.json'
     );
@@ -233,6 +239,12 @@ describe('MPRR transport docs alignment', () => {
     );
     const normalizedRealAttemptStreamingConsolidationRoadmap = normalizeWhitespace(
       realAttemptStreamingConsolidationRoadmap
+    );
+    const realVmLiveProgressHardGateRoadmap = read(
+      'docs/architecture/roadmaps/real-vm-live-progress-surface-hard-gate-roadmap.md'
+    );
+    const normalizedRealVmLiveProgressHardGateRoadmap = normalizeWhitespace(
+      realVmLiveProgressHardGateRoadmap
     );
     const windowsZeroCopyResearchIndex = read(
       'docs/research/windows/zero-copy-ring-buffer/README.md'
@@ -323,11 +335,15 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain(
       'ADR-0038-real-attempt-streaming-post-seal-consolidation-for-portable-replay.md'
     );
+    expect(readme).toContain(
+      'ADR-0039-real-vm-live-progress-surface-hard-gate-and-published-binary-boundary.md'
+    );
     expect(readme).toContain('mprr-windows-zero-copy-ring-buffer-roadmap.md');
     expect(readme).toContain('real-vm-live-self-test-gate-roadmap.md');
     expect(readme).toContain('real-vm-stopwatch-timing-and-seal-visibility-roadmap.md');
     expect(readme).toContain('real-vm-dual-packet-export-integration-roadmap.md');
     expect(readme).toContain('real-attempt-streaming-consolidation-roadmap.md');
+    expect(readme).toContain('real-vm-live-progress-surface-hard-gate-roadmap.md');
     expect(readme).toContain('docs/research/windows/zero-copy-ring-buffer/');
     expect(normalizedReadme).toContain('machine-readable provenance manifest');
     expect(normalizedReadme).toContain('page-topic and diagram index');
@@ -338,6 +354,9 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedReadme).toContain('dual-packet-stream TDMS architecture');
     expect(normalizedReadme).toContain('Windows-first zero-copy ring-buffer phase');
     expect(normalizedReadme).toContain('operator-control surface before kickoff begins');
+    expect(normalizedReadme).toContain('published Windows binary launch boundary');
+    expect(normalizedRealVmLiveProgressHardGateAdr).toContain('hard gate with one governed published Windows binary launch boundary');
+    expect(normalizedRealVmLiveProgressHardGateRoadmap).toContain('blocked-launch classification and the healthy published-binary launch path');
     expect(normalizedReadme).toContain(
       'live attempt-scoped fiducial immediately followed by the `mprr` stopwatch surface'
     );
@@ -1394,7 +1413,11 @@ describe('MPRR transport docs alignment', () => {
       'MPRR-REQ-140',
       'MPRR-REQ-141',
       'MPRR-REQ-142',
-      'MPRR-REQ-143'
+      'MPRR-REQ-143',
+      'MPRR-REQ-144',
+      'MPRR-REQ-145',
+      'MPRR-REQ-146',
+      'MPRR-REQ-147'
     ]) {
       expect(srs).toContain(reqId);
       expect(rtm).toContain(reqId);
@@ -1645,6 +1668,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('ADR-0036');
     expect(testPlan).toContain('ADR-0037');
     expect(testPlan).toContain('ADR-0038');
+    expect(testPlan).toContain('ADR-0039');
     expect(testPlan).toContain('TEST-UNIT-081');
     expect(testPlan).toContain('TEST-UNIT-083');
     expect(testPlan).toContain('TEST-UNIT-084');
@@ -1668,6 +1692,10 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('TEST-UNIT-102');
     expect(testPlan).toContain('TEST-UNIT-103');
     expect(testPlan).toContain('TEST-UNIT-104');
+    expect(testPlan).toContain('TEST-UNIT-105');
+    expect(testPlan).toContain('TEST-UNIT-106');
+    expect(testPlan).toContain('TEST-UNIT-107');
+    expect(testPlan).toContain('TEST-UNIT-108');
     expect(testPlan).toContain('TEST-UNIT-076');
     expect(testPlan).toContain('TEST-UNIT-077');
     expect(testPlan).toContain('machine-readable');
@@ -1678,6 +1706,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('operator-event recorder');
     expect(testPlan).toContain('capture-start');
     expect(testPlan).toContain('capture-stop');
+    expect(testPlan).toContain('Code Integrity');
     expect(testPlan).toContain('calibration-oracle');
     expect(testPlan).toContain('independent-witness');
     expect(testPlan).toContain('shared-folder boundary');

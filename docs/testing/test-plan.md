@@ -802,6 +802,26 @@
   outcome and artifact paths, preserve the raw replay family as the minimum
   replay boundary, classify deferred portability explicitly, and publish one
   visible real-attempt `post-seal-consolidation` phase with progress and ETA
+- `TEST-UNIT-105`: run
+  `tests/unit/startVmAttemptLiveProgressSurfaceScript.test.ts` and
+  `tests/unit/runVirtualBoxVmGuestReadyFromZeroProcedureLaneScript.test.ts`
+  and prove the public ready-from-zero lane fails closed when the governed live
+  progress surface never reaches ready, is blocked, or loses liveness while the
+  lane still depends on it
+- `TEST-UNIT-106`: run
+  one focused live-progress launch failure proof and prove the retained
+  `vm-live-progress-surface-failure.json` classifies launch mode, binary path,
+  failure class, process identity when known, and Code Integrity or Windows
+  Error Reporting evidence for blocked or crashed live-progress launches
+- `TEST-UNIT-107`: run
+  one focused live-progress publish-and-launch proof and prove the authoritative
+  public lane launches the live progress surface from one governed published
+  Windows binary boundary with retained provenance instead of one repo-local
+  debug DLL path
+- `TEST-UNIT-108`: run
+  one combined real-VM live-progress proof surface and prove blocked debug-DLL
+  launch is rejected, healthy published-binary launch is accepted, and the
+  ready-from-zero lane only treats the published launch path as authoritative
 
 The Windows-first rolling-block verification package is anchored to
 `ADR-0031`, `ADR-0032`, and the roadmap at
@@ -812,3 +832,5 @@ The real-attempt raw dual-packet export verification package is anchored to
 `ADR-0023` and `ADR-0037`.
 The real-attempt streaming consolidation verification package is anchored to
 `ADR-0029`, `ADR-0037`, and `ADR-0038`.
+The real-VM live-progress hard-gate verification package is anchored to
+`ADR-0019` and `ADR-0039`.
