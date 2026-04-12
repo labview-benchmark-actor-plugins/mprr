@@ -88,6 +88,8 @@ can:
    frame ordinal plus segment offset as secondary indexes.
 
 3. `feature/successor-schema-short-long-sync-packet-contract`
+   Status:
+   Implemented on `develop`.
    Requirements:
    `MPRR-REQ-157`
    Goal:
@@ -102,6 +104,16 @@ can:
    - authoritative long-packet header payload-size field
    - in-band synchronization-pattern placement
    - byte-equivalent image reconstruction from long-packet payload
+   Current retained slice:
+   `profiles/review-capture/successor-feedback.packet-families.profile.json`,
+   `scripts/loadSuccessorFeedbackPacketFamiliesProfile.js`,
+   `scripts/runReviewCaptureSuccessorPacketFamiliesContract.js`,
+   `tests/unit/loadSuccessorFeedbackPacketFamiliesProfileScript.test.ts`, and
+   `tests/unit/runReviewCaptureSuccessorPacketFamiliesContractScript.test.ts`
+   now retain the frame-start general payload capability, frame-end summary
+   plus payload detail, long-packet header `payloadByteCount`, byte-equivalent
+   image reconstruction boundary, and the in-band synchronization-pattern
+   placement across the short and long streams.
 
 4. `feature/successor-schema-benchmark-overlay-and-retention`
    Requirements:

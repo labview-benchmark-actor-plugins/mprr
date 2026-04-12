@@ -1,0 +1,48 @@
+{
+  "schemaVersion": "mprr-successor-feedback-packet-families-profile-v1",
+  "profileId": "successor-feedback-packet-families-v1",
+  "profileDescription": "Governed packet-family structure for successor short, long, and synchronization-pattern packets.",
+  "shortPacketFamily": {
+    "frameStart": {
+      "packetKind": "frame-start",
+      "payloadCapability": "general",
+      "firstAuthoritativePayloadUse": "benchmark-data"
+    },
+    "frameEnd": {
+      "packetKind": "frame-end",
+      "headerSummaryRole": "compact-user-event-summary",
+      "payloadRole": "authoritative-detailed-user-event-records",
+      "requiredHeaderSummaryFacts": [
+        "eventCountByKind",
+        "eventDigest"
+      ],
+      "requiredPayloadEventFacts": [
+        "eventKind",
+        "eventTimestamp",
+        "eventData"
+      ]
+    }
+  },
+  "longPacketFamily": {
+    "packetKind": "frame-payload",
+    "authoritativeImageSource": true,
+    "headerPayloadSizeField": "payloadByteCount",
+    "requiredHeaderFields": [
+      "packetTimestamp",
+      "frameId",
+      "payloadDescriptorId",
+      "payloadByteCount"
+    ],
+    "imageReconstructionMode": "byte-equivalent"
+  },
+  "synchronizationPatternFamily": {
+    "storageMode": "in-band",
+    "shortStreamPlacement": "between-frame-pairs",
+    "longStreamPlacement": "after-every-long-packet",
+    "responsibilities": [
+      "parsing-recovery",
+      "inter-packet-timing-measurement"
+    ],
+    "publicationAuthority": false
+  }
+}
