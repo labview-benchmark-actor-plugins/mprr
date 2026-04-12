@@ -788,11 +788,12 @@
   `dual-packet-verification-receipt.json` from retained raw replay artifacts
   without loading the entire real-attempt `long.tdms` input into memory at once
 - `TEST-UNIT-103`: run
-  `tests/unit/reviewCaptureRealAttemptStreamingConsolidatorDotnet.test.ts`
+  `tests/unit/reviewCaptureSequentialDualPacketReaderDotnet.test.ts`
   and prove the bounded-memory reader path validates packet headers, footers,
   CRC32C, SHA-256, manifest coherence, correlation completeness, skew or drift
-  classifications, and retains input-size plus peak-working-set evidence for
-  non-authoritative, failed, or deferred portability outcomes
+  classifications, and retains input-size plus peak-working-set evidence,
+  verification duration, and failure-stage evidence for non-authoritative,
+  failed, or deferred portability outcomes
 - `TEST-UNIT-104`: run
   `tests/unit/runWindowsHostCaptureProcedureLaneScript.test.ts`,
   `tests/unit/runVirtualBoxVmGuestCaptureProcedureLaneScript.test.ts`, and

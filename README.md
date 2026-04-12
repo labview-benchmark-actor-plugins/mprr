@@ -570,6 +570,15 @@ current in-memory `DualPacketStreamReader`. It also makes the next boundary
 explicit: real stop and cleanup lanes should eventually classify portable
 replay as authoritative, non-authoritative, failed, or deferred instead of
 silently skipping it.
+The bounded-memory verification precursor is now implemented in
+`tools/review-capture-real-attempt-sequential-dual-packet-reader/Program.cs`
+and `tools/review-capture-transport-core/DualPacketTransport.cs`. It adds one
+sequential verifier for `short.tdms` plus `long.tdms` that retains input-size,
+chunk-budget, verification-duration, and failure-stage evidence without
+materializing the full long-packet stream in memory. That branch does not yet
+emit `consolidated.tdms`; it exists so the later streaming consolidator can
+reuse one governed bounded-memory verification path instead of reopening the
+old in-memory reader.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one

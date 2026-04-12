@@ -54,8 +54,13 @@ replace `short.tdms` or `long.tdms` as the primary retained evidence.
    large real-attempt post-seal work, including peak working-set and failure-
    stage evidence.
    Current retained slice:
-   Not yet implemented. The current consolidator still depends on the in-memory
-   `DualPacketStreamReader`.
+   Implemented in
+   `tools/review-capture-real-attempt-sequential-dual-packet-reader/Program.cs`,
+   `tools/review-capture-transport-core/DualPacketTransport.cs`, and
+   `tests/unit/reviewCaptureSequentialDualPacketReaderDotnet.test.ts`. The
+   current consolidator still depends on the in-memory
+   `DualPacketStreamReader`, so the next branch must rewire consolidation onto
+   the new bounded-memory verification path.
 
 3. `feature/real-attempt-streaming-consolidator-runtime`
    Requirements:
