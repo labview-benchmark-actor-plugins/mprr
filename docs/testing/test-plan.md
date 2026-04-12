@@ -826,6 +826,47 @@
   and prove one combined real-VM live-progress proof surface validates
   retained blocked-launch classification, accepts the healthy published-binary
   launch, and only treats the published launch path as authoritative
+- `TEST-UNIT-109`: run
+  `tests/unit/runVirtualBoxVmGuestPreparationDependencyContractScript.test.ts`
+  and prove the real VM preparation lane retains one governed dependency
+  evidence family for `git`, VS Code, the published extension, Docker
+  packages, Docker daemon activation, Docker group membership, and one VS Code
+  execution-context refresh instead of treating “VS Code plus extension
+  installed” as sufficient on its own
+- `TEST-UNIT-110`: run
+  `tests/unit/runVirtualBoxVmGuestPreparationDesktopFallbackScript.test.ts`
+  and prove the preparation lane can continue through one governed
+  `desktop-replay` actuator path when the desktop is visible but guest-control
+  is unavailable, while retaining per-step actuator-path evidence
+- `TEST-UNIT-111`: run
+  `tests/unit/runVirtualBoxVmGuestPreparationRepoTargetScript.test.ts` and
+  prove the preparation lane clones or refreshes the governed
+  `https://github.com/ni/labview-icon-editor.git` repo at
+  `~/labview-icon-editor` and opens VS Code on that governed repo before
+  guest-readiness is treated as authoritative
+- `TEST-UNIT-112`: run
+  `tests/unit/runVirtualBoxVmGuestPreparationRightClickProofScript.test.ts`
+  and prove the preparation lane retains one visible Explorer-context proof
+  that `VI History` is available on the governed VI target
+  `resource/plugins/lv_icon.vi`
+- `TEST-UNIT-113`: run
+  `tests/unit/runVirtualBoxVmGuestPreparationDockerReadinessScript.test.ts`
+  and prove Docker readiness requires daemon reachability and one Docker-
+  reachable VS Code execution context, and prove the governed VS Code context
+  no longer classifies `docker-provider-unavailable` instead of treating
+  package installation alone as sufficient
+- `TEST-UNIT-114`: run
+  `tests/unit/runVirtualBoxVmGuestPreparationPrivilegedHelperScript.test.ts`
+  and prove privileged preparation actions use one governed secret-sourced
+  helper boundary, avoid visible password entry as the intended path, and
+  clear guest-shell history before right-click proof is treated as
+  authoritative
+- `TEST-UNIT-115`: run
+  `tests/unit/runVirtualBoxVmGuestPreparationAutomationStopScript.test.ts`
+  and prove operator `Stop` or `Abort` interrupts active guest preparation
+  automation, retains partial automation evidence plus actuator-path
+  classification, and then yields into the governed sealing, cleanup, or
+  destroy-lineage disposition instead of finishing the automation sequence
 
 The Windows-first rolling-block verification package is anchored to
 `ADR-0031`, `ADR-0032`, and the roadmap at
@@ -838,3 +879,5 @@ The real-attempt streaming consolidation verification package is anchored to
 `ADR-0029`, `ADR-0037`, and `ADR-0038`.
 The real-VM live-progress hard-gate verification package is anchored to
 `ADR-0019` and `ADR-0039`.
+The real-VM guest-preparation automation verification package is anchored to
+`ADR-0017`, `ADR-0018`, `ADR-0033`, `ADR-0036`, and `ADR-0040`.
