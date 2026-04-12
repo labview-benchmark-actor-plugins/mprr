@@ -751,7 +751,12 @@ which proves the real successor self-test runtime resolves a retained packet
 timestamp to one published-readable paired segment, reconstructs one
 byte-equivalent image from the long-packet payload bytes, and cross-checks it
 against one same-segment screenshot fallback retained by that same runtime.
-The next branch in that roadmap is `feature/successor-runtime-self-test-proof`.
+The final implemented branch in that runtime roadmap is now
+`npm run review:capture:self-test:successor-runtime-self-test-proof`, which
+characterizes actual sealed feedback lag from the retained
+`published-readable` receipt to the packet-derived image proof on this
+machine, fails closed above the governed `10-second` budget, and rejects
+runtime contract drift on retained successor artifacts.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one

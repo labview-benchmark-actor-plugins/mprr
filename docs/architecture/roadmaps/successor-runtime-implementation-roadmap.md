@@ -157,7 +157,7 @@ runtime that can:
 
 6. `feature/successor-runtime-self-test-proof`
    Status:
-   Planned.
+   Implemented on develop.
    Requirements:
    `MPRR-REQ-166`
    Goal:
@@ -167,6 +167,17 @@ runtime that can:
    the `10-second` sealed feedback target on this machine, and the proof fails
    closed if lag exceeds that budget or if runtime emission drifts from the
    contract frozen by `ADR-0041`.
+   Current retained slice:
+   [profiles/review-capture/successor-runtime.self-test-proof.profile.json](../../../../profiles/review-capture/successor-runtime.self-test-proof.profile.json),
+   [scripts/loadSuccessorRuntimeSelfTestProofProfile.js](../../../../scripts/loadSuccessorRuntimeSelfTestProofProfile.js),
+   [scripts/runReviewCaptureSuccessorRuntimeSelfTestProof.js](../../../../scripts/runReviewCaptureSuccessorRuntimeSelfTestProof.js),
+   and
+   [tests/unit/runReviewCaptureSuccessorRuntimeSelfTestProofScript.test.ts](../../../../tests/unit/runReviewCaptureSuccessorRuntimeSelfTestProofScript.test.ts)
+   now retain one governed machine-characterization proof that computes actual
+   sealed feedback lag from the retained published-readable receipt to the
+   packet-derived image proof on the same real successor self-test artifacts,
+   rejects runtime contract drift on retained outputs, and fails closed above
+   the governed `10-second` budget.
 
 ## Notes
 

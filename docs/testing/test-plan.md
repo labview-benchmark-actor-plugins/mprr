@@ -977,6 +977,7 @@ The successor-runtime implementation verification package is anchored to
 - `TEST-UNIT-127`: run
   `tests/unit/runReviewCaptureSuccessorRuntimeSelfTestProofScript.test.ts` and
   `tests/unit/mprrTransportDocs.test.ts` and prove the runtime self-test proof
-  characterizes actual sealed feedback lag on this machine, fails closed above
-  the governed `10-second` budget, and rejects runtime drift from the
-  successor contract frozen by `ADR-0041`
+  characterizes actual sealed feedback lag from the retained
+  `published-readable` receipt to the packet-derived image proof on this
+  machine, fails closed above the governed `10-second` budget, and rejects
+  runtime drift from the successor contract frozen by `ADR-0041`
