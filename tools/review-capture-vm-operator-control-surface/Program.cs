@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Windows.Forms;
@@ -268,7 +269,12 @@ internal sealed class OperatorControlContext : ApplicationContext
             return;
         }
 
-        var json = File.ReadAllText(options.StatePath);
+        var json = TryReadSharedText(options.StatePath);
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return;
+        }
+
         if (json == lastLoadedHash)
         {
             WriteHeartbeat();
@@ -276,8 +282,17 @@ internal sealed class OperatorControlContext : ApplicationContext
             return;
         }
 
+        OperatorControlStateSnapshot state;
+        try
+        {
+            state = OperatorControlStateSnapshot.Parse(json, options);
+        }
+        catch (JsonException)
+        {
+            return;
+        }
+
         lastLoadedHash = json;
-        var state = OperatorControlStateSnapshot.Parse(json, options);
         startForm.Apply(state);
         stopForm.Apply(state);
         WriteHeartbeat(state);
@@ -427,8 +442,10 @@ internal sealed class OperatorControlContext : ApplicationContext
         JsonObject sessionReceipt;
         if (File.Exists(options.SessionReceiptPath))
         {
-            sessionReceipt = JsonNode.Parse(File.ReadAllText(options.SessionReceiptPath))?.AsObject()
-                ?? new JsonObject();
+            var existing = TryReadSharedText(options.SessionReceiptPath);
+            sessionReceipt = string.IsNullOrWhiteSpace(existing)
+                ? new JsonObject()
+                : JsonNode.Parse(existing)?.AsObject() ?? new JsonObject();
         }
         else
         {
@@ -462,13 +479,63 @@ internal sealed class OperatorControlContext : ApplicationContext
             return null;
         }
 
-        return OperatorControlStateSnapshot.Parse(File.ReadAllText(options.StatePath), options);
+        var json = TryReadSharedText(options.StatePath);
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return null;
+        }
+
+        try
+        {
+            return OperatorControlStateSnapshot.Parse(json, options);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     private static void WriteJson(string filePath, JsonNode payload)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
         File.WriteAllText(filePath, payload.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + Environment.NewLine);
+    }
+
+    private static string? TryReadSharedText(string filePath, int maxAttempts = 5, int delayMilliseconds = 25)
+    {
+        for (var attempt = 0; attempt < maxAttempts; attempt += 1)
+        {
+            try
+            {
+                using var stream = new FileStream(
+                    filePath,
+                    FileMode.Open,
+                    FileAccess.Read,
+                    FileShare.ReadWrite | FileShare.Delete);
+                using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+                return reader.ReadToEnd();
+            }
+            catch (IOException)
+            {
+                if (attempt >= maxAttempts - 1)
+                {
+                    return null;
+                }
+
+                Thread.Sleep(delayMilliseconds);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                if (attempt >= maxAttempts - 1)
+                {
+                    return null;
+                }
+
+                Thread.Sleep(delayMilliseconds);
+            }
+        }
+
+        return null;
     }
 }
 
