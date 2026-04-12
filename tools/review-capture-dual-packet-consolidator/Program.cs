@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -104,17 +105,27 @@ internal static class DualPacketConsolidator
         var shortPacketPath = Path.Combine(options.InputDirectory, ShortPacketFileName);
         var longPacketPath = Path.Combine(options.InputDirectory, LongPacketFileName);
 
+        var verificationStopwatch = Stopwatch.StartNew();
         var issues = new List<string>();
         var driftClasses = new Dictionary<string, int>(StringComparer.Ordinal);
+        var frameAccumulators = new Dictionary<ulong, FrameAccumulator>();
+        var peakFrameMetadataEntries = 0;
         var rawStreamsPresent = File.Exists(shortPacketPath) && File.Exists(longPacketPath);
+        var corruptionClass = "none";
+        var failureStage = "none";
         if (!File.Exists(shortPacketPath))
         {
             issues.Add($"Missing raw stream {ShortPacketFileName}.");
+            failureStage = "short-stream-presence";
         }
 
         if (!File.Exists(longPacketPath))
         {
             issues.Add($"Missing raw stream {LongPacketFileName}.");
+            if (string.Equals(failureStage, "none", StringComparison.Ordinal))
+            {
+                failureStage = "long-stream-presence";
+            }
         }
 
         DualPacketManifestFile? manifest = null;
@@ -127,11 +138,19 @@ internal static class DualPacketConsolidator
             catch (Exception error)
             {
                 issues.Add($"Manifest deserialization failed: {error.Message}");
+                if (string.Equals(failureStage, "none", StringComparison.Ordinal))
+                {
+                    failureStage = "manifest-deserialization";
+                }
             }
         }
         else
         {
             issues.Add($"Missing manifest {ManifestFileName}.");
+            if (string.Equals(failureStage, "none", StringComparison.Ordinal))
+            {
+                failureStage = "manifest-presence";
+            }
         }
 
         DualPacketCorrelationFile? correlationReceipt = null;
@@ -144,16 +163,24 @@ internal static class DualPacketConsolidator
             catch (Exception error)
             {
                 issues.Add($"Correlation receipt deserialization failed: {error.Message}");
+                if (string.Equals(failureStage, "none", StringComparison.Ordinal))
+                {
+                    failureStage = "correlation-deserialization";
+                }
             }
         }
         else
         {
             issues.Add($"Missing correlation receipt {CorrelationReceiptFileName}.");
+            if (string.Equals(failureStage, "none", StringComparison.Ordinal))
+            {
+                failureStage = "correlation-presence";
+            }
         }
 
         var reader = new DualPacketStreamReader();
-        DualPacketStreamReadResult? shortRead = null;
-        DualPacketStreamReadResult? longRead = null;
+        DualPacketStreamSequentialReadResult? shortRead = null;
+        DualPacketStreamSequentialReadResult? longRead = null;
         string shortStreamVerificationOutcome;
         string longStreamVerificationOutcome;
 
@@ -161,30 +188,64 @@ internal static class DualPacketConsolidator
         {
             if (File.Exists(shortPacketPath))
             {
-                shortRead = reader.ReadPackets(shortPacketPath);
+                shortRead = reader.ReadPacketsSequentially(
+                    shortPacketPath,
+                    packet =>
+                    {
+                        AccumulateShortPacket(frameAccumulators, packet);
+                        peakFrameMetadataEntries = Math.Max(peakFrameMetadataEntries, frameAccumulators.Count);
+                    });
             }
 
             shortStreamVerificationOutcome = shortRead is null ? "failed" : "authoritative";
+        }
+        catch (DualPacketValidationException error)
+        {
+            shortStreamVerificationOutcome = "failed";
+            issues.Add($"Short-packet stream verification failed: {error.Message}");
+            corruptionClass = error.CorruptionClass;
+            failureStage = $"short-{error.FailureStage}";
         }
         catch (Exception error)
         {
             shortStreamVerificationOutcome = "failed";
             issues.Add($"Short-packet stream verification failed: {error.Message}");
+            if (string.Equals(failureStage, "none", StringComparison.Ordinal))
+            {
+                failureStage = "short-stream-execution";
+            }
         }
 
         try
         {
             if (File.Exists(longPacketPath))
             {
-                longRead = reader.ReadPackets(longPacketPath);
+                longRead = reader.ReadPacketsSequentially(
+                    longPacketPath,
+                    packet =>
+                    {
+                        AccumulateLongPacket(frameAccumulators, packet);
+                        peakFrameMetadataEntries = Math.Max(peakFrameMetadataEntries, frameAccumulators.Count);
+                    });
             }
 
             longStreamVerificationOutcome = longRead is null ? "failed" : "authoritative";
+        }
+        catch (DualPacketValidationException error)
+        {
+            longStreamVerificationOutcome = "failed";
+            issues.Add($"Long-packet stream verification failed: {error.Message}");
+            corruptionClass = error.CorruptionClass;
+            failureStage = $"long-{error.FailureStage}";
         }
         catch (Exception error)
         {
             longStreamVerificationOutcome = "failed";
             issues.Add($"Long-packet stream verification failed: {error.Message}");
+            if (string.Equals(failureStage, "none", StringComparison.Ordinal))
+            {
+                failureStage = "long-stream-execution";
+            }
         }
 
         var manifestCoherenceOutcome = "failed";
@@ -210,7 +271,7 @@ internal static class DualPacketConsolidator
             issues.Add($"Stop skew classification is {stopSkewClass}.");
         }
 
-        var classifiedFrames = ClassifyFrames(shortRead, longRead, driftClasses);
+        var classifiedFrames = ClassifyFrames(frameAccumulators, driftClasses);
         var correlationCompletenessOutcome = classifiedFrames.All(entry => entry.CorrelationOutcome == "authoritative")
             ? "authoritative"
             : (classifiedFrames.Count > 0 ? "non-authoritative" : "failed");
@@ -234,6 +295,18 @@ internal static class DualPacketConsolidator
             _ => "failed-merge"
         };
 
+        if (!string.Equals(verificationOutcome, "failed", StringComparison.Ordinal)
+            && string.Equals(failureStage, "none", StringComparison.Ordinal))
+        {
+            failureStage = DetermineFailureStage(
+                manifestCoherenceOutcome,
+                correlationCompletenessOutcome,
+                startSkewClass,
+                stopSkewClass);
+        }
+
+        verificationStopwatch.Stop();
+
         string? consolidatedArtifactPath = null;
         long? consolidatedBytes = null;
         string? consolidatedArtifactSha256 = null;
@@ -254,12 +327,19 @@ internal static class DualPacketConsolidator
             ManifestCoherenceOutcome = manifestCoherenceOutcome,
             ShortStreamVerificationOutcome = shortStreamVerificationOutcome,
             LongStreamVerificationOutcome = longStreamVerificationOutcome,
+            ReaderMode = "sequential-bounded-memory",
+            FailureStage = failureStage,
+            CorruptionClass = corruptionClass,
             CorrelationCompletenessOutcome = correlationCompletenessOutcome,
             StartSkewTicks = startSkewTicks,
             StartSkewClass = startSkewClass,
             StopSkewTicks = stopSkewTicks,
             StopSkewClass = stopSkewClass,
             DriftClassCounts = driftClasses,
+            PeakFrameMetadataEntries = peakFrameMetadataEntries,
+            VerificationDurationMilliseconds = verificationStopwatch.ElapsedMilliseconds,
+            ShortStream = shortRead is null ? null : BuildStreamSummary(shortRead),
+            LongStream = longRead is null ? null : BuildStreamSummary(longRead),
             ClassifiedFrames = classifiedFrames.ToArray(),
             Issues = issues.ToArray()
         };
@@ -327,6 +407,35 @@ internal static class DualPacketConsolidator
         };
     }
 
+    private static string DetermineFailureStage(
+        string manifestCoherenceOutcome,
+        string correlationCompletenessOutcome,
+        string startSkewClass,
+        string stopSkewClass)
+    {
+        if (string.Equals(manifestCoherenceOutcome, "non-authoritative", StringComparison.Ordinal))
+        {
+            return "manifest-coherence";
+        }
+
+        if (string.Equals(correlationCompletenessOutcome, "non-authoritative", StringComparison.Ordinal))
+        {
+            return "correlation-completeness";
+        }
+
+        if (!string.Equals(startSkewClass, "within-threshold", StringComparison.Ordinal))
+        {
+            return "start-skew";
+        }
+
+        if (!string.Equals(stopSkewClass, "within-threshold", StringComparison.Ordinal))
+        {
+            return "stop-skew";
+        }
+
+        return "none";
+    }
+
     private static string ClassifyVerificationOutcome(
         bool rawStreamsPresent,
         string manifestCoherenceOutcome,
@@ -355,24 +464,40 @@ internal static class DualPacketConsolidator
         return "authoritative";
     }
 
-    private static long DeriveStartSkewTicks(DualPacketStreamReadResult? shortRead, DualPacketStreamReadResult? longRead)
+    private static DualPacketVerificationStreamSummary BuildStreamSummary(DualPacketStreamSequentialReadResult readResult)
+        => new()
+        {
+            StreamPath = readResult.StreamPath,
+            StreamId = DualPacketNames.GetStreamName(readResult.StreamId),
+            InputBytes = readResult.InputBytes,
+            PacketCount = readResult.PacketCount,
+            PeakBufferedPacketBytes = readResult.PeakBufferedPacketBytes,
+            PeakPayloadBytes = readResult.PeakPayloadBytes,
+            FirstWriterLocalSequence = readResult.FirstWriterLocalSequence,
+            LastWriterLocalSequence = readResult.LastWriterLocalSequence,
+            FirstTimingTicks64 = readResult.FirstTimingTicks64,
+            LastTimingTicks64 = readResult.LastTimingTicks64,
+            SequentialReadDurationMilliseconds = readResult.SequentialReadDurationMilliseconds
+        };
+
+    private static long DeriveStartSkewTicks(DualPacketStreamSequentialReadResult? shortRead, DualPacketStreamSequentialReadResult? longRead)
     {
-        if (shortRead is null || longRead is null || shortRead.Packets.Length == 0 || longRead.Packets.Length == 0)
+        if (shortRead?.FirstTimingTicks64 is null || longRead?.FirstTimingTicks64 is null)
         {
             return 0;
         }
 
-        return (long)longRead.Packets[0].TimingTicks64 - (long)shortRead.Packets[0].TimingTicks64;
+        return (long)longRead.FirstTimingTicks64.Value - (long)shortRead.FirstTimingTicks64.Value;
     }
 
-    private static long DeriveStopSkewTicks(DualPacketStreamReadResult? shortRead, DualPacketStreamReadResult? longRead)
+    private static long DeriveStopSkewTicks(DualPacketStreamSequentialReadResult? shortRead, DualPacketStreamSequentialReadResult? longRead)
     {
-        if (shortRead is null || longRead is null || shortRead.Packets.Length == 0 || longRead.Packets.Length == 0)
+        if (shortRead?.LastTimingTicks64 is null || longRead?.LastTimingTicks64 is null)
         {
             return 0;
         }
 
-        return (long)longRead.Packets[^1].TimingTicks64 - (long)shortRead.Packets[^1].TimingTicks64;
+        return (long)longRead.LastTimingTicks64.Value - (long)shortRead.LastTimingTicks64.Value;
     }
 
     private static string ClassifySkew(long skewTicks, string phaseLabel)
@@ -384,8 +509,8 @@ internal static class DualPacketConsolidator
 
     private static bool EvaluateManifestCoherence(
         DualPacketManifestFile manifest,
-        DualPacketStreamReadResult shortRead,
-        DualPacketStreamReadResult longRead,
+        DualPacketStreamSequentialReadResult shortRead,
+        DualPacketStreamSequentialReadResult longRead,
         List<string> issues)
     {
         var coherent = true;
@@ -410,7 +535,7 @@ internal static class DualPacketConsolidator
         IReadOnlyList<DualPacketManifestStreamArtifact> artifacts,
         string streamId,
         string expectedRelativePath,
-        DualPacketStreamReadResult readResult,
+        DualPacketStreamSequentialReadResult readResult,
         List<string> issues)
     {
         var artifact = artifacts.FirstOrDefault(entry => string.Equals(entry.StreamId, streamId, StringComparison.Ordinal));
@@ -427,10 +552,10 @@ internal static class DualPacketConsolidator
             issues.Add($"Manifest relative path for {streamId} is {artifact.RelativePath}, expected {expectedRelativePath}.");
         }
 
-        if (artifact.PacketCount != readResult.Packets.Length)
+        if (artifact.PacketCount != readResult.PacketCount)
         {
             coherent = false;
-            issues.Add($"Manifest packet count for {streamId} is {artifact.PacketCount}, expected {readResult.Packets.Length}.");
+            issues.Add($"Manifest packet count for {streamId} is {artifact.PacketCount}, expected {readResult.PacketCount}.");
         }
 
         if (!string.Equals(artifact.PacketSchemaId, readResult.SchemaVersion.ToString(), StringComparison.Ordinal))
@@ -443,69 +568,14 @@ internal static class DualPacketConsolidator
     }
 
     private static List<DualPacketFrameVerification> ClassifyFrames(
-        DualPacketStreamReadResult? shortRead,
-        DualPacketStreamReadResult? longRead,
+        IReadOnlyDictionary<ulong, FrameAccumulator> frameAccumulators,
         Dictionary<string, int> driftClasses)
     {
         var results = new List<DualPacketFrameVerification>();
-        if (shortRead is null || longRead is null)
+
+        foreach (var frame in frameAccumulators.Values.OrderBy(entry => entry.FrameId))
         {
-            return results;
-        }
-
-        var shortStarts = shortRead.Packets
-            .Where(entry => entry.PacketKind == DualPacketKind.FrameStart && entry.FrameId != 0)
-            .ToDictionary(entry => entry.FrameId, entry => entry);
-        var shortEnds = shortRead.Packets
-            .Where(entry => entry.PacketKind == DualPacketKind.FrameEnd && entry.FrameId != 0)
-            .ToDictionary(entry => entry.FrameId, entry => entry);
-        var longByFrame = longRead.Packets
-            .Where(entry => (entry.PacketKind == DualPacketKind.FramePayload || entry.PacketKind == DualPacketKind.FramePayloadChunk) && entry.FrameId != 0)
-            .GroupBy(entry => entry.FrameId)
-            .ToDictionary(group => group.Key, group => group.OrderBy(entry => entry.WriterLocalSequence).ToArray());
-
-        var frameIds = shortStarts.Keys
-            .Union(shortEnds.Keys)
-            .Union(longByFrame.Keys)
-            .OrderBy(entry => entry)
-            .ToArray();
-
-        foreach (var frameId in frameIds)
-        {
-            shortStarts.TryGetValue(frameId, out var shortStart);
-            shortEnds.TryGetValue(frameId, out var shortEnd);
-            longByFrame.TryGetValue(frameId, out var longPackets);
-            var payloadDescriptorId = shortStart?.PayloadDescriptorId
-                ?? shortEnd?.PayloadDescriptorId
-                ?? longPackets?.FirstOrDefault()?.PayloadDescriptorId
-                ?? 0UL;
-
-            string driftClass;
-            if (shortStart is null || shortEnd is null)
-            {
-                driftClass = "missing-short-boundary";
-            }
-            else if (longPackets is null || longPackets.Length == 0)
-            {
-                driftClass = "missing-long-payload";
-            }
-            else if (shortStart.PayloadDescriptorId != shortEnd.PayloadDescriptorId
-                     || longPackets.Any(entry => entry.PayloadDescriptorId != shortStart.PayloadDescriptorId))
-            {
-                driftClass = "payload-descriptor-mismatch";
-            }
-            else if (longPackets.Min(entry => entry.TimingTicks64) < shortStart.TimingTicks64)
-            {
-                driftClass = "long-before-frame-start";
-            }
-            else if (longPackets.Max(entry => entry.TimingTicks64) > shortEnd.TimingTicks64)
-            {
-                driftClass = "long-after-frame-end";
-            }
-            else
-            {
-                driftClass = "none";
-            }
+            var driftClass = frame.ClassifyDrift();
 
             driftClasses[driftClass] = driftClasses.TryGetValue(driftClass, out var existing)
                 ? existing + 1
@@ -513,15 +583,15 @@ internal static class DualPacketConsolidator
 
             results.Add(new DualPacketFrameVerification
             {
-                FrameId = frameId,
-                PayloadDescriptorId = payloadDescriptorId,
+                FrameId = frame.FrameId,
+                PayloadDescriptorId = frame.ExpectedPayloadDescriptorId ?? 0UL,
                 CorrelationOutcome = string.Equals(driftClass, "none", StringComparison.Ordinal)
                     ? "authoritative"
                     : "classified-drift",
                 DriftClass = driftClass,
-                ShortFrameStartSequence = shortStart?.WriterLocalSequence,
-                LongPayloadSequences = longPackets?.Select(entry => entry.WriterLocalSequence).ToArray() ?? Array.Empty<ulong>(),
-                ShortFrameEndSequence = shortEnd?.WriterLocalSequence
+                ShortFrameStartSequence = frame.ShortFrameStartSequence,
+                LongPayloadPacketCount = frame.LongPacketCount,
+                ShortFrameEndSequence = frame.ShortFrameEndSequence
             });
         }
 
@@ -541,8 +611,8 @@ internal static class DualPacketConsolidator
             ? File.ReadAllBytes(correlationReceiptPath)
             : Array.Empty<byte>();
         var verificationBytes = JsonSerializer.SerializeToUtf8Bytes(verificationReceipt, JsonOptions.Value);
-        var shortBytes = File.ReadAllBytes(shortPacketPath);
-        var longBytes = File.ReadAllBytes(longPacketPath);
+        var shortBytesLength = new FileInfo(shortPacketPath).Length;
+        var longBytesLength = new FileInfo(longPacketPath).Length;
         var header = new byte[ConsolidatedHeaderBytes];
         ConsolidatedMagic.CopyTo(header.AsSpan(0, 8));
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(8, 4), ConsolidatedVersion);
@@ -550,28 +620,140 @@ internal static class DualPacketConsolidator
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(16, 4), (uint)manifestBytes.Length);
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(20, 4), (uint)correlationBytes.Length);
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(24, 4), (uint)verificationBytes.Length);
-        BinaryPrimitives.WriteUInt64LittleEndian(header.AsSpan(28, 8), (ulong)shortBytes.Length);
-        BinaryPrimitives.WriteUInt64LittleEndian(header.AsSpan(36, 8), (ulong)longBytes.Length);
+        BinaryPrimitives.WriteUInt64LittleEndian(header.AsSpan(28, 8), (ulong)shortBytesLength);
+        BinaryPrimitives.WriteUInt64LittleEndian(header.AsSpan(36, 8), (ulong)longBytesLength);
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(44, 4), 0U);
 
-        long bytesWritten;
+        long bytesWritten = 0;
+        using var artifactHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         using (var output = File.Create(artifactPath))
         {
-            output.Write(header);
-            output.Write(manifestBytes);
-            output.Write(correlationBytes);
-            output.Write(verificationBytes);
-            output.Write(shortBytes);
-            output.Write(longBytes);
+            WriteAndHash(output, artifactHash, header, ref bytesWritten);
+            WriteAndHash(output, artifactHash, manifestBytes, ref bytesWritten);
+            WriteAndHash(output, artifactHash, correlationBytes, ref bytesWritten);
+            WriteAndHash(output, artifactHash, verificationBytes, ref bytesWritten);
+            CopyFileIntoArtifact(shortPacketPath, output, artifactHash, ref bytesWritten);
+            CopyFileIntoArtifact(longPacketPath, output, artifactHash, ref bytesWritten);
             output.Flush(true);
-            bytesWritten = output.Length;
         }
 
         return new ConsolidatedArtifactResult
         {
             BytesWritten = bytesWritten,
-            Sha256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(artifactPath))).ToLowerInvariant()
+            Sha256 = Convert.ToHexString(artifactHash.GetHashAndReset()).ToLowerInvariant()
         };
+    }
+
+    private static void AccumulateShortPacket(
+        IDictionary<ulong, FrameAccumulator> frameAccumulators,
+        DualPacketRecord packet)
+    {
+        if (packet.FrameId == 0)
+        {
+            return;
+        }
+
+        if (packet.PacketKind != DualPacketKind.FrameStart
+            && packet.PacketKind != DualPacketKind.FrameEnd)
+        {
+            return;
+        }
+
+        if (!frameAccumulators.TryGetValue(packet.FrameId, out var frame))
+        {
+            frame = new FrameAccumulator(packet.FrameId);
+            frameAccumulators[packet.FrameId] = frame;
+        }
+
+        if (packet.PacketKind == DualPacketKind.FrameStart)
+        {
+            frame.ShortFrameStartSequence = packet.WriterLocalSequence;
+            frame.ShortFrameStartTimingTicks = packet.TimingTicks64;
+            frame.ShortStartPayloadDescriptorId = packet.PayloadDescriptorId;
+        }
+        else
+        {
+            frame.ShortFrameEndSequence = packet.WriterLocalSequence;
+            frame.ShortFrameEndTimingTicks = packet.TimingTicks64;
+            frame.ShortEndPayloadDescriptorId = packet.PayloadDescriptorId;
+        }
+    }
+
+    private static void AccumulateLongPacket(
+        IDictionary<ulong, FrameAccumulator> frameAccumulators,
+        DualPacketRecord packet)
+    {
+        if (packet.FrameId == 0)
+        {
+            return;
+        }
+
+        if (packet.PacketKind != DualPacketKind.FramePayload
+            && packet.PacketKind != DualPacketKind.FramePayloadChunk)
+        {
+            return;
+        }
+
+        if (!frameAccumulators.TryGetValue(packet.FrameId, out var frame))
+        {
+            frame = new FrameAccumulator(packet.FrameId);
+            frameAccumulators[packet.FrameId] = frame;
+        }
+
+        frame.LongPacketCount += 1;
+        frame.LongMinTimingTicks = frame.LongMinTimingTicks is null
+            ? packet.TimingTicks64
+            : Math.Min(frame.LongMinTimingTicks.Value, packet.TimingTicks64);
+        frame.LongMaxTimingTicks = frame.LongMaxTimingTicks is null
+            ? packet.TimingTicks64
+            : Math.Max(frame.LongMaxTimingTicks.Value, packet.TimingTicks64);
+
+        if (frame.LongPayloadDescriptorId is null)
+        {
+            frame.LongPayloadDescriptorId = packet.PayloadDescriptorId;
+        }
+        else if (frame.LongPayloadDescriptorId.Value != packet.PayloadDescriptorId)
+        {
+            frame.LongPayloadDescriptorMismatch = true;
+        }
+    }
+
+    private static void WriteAndHash(
+        Stream output,
+        IncrementalHash artifactHash,
+        ReadOnlySpan<byte> bytes,
+        ref long bytesWritten)
+    {
+        if (bytes.Length == 0)
+        {
+            return;
+        }
+
+        output.Write(bytes);
+        artifactHash.AppendData(bytes);
+        bytesWritten += bytes.Length;
+    }
+
+    private static void CopyFileIntoArtifact(
+        string inputPath,
+        Stream output,
+        IncrementalHash artifactHash,
+        ref long bytesWritten)
+    {
+        using var input = File.OpenRead(inputPath);
+        var buffer = new byte[64 * 1024];
+        while (true)
+        {
+            var read = input.Read(buffer, 0, buffer.Length);
+            if (read <= 0)
+            {
+                break;
+            }
+
+            output.Write(buffer, 0, read);
+            artifactHash.AppendData(buffer, 0, read);
+            bytesWritten += read;
+        }
     }
 
     private static T ReadJson<T>(string filePath)
@@ -623,8 +805,23 @@ internal sealed record DualPacketFrameVerification
     public string CorrelationOutcome { get; init; } = string.Empty;
     public string DriftClass { get; init; } = string.Empty;
     public ulong? ShortFrameStartSequence { get; init; }
-    public ulong[] LongPayloadSequences { get; init; } = Array.Empty<ulong>();
+    public int LongPayloadPacketCount { get; init; }
     public ulong? ShortFrameEndSequence { get; init; }
+}
+
+internal sealed record DualPacketVerificationStreamSummary
+{
+    public string StreamPath { get; init; } = string.Empty;
+    public string StreamId { get; init; } = string.Empty;
+    public long InputBytes { get; init; }
+    public int PacketCount { get; init; }
+    public long PeakBufferedPacketBytes { get; init; }
+    public uint PeakPayloadBytes { get; init; }
+    public ulong? FirstWriterLocalSequence { get; init; }
+    public ulong? LastWriterLocalSequence { get; init; }
+    public ulong? FirstTimingTicks64 { get; init; }
+    public ulong? LastTimingTicks64 { get; init; }
+    public long SequentialReadDurationMilliseconds { get; init; }
 }
 
 internal sealed record DualPacketVerificationReceipt
@@ -643,14 +840,79 @@ internal sealed record DualPacketVerificationReceipt
     public string ManifestCoherenceOutcome { get; init; } = string.Empty;
     public string ShortStreamVerificationOutcome { get; init; } = string.Empty;
     public string LongStreamVerificationOutcome { get; init; } = string.Empty;
+    public string ReaderMode { get; init; } = string.Empty;
+    public string FailureStage { get; init; } = string.Empty;
+    public string CorruptionClass { get; init; } = string.Empty;
     public string CorrelationCompletenessOutcome { get; init; } = string.Empty;
     public long StartSkewTicks { get; init; }
     public string StartSkewClass { get; init; } = string.Empty;
     public long StopSkewTicks { get; init; }
     public string StopSkewClass { get; init; } = string.Empty;
     public Dictionary<string, int> DriftClassCounts { get; init; } = new(StringComparer.Ordinal);
+    public int PeakFrameMetadataEntries { get; init; }
+    public long VerificationDurationMilliseconds { get; init; }
+    public DualPacketVerificationStreamSummary? ShortStream { get; init; }
+    public DualPacketVerificationStreamSummary? LongStream { get; init; }
     public DualPacketFrameVerification[] ClassifiedFrames { get; init; } = Array.Empty<DualPacketFrameVerification>();
     public string[] Issues { get; init; } = Array.Empty<string>();
+}
+
+internal sealed class FrameAccumulator
+{
+    public FrameAccumulator(ulong frameId)
+    {
+        FrameId = frameId;
+    }
+
+    public ulong FrameId { get; }
+    public ulong? ShortFrameStartSequence { get; set; }
+    public ulong? ShortFrameEndSequence { get; set; }
+    public ulong? ShortFrameStartTimingTicks { get; set; }
+    public ulong? ShortFrameEndTimingTicks { get; set; }
+    public ulong? ShortStartPayloadDescriptorId { get; set; }
+    public ulong? ShortEndPayloadDescriptorId { get; set; }
+    public int LongPacketCount { get; set; }
+    public ulong? LongMinTimingTicks { get; set; }
+    public ulong? LongMaxTimingTicks { get; set; }
+    public ulong? LongPayloadDescriptorId { get; set; }
+    public bool LongPayloadDescriptorMismatch { get; set; }
+
+    public ulong? ExpectedPayloadDescriptorId => ShortStartPayloadDescriptorId ?? ShortEndPayloadDescriptorId;
+
+    public string ClassifyDrift()
+    {
+        if (ShortFrameStartTimingTicks is null || ShortFrameEndTimingTicks is null)
+        {
+            return "missing-short-boundary";
+        }
+
+        if (LongPacketCount == 0 || LongMinTimingTicks is null || LongMaxTimingTicks is null)
+        {
+            return "missing-long-payload";
+        }
+
+        if (ExpectedPayloadDescriptorId is null
+            || (ShortStartPayloadDescriptorId is not null
+                && ShortEndPayloadDescriptorId is not null
+                && ShortStartPayloadDescriptorId.Value != ShortEndPayloadDescriptorId.Value)
+            || LongPayloadDescriptorMismatch
+            || LongPayloadDescriptorId != ExpectedPayloadDescriptorId)
+        {
+            return "payload-descriptor-mismatch";
+        }
+
+        if (LongMinTimingTicks.Value < ShortFrameStartTimingTicks.Value)
+        {
+            return "long-before-frame-start";
+        }
+
+        if (LongMaxTimingTicks.Value > ShortFrameEndTimingTicks.Value)
+        {
+            return "long-after-frame-end";
+        }
+
+        return "none";
+    }
 }
 
 internal sealed record DualPacketConsolidationReceipt

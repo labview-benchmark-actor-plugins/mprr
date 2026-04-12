@@ -579,6 +579,16 @@ materializing the full long-packet stream in memory. That branch does not yet
 emit `consolidated.tdms`; it exists so the later streaming consolidator can
 reuse one governed bounded-memory verification path instead of reopening the
 old in-memory reader.
+That streaming consolidator runtime is now implemented in
+`tools/review-capture-dual-packet-consolidator/Program.cs` and
+`scripts/runReviewCaptureRealAttemptStreamingConsolidation.js`. It consumes
+one retained raw real-attempt replay family, emits `consolidated.tdms`,
+`dual-packet-consolidation-receipt.json`, and
+`dual-packet-verification-receipt.json`, and retains
+`sequential-bounded-memory` verification evidence instead of materializing the
+entire `long.tdms` stream in memory. The next remaining correction in that
+roadmap is stop-lane and cleanup integration so real attempt receipts and
+visible progress surfaces classify portability explicitly.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one
@@ -807,6 +817,7 @@ npm run fixture:vihs:procedure:vm-guest-kickoff -- --json
 npm run fixture:vihs:procedure:vm-guest-ready -- --json
 npm run fixture:vihs:proof:real-vm-stopwatch-seal -- --attempt-id <id> --json
 npm run review:capture:real-attempt:dual-packet-export -- --review-capture-final-receipt-path <path> --operator-event-final-receipt-path <path> --output-dir <path> --json
+npm run review:capture:real-attempt:streaming-consolidate -- --input-dir <path> --output-dir <path> --json
 npm run fixture:vihs:procedure:vm-guest-ready-probe -- --json
 npm run fixture:vihs:procedure:vm-guest-ready-probe -- --destroy-on-non-authoritative --json
 npm run fixture:vihs:procedure:vm-guest-ready-probe -- --vm-name <name> --json
