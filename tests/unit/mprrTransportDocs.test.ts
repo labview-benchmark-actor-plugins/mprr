@@ -186,6 +186,12 @@ describe('MPRR transport docs alignment', () => {
     const normalizedRealVmGuestPreparationAutomationAdr = normalizeWhitespace(
       realVmGuestPreparationAutomationAdr
     );
+    const successorSchemaFeedbackAdr = read(
+      'docs/architecture/adr/ADR-0041-successor-schema-paired-sealed-segments-and-deterministic-agent-feedback.md'
+    );
+    const normalizedSuccessorSchemaFeedbackAdr = normalizeWhitespace(
+      successorSchemaFeedbackAdr
+    );
     const windowsHostCaptureProcedureProfile = read(
       'procedures/vi-history-suite/windows-host-review-capture.procedure-profile.json'
     );
@@ -257,6 +263,12 @@ describe('MPRR transport docs alignment', () => {
     );
     const normalizedRealVmGuestPreparationAutomationRoadmap = normalizeWhitespace(
       realVmGuestPreparationAutomationRoadmap
+    );
+    const successorSchemaFeedbackRoadmap = read(
+      'docs/architecture/roadmaps/successor-schema-feedback-roadmap.md'
+    );
+    const normalizedSuccessorSchemaFeedbackRoadmap = normalizeWhitespace(
+      successorSchemaFeedbackRoadmap
     );
     const windowsZeroCopyResearchIndex = read(
       'docs/research/windows/zero-copy-ring-buffer/README.md'
@@ -1085,6 +1097,17 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedRealVmGuestPreparationAutomationAdr).toContain(
       'docker-provider-unavailable'
     );
+    expect(normalizedSuccessorSchemaFeedbackAdr).toContain(
+      'successor transport or storage schema effort'
+    );
+    expect(normalizedSuccessorSchemaFeedbackAdr).toContain(
+      'paired sealed short and long segments'
+    );
+    expect(normalizedSuccessorSchemaFeedbackAdr).toContain('byte-equivalent');
+    expect(normalizedSuccessorSchemaFeedbackAdr).toContain('payload-size field');
+    expect(normalizedSuccessorSchemaFeedbackAdr).toContain(
+      'screenshot fallback proof per sealed segment'
+    );
     expect(normalizedRealVmStopwatchTimingSealVisibilityRoadmap).toContain(
       'feature/real-vm-stopwatch-timing-validation-contract'
     );
@@ -1108,6 +1131,15 @@ describe('MPRR transport docs alignment', () => {
     );
     expect(normalizedRealVmGuestPreparationAutomationRoadmap).toContain(
       'feature/real-vm-guest-preparation-automation-proof'
+    );
+    expect(normalizedSuccessorSchemaFeedbackRoadmap).toContain(
+      'feature/successor-schema-contract-and-migration-boundary'
+    );
+    expect(normalizedSuccessorSchemaFeedbackRoadmap).toContain(
+      'feature/successor-schema-paired-sealed-segment-contract'
+    );
+    expect(normalizedSuccessorSchemaFeedbackRoadmap).toContain(
+      'feature/successor-schema-agent-feedback-reader-proof'
     );
     expect(normalizedRealVmDualPacketExportAdr).toContain(
       'Real-Attempt Raw Dual-Packet Export Integration For Replay-Capable Capture Lanes'
@@ -1464,7 +1496,13 @@ describe('MPRR transport docs alignment', () => {
       'MPRR-REQ-151',
       'MPRR-REQ-152',
       'MPRR-REQ-153',
-      'MPRR-REQ-154'
+      'MPRR-REQ-154',
+      'MPRR-REQ-155',
+      'MPRR-REQ-156',
+      'MPRR-REQ-157',
+      'MPRR-REQ-158',
+      'MPRR-REQ-159',
+      'MPRR-REQ-160'
     ]) {
       expect(srs).toContain(reqId);
       expect(rtm).toContain(reqId);
@@ -1475,6 +1513,12 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizeWhitespace(srs)).toContain('three logical time blocks');
     expect(normalizeWhitespace(srs)).toContain('`CRC32C`-protected block completion');
     expect(normalizeWhitespace(srs)).toContain('persisted-range index');
+    expect(normalizeWhitespace(srs)).toContain('successor experimental mode');
+    expect(normalizeWhitespace(srs)).toContain('authoritative core plus diagnostic overlays');
+    expect(normalizeWhitespace(srs)).toContain('paired sealed successor short and long segments');
+    expect(normalizeWhitespace(srs)).toContain('authoritative payload-size field in the successor long-packet header');
+    expect(normalizeWhitespace(srs)).toContain('`1 Hz`');
+    expect(normalizeWhitespace(srs)).toContain('fresh` versus `carried-forward');
 
     for (const testId of [
       'TEST-DOC-001',
@@ -1688,6 +1732,11 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedTestPlan).toContain('desktop-replay');
     expect(normalizedTestPlan).toContain('labview-icon-editor');
     expect(normalizedTestPlan).toContain('docker-provider-unavailable');
+    expect(normalizedTestPlan).toContain('successor experimental mode');
+    expect(normalizedTestPlan).toContain('paired sealed short and long segments');
+    expect(normalizedTestPlan).toContain('packet-derived image');
+    expect(normalizedTestPlan).toContain('payload-size field');
+    expect(normalizedTestPlan).toContain('fresh` versus `carried-forward');
     expect(normalizedTestPlan).toContain('five-second countdown');
     expect(normalizedTestPlan).toContain('emergency abort');
     expect(testPlan).toContain('separate packet-structure ADR');
@@ -1727,6 +1776,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('ADR-0038');
     expect(testPlan).toContain('ADR-0039');
     expect(testPlan).toContain('ADR-0040');
+    expect(testPlan).toContain('ADR-0041');
     expect(testPlan).toContain('TEST-UNIT-081');
     expect(testPlan).toContain('TEST-UNIT-083');
     expect(testPlan).toContain('TEST-UNIT-084');
@@ -1761,6 +1811,12 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('TEST-UNIT-113');
     expect(testPlan).toContain('TEST-UNIT-114');
     expect(testPlan).toContain('TEST-UNIT-115');
+    expect(testPlan).toContain('TEST-UNIT-116');
+    expect(testPlan).toContain('TEST-UNIT-117');
+    expect(testPlan).toContain('TEST-UNIT-118');
+    expect(testPlan).toContain('TEST-UNIT-119');
+    expect(testPlan).toContain('TEST-UNIT-120');
+    expect(testPlan).toContain('TEST-UNIT-121');
     expect(testPlan).toContain('TEST-UNIT-076');
     expect(testPlan).toContain('TEST-UNIT-077');
     expect(testPlan).toContain('machine-readable');

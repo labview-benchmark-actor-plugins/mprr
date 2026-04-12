@@ -881,3 +881,32 @@ The real-VM live-progress hard-gate verification package is anchored to
 `ADR-0019` and `ADR-0039`.
 The real-VM guest-preparation automation verification package is anchored to
 `ADR-0017`, `ADR-0018`, `ADR-0033`, `ADR-0036`, and `ADR-0040`.
+The successor-schema deterministic agent-feedback verification package is
+anchored to `ADR-0021`, `ADR-0031`, `ADR-0032`, and `ADR-0041`.
+
+- `TEST-UNIT-116`: review
+  `docs/architecture/adr/ADR-0041-successor-schema-paired-sealed-segments-and-deterministic-agent-feedback.md`,
+  `docs/architecture/roadmaps/successor-schema-feedback-roadmap.md`, and
+  `docs/requirements/srs.md` and prove the package keeps governed transport
+  schema `1.0` frozen while defining successor experimental mode plus the
+  split between authoritative core and diagnostic overlays
+- `TEST-UNIT-117`: review the same package and prove the successor first slice
+  uses paired sealed short and long segments under one shared segment identity,
+  one `10-second` target duration, packet timestamp as the primary external
+  lookup key, and sealed-only first consumption
+- `TEST-UNIT-118`: review the same package and prove the successor packet
+  family gives frame-start general payload capability, frame-end header event
+  summary plus payload event detail, one authoritative long-packet header
+  payload-size field, and byte-equivalent packet-derived image reconstruction
+  from long-packet payload
+- `TEST-UNIT-119`: review the same package and prove the first successor
+  benchmark overlay is Windows-host plus governed active capture-volume only,
+  sampled at `1 Hz`, with explicit `fresh` versus `carried-forward` semantics
+- `TEST-UNIT-120`: review the same package and prove the synchronization-pattern
+  remains an in-band governed packet family, appears between short frame pairs
+  and after every long packet, and is kept separate from sealed publication
+  authority
+- `TEST-UNIT-121`: review the same package and prove the first successor
+  4-phase handshake governs sealed paired-segment publication and consumption,
+  while screenshot fallback proof is retained once per sealed segment for
+  packet-derived agent-feedback cross-checking
