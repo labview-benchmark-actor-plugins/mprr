@@ -522,7 +522,7 @@ function waitForSurfaceReady(context, deps = {}) {
   const pollIntervalMs = deps.pollIntervalMs ?? liveProgressSurfacePollIntervalMs;
 
   const deadlineMs = context.launchedAt.getTime() + timeoutMs;
-  while (Date.now() <= deadlineMs) {
+  while (true) {
     const readyReceipt = readJsonIfExistsImpl(context.readyReceiptPath, deps);
     if (readyReceipt) {
       const readyAtUtc = String(
@@ -624,7 +624,74 @@ function waitForSurfaceReady(context, deps = {}) {
       throw new Error(`live-progress-surface-failed-closed: ${failureReceipt.failureClass}`);
     }
 
-    sleepImpl(pollIntervalMs);
+    const remainingMs = deadlineMs - Date.now();
+    if (remainingMs <= 0) {
+      break;
+    }
+
+    sleepImpl(Math.min(pollIntervalMs, remainingMs));
+  }
+
+  const finalReadyReceipt = readJsonIfExistsImpl(context.readyReceiptPath, deps);
+  if (finalReadyReceipt) {
+    const readyAtUtc = String(
+      finalReadyReceipt.readyAtUtc
+      ?? finalReadyReceipt.lastSeenAliveAtUtc
+      ?? nowImpl().toISOString()
+    );
+    updateSurfaceSessionStatus(
+      context.sessionReceiptPath,
+      {
+        status: 'ready',
+        readyAtUtc,
+        lastObservedAtUtc: readyAtUtc
+      },
+      deps
+    );
+    updateLaunchBoundaryStatus(
+      context.launchBoundaryReceiptPath,
+      {
+        status: 'ready',
+        readyAtUtc
+      },
+      deps
+    );
+    return finalReadyReceipt;
+  }
+
+  const finalCrashReceipt = readJsonIfExistsImpl(context.crashReceiptPath, deps);
+  if (finalCrashReceipt) {
+    const failedAtUtc = String(finalCrashReceipt.crashedAtUtc ?? nowImpl().toISOString());
+    const failureReceipt = writeSurfaceFailureReceipt(
+      context,
+      {
+        failedAtUtc,
+        failureClass: `surface-${finalCrashReceipt.failureClass ?? 'crashed'}`,
+        message: finalCrashReceipt.message ?? 'The live progress surface crashed before readiness.',
+        surfacePhase: finalCrashReceipt.surfacePhase ?? 'pre-ready',
+        crashReceipt: finalCrashReceipt
+      },
+      deps
+    );
+    updateSurfaceSessionStatus(
+      context.sessionReceiptPath,
+      {
+        status: 'crashed',
+        crashedAtUtc: failedAtUtc,
+        lastObservedAtUtc: failedAtUtc
+      },
+      deps
+    );
+    updateLaunchBoundaryStatus(
+      context.launchBoundaryReceiptPath,
+      {
+        status: 'failed',
+        failedAtUtc,
+        failureClass: failureReceipt.failureClass
+      },
+      deps
+    );
+    throw new Error(`live-progress-surface-failed-closed: ${failureReceipt.failureClass}`);
   }
 
   const eventEvidence = collectWindowsEventEvidenceImpl(
@@ -852,25 +919,81 @@ function buildLaunchCommand(
   windowTitle,
   launchMode = publishedLaunchMode
 ) {
-  const escapedBinaryPath = windowsBinaryPath.replace(/'/g, "''");
+  const quotePowerShellString = (value) => `'${String(value).replace(/'/g, "''")}'`;
+  const quoteWindowsProcessArgument = (value) => {
+    const normalized = String(value);
+    if (normalized.length === 0) {
+      return '""';
+    }
+
+    if (!/[\s"]/u.test(normalized)) {
+      return normalized;
+    }
+
+    let escaped = '"';
+    let pendingBackslashes = 0;
+    for (const character of normalized) {
+      if (character === '\\') {
+        pendingBackslashes += 1;
+        continue;
+      }
+
+      if (character === '"') {
+        escaped += '\\'.repeat(pendingBackslashes * 2 + 1);
+        escaped += '"';
+        pendingBackslashes = 0;
+        continue;
+      }
+
+      if (pendingBackslashes > 0) {
+        escaped += '\\'.repeat(pendingBackslashes);
+        pendingBackslashes = 0;
+      }
+
+      escaped += character;
+    }
+
+    if (pendingBackslashes > 0) {
+      escaped += '\\'.repeat(pendingBackslashes * 2);
+    }
+
+    escaped += '"';
+    return escaped;
+  };
+
   const escapedStatePath = windowsStatePath.replace(/'/g, "''");
   const escapedSessionReceiptPath = windowsSessionReceiptPath.replace(/'/g, "''");
   const escapedReadyReceiptPath = windowsReadyReceiptPath.replace(/'/g, "''");
   const escapedHeartbeatPath = windowsHeartbeatPath.replace(/'/g, "''");
   const escapedCrashReceiptPath = windowsCrashReceiptPath.replace(/'/g, "''");
   const escapedTitle = windowTitle.replace(/'/g, "''");
-  const launchTarget =
-    launchMode === diagnosticLaunchMode ? "'dotnet'" : `'${escapedBinaryPath}'`;
-  const launchArguments =
-    launchMode === diagnosticLaunchMode
-      ? `@('${escapedBinaryPath}','--state-path','${escapedStatePath}','--session-receipt-path','${escapedSessionReceiptPath}','--ready-receipt-path','${escapedReadyReceiptPath}','--heartbeat-path','${escapedHeartbeatPath}','--crash-receipt-path','${escapedCrashReceiptPath}','--window-title','${escapedTitle}')`
-      : `@('--state-path','${escapedStatePath}','--session-receipt-path','${escapedSessionReceiptPath}','--ready-receipt-path','${escapedReadyReceiptPath}','--heartbeat-path','${escapedHeartbeatPath}','--crash-receipt-path','${escapedCrashReceiptPath}','--window-title','${escapedTitle}')`;
+  const launchTarget = launchMode === diagnosticLaunchMode ? 'dotnet' : windowsBinaryPath;
+  const launchArguments = [
+    ...(launchMode === diagnosticLaunchMode ? [windowsBinaryPath] : []),
+    '--state-path',
+    windowsStatePath,
+    '--session-receipt-path',
+    windowsSessionReceiptPath,
+    '--ready-receipt-path',
+    windowsReadyReceiptPath,
+    '--heartbeat-path',
+    windowsHeartbeatPath,
+    '--crash-receipt-path',
+    windowsCrashReceiptPath,
+    '--window-title',
+    windowTitle
+  ];
+  const escapedArgumentString = quotePowerShellString(
+    launchArguments.map(quoteWindowsProcessArgument).join(' ')
+  );
   return [
     `$existing = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq '${escapedTitle}' };`,
     'if ($existing) { $existing | Stop-Process -Force; Start-Sleep -Milliseconds 250 };',
-    `$process = Start-Process -FilePath ${launchTarget}`,
-    `-ArgumentList ${launchArguments}`,
-    '-PassThru;',
+    '$startInfo = [System.Diagnostics.ProcessStartInfo]::new();',
+    `$startInfo.FileName = ${quotePowerShellString(launchTarget)};`,
+    '$startInfo.UseShellExecute = $true;',
+    `$startInfo.Arguments = ${escapedArgumentString};`,
+    '$process = [System.Diagnostics.Process]::Start($startInfo);',
     '[pscustomobject]@{',
     '  processId = $process.Id;',
     `  statePath = '${escapedStatePath}';`,
@@ -1213,6 +1336,8 @@ module.exports = {
   assertLiveProgressSurfaceHealthy,
   buildLaunchCommand,
   buildSurfaceExecutable,
+  classifyFailureFromEvidence,
+  collectWindowsEventEvidence,
   getUsage,
   main,
   parseArgs,

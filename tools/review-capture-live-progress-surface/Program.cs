@@ -426,9 +426,9 @@ internal sealed class LiveProgressForm : Form
 
         sessionReceipt["status"] = status;
         sessionReceipt["processId"] = Environment.ProcessId;
-        sessionReceipt["readyReceiptPath"] = options.ReadyReceiptPath;
-        sessionReceipt["heartbeatPath"] = options.HeartbeatPath;
-        sessionReceipt["crashReceiptPath"] = options.CrashReceiptPath;
+        sessionReceipt["readyReceiptPath"] ??= options.ReadyReceiptPath;
+        sessionReceipt["heartbeatPath"] ??= options.HeartbeatPath;
+        sessionReceipt["crashReceiptPath"] ??= options.CrashReceiptPath;
         if (readyObservedAt is not null)
         {
             sessionReceipt["readyAtUtc"] = readyObservedAt.Value.ToString("O");
