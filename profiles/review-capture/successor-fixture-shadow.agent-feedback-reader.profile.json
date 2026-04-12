@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "mprr-successor-fixture-shadow-agent-feedback-reader-profile-v1",
+  "profileId": "successor-fixture-shadow-agent-feedback-reader-v1",
+  "profileDescription": "Governed explicit opt-in successor shadow reader profile for resolving real fixture shadow artifacts into advisory packet-derived feedback.",
+  "outputContract": {
+    "outputRoot": "/mnt/e/MPRR/review-capture-self-test-surface/successor-fixture-shadow-agent-feedback-reader",
+    "attemptIdPrefix": "virtualbox-vm-guest-ready-from-zero-shadow-agent-feedback",
+    "receiptFileName": "successor-fixture-shadow-agent-feedback-reader-receipt.json",
+    "retainedProfileFileName": "successor-fixture-shadow-agent-feedback-reader-profile.json",
+    "reconstructedImageFileName": "successor-shadow-packet-derived-image.png",
+    "crossCheckProofFileName": "successor-shadow-packet-derived-image-cross-check.proof.json"
+  },
+  "proofLookup": {
+    "requiredPublicationState": "published-readable",
+    "primaryLookupKey": "packetTimestamp"
+  },
+  "packetDerivedImage": {
+    "payloadSource": "long-packet-payload",
+    "byteEquivalenceRequired": true,
+    "digestAlgorithm": "sha256"
+  },
+  "feedbackClassification": {
+    "classification": "advisory-agent-feedback",
+    "advisorySurface": "agent-or-operator-assistance",
+    "authoritativeCaptureTruth": false,
+    "preserveAuthorityFloor": true,
+    "sameSegmentCrossCheckRequired": true
+  }
+}

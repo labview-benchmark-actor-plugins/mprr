@@ -778,6 +778,13 @@ real attempt root, retains the shared `segmentId` plus published-readable and
 reader-evidence receipts, and wires that explicit-opt-in shadow emission into
 `runVirtualBoxVmGuestReadyFromZeroProcedureLane.js` immediately after
 `capture-live`.
+The next implemented branch in that roadmap is now
+`npm run review:capture:self-test:successor-fixture-shadow-agent-feedback-reader`,
+which resolves one real shadow packet timestamp to one published-readable
+segment, reconstructs one byte-equivalent packet-derived image from the
+long-packet payload, cross-checks it against the same-segment screenshot
+fallback, and retains that result as advisory agent or operator assistance on
+the real VM ready-from-zero lane.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one
