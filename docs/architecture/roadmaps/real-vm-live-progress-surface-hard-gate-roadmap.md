@@ -77,6 +77,15 @@ change.
    The authoritative public lane launches the live progress surface from one
    published binary path and no longer depends on
    `bin/Debug/net8.0-windows/ReviewCaptureLiveProgressSurface.dll`.
+   Current retained slice:
+   `scripts/startVmAttemptLiveProgressSurface.js`,
+   `scripts/vmLiveProgressState.js`,
+   and `tests/unit/startVmAttemptLiveProgressSurfaceScript.test.ts` now
+   publish one `win-x64` single-file Windows apphost under the attempt-scoped
+   `live-progress-surface/published-binary/` directory, retain one
+   machine-readable provenance manifest with version identity and source
+   revision, and launch the public lane from that published boundary by
+   default while keeping the repo-local debug-DLL path diagnostic-only.
 
 4. `feature/live-progress-surface-proof-and-gate-promotion`
    Requirements:

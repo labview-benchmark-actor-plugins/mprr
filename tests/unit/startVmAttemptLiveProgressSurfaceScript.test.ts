@@ -8,18 +8,23 @@ import * as path from 'node:path';
 const script = require('../../scripts/startVmAttemptLiveProgressSurface.js') as {
   assemblyPath: string;
   buildLaunchCommand: (
-    windowsAssemblyPath: string,
+    windowsBinaryPath: string,
     windowsStatePath: string,
     windowsSessionReceiptPath: string,
     windowsReadyReceiptPath: string,
     windowsHeartbeatPath: string,
     windowsCrashReceiptPath: string,
-    windowTitle: string
+    windowTitle: string,
+    launchMode?: string
   ) => string;
   buildSurfaceExecutable: (
     spawnImpl?: typeof vi.fn,
     existsImpl?: (candidatePath: string) => boolean
   ) => string;
+  publishSurfaceExecutable: (
+    publishRootDirectory: string,
+    deps?: Record<string, unknown>
+  ) => Record<string, unknown>;
   parseArgs: (argv: string[]) => Record<string, unknown>;
   startVmAttemptLiveProgressSurface: (
     options: Record<string, unknown>,
@@ -43,7 +48,97 @@ describe('startVmAttemptLiveProgressSurface script', () => {
     expect(existsImpl).toHaveBeenCalledWith(script.assemblyPath);
   });
 
-  it('launches the built live progress surface through Windows dotnet and retains one session receipt', () => {
+  it('publishes one authoritative single-file live progress surface bundle with one provenance manifest', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-live-progress-publish-'));
+    const publishRoot = path.join(tempRoot, 'published-binary');
+    const spawnImpl = vi.fn((command: string, args: string[]) => {
+      if (command === 'git' && args[0] === 'rev-parse') {
+        return {
+          status: 0,
+          stdout: '0123456789abcdef0123456789abcdef01234567\n',
+          stderr: ''
+        };
+      }
+      if (command === 'git' && args[0] === 'status') {
+        return {
+          status: 0,
+          stdout: '',
+          stderr: ''
+        };
+      }
+      if (command === 'dotnet' && args[0] === 'publish') {
+        const outputIndex = args.indexOf('-o');
+        const outputDirectory = args[outputIndex + 1];
+        fs.mkdirSync(outputDirectory, { recursive: true });
+        fs.writeFileSync(
+          path.join(outputDirectory, 'ReviewCaptureLiveProgressSurface.exe'),
+          'published-exe',
+          'utf8'
+        );
+        fs.writeFileSync(
+          path.join(outputDirectory, 'ReviewCaptureLiveProgressSurface.pdb'),
+          'published-pdb',
+          'utf8'
+        );
+        return {
+          status: 0,
+          stdout: '',
+          stderr: ''
+        };
+      }
+
+      throw new Error(`Unexpected command: ${command} ${args.join(' ')}`);
+    });
+
+    const result = script.publishSurfaceExecutable(publishRoot, {
+      spawnImpl,
+      nowImpl: () => new Date('2026-04-12T18:00:00.000Z')
+    });
+
+    expect(result).toMatchObject({
+      schemaVersion: 'vm-live-progress-surface-published-binary-manifest-v1',
+      binaryBoundaryClass: 'authoritative-public',
+      launchMode: 'published-win-x64-single-file-exe',
+      sourceRevision: '0123456789abcdef0123456789abcdef01234567',
+      sourceTreeState: 'clean',
+      versionIdentity: 'git-0123456789ab-clean',
+      runtimeIdentifier: 'win-x64'
+    });
+    expect(result.executablePath).toBe(
+      path.join(publishRoot, 'git-0123456789ab-clean', 'ReviewCaptureLiveProgressSurface.exe')
+    );
+    expect(result.publishedFiles).toEqual([
+      expect.objectContaining({
+        fileName: 'ReviewCaptureLiveProgressSurface.exe',
+        bytes: 'published-exe'.length
+      }),
+      expect.objectContaining({
+        fileName: 'ReviewCaptureLiveProgressSurface.pdb',
+        bytes: 'published-pdb'.length
+      })
+    ]);
+    expect(spawnImpl).toHaveBeenCalledWith(
+      'dotnet',
+      expect.arrayContaining([
+        'publish',
+        expect.stringContaining('ReviewCaptureLiveProgressSurface.csproj'),
+        '-c',
+        'Release',
+        '-r',
+        'win-x64',
+        '--self-contained',
+        'false',
+        '-p:PublishSingleFile=true'
+      ]),
+      expect.objectContaining({ shell: false })
+    );
+    expect(JSON.parse(fs.readFileSync(result.publishedBinaryManifestPath as string, 'utf8'))).toMatchObject({
+      versionIdentity: 'git-0123456789ab-clean',
+      executablePath: result.executablePath
+    });
+  });
+
+  it('launches the published live progress surface through the authoritative Windows apphost and retains one session receipt', () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-live-progress-surface-'));
     const statePath = path.join(tempRoot, 'vm-live-progress-state.json');
     const sessionReceiptPath = path.join(
@@ -79,12 +174,34 @@ describe('startVmAttemptLiveProgressSurface script', () => {
         sessionReceiptPath
       },
       {
-        buildSurfaceExecutableImpl: () => '/tmp/ReviewCaptureLiveProgressSurface.dll',
+        publishSurfaceExecutableImpl: () => ({
+          schemaVersion: 'vm-live-progress-surface-published-binary-manifest-v1',
+          publishedBinaryDirectory: '/tmp/published-binary/git-0123456789ab-clean',
+          publishedBinaryManifestPath:
+            '/tmp/published-binary/vm-live-progress-surface-published-binary-manifest.json',
+          executablePath:
+            '/tmp/published-binary/git-0123456789ab-clean/ReviewCaptureLiveProgressSurface.exe',
+          versionIdentity: 'git-0123456789ab-clean',
+          sourceRevision: '0123456789abcdef0123456789abcdef01234567',
+          sourceTreeState: 'clean',
+          runtimeIdentifier: 'win-x64'
+        }),
         translateLinuxPathToWindowsImpl: (linuxPath: string) => {
-          if (linuxPath === '/tmp/ReviewCaptureLiveProgressSurface.dll') {
-            return 'C:\\tmp\\ReviewCaptureLiveProgressSurface.dll';
+          if (
+            linuxPath
+            === '/tmp/published-binary/git-0123456789ab-clean/ReviewCaptureLiveProgressSurface.exe'
+          ) {
+            return 'C:\\tmp\\published-binary\\git-0123456789ab-clean\\ReviewCaptureLiveProgressSurface.exe';
           }
-          return 'C:\\tmp\\vm-live-progress-state.json';
+          if (linuxPath === '/tmp/published-binary/git-0123456789ab-clean') {
+            return 'C:\\tmp\\published-binary\\git-0123456789ab-clean';
+          }
+          if (
+            linuxPath === '/tmp/published-binary/vm-live-progress-surface-published-binary-manifest.json'
+          ) {
+            return 'C:\\tmp\\published-binary\\vm-live-progress-surface-published-binary-manifest.json';
+          }
+          return `C:\\tmp\\${path.basename(linuxPath)}`;
         },
         spawnImpl,
         readJsonIfExistsImpl: (candidatePath: string) => {
@@ -111,7 +228,9 @@ describe('startVmAttemptLiveProgressSurface script', () => {
       [
         '-NoProfile',
         '-Command',
-        expect.stringContaining("Start-Process -FilePath 'dotnet'")
+        expect.stringContaining(
+          "Start-Process -FilePath 'C:\\tmp\\published-binary\\git-0123456789ab-clean\\ReviewCaptureLiveProgressSurface.exe'"
+        )
       ],
       expect.objectContaining({ cwd: '/mnt/c', shell: false })
     );
@@ -120,7 +239,10 @@ describe('startVmAttemptLiveProgressSurface script', () => {
       attemptId: 'vihs-live-progress-smoke',
       processId: 4242,
       statePath,
-      sessionReceiptPath
+      sessionReceiptPath,
+      launchMode: 'published-win-x64-single-file-exe',
+      binaryBoundaryClass: 'authoritative-public',
+      versionIdentity: 'git-0123456789ab-clean'
     });
     expect(JSON.parse(fs.readFileSync(statePath, 'utf8'))).toMatchObject({
       attemptId: 'vihs-live-progress-smoke',
@@ -131,7 +253,11 @@ describe('startVmAttemptLiveProgressSurface script', () => {
       processId: 4242,
       targetMonitorPolicy: 'secondary-monitor-then-primary',
       readyReceiptPath,
-      heartbeatPath
+      heartbeatPath,
+      launchMode: 'published-win-x64-single-file-exe',
+      binaryBoundaryClass: 'authoritative-public',
+      publishedBinaryManifestPath:
+        '/tmp/published-binary/vm-live-progress-surface-published-binary-manifest.json'
     });
     expect(JSON.parse(fs.readFileSync(readyReceiptPath, 'utf8'))).toMatchObject({
       schemaVersion: 'vm-live-progress-surface-ready-v1'
@@ -156,7 +282,8 @@ describe('startVmAttemptLiveProgressSurface script', () => {
       script.startVmAttemptLiveProgressSurface(
         {
           attemptId: 'vihs-live-progress-blocked',
-          statePath
+          statePath,
+          launchBoundaryMode: 'diagnostic'
         },
         {
           buildSurfaceExecutableImpl: () => '/tmp/ReviewCaptureLiveProgressSurface.dll',

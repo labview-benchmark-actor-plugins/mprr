@@ -617,9 +617,15 @@ preparation, and ready-from-zero lanes fail closed when the live progress
 surface never becomes ready, is blocked, or loses liveness, and the retained
 receipt family now includes `vm-live-progress-surface-launch-boundary.json`
 and `vm-live-progress-surface-failure.json` with Windows event evidence when
-available. The next branch is the published Windows binary boundary, because
-the current `bin/Debug/net8.0-windows/ReviewCaptureLiveProgressSurface.dll`
-launch remains diagnostic-only.
+available. The published Windows binary boundary is now implemented too: the
+public launcher publishes one `win-x64` single-file
+`ReviewCaptureLiveProgressSurface.exe` under the attempt-scoped
+`live-progress-surface/published-binary/` directory, retains one
+machine-readable provenance manifest with version identity and source
+revision, and treats the repo-local
+`bin/Debug/net8.0-windows/ReviewCaptureLiveProgressSurface.dll` launch as
+diagnostic-only. The next branch is the combined live-progress proof and
+gate-promotion surface.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one
