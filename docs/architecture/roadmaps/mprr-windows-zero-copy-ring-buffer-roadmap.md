@@ -777,6 +777,8 @@ ring-buffer-side mutation.
     retained authoritative run against the governed `E:\MPRR` target.
 
 12. `feature/windows-zero-copy-ring-consumes-packet-harness`
+    Status:
+    Implemented
     Objective:
     refactor the current zero-copy proof tool so it consumes harness output
     instead of synthesizing packet schedules internally
@@ -788,11 +790,36 @@ ring-buffer-side mutation.
     Risk:
     High
     Exit criteria:
-    the existing zero-copy proof paths stay authoritative while the source
-    packets now come from the dedicated harness boundary
+    the zero-copy proof tool consumes retained harness manifests and staged
+    source artifacts instead of internal packet synthesis, while the public
+    short-ring proof path stays authoritative through governed
+    legacy-compatibility provisioning
     Must test:
     backward-compatible short-ring proofs, pressure package compatibility, and
     export-lineage preservation
+    Implemented surfaces:
+    `package.json`,
+    `scripts/runReviewCaptureWindowsZeroCopyPacketHarnessGenerator.js`,
+    `scripts/runReviewCaptureWindowsZeroCopyPressureProfiles.js`,
+    `scripts/runReviewCaptureWindowsZeroCopyShortRing.js`,
+    `tools/review-capture-windows-zero-copy-packet-harness-generator/Program.cs`,
+    `tools/review-capture-windows-zero-copy-ring/Program.cs`,
+    `tests/unit/runReviewCaptureWindowsZeroCopyRingConsumesHarnessScript.test.ts`,
+    `tests/unit/reviewCaptureWindowsZeroCopyShortRingDotnet.test.ts`, and
+    `tests/unit/runReviewCaptureWindowsZeroCopyPressureProfilesScript.test.ts`
+    Retained artifacts:
+    `packet-harness-inputs/packet-harness-manifest.json`,
+    `packet-harness-inputs/packet-harness-schedule.json`,
+    `packet-harness-inputs/source-short.tdms`,
+    `packet-harness-inputs/source-long.tdms`, and
+    `windows-zero-copy-short-ring-receipt.json`
+    Note:
+    this branch closes `MPRR-REQ-119` by moving the ring proof executable
+    fully behind the governed packet-harness boundary without changing the
+    public short-ring entry point or the downstream dual-packet export
+    contract. The default public proof remains authoritative through the
+    legacy-compatibility harness plan; the later live long-packet pressure
+    slice remains the next explicit gate for `MPRR-REQ-111`.
 
 13. `feature/windows-zero-copy-live-long-pressure`
     Objective:

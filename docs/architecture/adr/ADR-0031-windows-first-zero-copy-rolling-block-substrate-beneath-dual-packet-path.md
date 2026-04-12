@@ -301,3 +301,19 @@ storage-fault package first, then one zero-copy integration slice that
 consumes that harness output, and only after that one live long-packet
 pressure proof that demonstrates real short-protection versus
 long-completeness lag handling beneath the same bounded-memory substrate.
+The twelfth roadmap slice is now implemented. The zero-copy ring proof tool
+no longer synthesizes packet schedules internally. Instead,
+`scripts/runReviewCaptureWindowsZeroCopyShortRing.js` stages retained harness
+inputs beneath `packet-harness-inputs/`, and
+`tools/review-capture-windows-zero-copy-ring/Program.cs` consumes the staged
+`packet-harness-manifest.json`, `packet-harness-schedule.json`,
+`source-short.tdms`, and `source-long.tdms` artifacts directly. The default
+public short-ring proof remains authoritative by provisioning one governed
+legacy-compatibility harness plan through
+`scripts/runReviewCaptureWindowsZeroCopyPacketHarnessGenerator.js`, while the
+direct generator-governed manifests remain lighter non-authoritative proofs
+that still verify the harness-consumption boundary and preserve the governed
+dual-packet export family. The focused proof for this slice lives in
+`tests/unit/runReviewCaptureWindowsZeroCopyRingConsumesHarnessScript.test.ts`,
+`tests/unit/reviewCaptureWindowsZeroCopyShortRingDotnet.test.ts`, and
+`tests/unit/runReviewCaptureWindowsZeroCopyPressureProfilesScript.test.ts`.

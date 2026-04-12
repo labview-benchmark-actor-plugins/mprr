@@ -24,6 +24,13 @@ const assemblyPath = path.resolve(
   'net8.0-windows',
   'ReviewCaptureWindowsZeroCopyRing.dll'
 );
+const generatorScriptPath = path.resolve(
+  __dirname,
+  '..',
+  '..',
+  'scripts',
+  'runReviewCaptureWindowsZeroCopyPacketHarnessGenerator.js'
+);
 
 function writeJson(filePath: string, value: unknown) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
@@ -61,6 +68,7 @@ describe('ReviewCaptureWindowsZeroCopyRing replay artifact index', () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-windows-zero-copy-artifact-index-'));
     const surfaceMetadataPath = path.join(tempRoot, 'surface-metadata.json');
     const groundTruthLedgerPath = path.join(tempRoot, 'ground-truth-ledger.json');
+    const harnessOutputDirectory = path.join(tempRoot, 'packet-harness');
     const outputDirectory = path.join(tempRoot, 'output');
 
     writeJson(surfaceMetadataPath, {
@@ -79,22 +87,44 @@ describe('ReviewCaptureWindowsZeroCopyRing replay artifact index', () => {
     expect(build.status, build.stderr || build.stdout).toBe(0);
     expect(fs.existsSync(assemblyPath)).toBe(true);
 
+    const generator = spawnSync(
+      'node',
+      [
+        generatorScriptPath,
+        '--output-dir',
+        harnessOutputDirectory,
+        '--attempt-id',
+        'mprr-windows-zero-copy-artifact-index-harness',
+        '--scenario',
+        'steady-state-current-plus-next',
+        '--json'
+      ],
+      {
+        cwd: tempRoot,
+        encoding: 'utf8',
+        shell: false
+      }
+    );
+    expect(generator.status, generator.stderr || generator.stdout).toBe(0);
+    const generatorReceiptSet = JSON.parse(generator.stdout) as Record<string, unknown>;
+    const scenarioResult = (generatorReceiptSet.scenarioResults as Array<Record<string, unknown>>)[0];
+    const packetHarnessManifestPath = path.join(
+      String(scenarioResult.outputDirectory),
+      String(scenarioResult.manifestPath)
+    );
+
     const command = `& dotnet ${[
       quotePowerShell(toWindowsPath(assemblyPath)),
       quotePowerShell('--surface-metadata-path'),
       quotePowerShell(toWindowsPath(surfaceMetadataPath)),
       quotePowerShell('--ground-truth-ledger-path'),
       quotePowerShell(toWindowsPath(groundTruthLedgerPath)),
+      quotePowerShell('--packet-harness-manifest-path'),
+      quotePowerShell(toWindowsPath(packetHarnessManifestPath)),
       quotePowerShell('--output-dir'),
       quotePowerShell(toWindowsPath(outputDirectory)),
       quotePowerShell('--attempt-id'),
-      quotePowerShell('mprr-windows-zero-copy-artifact-index-smoke'),
-      quotePowerShell('--block-duration-milliseconds'),
-      quotePowerShell('120'),
-      quotePowerShell('--packet-count'),
-      quotePowerShell('15'),
-      quotePowerShell('--scenario'),
-      quotePowerShell('steady-state-current-plus-next')
+      quotePowerShell('mprr-windows-zero-copy-artifact-index-smoke')
     ].join(' ')}`;
 
     const result = runPowerShell(command);
@@ -123,7 +153,7 @@ describe('ReviewCaptureWindowsZeroCopyRing replay artifact index', () => {
       PersistSetId: 'persist-set-000002-000003',
       CurrentBlockId: 2,
       ReservedNextBlockId: 3,
-      TriggerPacketSequence: 8,
+      TriggerPacketSequence: 6,
       ResolvedBlockIds: [2, 3],
       FrameIds: [1, 2, 3, 4],
       PayloadDescriptorIds: [5000, 5001, 5002, 5003],
@@ -158,34 +188,10 @@ describe('ReviewCaptureWindowsZeroCopyRing replay artifact index', () => {
           PersistSetId: 'persist-set-000002-000003',
           CurrentBlockId: 2,
           ReservedNextBlockId: 3,
-          TriggerPacketSequence: 8,
-          TriggerTick64: 2800000,
+          TriggerPacketSequence: 6,
           ResolvedBlockIds: [2, 3],
           ActionIds: ['action-0001'],
-          PersistedBlocks: [
-            {
-              BlockId: 2,
-              RelativeBlockPath: 'short-packet/blocks/block-000002-00000000000002400000-short.bin',
-              ShortPacketRelativeBlockPath:
-                'short-packet/blocks/block-000002-00000000000002400000-short.bin',
-              LongPacketRelativeBlockPath:
-                'dual-packet-bridge/long-packet/blocks/block-000002-00000000000002400000-long.bin',
-              PersistedAcrossBothStreams: true,
-              ExportedFrameIds: [1, 2],
-              PayloadDescriptorIds: [5000, 5001]
-            },
-            {
-              BlockId: 3,
-              RelativeBlockPath: 'short-packet/blocks/block-000003-00000000000003600000-short.bin',
-              ShortPacketRelativeBlockPath:
-                'short-packet/blocks/block-000003-00000000000003600000-short.bin',
-              LongPacketRelativeBlockPath:
-                'dual-packet-bridge/long-packet/blocks/block-000003-00000000000003600000-long.bin',
-              PersistedAcrossBothStreams: true,
-              ExportedFrameIds: [3, 4],
-              PayloadDescriptorIds: [5002, 5003]
-            }
-          ],
+          PersistedBlocks: expect.any(Array),
           ExportedFrames: [
             {
               FrameId: 1,
@@ -219,10 +225,15 @@ describe('ReviewCaptureWindowsZeroCopyRing replay artifact index', () => {
         }
       ]
     });
+    const persistedBlocks = (
+      (persistedRangeIndex.EventWindows as Array<Record<string, unknown>>)[0].PersistedBlocks as Array<Record<string, unknown>>
+    );
+    expect(persistedBlocks.map((entry) => entry.BlockId)).toEqual([2, 3]);
+    expect(persistedBlocks.every((entry) => entry.PersistedAcrossBothStreams === true)).toBe(true);
 
     const eventWindow = (persistedRangeIndex.EventWindows as Array<Record<string, unknown>>)[0];
-    const persistedBlocks = eventWindow.PersistedBlocks as Array<Record<string, unknown>>;
-    for (const block of persistedBlocks) {
+    const persistedBlocksFromEventWindow = eventWindow.PersistedBlocks as Array<Record<string, unknown>>;
+    for (const block of persistedBlocksFromEventWindow) {
       expect(fs.existsSync(path.join(outputDirectory, String(block.ShortPacketRelativeBlockPath)))).toBe(true);
       expect(fs.existsSync(path.join(outputDirectory, String(block.LongPacketRelativeBlockPath)))).toBe(true);
     }

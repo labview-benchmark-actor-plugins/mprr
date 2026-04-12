@@ -175,3 +175,12 @@ Windows-first zero-copy roadmap:
 4. packet-harness rate profiles
 5. zero-copy ring consumes packet harness
 6. live long-packet pressure proof for `MPRR-REQ-111`
+
+The fifth slice is now implemented. The public
+`review:capture:self-test:windows-zero-copy-short-ring` runner provisions
+staged harness inputs through the dedicated generator boundary, and the ring
+proof tool consumes the retained manifest and staged source artifacts instead
+of building packet schedules internally. The default public runner preserves
+authoritative proof through the governed legacy-compatibility harness plan,
+while direct generator-governed manifests remain retained lighter proofs for
+the harness-consumption boundary itself.

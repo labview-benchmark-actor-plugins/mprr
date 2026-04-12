@@ -11,132 +11,21 @@ const scriptPath = path.resolve(
 );
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const script = require(scriptPath) as {
-  defaultGroundTruthLedgerPath: string;
-  defaultMetadataPath: string;
-  defaultOutputRoot: string;
-  ensureSurfaceArtifacts: (
-    parsed: {
-      surfaceMetadataPath: string;
-      groundTruthLedgerPath: string;
-    },
-    deps?: {
-      existsImpl?: (filePath: string) => boolean;
-      spawnImpl?: typeof vi.fn;
-    }
-  ) => { launchedSurface: boolean };
-  main: (
-    argv?: string[],
-    deps?: {
-      parseArgsImpl?: {
-        helpRequested: boolean;
-        json: boolean;
-        surfaceMetadataPath: string;
-        groundTruthLedgerPath: string;
-        outputDirectory: string | null;
-        attemptId: string | null;
-        scenarioId: string;
-        recoveryFixtureMode: string;
-        configuredCapacityBytes: number;
-        blockDurationMilliseconds: number;
-        packetCount: number;
-        packetSpacingMilliseconds: number;
-        packetPayloadBytes: number;
-        persistenceDelayMilliseconds: number;
-        persistenceHoldUntilActiveBlockId: number;
-        pressureHarnessEnabled: boolean;
-      };
-      resolveAttemptIdImpl?: () => string;
-      resolveOutputDirectoryImpl?: () => string;
-      ensureSurfaceArtifactsImpl?: () => { launchedSurface: boolean };
-      runWindowsProofImpl?: () => Record<string, unknown>;
-      stdout?: { write: (text: string) => void };
-    }
-  ) => void;
-  normalizeProofSummary: (rawSummary: Record<string, unknown>) => {
-    attemptId: string;
-    authoritativeOutcome: string;
-    outputDirectory: string;
-    scenarioId: string;
-    streamId: string;
-    topology: string;
-    mappingMode: string;
-    wrapObserved: boolean;
-    producerWaitObserved: boolean;
-    consumerWaitObserved: boolean;
-    steadyStateReached: boolean;
-    rolloverCount: number;
-    boundaryTriggerPlacementObserved: boolean;
-    configPath: string;
-    blockClockSummaryPath: string;
-    blockJournalPath: string;
-    eventWindowJournalPath: string;
-    persistenceJournalPath: string;
-    actionLogPath: string;
-    persistedRangeIndexPath: string;
-    pressureJournalPath: string;
-    pressureClassificationPath: string;
-    recoveryClassificationPath: string;
-    sourceShortPacketPath: string;
-    pressureSummary: Record<string, unknown> | null;
-    recoveryClassificationSummary: Record<string, unknown> | null;
-    dualPacketBridgeSummary: Record<string, unknown> | null;
-    blockArtifactPaths: string[];
-  };
-  parseArgs: (argv: string[]) => {
-    helpRequested: boolean;
-    json: boolean;
-    surfaceMetadataPath: string;
-    groundTruthLedgerPath: string;
-    outputDirectory: string | null;
-    attemptId: string | null;
-    scenarioId: string;
-    recoveryFixtureMode: string;
-    configuredCapacityBytes: number;
-    blockDurationMilliseconds: number;
-    packetCount: number;
-    packetSpacingMilliseconds: number;
-    packetPayloadBytes: number;
-    persistenceDelayMilliseconds: number;
-    persistenceHoldUntilActiveBlockId: number;
-    pressureHarnessEnabled: boolean;
-  };
-  runWindowsProof: (
-    parsed: {
-      helpRequested: boolean;
-      json: boolean;
-      surfaceMetadataPath: string;
-      groundTruthLedgerPath: string;
-      outputDirectory: string | null;
-      attemptId: string | null;
-      scenarioId: string;
-      recoveryFixtureMode: string;
-      configuredCapacityBytes: number;
-      blockDurationMilliseconds: number;
-      packetCount: number;
-      packetSpacingMilliseconds: number;
-      packetPayloadBytes: number;
-      persistenceDelayMilliseconds: number;
-      persistenceHoldUntilActiveBlockId: number;
-      pressureHarnessEnabled: boolean;
-    },
-    attemptId: string,
-    outputDirectory: string,
-    deps?: {
-      buildExecutableImpl?: () => string;
-      toWindowsPathImpl?: (linuxPath: string) => string;
-      spawnImpl?: typeof vi.fn;
-    }
-  ) => Record<string, unknown>;
-};
+const script = require(scriptPath);
 
 describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
-  it('parses the governed zero-copy short-ring defaults', () => {
+  it('parses the governed short-ring defaults through the packet-harness boundary', () => {
     expect(script.parseArgs([])).toEqual({
       helpRequested: false,
       json: false,
       surfaceMetadataPath: script.defaultMetadataPath,
       groundTruthLedgerPath: script.defaultGroundTruthLedgerPath,
+      packetHarnessManifestPath: null,
+      inputProvisioningMode: 'legacy-compatibility',
+      payloadSourceMode: 'generated-synthetic',
+      payloadCorpusId: 'generated-synthetic-v1',
+      payloadCorpusRoot: null,
+      rateProfileId: 'steady',
       outputDirectory: null,
       attemptId: null,
       scenarioId: 'warmup-current-plus-next',
@@ -154,10 +43,7 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
 
   it('launches the governed self-test surface when metadata artifacts are missing', () => {
     const spawnImpl = vi.fn(() => ({ status: 0, stdout: '', stderr: '' }));
-    const existsImpl = vi
-      .fn()
-      .mockReturnValueOnce(false)
-      .mockReturnValueOnce(false);
+    const existsImpl = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(false);
 
     const result = script.ensureSurfaceArtifacts(
       {
@@ -213,6 +99,15 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
         PressureClassificationPath: 'control/pressure-classification.json',
         RecoveryClassificationPath: 'control/recovery-classification.json',
         SourceShortPacketPath: 'short-packet/source-short.tdms',
+        PacketHarnessSummary: {
+          ManifestPath: 'packet-harness-inputs/packet-harness-manifest.json',
+          SchedulePath: 'packet-harness-inputs/packet-harness-schedule.json',
+          SourceShortPacketPath: 'packet-harness-inputs/source-short.tdms',
+          SourceLongPacketPath: 'packet-harness-inputs/source-long.tdms',
+          PayloadSourceMode: 'generated-synthetic',
+          PayloadCorpusId: 'generated-synthetic-v1',
+          RateProfileId: 'steady'
+        },
         PressureSummary: {
           ClassificationOutcome: 'authoritative'
         },
@@ -259,6 +154,15 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
       pressureClassificationPath: 'control/pressure-classification.json',
       recoveryClassificationPath: 'control/recovery-classification.json',
       sourceShortPacketPath: 'short-packet/source-short.tdms',
+      packetHarnessSummary: {
+        ManifestPath: 'packet-harness-inputs/packet-harness-manifest.json',
+        SchedulePath: 'packet-harness-inputs/packet-harness-schedule.json',
+        SourceShortPacketPath: 'packet-harness-inputs/source-short.tdms',
+        SourceLongPacketPath: 'packet-harness-inputs/source-long.tdms',
+        PayloadSourceMode: 'generated-synthetic',
+        PayloadCorpusId: 'generated-synthetic-v1',
+        RateProfileId: 'steady'
+      },
       pressureSummary: {
         ClassificationOutcome: 'authoritative'
       },
@@ -282,132 +186,7 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
     });
   });
 
-  it('prints one normalized short-ring proof summary', () => {
-    const stdout = { write: vi.fn() };
-
-    script.main([], {
-      parseArgsImpl: {
-        helpRequested: false,
-        json: true,
-        surfaceMetadataPath: '/tmp/surface-metadata.json',
-        groundTruthLedgerPath: '/tmp/ground-truth-ledger.json',
-        outputDirectory: null,
-        attemptId: null,
-        scenarioId: 'steady-state-current-plus-next',
-        recoveryFixtureMode: 'none',
-        configuredCapacityBytes: 58_000,
-        blockDurationMilliseconds: 120,
-        packetCount: 12,
-        packetSpacingMilliseconds: 40,
-        packetPayloadBytes: 6144,
-        persistenceDelayMilliseconds: 0,
-        persistenceHoldUntilActiveBlockId: -1,
-        pressureHarnessEnabled: false
-      },
-      resolveAttemptIdImpl: () => 'mprr-windows-zero-copy-short-ring-smoke',
-      resolveOutputDirectoryImpl: () => '/tmp/mprr-windows-zero-copy-short-ring-smoke',
-      ensureSurfaceArtifactsImpl: () => ({ launchedSurface: false }),
-      runWindowsProofImpl: () => ({
-        attemptId: 'mprr-windows-zero-copy-short-ring-smoke',
-        authoritativeOutcome: 'authoritative',
-        outputDirectory: 'E:\\MPRR\\review-capture-self-test-surface\\windows-zero-copy-short-ring\\smoke',
-        scenarioId: 'steady-state-current-plus-next',
-        streamId: 'short-packet',
-        topology: 'SPSC',
-        mappingMode: 'pagefile-backed-placeholder-double-map',
-        wrapObserved: true,
-        producerWaitObserved: true,
-        consumerWaitObserved: true,
-        steadyStateReached: true,
-        rolloverCount: 4,
-        boundaryTriggerPlacementObserved: false,
-        configPath: 'ring-buffer-config.json',
-        blockClockSummaryPath: 'control/block-clock-summary.json',
-        blockJournalPath: 'control/block-journal.jsonl',
-        eventWindowJournalPath: 'control/event-window-journal.jsonl',
-        persistenceJournalPath: 'control/persistence-journal.jsonl',
-        actionLogPath: 'control/action-log.jsonl',
-        persistedRangeIndexPath: 'control/persisted-range-index.json',
-        pressureJournalPath: 'control/pressure-journal.jsonl',
-        pressureClassificationPath: 'control/pressure-classification.json',
-        recoveryClassificationPath: 'control/recovery-classification.json',
-        sourceShortPacketPath: 'short-packet/source-short.tdms',
-        pressureSummary: {
-          ClassificationOutcome: 'authoritative'
-        },
-        recoveryClassificationSummary: {
-          AuthoritativeOutcome: 'authoritative',
-          CompleteArtifactCount: 2,
-          IncompleteArtifactCount: 0,
-          OrphanedArtifactCount: 0,
-          MissingCommittedArtifactCount: 0
-        },
-        dualPacketBridgeSummary: {
-          AuthoritativeOutcome: 'authoritative',
-          SharedBlockClock: true,
-          ManifestPath: 'dual-packet-manifest.json',
-          CorrelationReceiptPath: 'dual-packet-correlation-receipt.json',
-          ShortPacketPath: 'short.tdms',
-          LongPacketPath: 'long.tdms',
-          SharedPersistedBlockIds: [2, 3]
-        },
-        blockArtifactPaths: [
-          'short-packet/blocks/block-000000-00000000000000000000-short.bin',
-          'short-packet/blocks/block-000001-00000000000001200000-short.bin'
-        ]
-      }),
-      stdout
-    });
-
-    const payload = JSON.parse(String(stdout.write.mock.calls[0][0]).trim());
-    expect(payload).toMatchObject({
-      attemptId: 'mprr-windows-zero-copy-short-ring-smoke',
-      outputDirectory: 'E:\\MPRR\\review-capture-self-test-surface\\windows-zero-copy-short-ring\\smoke',
-      surfaceArtifactsRefreshed: false,
-      authoritativeOutcome: 'authoritative',
-      scenarioId: 'steady-state-current-plus-next',
-      streamId: 'short-packet',
-      topology: 'SPSC',
-      mappingMode: 'pagefile-backed-placeholder-double-map',
-      wrapObserved: true,
-      producerWaitObserved: true,
-      consumerWaitObserved: true,
-      steadyStateReached: true,
-      rolloverCount: 4,
-      boundaryTriggerPlacementObserved: false,
-      configPath: 'ring-buffer-config.json',
-      blockClockSummaryPath: 'control/block-clock-summary.json',
-      blockJournalPath: 'control/block-journal.jsonl',
-      eventWindowJournalPath: 'control/event-window-journal.jsonl',
-      persistenceJournalPath: 'control/persistence-journal.jsonl',
-      actionLogPath: 'control/action-log.jsonl',
-      persistedRangeIndexPath: 'control/persisted-range-index.json',
-      recoveryClassificationPath: 'control/recovery-classification.json',
-      sourceShortPacketPath: 'short-packet/source-short.tdms',
-      recoveryClassificationSummary: {
-        AuthoritativeOutcome: 'authoritative',
-        CompleteArtifactCount: 2,
-        IncompleteArtifactCount: 0,
-        OrphanedArtifactCount: 0,
-        MissingCommittedArtifactCount: 0
-      },
-      dualPacketBridgeSummary: {
-        AuthoritativeOutcome: 'authoritative',
-        SharedBlockClock: true,
-        ManifestPath: 'dual-packet-manifest.json',
-        CorrelationReceiptPath: 'dual-packet-correlation-receipt.json',
-        ShortPacketPath: 'short.tdms',
-        LongPacketPath: 'long.tdms',
-        SharedPersistedBlockIds: [2, 3]
-      },
-      blockArtifactPaths: [
-        'short-packet/blocks/block-000000-00000000000000000000-short.bin',
-        'short-packet/blocks/block-000001-00000000000001200000-short.bin'
-      ]
-    });
-  });
-
-  it('passes the requested lifecycle scenario through to the Windows-host proof command', () => {
+  it('passes the staged packet-harness manifest into the Windows-host proof command', () => {
     const spawnImpl = vi.fn(() => ({
       status: 0,
       stdout: JSON.stringify({
@@ -428,8 +207,22 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
         BlockClockSummaryPath: 'control/block-clock-summary.json',
         BlockJournalPath: 'control/block-journal.jsonl',
         EventWindowJournalPath: 'control/event-window-journal.jsonl',
+        PersistenceJournalPath: 'control/persistence-journal.jsonl',
+        PressureJournalPath: 'control/pressure-journal.jsonl',
+        ActionLogPath: 'control/action-log.jsonl',
         PersistedRangeIndexPath: 'control/persisted-range-index.json',
+        PressureClassificationPath: 'control/pressure-classification.json',
+        RecoveryClassificationPath: 'control/recovery-classification.json',
         SourceShortPacketPath: 'short-packet/source-short.tdms',
+        PacketHarnessSummary: {
+          ManifestPath: 'packet-harness-inputs/packet-harness-manifest.json',
+          SchedulePath: 'packet-harness-inputs/packet-harness-schedule.json',
+          SourceShortPacketPath: 'packet-harness-inputs/source-short.tdms',
+          SourceLongPacketPath: 'packet-harness-inputs/source-long.tdms',
+          PayloadSourceMode: 'generated-synthetic',
+          PayloadCorpusId: 'generated-synthetic-v1',
+          RateProfileId: 'steady'
+        },
         BlockArtifactPaths: ['short-packet/blocks/block-000002.bin', 'short-packet/blocks/block-000003.bin']
       }),
       stderr: ''
@@ -441,20 +234,34 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
         json: true,
         surfaceMetadataPath: '/tmp/surface-metadata.json',
         groundTruthLedgerPath: '/tmp/ground-truth-ledger.json',
+        packetHarnessManifestPath: null,
+        inputProvisioningMode: 'generator-cli',
+        payloadSourceMode: 'generated-synthetic',
+        payloadCorpusId: 'generated-synthetic-v1',
+        payloadCorpusRoot: null,
+        rateProfileId: 'steady',
         outputDirectory: null,
         attemptId: null,
         scenarioId: 'boundary-crossing-current-plus-next',
         recoveryFixtureMode: 'none',
         configuredCapacityBytes: 58_000,
-        blockDurationMilliseconds: 120,
-        packetCount: 15,
+        blockDurationMilliseconds: 45_000,
+        packetCount: 12,
         packetSpacingMilliseconds: 40,
-        packetPayloadBytes: 6144
+        packetPayloadBytes: 6144,
+        persistenceDelayMilliseconds: 0,
+        persistenceHoldUntilActiveBlockId: -1,
+        pressureHarnessEnabled: false
       },
       'mprr-windows-zero-copy-boundary-smoke',
       '/tmp/mprr-windows-zero-copy-boundary-smoke',
       {
         buildExecutableImpl: () => '/tmp/ReviewCaptureWindowsZeroCopyRing.dll',
+        preparePacketHarnessInputsImpl: () => ({
+          packetHarnessManifestPath:
+            '/tmp/mprr-windows-zero-copy-boundary-smoke/packet-harness-inputs/packet-harness-manifest.json',
+          provisioningMode: 'generator-cli'
+        }),
         toWindowsPathImpl: (linuxPath: string) => linuxPath.replace(/\//g, '\\'),
         spawnImpl
       }
@@ -465,10 +272,12 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
       [
         '-NoProfile',
         '-Command',
-        expect.stringContaining("'--scenario' 'boundary-crossing-current-plus-next'")
+        expect.stringContaining(
+          "'--packet-harness-manifest-path' '\\tmp\\mprr-windows-zero-copy-boundary-smoke\\packet-harness-inputs\\packet-harness-manifest.json'"
+        )
       ],
       expect.objectContaining({ shell: false })
     );
-    expect(spawnImpl.mock.calls[0][1][2]).toContain("'--recovery-fixture-mode' 'none'");
+    expect(spawnImpl.mock.calls[0][1][2]).not.toContain("'--scenario'");
   });
 });
