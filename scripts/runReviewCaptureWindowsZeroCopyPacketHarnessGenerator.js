@@ -24,6 +24,11 @@ const assemblyPath = path.join(
 const expectedReceiptSetSchema = 'mprr-windows-zero-copy-packet-harness-generator-receipt-set-v1';
 const defaultOutputRoot =
   '/mnt/e/MPRR/review-capture-self-test-surface/windows-zero-copy-packet-harness-generator';
+const defaultBlockDurationMilliseconds = 45_000;
+const defaultPayloadCorpusId = 'generated-synthetic-v1';
+const defaultPayloadSourceMode = 'generated-synthetic';
+const defaultRateProfileId = 'steady';
+const governedPayloadSourceModes = ['generated-synthetic', 'prerecorded-playback'];
 const governedScenarioIds = [
   'warmup-current-plus-next',
   'steady-state-current-plus-next',
@@ -33,11 +38,12 @@ const governedScenarioIds = [
 
 function getUsage() {
   return [
-    'Usage: node scripts/runReviewCaptureWindowsZeroCopyPacketHarnessGenerator.js [--output-dir <path>] [--attempt-id <id>] [--scenario <id>] [--json] [--help]',
+    'Usage: node scripts/runReviewCaptureWindowsZeroCopyPacketHarnessGenerator.js [--output-dir <path>] [--attempt-id <id>] [--scenario <id>] [--block-duration-milliseconds <n>] [--payload-source-mode <id>] [--payload-corpus-id <id>] [--payload-corpus-root <path>] [--rate-profile-id <id>] [--json] [--help]',
     '',
     'Retain governed packet-harness source-short.tdms, source-long.tdms, schedule, and manifest artifacts for the Windows zero-copy packet-harness generator scenarios.',
     '',
-    `Supported scenarios: ${governedScenarioIds.join(', ')}, all`
+    `Supported scenarios: ${governedScenarioIds.join(', ')}, all`,
+    `Supported payload source modes: ${governedPayloadSourceModes.join(', ')}`
   ].join('\n');
 }
 
@@ -47,7 +53,12 @@ function parseArgs(argv) {
     json: false,
     outputDirectory: null,
     attemptId: null,
-    scenarios: []
+    scenarios: [],
+    blockDurationMilliseconds: defaultBlockDurationMilliseconds,
+    payloadCorpusId: defaultPayloadCorpusId,
+    payloadCorpusRoot: null,
+    payloadSourceMode: defaultPayloadSourceMode,
+    rateProfileId: defaultRateProfileId
   };
 
   for (let index = 0; index < argv.length; index += 1) {
@@ -94,12 +105,57 @@ function parseArgs(argv) {
       }
       continue;
     }
+    if (current === '--block-duration-milliseconds') {
+      parsed.blockDurationMilliseconds = Number.parseInt(
+        requireValue('--block-duration-milliseconds'),
+        10
+      );
+      continue;
+    }
+    if (current === '--payload-corpus-id') {
+      parsed.payloadCorpusId = requireValue('--payload-corpus-id');
+      continue;
+    }
+    if (current === '--payload-corpus-root') {
+      parsed.payloadCorpusRoot = path.resolve(requireValue('--payload-corpus-root'));
+      continue;
+    }
+    if (current === '--payload-source-mode') {
+      const payloadSourceMode = requireValue('--payload-source-mode');
+      if (!governedPayloadSourceModes.includes(payloadSourceMode)) {
+        throw new Error(
+          `Unsupported payload source mode: ${payloadSourceMode}.\n\n${getUsage()}`
+        );
+      }
+
+      parsed.payloadSourceMode = payloadSourceMode;
+      continue;
+    }
+    if (current === '--rate-profile-id') {
+      parsed.rateProfileId = requireValue('--rate-profile-id');
+      continue;
+    }
 
     throw new Error(`Unknown argument: ${current}\n\n${getUsage()}`);
   }
 
   if (parsed.scenarios.length === 0) {
     parsed.scenarios = [...governedScenarioIds];
+  }
+
+  if (!Number.isInteger(parsed.blockDurationMilliseconds) || parsed.blockDurationMilliseconds < 1_000) {
+    throw new Error(
+      `Block duration milliseconds must be an integer >= 1000, got ${parsed.blockDurationMilliseconds}.\n\n${getUsage()}`
+    );
+  }
+
+  if (
+    parsed.payloadSourceMode === 'prerecorded-playback' &&
+    !parsed.payloadCorpusRoot
+  ) {
+    throw new Error(
+      `--payload-corpus-root is required when --payload-source-mode prerecorded-playback.\n\n${getUsage()}`
+    );
   }
 
   return parsed;
@@ -152,18 +208,30 @@ function runGeneratorScenario(parsed, rootAttemptId, outputDirectory, scenarioId
   const scenarioOutputDirectory = path.join(outputDirectory, scenarioId);
   fs.mkdirSync(scenarioOutputDirectory, { recursive: true });
   const scenarioAttemptId = `${rootAttemptId}-${scenarioId}`;
+  const commandArgs = [
+    builtAssembly,
+    '--output-dir',
+    scenarioOutputDirectory,
+    '--attempt-id',
+    scenarioAttemptId,
+    '--scenario',
+    scenarioId,
+    '--block-duration-milliseconds',
+    String(parsed.blockDurationMilliseconds),
+    '--payload-corpus-id',
+    parsed.payloadCorpusId,
+    '--payload-source-mode',
+    parsed.payloadSourceMode,
+    '--rate-profile-id',
+    parsed.rateProfileId
+  ];
+  if (parsed.payloadCorpusRoot) {
+    commandArgs.push('--payload-corpus-root', parsed.payloadCorpusRoot);
+  }
 
   const result = spawnImpl(
     'dotnet',
-    [
-      builtAssembly,
-      '--output-dir',
-      scenarioOutputDirectory,
-      '--attempt-id',
-      scenarioAttemptId,
-      '--scenario',
-      scenarioId
-    ],
+    commandArgs,
     {
       cwd: repoRoot,
       encoding: 'utf8',
@@ -217,11 +285,15 @@ function main(argv = process.argv.slice(2), deps = {}) {
     generatedAtUtc: new Date().toISOString(),
     attemptId,
     outputDirectory,
+    blockDurationMilliseconds: parsed.blockDurationMilliseconds,
     authoritativeOutcome: scenarioResults.every(
       (scenario) => scenario.authoritativeOutcome === 'authoritative'
     )
       ? 'authoritative'
       : 'non-authoritative',
+    payloadCorpusId: parsed.payloadCorpusId,
+    payloadSourceMode: parsed.payloadSourceMode,
+    rateProfileId: parsed.rateProfileId,
     governedScenarioIds: parsed.scenarios,
     scenarioResults,
     receiptSetPath: path.join(outputDirectory, 'windows-zero-copy-packet-harness-generator-receipt-set.json')
@@ -245,6 +317,11 @@ if (require.main === module) {
 module.exports = {
   expectedReceiptSetSchema,
   defaultOutputRoot,
+  defaultBlockDurationMilliseconds,
+  defaultPayloadCorpusId,
+  defaultPayloadSourceMode,
+  defaultRateProfileId,
+  governedPayloadSourceModes,
   governedScenarioIds,
   getUsage,
   parseArgs,

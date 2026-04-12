@@ -1,0 +1,2 @@
+boundary frame 04 prerecorded settled next-block sample
+cursor=(433,241) buttons=none context=boundary next block settle

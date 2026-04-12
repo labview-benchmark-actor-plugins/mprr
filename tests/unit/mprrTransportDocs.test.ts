@@ -1357,6 +1357,7 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedTestPlan).toContain('packet-harness CLI');
     expect(testPlan).toContain('runReviewCaptureWindowsZeroCopyPacketHarnessContractScript.test.ts');
     expect(testPlan).toContain('runReviewCaptureWindowsZeroCopyPacketHarnessGeneratorScript.test.ts');
+    expect(testPlan).toContain('runReviewCaptureWindowsZeroCopyPacketHarnessPlaybackCorpusScript.test.ts');
     expect(normalizedTestPlan).toContain('prerecorded playback corpora');
     expect(normalizedTestPlan).toContain('asymmetric-short-vs-long');
     expect(normalizedTestPlan).toContain('real-E-near-full');

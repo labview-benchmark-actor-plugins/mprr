@@ -693,6 +693,8 @@ ring-buffer-side mutation.
    prerecorded playback corpora remain the next distinct branch
 
 10. `feature/windows-zero-copy-packet-harness-playback-corpus`
+    Status:
+    Implemented
     Objective:
     let the harness load governed prerecorded on-disk corpora in addition to
     generated synthetic payloads
@@ -708,6 +710,24 @@ ring-buffer-side mutation.
     Must test:
     corpus hash verification, replayable playback selection, missing-corpus
     fail-closed behavior
+    Implemented surfaces:
+    `fixtures/windows-zero-copy-packet-harness-playback-corpora/governed-prerecorded-pointer-sequence-v1/corpus-manifest.json`,
+    `package.json`,
+    `scripts/runReviewCaptureWindowsZeroCopyPacketHarnessGenerator.js`,
+    `scripts/runReviewCaptureWindowsZeroCopyPacketHarnessPlaybackCorpus.js`,
+    `tools/review-capture-windows-zero-copy-packet-harness-generator/Program.cs`, and
+    `tests/unit/runReviewCaptureWindowsZeroCopyPacketHarnessPlaybackCorpusScript.test.ts`
+    Retained artifacts:
+    `source-short.tdms`,
+    `source-long.tdms`,
+    `packet-harness-schedule.json`,
+    `packet-harness-manifest.json`,
+    `windows-zero-copy-packet-harness-generator-receipt.json`, and
+    `windows-zero-copy-packet-harness-playback-corpus-receipt-set.json`
+    Note:
+    this branch closes `MPRR-REQ-117` by proving one governed prerecorded
+    corpus root with retained file hashes, deterministic scenario playback
+    selection, and fail-closed missing or drifted corpus handling
 
 11. `feature/windows-zero-copy-packet-harness-rate-profiles`
     Objective:

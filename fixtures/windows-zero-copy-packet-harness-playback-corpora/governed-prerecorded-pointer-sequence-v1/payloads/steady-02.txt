@@ -1,0 +1,2 @@
+steady frame 02 prerecorded approach toward action hotspot
+cursor=(248,144) buttons=none context=steady active block lead-in

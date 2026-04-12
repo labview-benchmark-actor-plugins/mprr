@@ -1,0 +1,2 @@
+late frame 04 prerecorded tail follow-through after trigger
+cursor=(361,199) buttons=left-held context=late tail continuation

@@ -1,0 +1,2 @@
+steady frame 05 prerecorded next logical block confirmation
+cursor=(291,166) buttons=none context=steady next block persistence

@@ -1,0 +1,2 @@
+steady frame 01 prerecorded pointer hover on logical block one
+cursor=(220,132) buttons=none context=steady pre-roll sample

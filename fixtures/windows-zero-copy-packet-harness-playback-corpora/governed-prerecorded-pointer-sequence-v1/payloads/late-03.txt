@@ -1,0 +1,2 @@
+late frame 03 prerecorded late trigger on tail boundary
+cursor=(352,194) buttons=left-down context=late trigger near block end

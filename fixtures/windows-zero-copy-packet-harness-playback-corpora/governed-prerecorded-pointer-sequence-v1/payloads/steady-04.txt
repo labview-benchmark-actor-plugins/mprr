@@ -1,0 +1,2 @@
+steady frame 04 prerecorded continued drag after trigger
+cursor=(274,157) buttons=left-held context=steady post-trigger continuation

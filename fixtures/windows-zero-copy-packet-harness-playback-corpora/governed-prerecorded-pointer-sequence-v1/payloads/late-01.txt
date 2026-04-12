@@ -1,0 +1,2 @@
+late frame 01 prerecorded calm lead-in before tail trigger
+cursor=(332,182) buttons=none context=late steady-state lead-in
