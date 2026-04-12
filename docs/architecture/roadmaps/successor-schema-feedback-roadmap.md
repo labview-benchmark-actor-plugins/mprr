@@ -64,6 +64,8 @@ can:
    governed transport schema `1.0` frozen.
 
 2. `feature/successor-schema-paired-sealed-segment-contract`
+   Status:
+   Implemented on `develop`.
    Requirements:
    `MPRR-REQ-156`
    Goal:
@@ -74,6 +76,16 @@ can:
    The retained contract explains how short and long successor artifacts are
    published, located, and consumed as one unit, and the first sealed-only
    reader path can resolve a timepoint to the correct paired segment.
+   Current retained slice:
+   `profiles/review-capture/successor-feedback.paired-sealed-segment.profile.json`,
+   `scripts/loadSuccessorFeedbackPairedSealedSegmentProfile.js`,
+   `scripts/runReviewCaptureSuccessorPairedSealedSegmentContract.js`,
+   `tests/unit/loadSuccessorFeedbackPairedSealedSegmentProfileScript.test.ts`,
+   and
+   `tests/unit/runReviewCaptureSuccessorPairedSealedSegmentContractScript.test.ts`
+   now retain the shared `segmentId` boundary, the sealed-only `10-second`
+   publication target, and the packet-timestamp-first lookup contract with
+   frame ordinal plus segment offset as secondary indexes.
 
 3. `feature/successor-schema-short-long-sync-packet-contract`
    Requirements:

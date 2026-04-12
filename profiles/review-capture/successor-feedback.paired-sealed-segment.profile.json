@@ -1,0 +1,34 @@
+{
+  "schemaVersion": "mprr-successor-feedback-paired-sealed-segment-profile-v1",
+  "profileId": "successor-feedback-paired-sealed-segment-v1",
+  "profileDescription": "Governed paired sealed segment contract for sealed-only successor feedback publication.",
+  "publicationBoundary": {
+    "publicationMode": "sealed-only",
+    "sharedSegmentIdentityField": "segmentId",
+    "targetSegmentDurationSeconds": 10,
+    "maxFeedbackLagSeconds": 10,
+    "publishesShortAndLongAsOneUnit": true
+  },
+  "artifactContract": {
+    "shortArtifactFileName": "successor-short.tdms",
+    "longArtifactFileName": "successor-long.tdms",
+    "manifestFileName": "successor-paired-sealed-segment-manifest.json",
+    "publicationReceiptFileName": "successor-paired-sealed-segment-publication-receipt.json"
+  },
+  "lookupContract": {
+    "primaryExternalLookupKey": "packetTimestamp",
+    "secondaryLookupKeys": [
+      "frameOrdinal",
+      "segmentOffset"
+    ],
+    "requiredIdentityFields": [
+      "segmentId",
+      "shortArtifactRelativePath",
+      "longArtifactRelativePath",
+      "firstPacketTimestamp",
+      "lastPacketTimestamp",
+      "firstFrameOrdinal",
+      "lastFrameOrdinal"
+    ]
+  }
+}
