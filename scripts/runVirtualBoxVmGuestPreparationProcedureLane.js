@@ -483,6 +483,14 @@ function throwIfOperatorControlInterrupted(operatorControl, deps = {}, location 
   return null;
 }
 
+function isOperatorControlStopReason(reason) {
+  return typeof reason === 'string' && reason.startsWith('operator-control-stop-requested');
+}
+
+function isOperatorControlAbortReason(reason) {
+  return typeof reason === 'string' && reason.startsWith('operator-control-abort-requested');
+}
+
 function buildSkippedDestroyResult(reason) {
   return {
     attempted: false,
@@ -1551,32 +1559,90 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
       options.progressStatePath,
       options,
       (state) => {
-        state.overallStatus = 'poisoned';
-        state.summary = `Preparation poisoned: ${reason}`;
-        setCurrentPhase(state, {
-          id: 'preparation-failed',
-          label: 'Preparation failed',
-          status: 'failed',
-          detail: reason,
-          progressPercent: 100
-        });
-        upsertStage(state, 'preparation', {
-          label: 'Preparation',
-          status: 'failed',
-          detail: reason,
-          progressPercent: 100
-        });
-        upsertStage(state, 'cleanup', {
-          label: 'Cleanup',
-          status: destroyResult?.status === 'destroyed' ? 'completed' : 'failed',
-          detail: `Poisoned lineage cleanup: ${destroyResult?.status ?? 'unknown'}.`,
-          progressPercent: 100
-        });
-        setOperatorAction(
-          state,
-          'blocked',
-          'Preparation poisoned and the VM lineage was destroyed. Start a fresh zero-lineage kickoff instead of repairing this lineage in place.'
-        );
+        if (isOperatorControlStopReason(reason)) {
+          state.overallStatus = 'running';
+          state.summary =
+            'Operator stop acknowledged during preparation. Review-capture sealing, operator-event transport sealing, and cleanup are continuing.';
+          setCurrentPhase(state, {
+            id: 'cleanup',
+            label: 'Cleanup',
+            status: 'running',
+            detail: 'Preparation yielded to operator stop. Waiting for review-capture sealing, operator-event transport sealing, and cleanup.',
+            progressPercent: 90
+          });
+          upsertStage(state, 'preparation', {
+            label: 'Preparation',
+            status: 'failed',
+            detail: 'Operator stop requested during preparation.',
+            progressPercent: 100
+          });
+          upsertStage(state, 'cleanup', {
+            label: 'Cleanup',
+            status: 'running',
+            detail: 'Preparation cleanup finished. Supporting runtime sealing is still active.',
+            progressPercent: 90
+          });
+          setOperatorAction(
+            state,
+            'wait',
+            'Wait while review-capture sealing, operator-event transport sealing, and cleanup complete.'
+          );
+        } else if (isOperatorControlAbortReason(reason)) {
+          state.overallStatus = 'running';
+          state.summary =
+            'Operator abort acknowledged during preparation. Review-capture sealing and cleanup are continuing.';
+          setCurrentPhase(state, {
+            id: 'cleanup',
+            label: 'Cleanup',
+            status: 'running',
+            detail: 'Preparation yielded to operator abort. Waiting for review-capture sealing, operator-event transport sealing, and cleanup.',
+            progressPercent: 90
+          });
+          upsertStage(state, 'preparation', {
+            label: 'Preparation',
+            status: 'failed',
+            detail: 'Operator abort requested during preparation.',
+            progressPercent: 100
+          });
+          upsertStage(state, 'cleanup', {
+            label: 'Cleanup',
+            status: 'running',
+            detail: 'Preparation cleanup finished. Supporting runtime sealing is still active.',
+            progressPercent: 90
+          });
+          setOperatorAction(
+            state,
+            'wait',
+            'Wait while review-capture sealing, operator-event transport sealing, and cleanup complete.'
+          );
+        } else {
+          state.overallStatus = 'poisoned';
+          state.summary = `Preparation poisoned: ${reason}`;
+          setCurrentPhase(state, {
+            id: 'preparation-failed',
+            label: 'Preparation failed',
+            status: 'failed',
+            detail: reason,
+            progressPercent: 100
+          });
+          upsertStage(state, 'preparation', {
+            label: 'Preparation',
+            status: 'failed',
+            detail: reason,
+            progressPercent: 100
+          });
+          upsertStage(state, 'cleanup', {
+            label: 'Cleanup',
+            status: destroyResult?.status === 'destroyed' ? 'completed' : 'failed',
+            detail: `Poisoned lineage cleanup: ${destroyResult?.status ?? 'unknown'}.`,
+            progressPercent: 100
+          });
+          setOperatorAction(
+            state,
+            'blocked',
+            'Preparation poisoned and the VM lineage was destroyed. Start a fresh zero-lineage kickoff instead of repairing this lineage in place.'
+          );
+        }
         return state;
       },
       deps,
