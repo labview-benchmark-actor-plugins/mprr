@@ -7,6 +7,9 @@ const stateSchemaVersion = 'vm-operator-control-state-v1';
 const requestSchemaVersion = 'vm-operator-control-request-v1';
 const defaultStateFileName = 'vm-operator-control-state.json';
 const defaultSurfaceSessionFileName = 'vm-operator-control-surface-session.json';
+const defaultSurfaceReadyReceiptFileName = 'vm-operator-control-surface-ready.json';
+const defaultSurfaceHeartbeatFileName = 'vm-operator-control-surface-heartbeat.json';
+const defaultSurfaceCrashReceiptFileName = 'vm-operator-control-surface-crash.json';
 const defaultActionJournalFileName = 'vm-operator-control-action-journal.jsonl';
 const terminalControlSessionStates = new Set([
   'cancelled-before-start',
@@ -61,6 +64,9 @@ function buildVmOperatorControlPaths(attemptOutputDirectory) {
     statePath: path.join(controlDirectory, defaultStateFileName),
     actionJournalPath: path.join(controlDirectory, defaultActionJournalFileName),
     surfaceSessionReceiptPath: path.join(surfaceDirectory, defaultSurfaceSessionFileName),
+    surfaceReadyReceiptPath: path.join(surfaceDirectory, defaultSurfaceReadyReceiptFileName),
+    surfaceHeartbeatPath: path.join(surfaceDirectory, defaultSurfaceHeartbeatFileName),
+    surfaceCrashReceiptPath: path.join(surfaceDirectory, defaultSurfaceCrashReceiptFileName),
     startRequestPath: path.join(requestDirectory, 'start-request.json'),
     stopRequestPath: path.join(requestDirectory, 'stop-request.json'),
     abortRequestPath: path.join(requestDirectory, 'abort-request.json')
@@ -100,6 +106,12 @@ function buildInitialVmOperatorControlState(options = {}) {
     stopAcknowledgedAtUtc: null,
     finalStopDisposition: null,
     authoritativeOutcome: 'pending',
+    surfaceStatus: 'launching',
+    surfaceProcessId: null,
+    surfaceReadyAtUtc: null,
+    surfaceLastSeenAliveAtUtc: null,
+    surfaceCrashAtUtc: null,
+    operatorPromptEligible: false,
     targetMonitorControlId: options.targetMonitorControlId ?? 'target-monitor-start-control',
     offTargetStopControlId: options.offTargetStopControlId ?? 'off-target-stop-control',
     emergencyAbortHotkey: options.emergencyAbortHotkey ?? 'Ctrl+Shift+F12',
@@ -121,6 +133,15 @@ function buildInitialVmOperatorControlState(options = {}) {
       surfaceSessionReceiptPath:
         options.surfaceSessionReceiptPath ??
         path.join(outputDirectory, 'operator-control', 'surface', defaultSurfaceSessionFileName),
+      surfaceReadyReceiptPath:
+        options.surfaceReadyReceiptPath ??
+        path.join(outputDirectory, 'operator-control', 'surface', defaultSurfaceReadyReceiptFileName),
+      surfaceHeartbeatPath:
+        options.surfaceHeartbeatPath ??
+        path.join(outputDirectory, 'operator-control', 'surface', defaultSurfaceHeartbeatFileName),
+      surfaceCrashReceiptPath:
+        options.surfaceCrashReceiptPath ??
+        path.join(outputDirectory, 'operator-control', 'surface', defaultSurfaceCrashReceiptFileName),
       startRequestPath:
         options.startRequestPath ??
         path.join(outputDirectory, 'operator-control', 'requests', 'start-request.json'),
@@ -343,6 +364,9 @@ module.exports = {
   buildVmOperatorControlPaths,
   consumeOperatorControlRequest,
   defaultActionJournalFileName,
+  defaultSurfaceCrashReceiptFileName,
+  defaultSurfaceHeartbeatFileName,
+  defaultSurfaceReadyReceiptFileName,
   defaultStateFileName,
   defaultSurfaceSessionFileName,
   readJsonIfExists,

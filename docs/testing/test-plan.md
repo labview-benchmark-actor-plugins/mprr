@@ -720,9 +720,31 @@
   the exact `operator control -> fiducial -> stopwatch -> gate outcome`
   sequence, timestamps, and evidence paths before VirtualBox VM launch is
   treated as active
+- `TEST-UNIT-092`: run
+  `tests/unit/startVmAttemptOperatorControlSurfaceScript.test.ts`,
+  `tests/unit/reviewCaptureVmOperatorControlSurfaceDotnet.test.ts`, and prove
+  the real VM operator-control launcher and WinForms surface retain one
+  attempt-scoped `ready` receipt, one heartbeat receipt, and the receipt paths
+  needed for the ready-from-zero lane to verify current liveness before the
+  operator is prompted
+- `TEST-UNIT-093`: run
+  `tests/unit/runVirtualBoxVmGuestReadyFromZeroOperatorControlReadyGateScript.test.ts`
+  and prove the ready-from-zero lane fails closed before prompting the operator
+  when the operator-control process exits before the governed `ready` receipt is
+  retained
+- `TEST-UNIT-094`: run
+  `tests/unit/runVirtualBoxVmGuestReadyFromZeroOperatorControlCrashReceiptScript.test.ts`
+  and prove the real VM operator-control surface retains one crash receipt with
+  failure phase and exception evidence, and the ready-from-zero lane classifies
+  that crash boundary instead of waiting on a dead first gate
+- `TEST-UNIT-095`: run
+  `tests/unit/runVirtualBoxVmGuestReadyFromZeroOperatorControlHeartbeatScript.test.ts`
+  and prove the ready-from-zero lane revalidates heartbeat freshness and
+  process liveness while waiting in `armed` or `countdown-running`, failing
+  closed instead of asking the operator to press `Start` on one dead surface
 
 The Windows-first rolling-block verification package is anchored to
 `ADR-0031`, `ADR-0032`, and the roadmap at
 `docs/architecture/roadmaps/mprr-windows-zero-copy-ring-buffer-roadmap.md`.
 The real VM operator-control-first verification package is anchored to
-`ADR-0018`, `ADR-0019`, `ADR-0033`, and `ADR-0034`.
+`ADR-0018`, `ADR-0019`, `ADR-0033`, `ADR-0034`, and `ADR-0035`.

@@ -225,6 +225,8 @@ describe('loadProcedureProfile helper', () => {
         requireStartGateBeforeKickoff: true,
         countdownSeconds: 5,
         startAcceptanceTimeoutMs: 7200000,
+        surfaceReadyTimeoutMs: 15000,
+        heartbeatStaleAfterMs: 5000,
         targetMonitorControlId: 'target-monitor-start-control',
         offTargetStopControlId: 'off-target-stop-control',
         emergencyAbortHotkey: 'Ctrl+Shift+F12'

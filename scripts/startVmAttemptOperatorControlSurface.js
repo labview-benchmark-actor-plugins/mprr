@@ -168,6 +168,10 @@ function buildSurfaceExecutable(spawnImpl = spawnSync, existsImpl = fs.existsSyn
 function buildLaunchCommand(
   windowsAssemblyPath,
   windowsStatePath,
+  windowsSessionReceiptPath,
+  windowsReadyReceiptPath,
+  windowsHeartbeatPath,
+  windowsCrashReceiptPath,
   windowsStartRequestPath,
   windowsStopRequestPath,
   windowsAbortRequestPath,
@@ -176,6 +180,10 @@ function buildLaunchCommand(
 ) {
   const escapedAssemblyPath = windowsAssemblyPath.replace(/'/g, "''");
   const escapedStatePath = windowsStatePath.replace(/'/g, "''");
+  const escapedSessionReceiptPath = windowsSessionReceiptPath.replace(/'/g, "''");
+  const escapedReadyReceiptPath = windowsReadyReceiptPath.replace(/'/g, "''");
+  const escapedHeartbeatPath = windowsHeartbeatPath.replace(/'/g, "''");
+  const escapedCrashReceiptPath = windowsCrashReceiptPath.replace(/'/g, "''");
   const escapedStartRequestPath = windowsStartRequestPath.replace(/'/g, "''");
   const escapedStopRequestPath = windowsStopRequestPath.replace(/'/g, "''");
   const escapedAbortRequestPath = windowsAbortRequestPath.replace(/'/g, "''");
@@ -184,11 +192,15 @@ function buildLaunchCommand(
     `$existing = Get-Process dotnet -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq '${escapedTitle}' };`,
     'if ($existing) { $existing | Stop-Process -Force; Start-Sleep -Milliseconds 250 };',
     "$process = Start-Process -FilePath 'dotnet'",
-    `-ArgumentList @('${escapedAssemblyPath}','--state-path','${escapedStatePath}','--start-request-path','${escapedStartRequestPath}','--stop-request-path','${escapedStopRequestPath}','--abort-request-path','${escapedAbortRequestPath}','--window-title','${escapedTitle}','--countdown-seconds','${String(countdownSeconds)}')`,
+    `-ArgumentList @('${escapedAssemblyPath}','--state-path','${escapedStatePath}','--session-receipt-path','${escapedSessionReceiptPath}','--ready-receipt-path','${escapedReadyReceiptPath}','--heartbeat-path','${escapedHeartbeatPath}','--crash-receipt-path','${escapedCrashReceiptPath}','--start-request-path','${escapedStartRequestPath}','--stop-request-path','${escapedStopRequestPath}','--abort-request-path','${escapedAbortRequestPath}','--window-title','${escapedTitle}','--countdown-seconds','${String(countdownSeconds)}')`,
     '-PassThru;',
     '[pscustomobject]@{',
     '  processId = $process.Id;',
     `  statePath = '${escapedStatePath}';`,
+    `  sessionReceiptPath = '${escapedSessionReceiptPath}';`,
+    `  readyReceiptPath = '${escapedReadyReceiptPath}';`,
+    `  heartbeatPath = '${escapedHeartbeatPath}';`,
+    `  crashReceiptPath = '${escapedCrashReceiptPath}';`,
     `  startRequestPath = '${escapedStartRequestPath}';`,
     `  stopRequestPath = '${escapedStopRequestPath}';`,
     `  abortRequestPath = '${escapedAbortRequestPath}';`,
@@ -208,6 +220,10 @@ function startVmAttemptOperatorControlSurface(options, deps = {}) {
   const sessionReceiptPath =
     options.sessionReceiptPath ??
     buildVmOperatorControlPaths(path.dirname(path.dirname(resolvedStatePath))).surfaceSessionReceiptPath;
+  const derivedPaths = buildVmOperatorControlPaths(path.dirname(path.dirname(resolvedStatePath)));
+  const readyReceiptPath = options.readyReceiptPath ?? derivedPaths.surfaceReadyReceiptPath;
+  const heartbeatPath = options.heartbeatPath ?? derivedPaths.surfaceHeartbeatPath;
+  const crashReceiptPath = options.crashReceiptPath ?? derivedPaths.surfaceCrashReceiptPath;
   const windowTitle = options.windowTitle ?? `MPRR Operator Control · ${options.attemptId}`;
 
   if (!fs.existsSync(resolvedStatePath)) {
@@ -224,7 +240,13 @@ function startVmAttemptOperatorControlSurface(options, deps = {}) {
         stopRequestPath: options.stopRequestPath,
         abortRequestPath: options.abortRequestPath,
         countdownSeconds: options.countdownSeconds,
-        windowTitle
+        windowTitle,
+        surfaceReadyReceiptPath: readyReceiptPath,
+        surfaceHeartbeatPath: heartbeatPath,
+        surfaceCrashReceiptPath: crashReceiptPath,
+        summary: 'Launching MPRR operator control surface before the zero-lineage VM kickoff begins.',
+        operatorInstruction:
+          'Wait while MPRR proves that the operator-control surface is ready before you press Start.'
       }),
       deps
     );
@@ -233,6 +255,10 @@ function startVmAttemptOperatorControlSurface(options, deps = {}) {
   const builtAssemblyPath = buildSurfaceExecutableImpl();
   const windowsAssemblyPath = translateLinuxPathToWindowsImpl(builtAssemblyPath, spawnImpl);
   const windowsStatePath = translateLinuxPathToWindowsImpl(resolvedStatePath, spawnImpl);
+  const windowsSessionReceiptPath = translateLinuxPathToWindowsImpl(sessionReceiptPath, spawnImpl);
+  const windowsReadyReceiptPath = translateLinuxPathToWindowsImpl(readyReceiptPath, spawnImpl);
+  const windowsHeartbeatPath = translateLinuxPathToWindowsImpl(heartbeatPath, spawnImpl);
+  const windowsCrashReceiptPath = translateLinuxPathToWindowsImpl(crashReceiptPath, spawnImpl);
   const windowsStartRequestPath = translateLinuxPathToWindowsImpl(options.startRequestPath, spawnImpl);
   const windowsStopRequestPath = translateLinuxPathToWindowsImpl(options.stopRequestPath, spawnImpl);
   const windowsAbortRequestPath = translateLinuxPathToWindowsImpl(options.abortRequestPath, spawnImpl);
@@ -244,6 +270,10 @@ function startVmAttemptOperatorControlSurface(options, deps = {}) {
       buildLaunchCommand(
         windowsAssemblyPath,
         windowsStatePath,
+        windowsSessionReceiptPath,
+        windowsReadyReceiptPath,
+        windowsHeartbeatPath,
+        windowsCrashReceiptPath,
         windowsStartRequestPath,
         windowsStopRequestPath,
         windowsAbortRequestPath,
@@ -269,9 +299,12 @@ function startVmAttemptOperatorControlSurface(options, deps = {}) {
     schemaVersion: 'vm-operator-control-surface-session-v1',
     attemptId: options.attemptId,
     launchedAt: now.toISOString(),
-    status: 'running',
+    status: 'launched-awaiting-ready',
     processId: payload.processId,
     statePath: resolvedStatePath,
+    readyReceiptPath,
+    heartbeatPath,
+    crashReceiptPath,
     startRequestPath: options.startRequestPath,
     stopRequestPath: options.stopRequestPath,
     abortRequestPath: options.abortRequestPath,

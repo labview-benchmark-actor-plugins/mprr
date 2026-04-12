@@ -54,6 +54,8 @@ function buildReadyFromZeroProfile(
         requireStartGateBeforeKickoff: true,
         countdownSeconds: 5,
         startAcceptanceTimeoutMs: 7200000,
+        surfaceReadyTimeoutMs: 15000,
+        heartbeatStaleAfterMs: 5000,
         targetMonitorControlId: 'target-monitor-start-control',
         offTargetStopControlId: 'off-target-stop-control',
         emergencyAbortHotkey: 'Ctrl+Shift+F12'
@@ -79,6 +81,16 @@ describe('runVirtualBoxVmGuestReadyFromZero live self-test crash proof', () => {
         loadProcedureProfileImpl: () => buildReadyFromZeroProfile(tempRoot),
         startVmAttemptOperatorControlSurfaceImpl: vi.fn((options: Record<string, unknown>) => {
           fs.mkdirSync(path.dirname(options.statePath as string), { recursive: true });
+          const surfaceDirectory = path.join(path.dirname(options.statePath as string), 'surface');
+          const readyReceiptPath = path.join(
+            surfaceDirectory,
+            'vm-operator-control-surface-ready.json'
+          );
+          const heartbeatPath = path.join(
+            surfaceDirectory,
+            'vm-operator-control-surface-heartbeat.json'
+          );
+          fs.mkdirSync(surfaceDirectory, { recursive: true });
           fs.writeFileSync(
             options.statePath as string,
             `${JSON.stringify(
@@ -86,11 +98,25 @@ describe('runVirtualBoxVmGuestReadyFromZero live self-test crash proof', () => {
                 schemaVersion: 'vm-operator-control-state-v1',
                 controlSessionState: 'start-accepted',
                 authoritativeOutcome: 'pending',
-                startAcceptedAtUtc: '2026-04-11T07:40:05.000Z'
+                startAcceptedAtUtc: '2026-04-11T07:40:05.000Z',
+                operatorPromptEligible: true,
+                surfaceStatus: 'ready',
+                surfaceReadyAtUtc: '2026-04-11T07:40:01.000Z',
+                surfaceLastSeenAliveAtUtc: '2026-04-11T07:40:01.000Z'
               },
               null,
               2
             )}\n`,
+            'utf8'
+          );
+          fs.writeFileSync(
+            readyReceiptPath,
+            `${JSON.stringify({ readyAtUtc: '2026-04-11T07:40:01.000Z' }, null, 2)}\n`,
+            'utf8'
+          );
+          fs.writeFileSync(
+            heartbeatPath,
+            `${JSON.stringify({ lastSeenAliveAtUtc: '2026-04-11T07:40:01.000Z' }, null, 2)}\n`,
             'utf8'
           );
           return {
@@ -102,9 +128,13 @@ describe('runVirtualBoxVmGuestReadyFromZero live self-test crash proof', () => {
             stopRequestPath: options.stopRequestPath,
             abortRequestPath: options.abortRequestPath,
             sessionReceiptPath: options.sessionReceiptPath,
+            readyReceiptPath,
+            heartbeatPath,
+            crashReceiptPath: path.join(surfaceDirectory, 'vm-operator-control-surface-crash.json'),
             countdownSeconds: 5
           };
         }),
+        waitForVmOperatorControlSurfaceReadyImpl: vi.fn(),
         waitForVmOperatorStartAcceptanceImpl: vi.fn(),
         startReviewCaptureWindowsHostCalibrationSurfaceImpl: vi.fn(() => {
           throw new Error('fiducial-surface-unhandled-exception');

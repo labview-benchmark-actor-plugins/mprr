@@ -30,7 +30,7 @@ const {
 const {
   buildVmOperatorControlPaths,
   consumeOperatorControlRequest,
-  readJsonIfExists: readVmOperatorControlStateIfExists,
+  readJsonIfExists: readVmOperatorControlJsonIfExists,
   setVmOperatorControlSessionState,
   updateVmOperatorControlState
 } = require('./vmOperatorControlState.js');
@@ -314,15 +314,27 @@ function summarizeOperatorControlSession(sessionReceipt, deps = {}) {
     return null;
   }
 
-  const state = readVmOperatorControlStateIfExists(sessionReceipt.statePath, deps);
+  const state = readVmOperatorControlJsonIfExists(sessionReceipt.statePath, deps);
+  const readyReceipt = readVmOperatorControlJsonIfExists(sessionReceipt.readyReceiptPath, deps);
+  const heartbeatReceipt = readVmOperatorControlJsonIfExists(sessionReceipt.heartbeatPath, deps);
+  const crashReceipt = readVmOperatorControlJsonIfExists(sessionReceipt.crashReceiptPath, deps);
   return {
     sessionReceiptPath: sessionReceipt.sessionReceiptPath ?? null,
     statePath: sessionReceipt.statePath ?? null,
     actionJournalPath: state?.files?.actionJournalPath ?? null,
+    readyReceiptPath: sessionReceipt.readyReceiptPath ?? null,
+    heartbeatPath: sessionReceipt.heartbeatPath ?? null,
+    crashReceiptPath: sessionReceipt.crashReceiptPath ?? null,
     startRequestPath: sessionReceipt.startRequestPath ?? null,
     stopRequestPath: sessionReceipt.stopRequestPath ?? null,
     abortRequestPath: sessionReceipt.abortRequestPath ?? null,
     processId: sessionReceipt.processId ?? null,
+    surfaceStatus: state?.surfaceStatus ?? sessionReceipt.status ?? null,
+    surfaceReadyAtUtc: state?.surfaceReadyAtUtc ?? readyReceipt?.readyAtUtc ?? null,
+    surfaceLastSeenAliveAtUtc:
+      state?.surfaceLastSeenAliveAtUtc ?? heartbeatReceipt?.lastSeenAliveAtUtc ?? null,
+    surfaceCrashAtUtc: state?.surfaceCrashAtUtc ?? crashReceipt?.crashedAtUtc ?? null,
+    operatorPromptEligible: state?.operatorPromptEligible ?? false,
     countdownSeconds: sessionReceipt.countdownSeconds ?? null,
     controlSessionState: state?.controlSessionState ?? null,
     finalStopDisposition: state?.finalStopDisposition ?? null,
@@ -349,31 +361,302 @@ function retainPreKickoffSequenceInOperatorControlState(statePath, liveSelfTestS
   );
 }
 
-function waitForVmOperatorStartAcceptance(options, deps = {}) {
-  const operatorControl = options.procedureProfile.operatorWorkflow.operatorControl;
-  const operatorControlPaths = options.operatorControlPaths;
-  if (!operatorControl || !operatorControlPaths) {
-    return null;
+function isWindowsProcessAlive(processId, deps = {}) {
+  if (!processId || typeof processId !== 'number') {
+    return false;
   }
 
+  const spawnSyncImpl = deps.spawnSyncImpl ?? spawnSync;
+  const result = spawnSyncImpl(
+    'powershell.exe',
+    [
+      '-NoProfile',
+      '-Command',
+      `if (Get-Process -Id ${processId} -ErrorAction SilentlyContinue) { 'alive' } else { 'dead' }`
+    ],
+    {
+      cwd: '/mnt/c',
+      encoding: 'utf8',
+      shell: false
+    }
+  );
+
+  if ((result.status ?? 1) !== 0) {
+    return false;
+  }
+
+  return String(result.stdout ?? '').trim() === 'alive';
+}
+
+function applyOperatorControlSurfaceEvidence(
+  state,
+  sessionReceipt,
+  readyReceipt,
+  heartbeatReceipt,
+  crashReceipt,
+  options = {}
+) {
+  const processAlive =
+    Object.prototype.hasOwnProperty.call(options, 'processAlive') ? options.processAlive : null;
+  state.surfaceProcessId = sessionReceipt?.processId ?? state.surfaceProcessId ?? null;
+  state.surfaceReadyAtUtc = readyReceipt?.readyAtUtc ?? state.surfaceReadyAtUtc ?? null;
+  state.surfaceLastSeenAliveAtUtc =
+    heartbeatReceipt?.lastSeenAliveAtUtc ?? state.surfaceLastSeenAliveAtUtc ?? null;
+  state.surfaceCrashAtUtc = crashReceipt?.crashedAtUtc ?? state.surfaceCrashAtUtc ?? null;
+  state.surfaceStatus =
+    crashReceipt
+      ? 'crashed'
+      : readyReceipt
+        ? heartbeatReceipt
+          ? 'running'
+          : 'ready'
+        : sessionReceipt?.processId
+          ? processAlive === false
+            ? 'exited'
+            : 'launching'
+          : 'missing';
+  state.operatorPromptEligible = Boolean(
+    readyReceipt && heartbeatReceipt && !crashReceipt && processAlive !== false
+  );
+  return state;
+}
+
+function failClosedVmOperatorControlSurface(statePath, sessionReceipt, reason, summary, instruction, deps = {}) {
+  return updateVmOperatorControlState(
+    statePath,
+    (state) => {
+      const readyReceipt = readVmOperatorControlJsonIfExists(sessionReceipt?.readyReceiptPath, deps);
+      const heartbeatReceipt = readVmOperatorControlJsonIfExists(sessionReceipt?.heartbeatPath, deps);
+      const crashReceipt = readVmOperatorControlJsonIfExists(sessionReceipt?.crashReceiptPath, deps);
+      applyOperatorControlSurfaceEvidence(
+        state,
+        sessionReceipt,
+        readyReceipt,
+        heartbeatReceipt,
+        crashReceipt,
+        {
+          processAlive: sessionReceipt?.processId
+            ? (deps.isWindowsProcessAliveImpl ?? isWindowsProcessAlive)(sessionReceipt.processId, deps)
+            : null
+        }
+      );
+      setVmOperatorControlSessionState(
+        state,
+        'failed-closed',
+        {
+          actor: 'system',
+          detail: reason,
+          summary,
+          operatorInstruction: instruction,
+          finalStopDisposition: 'failed-closed',
+          authoritativeOutcome: 'non-authoritative'
+        }
+      );
+      state.operatorPromptEligible = false;
+      return state;
+    },
+    {},
+    deps
+  );
+}
+
+function waitForVmOperatorControlSurfaceReady(sessionReceipt, options, deps = {}) {
+  const operatorControl = options.procedureProfile.operatorWorkflow.operatorControl;
+  const operatorControlPaths = options.operatorControlPaths;
   const nowMsImpl = deps.nowMsImpl ?? Date.now;
   const sleepImpl = deps.sleepImpl ?? sleepMs;
-  const detailSuffix =
-    'MPRR is waiting for operator authorization before the zero-lineage VM kickoff begins.';
+  const isWindowsProcessAliveImpl = deps.isWindowsProcessAliveImpl ?? isWindowsProcessAlive;
+  const readyTimeoutMs = operatorControl.surfaceReadyTimeoutMs ?? 15000;
+  const heartbeatStaleAfterMs = operatorControl.heartbeatStaleAfterMs ?? 5000;
+  const deadline = nowMsImpl() + readyTimeoutMs;
+
   updateVmOperatorControlState(
     operatorControlPaths.statePath,
     (state) => {
-      state.summary = 'MPRR operator control is armed. Waiting for operator start acceptance.';
+      applyOperatorControlSurfaceEvidence(state, sessionReceipt, null, null, null);
+      state.summary = 'Launching MPRR operator control surface before the zero-lineage VM kickoff begins.';
       state.operatorInstruction =
-        'Press Start on the laptop screen when you want MPRR to begin the zero-lineage VM procedure.';
+        'Wait while MPRR proves that the operator-control surface is ready before you press Start.';
       return state;
     },
     {},
     deps
   );
 
+  while (nowMsImpl() <= deadline) {
+    const readyReceipt = readVmOperatorControlJsonIfExists(sessionReceipt.readyReceiptPath, deps);
+    const heartbeatReceipt = readVmOperatorControlJsonIfExists(sessionReceipt.heartbeatPath, deps);
+    const crashReceipt = readVmOperatorControlJsonIfExists(sessionReceipt.crashReceiptPath, deps);
+    const processAlive = isWindowsProcessAliveImpl(sessionReceipt.processId, deps);
+
+    if (crashReceipt) {
+      failClosedVmOperatorControlSurface(
+        operatorControlPaths.statePath,
+        sessionReceipt,
+        'operator-control-surface-crashed-before-ready',
+        'MPRR operator control failed before the start gate became ready.',
+        'Start a fresh attempt after the operator-control surface crash is corrected.',
+        deps
+      );
+      throw new Error(
+        `operator-control-surface-crashed-before-ready: ${crashReceipt.message ?? crashReceipt.failureClass ?? 'unknown'}`
+      );
+    }
+
+    if (!processAlive) {
+      failClosedVmOperatorControlSurface(
+        operatorControlPaths.statePath,
+        sessionReceipt,
+        'operator-control-surface-exited-before-ready',
+        'MPRR operator control exited before the start gate became ready.',
+        'Start a fresh attempt after the operator-control surface exit is corrected.',
+        deps
+      );
+      throw new Error('operator-control-surface-exited-before-ready');
+    }
+
+    if (readyReceipt && heartbeatReceipt) {
+      const lastSeenMs = Date.parse(String(heartbeatReceipt.lastSeenAliveAtUtc ?? ''));
+      if (Number.isFinite(lastSeenMs) && nowMsImpl() - lastSeenMs <= heartbeatStaleAfterMs) {
+        return updateVmOperatorControlState(
+          operatorControlPaths.statePath,
+          (state) => {
+            applyOperatorControlSurfaceEvidence(
+              state,
+              sessionReceipt,
+              readyReceipt,
+              heartbeatReceipt,
+              null,
+              {
+                processAlive
+              }
+            );
+            state.summary = 'MPRR operator control is armed. Waiting for operator start acceptance.';
+            state.operatorInstruction =
+              'Press Start on the laptop screen when you want MPRR to begin the zero-lineage VM procedure.';
+            return state;
+          },
+          {},
+          deps
+        );
+      }
+    }
+
+    sleepImpl(250);
+  }
+
+  failClosedVmOperatorControlSurface(
+    operatorControlPaths.statePath,
+    sessionReceipt,
+    'operator-control-surface-ready-timeout',
+    'MPRR operator control did not become ready before the governed timeout expired.',
+    'Start a fresh attempt after the operator-control surface readiness defect is corrected.',
+    deps
+  );
+  throw new Error('operator-control-surface-ready-timeout');
+}
+
+function assertVmOperatorControlSurfaceLiveness(sessionReceipt, options, phase, deps = {}) {
+  const operatorControl = options.procedureProfile.operatorWorkflow.operatorControl;
+  const operatorControlPaths = options.operatorControlPaths;
+  const isWindowsProcessAliveImpl = deps.isWindowsProcessAliveImpl ?? isWindowsProcessAlive;
+  const nowMsImpl = deps.nowMsImpl ?? Date.now;
+  const heartbeatStaleAfterMs = operatorControl.heartbeatStaleAfterMs ?? 5000;
+  const readyReceipt = readVmOperatorControlJsonIfExists(sessionReceipt.readyReceiptPath, deps);
+  const heartbeatReceipt = readVmOperatorControlJsonIfExists(sessionReceipt.heartbeatPath, deps);
+  const crashReceipt = readVmOperatorControlJsonIfExists(sessionReceipt.crashReceiptPath, deps);
+  const processAlive = isWindowsProcessAliveImpl(sessionReceipt.processId, deps);
+
+  if (crashReceipt) {
+    failClosedVmOperatorControlSurface(
+      operatorControlPaths.statePath,
+      sessionReceipt,
+      `operator-control-surface-crashed-during-${phase}`,
+      'MPRR operator control crashed before kickoff was authorized.',
+      'Start a fresh attempt after the operator-control surface crash is corrected.',
+      deps
+    );
+    throw new Error(
+      `operator-control-surface-crashed-during-${phase}: ${crashReceipt.message ?? crashReceipt.failureClass ?? 'unknown'}`
+    );
+  }
+
+  if (!readyReceipt) {
+    failClosedVmOperatorControlSurface(
+      operatorControlPaths.statePath,
+      sessionReceipt,
+      `operator-control-surface-not-ready-during-${phase}`,
+      'MPRR operator control lost its ready proof before kickoff was authorized.',
+      'Start a fresh attempt after the operator-control ready proof is corrected.',
+      deps
+    );
+    throw new Error(`operator-control-surface-not-ready-during-${phase}`);
+  }
+
+  if (!processAlive) {
+    failClosedVmOperatorControlSurface(
+      operatorControlPaths.statePath,
+      sessionReceipt,
+      `operator-control-surface-exited-during-${phase}`,
+      'MPRR operator control exited before kickoff was authorized.',
+      'Start a fresh attempt after the operator-control surface exit is corrected.',
+      deps
+    );
+    throw new Error(`operator-control-surface-exited-during-${phase}`);
+  }
+
+  const lastSeenMs = Date.parse(String(heartbeatReceipt?.lastSeenAliveAtUtc ?? ''));
+  if (!heartbeatReceipt || !Number.isFinite(lastSeenMs) || nowMsImpl() - lastSeenMs > heartbeatStaleAfterMs) {
+    failClosedVmOperatorControlSurface(
+      operatorControlPaths.statePath,
+      sessionReceipt,
+      `operator-control-heartbeat-stale-during-${phase}`,
+      'MPRR operator control stopped proving current liveness before kickoff was authorized.',
+      'Start a fresh attempt after the operator-control heartbeat defect is corrected.',
+      deps
+    );
+    throw new Error(`operator-control-heartbeat-stale-during-${phase}`);
+  }
+
+  return updateVmOperatorControlState(
+    operatorControlPaths.statePath,
+    (state) => {
+      applyOperatorControlSurfaceEvidence(
+        state,
+        sessionReceipt,
+        readyReceipt,
+        heartbeatReceipt,
+        null,
+        {
+          processAlive
+        }
+      );
+      return state;
+    },
+    {},
+    deps
+  );
+}
+
+function waitForVmOperatorStartAcceptance(options, deps = {}) {
+  const operatorControl = options.procedureProfile.operatorWorkflow.operatorControl;
+  const operatorControlPaths = options.operatorControlPaths;
+  const operatorControlSession = deps.operatorControlSession ?? null;
+  const detailSuffix =
+    'MPRR will only continue after the live operator-control surface remains ready and healthy.';
+  if (!operatorControl || !operatorControlPaths) {
+    return null;
+  }
+
+  const nowMsImpl = deps.nowMsImpl ?? Date.now;
+  const sleepImpl = deps.sleepImpl ?? sleepMs;
+
   const deadline = nowMsImpl() + operatorControl.startAcceptanceTimeoutMs;
   while (nowMsImpl() <= deadline) {
+    if (operatorControlSession) {
+      assertVmOperatorControlSurfaceLiveness(operatorControlSession, options, 'armed', deps);
+    }
+
     const abortRequest = consumeOperatorControlRequest(operatorControlPaths.abortRequestPath, deps);
     if (abortRequest) {
       updateVmOperatorControlState(
@@ -471,6 +754,15 @@ function waitForVmOperatorStartAcceptance(options, deps = {}) {
 
       const stepDeadline = nowMsImpl() + 1000;
       while (nowMsImpl() < stepDeadline) {
+        if (operatorControlSession) {
+          assertVmOperatorControlSurfaceLiveness(
+            operatorControlSession,
+            options,
+            'countdown-running',
+            deps
+          );
+        }
+
         const midAbortRequest = consumeOperatorControlRequest(operatorControlPaths.abortRequestPath, deps);
         if (midAbortRequest) {
           updateVmOperatorControlState(
@@ -859,6 +1151,8 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
     if (options.operatorControlPaths) {
       const startVmAttemptOperatorControlSurfaceImpl =
         deps.startVmAttemptOperatorControlSurfaceImpl ?? startVmAttemptOperatorControlSurface;
+      const waitForVmOperatorControlSurfaceReadyImpl =
+        deps.waitForVmOperatorControlSurfaceReadyImpl ?? waitForVmOperatorControlSurfaceReady;
       operatorControlSession = startVmAttemptOperatorControlSurfaceImpl(
         {
           attemptId: options.attemptId,
@@ -872,12 +1166,17 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
         deps
       );
       receipt.operatorControl = summarizeOperatorControlSession(operatorControlSession, deps);
+      waitForVmOperatorControlSurfaceReadyImpl(operatorControlSession, options, deps);
+      receipt.operatorControl = summarizeOperatorControlSession(operatorControlSession, deps);
       const waitForVmOperatorStartAcceptanceImpl =
         deps.waitForVmOperatorStartAcceptanceImpl ?? waitForVmOperatorStartAcceptance;
-      waitForVmOperatorStartAcceptanceImpl(options, deps);
+      waitForVmOperatorStartAcceptanceImpl(options, {
+        ...deps,
+        operatorControlSession
+      });
       const initializeVmLiveSelfTestContractImpl =
         deps.initializeVmLiveSelfTestContractImpl ?? initializeVmLiveSelfTestContract;
-      const operatorControlState = readVmOperatorControlStateIfExists(
+      const operatorControlState = readVmOperatorControlJsonIfExists(
         options.operatorControlPaths.statePath,
         deps
       );
@@ -907,7 +1206,7 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
         deps.blockVmLiveSelfTestGateImpl ?? blockVmLiveSelfTestGate;
       try {
         receipt.lowerLayerLiveSelfTest = runVmLiveSelfTestSequenceImpl(options, receipt, deps);
-        const operatorControlState = readVmOperatorControlStateIfExists(
+        const operatorControlState = readVmOperatorControlJsonIfExists(
           options.operatorControlPaths.statePath,
           deps
         );

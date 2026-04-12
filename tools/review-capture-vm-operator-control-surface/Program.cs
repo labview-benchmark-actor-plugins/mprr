@@ -3,13 +3,28 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Windows.Forms;
 
-var options = OperatorControlOptions.Parse(args);
+OperatorControlOptions options;
+try
+{
+    options = OperatorControlOptions.Parse(args);
+}
+catch (Exception ex)
+{
+    Console.Error.WriteLine(ex.Message);
+    return;
+}
+
 ApplicationConfiguration.Initialize();
-Application.Run(new OperatorControlContext(options));
+var context = new OperatorControlContext(options);
+Application.Run(context);
 
 internal sealed class OperatorControlOptions
 {
     internal string StatePath { get; set; } = string.Empty;
+    internal string SessionReceiptPath { get; set; } = string.Empty;
+    internal string ReadyReceiptPath { get; set; } = string.Empty;
+    internal string HeartbeatPath { get; set; } = string.Empty;
+    internal string CrashReceiptPath { get; set; } = string.Empty;
     internal string StartRequestPath { get; set; } = string.Empty;
     internal string StopRequestPath { get; set; } = string.Empty;
     internal string AbortRequestPath { get; set; } = string.Empty;
@@ -27,6 +42,30 @@ internal sealed class OperatorControlOptions
             if (argument is "--state-path")
             {
                 parsed.StatePath = RequireValue(argument, args, ref index);
+                continue;
+            }
+
+            if (argument is "--session-receipt-path")
+            {
+                parsed.SessionReceiptPath = RequireValue(argument, args, ref index);
+                continue;
+            }
+
+            if (argument is "--ready-receipt-path")
+            {
+                parsed.ReadyReceiptPath = RequireValue(argument, args, ref index);
+                continue;
+            }
+
+            if (argument is "--heartbeat-path")
+            {
+                parsed.HeartbeatPath = RequireValue(argument, args, ref index);
+                continue;
+            }
+
+            if (argument is "--crash-receipt-path")
+            {
+                parsed.CrashReceiptPath = RequireValue(argument, args, ref index);
                 continue;
             }
 
@@ -75,19 +114,23 @@ internal sealed class OperatorControlOptions
             if (argument is "--help" or "-h")
             {
                 throw new InvalidOperationException(
-                    "Usage: ReviewCaptureVmOperatorControlSurface.dll --state-path <path> --start-request-path <path> --stop-request-path <path> --abort-request-path <path> [--window-title <title>] [--countdown-seconds <integer>] [--poll-interval-ms <integer>] [--close-after-terminal-seconds <integer>]");
+                    "Usage: ReviewCaptureVmOperatorControlSurface.dll --state-path <path> --session-receipt-path <path> --ready-receipt-path <path> --heartbeat-path <path> --crash-receipt-path <path> --start-request-path <path> --stop-request-path <path> --abort-request-path <path> [--window-title <title>] [--countdown-seconds <integer>] [--poll-interval-ms <integer>] [--close-after-terminal-seconds <integer>]");
             }
 
             throw new InvalidOperationException($"Unknown argument: {argument}");
         }
 
         if (string.IsNullOrWhiteSpace(parsed.StatePath)
+            || string.IsNullOrWhiteSpace(parsed.SessionReceiptPath)
+            || string.IsNullOrWhiteSpace(parsed.ReadyReceiptPath)
+            || string.IsNullOrWhiteSpace(parsed.HeartbeatPath)
+            || string.IsNullOrWhiteSpace(parsed.CrashReceiptPath)
             || string.IsNullOrWhiteSpace(parsed.StartRequestPath)
             || string.IsNullOrWhiteSpace(parsed.StopRequestPath)
             || string.IsNullOrWhiteSpace(parsed.AbortRequestPath))
         {
             throw new InvalidOperationException(
-                "--state-path, --start-request-path, --stop-request-path, and --abort-request-path are required.");
+                "--state-path, --session-receipt-path, --ready-receipt-path, --heartbeat-path, --crash-receipt-path, --start-request-path, --stop-request-path, and --abort-request-path are required.");
         }
 
         return parsed;
@@ -107,21 +150,17 @@ internal sealed class OperatorControlOptions
 
 internal sealed class OperatorControlContext : ApplicationContext
 {
-    private static readonly HashSet<string> TerminalStates = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "cancelled-before-start",
-        "sealed",
-        "aborted",
-        "failed-closed",
-        "handoff-complete"
-    };
-
     private readonly OperatorControlOptions options;
     private readonly System.Windows.Forms.Timer timer;
     private readonly StartControlForm startForm;
     private readonly StopControlForm stopForm;
     private string? lastLoadedHash;
     private DateTimeOffset? terminalObservedAt;
+    private DateTimeOffset? readyObservedAt;
+    private bool exitRequested;
+    private bool crashReceiptWritten;
+    private bool startSurfaceShown;
+    private bool stopSurfaceShown;
 
     internal OperatorControlContext(OperatorControlOptions options)
     {
@@ -134,15 +173,37 @@ internal sealed class OperatorControlContext : ApplicationContext
         };
 
         PositionForms();
-        startForm.FormClosed += (_, _) => ExitThread();
-        stopForm.FormClosed += (_, _) => ExitThread();
+        Application.ThreadException += (_, eventArgs) =>
+            TryWriteCrashReceipt("ui-thread-exception", eventArgs.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, eventArgs) =>
+            TryWriteCrashReceipt(
+                "unhandled-exception",
+                eventArgs.ExceptionObject as Exception
+                ?? new InvalidOperationException(Convert.ToString(eventArgs.ExceptionObject) ?? "unknown-unhandled-exception")
+            );
+
+        startForm.FormClosed += (_, _) => HandleSurfaceClosed("start-form-closed");
+        stopForm.FormClosed += (_, _) => HandleSurfaceClosed("stop-form-closed");
         timer.Tick += (_, _) => RefreshState();
         startForm.Shown += (_, _) =>
         {
-            stopForm.Show();
+            startSurfaceShown = true;
+            if (!stopForm.Visible)
+            {
+                stopForm.Show();
+            }
+
             RefreshState();
             timer.Start();
         };
+        stopForm.Shown += (_, _) =>
+        {
+            stopSurfaceShown = true;
+            RefreshState();
+            EmitReadyReceipt();
+        };
+
+        startForm.Show();
     }
 
     private void PositionForms()
@@ -210,6 +271,7 @@ internal sealed class OperatorControlContext : ApplicationContext
         var json = File.ReadAllText(options.StatePath);
         if (json == lastLoadedHash)
         {
+            WriteHeartbeat();
             EvaluateTerminalWindow();
             return;
         }
@@ -218,7 +280,64 @@ internal sealed class OperatorControlContext : ApplicationContext
         var state = OperatorControlStateSnapshot.Parse(json, options);
         startForm.Apply(state);
         stopForm.Apply(state);
+        WriteHeartbeat(state);
         EvaluateTerminalWindow(state);
+    }
+
+    private void EmitReadyReceipt()
+    {
+        if (readyObservedAt is not null || !startSurfaceShown || !stopSurfaceShown)
+        {
+            return;
+        }
+
+        var state = startForm.CurrentState ?? LoadState();
+        startForm.MarkSurfaceReady();
+        var now = DateTimeOffset.UtcNow;
+        readyObservedAt = now;
+        var payload = new JsonObject
+        {
+            ["schemaVersion"] = "vm-operator-control-surface-ready-v1",
+            ["readyAtUtc"] = now.ToString("O"),
+            ["processId"] = Environment.ProcessId,
+            ["statePath"] = options.StatePath,
+            ["sessionReceiptPath"] = options.SessionReceiptPath,
+            ["readyReceiptPath"] = options.ReadyReceiptPath,
+            ["heartbeatPath"] = options.HeartbeatPath,
+            ["windowTitle"] = options.WindowTitle,
+            ["controlSessionState"] = state?.ControlSessionState ?? "unknown",
+            ["targetMonitorControlId"] = state?.TargetMonitorControlId ?? "target-monitor-start-control",
+            ["offTargetStopControlId"] = state?.OffTargetStopControlId ?? "off-target-stop-control",
+            ["startControlEnabled"] = startForm.StartButtonEnabled,
+            ["stopSurfaceVisible"] = stopForm.Visible
+        };
+        WriteJson(options.ReadyReceiptPath, payload);
+        UpdateSessionReceiptStatus("ready", now);
+        WriteHeartbeat(state);
+    }
+
+    private void WriteHeartbeat(OperatorControlStateSnapshot? state = null)
+    {
+        if (readyObservedAt is null || crashReceiptWritten)
+        {
+            return;
+        }
+
+        var effectiveState = state ?? startForm.CurrentState ?? LoadState();
+        var now = DateTimeOffset.UtcNow;
+        var payload = new JsonObject
+        {
+            ["schemaVersion"] = "vm-operator-control-surface-heartbeat-v1",
+            ["lastSeenAliveAtUtc"] = now.ToString("O"),
+            ["processId"] = Environment.ProcessId,
+            ["statePath"] = options.StatePath,
+            ["readyReceiptPath"] = options.ReadyReceiptPath,
+            ["controlSessionState"] = effectiveState?.ControlSessionState ?? "unknown",
+            ["countdownRemainingSeconds"] = effectiveState?.CountdownRemainingSeconds,
+            ["surfacePhase"] = readyObservedAt is null ? "launching" : "ready"
+        };
+        WriteJson(options.HeartbeatPath, payload);
+        UpdateSessionReceiptStatus("running", now);
     }
 
     private void EvaluateTerminalWindow(OperatorControlStateSnapshot? state = null)
@@ -229,7 +348,7 @@ internal sealed class OperatorControlContext : ApplicationContext
             return;
         }
 
-        if (!TerminalStates.Contains(effectiveState.ControlSessionState))
+        if (!OperatorControlContextReflector.IsTerminal(effectiveState.ControlSessionState))
         {
             terminalObservedAt = null;
             return;
@@ -238,11 +357,118 @@ internal sealed class OperatorControlContext : ApplicationContext
         terminalObservedAt ??= DateTimeOffset.UtcNow;
         if (DateTimeOffset.UtcNow - terminalObservedAt >= TimeSpan.FromSeconds(options.CloseAfterTerminalSeconds))
         {
+            exitRequested = true;
             timer.Stop();
+            UpdateSessionReceiptStatus("terminal", DateTimeOffset.UtcNow);
             startForm.Close();
             stopForm.Close();
             ExitThread();
         }
+    }
+
+    private void HandleSurfaceClosed(string exitClassification)
+    {
+        if (exitRequested)
+        {
+            return;
+        }
+
+        timer.Stop();
+        var state = startForm.CurrentState ?? LoadState();
+        if (!OperatorControlContextReflector.IsTerminal(state?.ControlSessionState ?? string.Empty))
+        {
+            TryWriteCrashReceipt(exitClassification, null);
+        }
+
+        exitRequested = true;
+        if (!startForm.IsDisposed)
+        {
+            startForm.Dispose();
+        }
+        if (!stopForm.IsDisposed)
+        {
+            stopForm.Dispose();
+        }
+        ExitThread();
+    }
+
+    private void TryWriteCrashReceipt(string failureClass, Exception? exception)
+    {
+        if (crashReceiptWritten)
+        {
+            return;
+        }
+
+        crashReceiptWritten = true;
+        var state = startForm.CurrentState ?? LoadState();
+        var now = DateTimeOffset.UtcNow;
+        var payload = new JsonObject
+        {
+            ["schemaVersion"] = "vm-operator-control-surface-crash-v1",
+            ["crashedAtUtc"] = now.ToString("O"),
+            ["processId"] = Environment.ProcessId,
+            ["statePath"] = options.StatePath,
+            ["sessionReceiptPath"] = options.SessionReceiptPath,
+            ["readyReceiptPath"] = options.ReadyReceiptPath,
+            ["heartbeatPath"] = options.HeartbeatPath,
+            ["failureClass"] = failureClass,
+            ["surfacePhase"] = readyObservedAt is null ? "pre-ready" : "post-ready",
+            ["controlSessionState"] = state?.ControlSessionState ?? "unknown",
+            ["exceptionType"] = exception?.GetType().FullName,
+            ["message"] = exception?.Message,
+            ["stackTrace"] = exception?.StackTrace
+        };
+        WriteJson(options.CrashReceiptPath, payload);
+        UpdateSessionReceiptStatus("crashed", now);
+    }
+
+    private void UpdateSessionReceiptStatus(string status, DateTimeOffset observedAt)
+    {
+        JsonObject sessionReceipt;
+        if (File.Exists(options.SessionReceiptPath))
+        {
+            sessionReceipt = JsonNode.Parse(File.ReadAllText(options.SessionReceiptPath))?.AsObject()
+                ?? new JsonObject();
+        }
+        else
+        {
+            sessionReceipt = new JsonObject();
+        }
+
+        sessionReceipt["status"] = status;
+        sessionReceipt["processId"] = Environment.ProcessId;
+        sessionReceipt["readyReceiptPath"] = options.ReadyReceiptPath;
+        sessionReceipt["heartbeatPath"] = options.HeartbeatPath;
+        sessionReceipt["crashReceiptPath"] = options.CrashReceiptPath;
+
+        if (readyObservedAt is not null)
+        {
+            sessionReceipt["readyAtUtc"] = readyObservedAt.Value.ToString("O");
+        }
+
+        sessionReceipt["lastObservedAtUtc"] = observedAt.ToString("O");
+        if (status == "crashed")
+        {
+            sessionReceipt["crashedAtUtc"] = observedAt.ToString("O");
+        }
+
+        WriteJson(options.SessionReceiptPath, sessionReceipt);
+    }
+
+    private OperatorControlStateSnapshot? LoadState()
+    {
+        if (!File.Exists(options.StatePath))
+        {
+            return null;
+        }
+
+        return OperatorControlStateSnapshot.Parse(File.ReadAllText(options.StatePath), options);
+    }
+
+    private static void WriteJson(string filePath, JsonNode payload)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
+        File.WriteAllText(filePath, payload.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + Environment.NewLine);
     }
 }
 
@@ -254,7 +480,9 @@ internal sealed class StartControlForm : Form
     private readonly Label countdownLabel;
     private readonly Button startButton;
     private readonly Action startHandler;
+    private bool surfaceReady;
 
+    internal bool StartButtonEnabled => startButton.Enabled;
     internal OperatorControlStateSnapshot? CurrentState { get; private set; }
 
     internal StartControlForm(string title, int countdownSeconds, Action startHandler)
@@ -309,7 +537,7 @@ internal sealed class StartControlForm : Form
             BackColor = Color.FromArgb(255, 245, 205),
             ForeColor = Color.FromArgb(43, 46, 52),
             Padding = new Padding(12),
-            Text = $"Press Start to authorize MPRR to begin. Governed countdown: {countdownSeconds} seconds."
+            Text = $"Wait for MPRR to confirm the operator-control surface is ready. Governed countdown: {countdownSeconds} seconds."
         };
         root.Controls.Add(instructionLabel, 0, 2);
 
@@ -336,6 +564,15 @@ internal sealed class StartControlForm : Form
         root.Controls.Add(startButton, 0, 4);
     }
 
+    internal void MarkSurfaceReady()
+    {
+        surfaceReady = true;
+        if (CurrentState is not null)
+        {
+            Apply(CurrentState);
+        }
+    }
+
     internal void Apply(OperatorControlStateSnapshot state)
     {
         CurrentState = state;
@@ -345,11 +582,10 @@ internal sealed class StartControlForm : Form
         countdownLabel.Text = state.CountdownRemainingSeconds is int remaining
             ? $"Countdown remaining: {remaining}s"
             : $"Countdown budget: {state.CountdownSeconds}s";
-        startButton.Enabled = string.Equals(state.ControlSessionState, "armed", StringComparison.OrdinalIgnoreCase);
-        if (!startButton.Enabled)
-        {
-            startButton.Text = "Start already requested";
-        }
+        startButton.Enabled =
+            surfaceReady
+            && string.Equals(state.ControlSessionState, "armed", StringComparison.OrdinalIgnoreCase);
+        startButton.Text = startButton.Enabled ? "Start MPRR VM Procedure" : "Start unavailable until ready";
     }
 }
 
@@ -443,13 +679,16 @@ internal sealed class StopControlForm : Form
 
 internal sealed class OperatorControlStateSnapshot
 {
+    internal string AttemptId { get; private init; } = string.Empty;
     internal string ControlSessionState { get; private init; } = "unknown";
     internal string Summary { get; private init; } = string.Empty;
     internal string OperatorInstruction { get; private init; } = string.Empty;
     internal int CountdownSeconds { get; private init; }
     internal int? CountdownRemainingSeconds { get; private init; }
+    internal string TargetMonitorControlId { get; private init; } = "target-monitor-start-control";
     internal string OffTargetStopControlId { get; private init; } = "off-target-stop-control";
     internal string EmergencyAbortHotkey { get; private init; } = "Ctrl+Shift+F12";
+    internal bool OperatorPromptEligible { get; private init; }
 
     internal static OperatorControlStateSnapshot Parse(string json, OperatorControlOptions options)
     {
@@ -457,15 +696,18 @@ internal sealed class OperatorControlStateSnapshot
         var root = document.RootElement;
         return new OperatorControlStateSnapshot
         {
+            AttemptId = ReadString(root, "attemptId") ?? string.Empty,
             ControlSessionState = ReadString(root, "controlSessionState") ?? "unknown",
             Summary = ReadString(root, "summary") ?? "Waiting for MPRR operator control state.",
             OperatorInstruction =
                 ReadString(root, "operatorInstruction")
                 ?? "Wait for MPRR to update the operator-control state.",
             CountdownSeconds = ReadInt(root, "countdownSeconds") ?? options.CountdownSeconds,
-            CountdownRemainingSeconds = ReadInt(root, "countdownRemainingSeconds"),
+            CountdownRemainingSeconds = ReadNullableInt(root, "countdownRemainingSeconds"),
+            TargetMonitorControlId = ReadString(root, "targetMonitorControlId") ?? "target-monitor-start-control",
             OffTargetStopControlId = ReadString(root, "offTargetStopControlId") ?? "off-target-stop-control",
-            EmergencyAbortHotkey = ReadString(root, "emergencyAbortHotkey") ?? "Ctrl+Shift+F12"
+            EmergencyAbortHotkey = ReadString(root, "emergencyAbortHotkey") ?? "Ctrl+Shift+F12",
+            OperatorPromptEligible = ReadBool(root, "operatorPromptEligible") ?? false
         };
     }
 
@@ -481,6 +723,22 @@ internal sealed class OperatorControlStateSnapshot
         return element.TryGetProperty(propertyName, out var property) && property.TryGetInt32(out var numeric)
             ? numeric
             : null;
+    }
+
+    private static int? ReadNullableInt(JsonElement element, string propertyName)
+    {
+        return element.TryGetProperty(propertyName, out var property) && property.ValueKind is not JsonValueKind.Null
+            ? ReadInt(element, propertyName)
+            : null;
+    }
+
+    private static bool? ReadBool(JsonElement element, string propertyName)
+    {
+        return element.TryGetProperty(propertyName, out var property) && property.ValueKind == JsonValueKind.True
+            ? true
+            : element.TryGetProperty(propertyName, out property) && property.ValueKind == JsonValueKind.False
+                ? false
+                : null;
     }
 }
 
