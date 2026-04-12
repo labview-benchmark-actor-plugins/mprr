@@ -180,6 +180,12 @@ describe('MPRR transport docs alignment', () => {
     const normalizedRealVmLiveProgressHardGateAdr = normalizeWhitespace(
       realVmLiveProgressHardGateAdr
     );
+    const realVmGuestPreparationAutomationAdr = read(
+      'docs/architecture/adr/ADR-0040-real-vm-guest-preparation-automation-for-docker-repo-target-and-right-click-proof.md'
+    );
+    const normalizedRealVmGuestPreparationAutomationAdr = normalizeWhitespace(
+      realVmGuestPreparationAutomationAdr
+    );
     const windowsHostCaptureProcedureProfile = read(
       'procedures/vi-history-suite/windows-host-review-capture.procedure-profile.json'
     );
@@ -245,6 +251,12 @@ describe('MPRR transport docs alignment', () => {
     );
     const normalizedRealVmLiveProgressHardGateRoadmap = normalizeWhitespace(
       realVmLiveProgressHardGateRoadmap
+    );
+    const realVmGuestPreparationAutomationRoadmap = read(
+      'docs/architecture/roadmaps/real-vm-guest-preparation-automation-roadmap.md'
+    );
+    const normalizedRealVmGuestPreparationAutomationRoadmap = normalizeWhitespace(
+      realVmGuestPreparationAutomationRoadmap
     );
     const windowsZeroCopyResearchIndex = read(
       'docs/research/windows/zero-copy-ring-buffer/README.md'
@@ -338,12 +350,16 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain(
       'ADR-0039-real-vm-live-progress-surface-hard-gate-and-published-binary-boundary.md'
     );
+    expect(readme).toContain(
+      'ADR-0040-real-vm-guest-preparation-automation-for-docker-repo-target-and-right-click-proof.md'
+    );
     expect(readme).toContain('mprr-windows-zero-copy-ring-buffer-roadmap.md');
     expect(readme).toContain('real-vm-live-self-test-gate-roadmap.md');
     expect(readme).toContain('real-vm-stopwatch-timing-and-seal-visibility-roadmap.md');
     expect(readme).toContain('real-vm-dual-packet-export-integration-roadmap.md');
     expect(readme).toContain('real-attempt-streaming-consolidation-roadmap.md');
     expect(readme).toContain('real-vm-live-progress-surface-hard-gate-roadmap.md');
+    expect(readme).toContain('real-vm-guest-preparation-automation-roadmap.md');
     expect(readme).toContain('docs/research/windows/zero-copy-ring-buffer/');
     expect(normalizedReadme).toContain('machine-readable provenance manifest');
     expect(normalizedReadme).toContain('page-topic and diagram index');
@@ -1060,6 +1076,15 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedRealVmStopwatchTimingSealVisibilityAdr).toContain(
       'sealing and cleanup phase'
     );
+    expect(normalizedRealVmGuestPreparationAutomationAdr).toContain(
+      'guest-control was still unavailable while the Ubuntu desktop was already visible'
+    );
+    expect(normalizedRealVmGuestPreparationAutomationAdr).toContain(
+      'https://github.com/ni/labview-icon-editor.git'
+    );
+    expect(normalizedRealVmGuestPreparationAutomationAdr).toContain(
+      'docker-provider-unavailable'
+    );
     expect(normalizedRealVmStopwatchTimingSealVisibilityRoadmap).toContain(
       'feature/real-vm-stopwatch-timing-validation-contract'
     );
@@ -1068,6 +1093,21 @@ describe('MPRR transport docs alignment', () => {
     );
     expect(normalizedRealVmStopwatchTimingSealVisibilityRoadmap).toContain(
       'feature/real-vm-stopwatch-seal-proof'
+    );
+    expect(normalizedRealVmGuestPreparationAutomationRoadmap).toContain(
+      'feature/real-vm-guest-preparation-dependency-contract'
+    );
+    expect(normalizedRealVmGuestPreparationAutomationRoadmap).toContain(
+      'feature/real-vm-guest-preparation-desktop-fallback-actuator'
+    );
+    expect(normalizedRealVmGuestPreparationAutomationRoadmap).toContain(
+      'feature/real-vm-guest-preparation-docker-readiness-gate'
+    );
+    expect(normalizedRealVmGuestPreparationAutomationRoadmap).toContain(
+      'feature/real-vm-guest-preparation-repo-target-and-right-click-proof'
+    );
+    expect(normalizedRealVmGuestPreparationAutomationRoadmap).toContain(
+      'feature/real-vm-guest-preparation-automation-proof'
     );
     expect(normalizedRealVmDualPacketExportAdr).toContain(
       'Real-Attempt Raw Dual-Packet Export Integration For Replay-Capable Capture Lanes'
@@ -1417,7 +1457,14 @@ describe('MPRR transport docs alignment', () => {
       'MPRR-REQ-144',
       'MPRR-REQ-145',
       'MPRR-REQ-146',
-      'MPRR-REQ-147'
+      'MPRR-REQ-147',
+      'MPRR-REQ-148',
+      'MPRR-REQ-149',
+      'MPRR-REQ-150',
+      'MPRR-REQ-151',
+      'MPRR-REQ-152',
+      'MPRR-REQ-153',
+      'MPRR-REQ-154'
     ]) {
       expect(srs).toContain(reqId);
       expect(rtm).toContain(reqId);
@@ -1602,6 +1649,13 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('runVirtualBoxVmGuestReadyProbeScript.test.ts');
     expect(testPlan).toContain('vmAttemptOperatorEventRecorderScripts.test.ts');
     expect(testPlan).toContain('reviewCaptureTransportOperatorEventRecorderDotnet.test.ts');
+    expect(testPlan).toContain('runVirtualBoxVmGuestPreparationDependencyContractScript.test.ts');
+    expect(testPlan).toContain('runVirtualBoxVmGuestPreparationDesktopFallbackScript.test.ts');
+    expect(testPlan).toContain('runVirtualBoxVmGuestPreparationRepoTargetScript.test.ts');
+    expect(testPlan).toContain('runVirtualBoxVmGuestPreparationRightClickProofScript.test.ts');
+    expect(testPlan).toContain('runVirtualBoxVmGuestPreparationDockerReadinessScript.test.ts');
+    expect(testPlan).toContain('runVirtualBoxVmGuestPreparationPrivilegedHelperScript.test.ts');
+    expect(testPlan).toContain('runVirtualBoxVmGuestPreparationAutomationStopScript.test.ts');
     expect(normalizedTestPlan).toContain('fiducial');
     expect(normalizedTestPlan).toContain('ground-truth ledger');
     expect(normalizedTestPlan).toContain('ground-truth-ledger.json');
@@ -1631,6 +1685,9 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedTestPlan).toContain('150 MB/s');
     expect(normalizedTestPlan).toContain('failureErrorCode');
     expect(normalizedTestPlan).toContain('reserve-file');
+    expect(normalizedTestPlan).toContain('desktop-replay');
+    expect(normalizedTestPlan).toContain('labview-icon-editor');
+    expect(normalizedTestPlan).toContain('docker-provider-unavailable');
     expect(normalizedTestPlan).toContain('five-second countdown');
     expect(normalizedTestPlan).toContain('emergency abort');
     expect(testPlan).toContain('separate packet-structure ADR');
@@ -1669,6 +1726,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('ADR-0037');
     expect(testPlan).toContain('ADR-0038');
     expect(testPlan).toContain('ADR-0039');
+    expect(testPlan).toContain('ADR-0040');
     expect(testPlan).toContain('TEST-UNIT-081');
     expect(testPlan).toContain('TEST-UNIT-083');
     expect(testPlan).toContain('TEST-UNIT-084');
@@ -1696,6 +1754,13 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('TEST-UNIT-106');
     expect(testPlan).toContain('TEST-UNIT-107');
     expect(testPlan).toContain('TEST-UNIT-108');
+    expect(testPlan).toContain('TEST-UNIT-109');
+    expect(testPlan).toContain('TEST-UNIT-110');
+    expect(testPlan).toContain('TEST-UNIT-111');
+    expect(testPlan).toContain('TEST-UNIT-112');
+    expect(testPlan).toContain('TEST-UNIT-113');
+    expect(testPlan).toContain('TEST-UNIT-114');
+    expect(testPlan).toContain('TEST-UNIT-115');
     expect(testPlan).toContain('TEST-UNIT-076');
     expect(testPlan).toContain('TEST-UNIT-077');
     expect(testPlan).toContain('machine-readable');

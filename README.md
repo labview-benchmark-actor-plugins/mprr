@@ -630,6 +630,17 @@ retains one governed proof receipt that pairs retained blocked-launch
 classification with the healthy published-binary path through the same
 launcher and ready or liveness contract that the public ready-from-zero lane
 uses.
+The next guest-preparation hardening now lives in
+`docs/architecture/adr/ADR-0040-real-vm-guest-preparation-automation-for-docker-repo-target-and-right-click-proof.md`
+and
+`docs/architecture/roadmaps/real-vm-guest-preparation-automation-roadmap.md`.
+That follow-on slice strengthens preparation from one VS Code plus extension
+install helper into one governed automation surface that can continue when the
+desktop is visible but guest-control is unavailable, install `git` and Docker,
+refresh VS Code into one Docker-reachable execution context, target the
+governed `ni/labview-icon-editor` repo, retain one visible `VI History`
+Explorer right-click proof, and still honor operator `Stop` or `Abort` while
+automation is running.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one
