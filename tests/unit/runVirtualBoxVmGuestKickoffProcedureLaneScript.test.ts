@@ -118,6 +118,11 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
 
   it('retains one authoritative launched receipt when the kickoff proof boundaries succeed', async () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-kickoff-success-'));
+    const progressStatePath = path.join(
+      tempRoot,
+      'vihs-vm-guest-kickoff-smoke',
+      'vm-live-progress-state.json'
+    );
     const startZeroLineageStartupWatchdogImpl = vi.fn(() => ({
       processId: 8181,
       receiptPath: path.join(tempRoot, 'watchdog-supervisor', 'zero-lineage-startup-watchdog-receipt.json'),
@@ -194,7 +199,7 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
             'live-progress-surface',
             'vm-live-progress-surface-session.json'
           ),
-          statePath: path.join(tempRoot, 'vihs-vm-guest-kickoff-smoke', 'vm-live-progress-state.json'),
+          statePath: progressStatePath,
           windowTitle: 'MPRR Live Progress · vihs-vm-guest-kickoff-smoke',
           targetMonitorPolicy: 'secondary-monitor-then-primary'
         }),
@@ -278,6 +283,20 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
             lines: []
           };
         },
+        enforceFixtureSelfTestGateImpl: () => ({
+          gateStatus: 'authoritative',
+          nextAdvisedAction: 'allow-downstream-promotion',
+          blockingReasons: [],
+          requiredProofSet: ['dual-packet', 'windows-zero-copy'],
+          outputPath: path.join(tempRoot, 'self-test-gate', 'fixture-self-test-gate.json'),
+          dualPacketGate: {
+            gateStatus: 'authoritative'
+          },
+          windowsZeroCopyGate: {
+            gateStatus: 'authoritative'
+          },
+          evaluatedAtUtc: '2026-04-11T05:10:00.000Z'
+        }),
         spawnSyncImpl,
         sleepImpl: () => {}
       }
@@ -287,12 +306,43 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
     expect(receipt.kickoffStatus).toBe('launched');
     expect(receipt.autoinstallSeed.serverPid).toBe(2222);
     expect(receipt.progressSurface.processId).toBe(1111);
+    expect(receipt.lowerLayerSelfTestGate).toMatchObject({
+      gateStatus: 'authoritative',
+      nextAdvisedAction: 'allow-downstream-promotion'
+    });
     expect(receipt.startupWatchdog.supervisionStatus).toBe('completed');
     expect(receipt.reviewCapture.sessionReceiptPath).toContain('review-capture-session.json');
     expect(receipt.operatorEventRecorder.sessionReceiptPath).toContain('operator-event-recorder-session.json');
     expect(receipt.proofBoundaries['operator-event-recorder-started'].outcome).toBe('succeeded');
     expect(receipt.proofBoundaries['grub-post-route-outcome-classified'].outcome).toBe('success');
     expect(fs.existsSync(receipt.files.receiptPath)).toBe(true);
+    const progressState = JSON.parse(fs.readFileSync(progressStatePath, 'utf8'));
+    expect(progressState.summary).toContain('MPRR lower-layer self-test gate passed');
+    expect(progressState.lowerLayerSelfTestGate).toMatchObject({
+      gateStatus: 'authoritative',
+      nextAdvisedAction: 'allow-downstream-promotion'
+    });
+    expect(progressState.operatorAction).toMatchObject({
+      status: 'attention'
+    });
+    expect(progressState.operatorAction.message).toContain('Continue the Ubuntu install');
+    expect(progressState.stages).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'lower-layer-gate',
+          label: 'MPRR lower-layer gate',
+          status: 'completed',
+          progressPercent: 100
+        })
+      ])
+    );
+    expect(progressState.events).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          message: 'MPRR lower-layer self-test gate passed and downstream promotion is allowed.'
+        })
+      ])
+    );
   });
 
   it('tolerates one transient missing-window capture while waiting for the real vm review surface', async () => {

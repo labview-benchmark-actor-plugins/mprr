@@ -40,6 +40,10 @@ The progress surface:
   the operator-event recorder stop path
 - publishes retained phase, stage, operator-action, and wait-budget facts
   without changing the retained final receipt schemas
+- now surfaces one completed `mprr` lower-layer gate stage and gate-passed
+  summary before the real downstream `vi-history-suite` VM surface is treated
+  as the next operator boundary, so the operator can see that the fiducial and
+  timing proof was already owned and passed by `mprr`
 - now retains per-stage `startedAt`, `lastAdvancedAt`, `deadlineAt`,
   `stalledAfterMilliseconds`, and `failureClass` facts so the same state file
   can distinguish healthy stage advancement from one stale or failed stage
@@ -72,6 +76,9 @@ Positive:
 
 - the operator can see whether kickoff, preparation, or cleanup is actually
   progressing without reading logs manually
+- the operator can see that `mprr` already passed the lower-layer fiducial and
+  timing gate before the real fixture surface starts, instead of having to
+  infer that trust boundary from hidden receipts or chat memory
 - the agent gets one clearer handoff boundary for when operator action is
   required
 - the wait-budget progress from review-capture sealing is now visible in the
