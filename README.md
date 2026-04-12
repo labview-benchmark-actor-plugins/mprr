@@ -757,6 +757,14 @@ characterizes actual sealed feedback lag from the retained
 `published-readable` receipt to the packet-derived image proof on this
 machine, fails closed above the governed `10-second` budget, and rejects
 runtime contract drift on retained successor artifacts.
+The next proposed successor package now lives in
+`docs/architecture/adr/ADR-0043-successor-runtime-shadow-adoption-on-real-vm-fixture-lane.md`
+and `docs/architecture/roadmaps/successor-runtime-fixture-adoption-roadmap.md`.
+That package adopts the proven successor runtime into the public
+`virtualbox-vm-guest-ready-from-zero` lane only as an explicit-opt-in shadow
+path for real agent feedback, keeps governed transport schema `1.0`, the raw
+replay family, and the current stop-path authority as the floor, and defers
+the dashboard until one real downstream shadow proof exists.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one
