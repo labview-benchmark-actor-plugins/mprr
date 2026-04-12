@@ -72,7 +72,14 @@ replace `short.tdms` or `long.tdms` as the primary retained evidence.
    One streaming-safe real-attempt consolidator can consume the raw replay
    family and retain portable replay artifacts plus bounded-memory telemetry.
    Current retained slice:
-   Not yet implemented.
+   Implemented in
+   `tools/review-capture-dual-packet-consolidator/Program.cs`,
+   `scripts/runReviewCaptureRealAttemptStreamingConsolidation.js`, and
+   `tests/unit/runReviewCaptureRealAttemptStreamingConsolidationScript.test.ts`.
+   The consolidator now streams `short.tdms` and `long.tdms` into
+   `consolidated.tdms`, retains sequential-bounded-memory verification
+   telemetry, and preserves the raw replay family under the same real-attempt
+   root. The next branch is stop-lane integration.
 
 4. `feature/real-attempt-stop-lane-consolidation-integration`
    Requirements:
