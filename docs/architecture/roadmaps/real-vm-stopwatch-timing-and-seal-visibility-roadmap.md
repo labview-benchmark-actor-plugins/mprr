@@ -104,6 +104,14 @@ actually complete.
    The retained proof package explains why the attempt-scoped timing gate
    passed or blocked and shows that post-stop sealing stayed visibly active
    until completion.
+   Current retained slice:
+   `scripts/runVirtualBoxVmGuestReadyFromZeroStopwatchSealProof.js`,
+   `tests/unit/runVirtualBoxVmGuestReadyFromZeroStopwatchSealProofScript.test.ts`,
+   and the package hook
+   `fixture:vihs:proof:real-vm-stopwatch-seal` now retain one combined
+   proof receipt that consumes the same-attempt live-self-test artifacts,
+   explains why the stopwatch timing gate passed or blocked, and classifies
+   whether operator-stop sealing stayed visibly active until completion.
 
 ## Notes
 
@@ -114,5 +122,4 @@ actually complete.
   lane; this is not a return to `vi-history-suite` owning the lower layer.
 - The stop-path visibility correction is about the operator-facing live
   progress surface, not about adding more terminal-only status text.
-- The next implementation branch on this roadmap is now
-  `feature/real-vm-stopwatch-seal-proof`.
+- This roadmap is now fully retained on `develop`.
