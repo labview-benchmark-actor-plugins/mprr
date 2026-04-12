@@ -596,8 +596,13 @@ raw replay family as the minimum authority boundary, classify deferred
 portability explicitly instead of silently omitting it, and drive the visible
 real-attempt `post-seal-consolidation` phase through the governed live
 progress surface when supporting-runtime cleanup performs portable replay
-work. The next remaining correction in that roadmap is the proof slice that
-packages those outcomes into one retained portability proof surface.
+work.
+That proof slice is now implemented in
+`scripts/runReviewCaptureRealAttemptStreamingConsolidationProof.js` and the
+command `npm run fixture:vihs:proof:real-attempt-streaming-consolidation`.
+It packages the preserved raw replay boundary, the portable replay outcome,
+and the ready-from-zero visibility evidence into one retained portability
+proof receipt under the attempt root.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one
