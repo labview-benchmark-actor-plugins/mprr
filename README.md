@@ -600,7 +600,18 @@ which switches the same governed generator path onto the repo corpus root at
 retains the prerecorded corpus verification facts inside
 `packet-harness-manifest.json`, and fails closed when the referenced corpus is
 missing, byte-drifted, hash-drifted, or not fully described by
-`corpus-manifest.json`.
+`corpus-manifest.json`. The next implemented branch is
+`npm run review:capture:self-test:windows-zero-copy-packet-harness-rate-profiles`,
+which retains governed `steady`, `burst`, `jittered`,
+`boundary-crossing`, `reclaim-pressure`, and `asymmetric-short-vs-long`
+profile receipts with realized timing and per-stream byte-rate facts, plus a
+delegated storage-pressure helper at
+`npm run review:capture:self-test:windows-zero-copy-packet-harness-real-e-storage`.
+That branch closes `MPRR-REQ-118`. The stricter `MPRR-REQ-120` promotion is
+still reserved for one explicit authoritative run against the governed
+`E:\MPRR\review-capture-self-test-surface\packet-harness-storage-pressure`
+target using the default `100 GB` remaining threshold and the governed
+`150 MB/s` benchmark profile.
 
 ## Agent-Operated Workflow
 

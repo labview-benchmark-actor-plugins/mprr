@@ -37,6 +37,7 @@ function parseArgs(argv) {
     blockDurationMilliseconds: generator.defaultBlockDurationMilliseconds,
     payloadCorpusId: defaultPlaybackCorpusId,
     payloadCorpusRoot: defaultPlaybackCorpusRoot,
+    profileConfigPath: null,
     rateProfileId: generator.defaultRateProfileId
   };
 
@@ -97,6 +98,10 @@ function parseArgs(argv) {
     }
     if (current === '--payload-corpus-root') {
       parsed.payloadCorpusRoot = path.resolve(requireValue('--payload-corpus-root'));
+      continue;
+    }
+    if (current === '--profile-config-path') {
+      parsed.profileConfigPath = path.resolve(requireValue('--profile-config-path'));
       continue;
     }
     if (current === '--rate-profile-id') {
@@ -183,6 +188,7 @@ function main(argv = process.argv.slice(2), deps = {}) {
     payloadCorpusId: parsed.payloadCorpusId,
     payloadCorpusRoot: parsed.payloadCorpusRoot,
     payloadSourceMode: 'prerecorded-playback',
+    profileConfigPath: parsed.profileConfigPath,
     rateProfileId: parsed.rateProfileId,
     authoritativeOutcome: scenarioResults.every(
       (scenario) =>
