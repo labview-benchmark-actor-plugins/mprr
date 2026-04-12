@@ -693,6 +693,12 @@ which retains the first `1 Hz` benchmark overlay contract, authority limited
 to Windows-host CPU and RAM plus the governed active capture-volume, explicit
 `fresh` versus `carried-forward` semantics, and time-based segmentation plus
 storage-budget-based eviction for continuous measurement retention.
+The next implemented branch in that roadmap is now
+`npm run review:capture:self-test:successor-sealed-publication-handshake-contract`,
+which retains the governed separation between the in-band
+`synchronization-pattern` family and sealed publication authority, plus the
+first `4-phase` writer-or-reader handshake for published-readable paired
+segments and retained acknowledgement or read-position evidence.
 The first roadmap stops at the capture or storage substrate and deterministic
 agent-feedback reader path; the dashboard remains a planned consumer rather
 than part of the first implementation slice.

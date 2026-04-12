@@ -143,6 +143,8 @@ can:
    storage-budget-based eviction.
 
 5. `feature/successor-schema-sealed-publication-handshake`
+   Status:
+   Implemented on `develop`.
    Requirements:
    `MPRR-REQ-159`
    Goal:
@@ -152,6 +154,17 @@ can:
    The writer publishes only sealed readable paired segments, and the reader
    consumes only published-readable paired segments with retained acknowledgement
    or read-position evidence.
+   Current retained slice:
+   `profiles/review-capture/successor-feedback.sealed-publication-handshake.profile.json`,
+   `scripts/loadSuccessorFeedbackSealedPublicationHandshakeProfile.js`,
+   `scripts/runReviewCaptureSuccessorSealedPublicationHandshakeContract.js`,
+   `tests/unit/loadSuccessorFeedbackSealedPublicationHandshakeProfileScript.test.ts`,
+   and
+   `tests/unit/runReviewCaptureSuccessorSealedPublicationHandshakeContractScript.test.ts`
+   now retain the governed separation between the in-band
+   synchronization-pattern packet family and sealed publication authority, plus
+   the first `4-phase` writer-or-reader handshake for published-readable
+   paired segments and retained acknowledgement or read-position evidence.
 
 6. `feature/successor-schema-agent-feedback-reader-proof`
    Requirements:
