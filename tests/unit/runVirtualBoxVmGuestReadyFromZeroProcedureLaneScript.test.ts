@@ -681,6 +681,17 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
           shortPacketAnalysisSummaryPath: 'short-packet-analysis-summary.json',
           shortPacketCount: 203,
           longPacketCount: 100
+        })),
+        runReviewCaptureRealAttemptStreamingConsolidationImpl: vi.fn(() => ({
+          attempted: true,
+          status: 'completed',
+          portabilityOutcome: 'authoritative',
+          mergeAuthorityClass: 'authoritative-merge',
+          verificationOutcome: 'authoritative',
+          consolidatedArtifactPath: path.join(tempRoot, 'kickoff-output', 'consolidated.tdms'),
+          consolidationReceiptPath: 'dual-packet-consolidation-receipt.json',
+          verificationReceiptPath: 'dual-packet-verification-receipt.json',
+          reason: null
         }))
       }
     );
@@ -690,6 +701,9 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
     expect(receipt.kickoff?.kickoffStatus).toBe('launched');
     expect(receipt.preparation?.preparationStatus).toBe('prepared');
     expect(receipt.guestReadyReceipt?.authorityStatus).toBe('authoritative');
+    expect(receipt.supportingRuntimeCleanup?.postSealConsolidation?.portabilityOutcome).toBe(
+      'authoritative'
+    );
   });
 
   it('fails closed before preparation when kickoff is non-authoritative', async () => {
@@ -856,6 +870,17 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
           shortPacketCount: 203,
           longPacketCount: 100
         })),
+        runReviewCaptureRealAttemptStreamingConsolidationImpl: vi.fn(() => ({
+          attempted: true,
+          status: 'completed',
+          portabilityOutcome: 'authoritative',
+          mergeAuthorityClass: 'authoritative-merge',
+          verificationOutcome: 'authoritative',
+          consolidatedArtifactPath: path.join(tempRoot, 'kickoff-output', 'consolidated.tdms'),
+          consolidationReceiptPath: 'dual-packet-consolidation-receipt.json',
+          verificationReceiptPath: 'dual-packet-verification-receipt.json',
+          reason: null
+        })),
         killImpl
       }
     );
@@ -865,6 +890,9 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
     expect(receipt.supportingRuntimeCleanup?.reviewCaptureStop?.finalStatus).toBe('sealed');
     expect(receipt.supportingRuntimeCleanup?.operatorEventRecorderStop?.status).toBe('sealed');
     expect(receipt.supportingRuntimeCleanup?.dualPacketExport?.authoritativeOutcome).toBe(
+      'authoritative'
+    );
+    expect(receipt.supportingRuntimeCleanup?.postSealConsolidation?.portabilityOutcome).toBe(
       'authoritative'
     );
     expect(receipt.poisonedAttemptClassification?.lastCompletedStage?.stageId).toBe('kickoff');

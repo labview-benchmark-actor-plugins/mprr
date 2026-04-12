@@ -296,6 +296,17 @@ describe('runVirtualBoxVmGuestCaptureProcedureLane script', () => {
           shortPacketAnalysisSummaryPath: 'short-packet-analysis-summary.json',
           shortPacketCount: 491,
           longPacketCount: 243
+        }),
+        runReviewCaptureRealAttemptStreamingConsolidationImpl: () => ({
+          attempted: true,
+          status: 'completed',
+          portabilityOutcome: 'authoritative',
+          mergeAuthorityClass: 'authoritative-merge',
+          verificationOutcome: 'authoritative',
+          consolidatedArtifactPath: path.join(outputDirectory, 'consolidated.tdms'),
+          consolidationReceiptPath: 'dual-packet-consolidation-receipt.json',
+          verificationReceiptPath: 'dual-packet-verification-receipt.json',
+          reason: null
         })
       }
     );
@@ -320,6 +331,15 @@ describe('runVirtualBoxVmGuestCaptureProcedureLane script', () => {
         shortPacketAnalysisSummaryPath: 'short-packet-analysis-summary.json',
         shortPacketCount: 491,
         longPacketCount: 243
+      },
+      postSealConsolidation: {
+        portabilityOutcome: 'authoritative',
+        status: 'completed',
+        mergeAuthorityClass: 'authoritative-merge',
+        verificationOutcome: 'authoritative',
+        consolidationReceiptPath: 'dual-packet-consolidation-receipt.json',
+        verificationReceiptPath: 'dual-packet-verification-receipt.json',
+        consolidatedArtifactPath: 'consolidated.tdms'
       }
     });
 
@@ -332,6 +352,13 @@ describe('runVirtualBoxVmGuestCaptureProcedureLane script', () => {
     );
     expect(receipt.files.shortPacketPath).toBe(path.join(outputDirectory, 'short.tdms'));
     expect(receipt.files.longPacketPath).toBe(path.join(outputDirectory, 'long.tdms'));
+    expect(receipt.files.postSealConsolidationReceiptPath).toBe(
+      path.join(outputDirectory, 'dual-packet-consolidation-receipt.json')
+    );
+    expect(receipt.files.postSealVerificationReceiptPath).toBe(
+      path.join(outputDirectory, 'dual-packet-verification-receipt.json')
+    );
+    expect(receipt.files.consolidatedPacketPath).toBe(path.join(outputDirectory, 'consolidated.tdms'));
     expect(fs.existsSync(receipt.files.receiptPath)).toBe(true);
   });
 

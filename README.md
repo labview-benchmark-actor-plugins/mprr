@@ -586,9 +586,18 @@ one retained raw real-attempt replay family, emits `consolidated.tdms`,
 `dual-packet-consolidation-receipt.json`, and
 `dual-packet-verification-receipt.json`, and retains
 `sequential-bounded-memory` verification evidence instead of materializing the
-entire `long.tdms` stream in memory. The next remaining correction in that
-roadmap is stop-lane and cleanup integration so real attempt receipts and
-visible progress surfaces classify portability explicitly.
+entire `long.tdms` stream in memory.
+That stop-lane and cleanup integration is now implemented in
+`scripts/runWindowsHostCaptureProcedureLane.js`,
+`scripts/runVirtualBoxVmGuestCaptureProcedureLane.js`, and
+`scripts/runVirtualBoxVmGuestReadyFromZeroProcedureLane.js`. Those lanes now
+retain explicit `postSealConsolidation` outcome and artifact paths, keep the
+raw replay family as the minimum authority boundary, classify deferred
+portability explicitly instead of silently omitting it, and drive the visible
+real-attempt `post-seal-consolidation` phase through the governed live
+progress surface when supporting-runtime cleanup performs portable replay
+work. The next remaining correction in that roadmap is the proof slice that
+packages those outcomes into one retained portability proof surface.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one
