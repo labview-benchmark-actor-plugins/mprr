@@ -955,8 +955,10 @@ The successor-runtime implementation verification package is anchored to
   `tests/unit/runReviewCaptureSuccessorRuntimeRetentionEvictionScript.test.ts`
   and `tests/unit/mprrTransportDocs.test.ts` and prove the successor self-test
   runtime applies time-based segmentation plus storage-budget-based eviction to
-  actual successor artifacts, retains eviction receipts, and preserves
-  explicit `fresh` versus `carried-forward` benchmark semantics
+  actual successor artifacts, retains eviction receipts, preserves explicit
+  `fresh` versus `carried-forward` benchmark semantics, and keeps retained
+  successor artifacts within the governed byte budget after oldest-sealed
+  eviction
 - `TEST-UNIT-125`: run
   `tests/unit/runReviewCaptureSuccessorRuntimeHandshakeReaderReceiptsScript.test.ts`
   and `tests/unit/mprrTransportDocs.test.ts` and prove the real successor

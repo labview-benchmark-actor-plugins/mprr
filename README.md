@@ -733,8 +733,14 @@ implemented branch in that runtime roadmap is now
 which proves the emitted successor artifacts now carry real frame-start
 benchmark payloads, frame-end header summary plus payload event detail, one
 authoritative long-packet header `payloadByteCount`, and the governed in-band
-`synchronization-pattern` placement across the short and long streams. The
-next branch in that roadmap is `feature/successor-runtime-retention-and-eviction`.
+`synchronization-pattern` placement across the short and long streams. The next
+implemented branch in that runtime roadmap is now
+`npm run review:capture:self-test:successor-runtime-retention-eviction`, which
+proves the runtime emits three `10-second` successor segments, preserves
+explicit `fresh` versus `carried-forward` benchmark state on the retained
+short artifacts, and evicts the oldest sealed segment under a governed byte
+budget with one retained eviction receipt. The next branch in that roadmap is
+`feature/successor-runtime-handshake-and-reader-receipts`.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one

@@ -15,8 +15,10 @@ const scriptPath = path.resolve(
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const script = require(scriptPath) as {
+  expectedEvictionReceiptSchema: string;
   expectedLongArtifactSchema: string;
   expectedReceiptSchema: string;
+  expectedRetentionManifestSchema: string;
   expectedRuntimeManifestSchema: string;
   expectedSegmentManifestSchema: string;
   expectedShortArtifactSchema: string;
@@ -85,12 +87,16 @@ describe('runReviewCaptureSuccessorRuntimeSelfTestWriter script', () => {
       packetFamilyEmissionStatus: 'packet-families-emitted',
       publicationMode: 'sealed-only',
       targetSegmentDurationSeconds: 10,
-      segmentCount: 1,
+      segmentCount: 2,
+      emittedSegmentCount: 3,
+      evictedSegmentCount: 1,
+      storageBudgetBytes: 13000,
       segmentsDirectoryName: 'segments',
-      firstSegmentId: 'mprr-successor-runtime-foundation-smoke-segment-0001'
+      firstSegmentId: 'mprr-successor-runtime-foundation-smoke-segment-0002'
     });
 
     const runtimeManifest = readJson(String(receipt.runtimeManifestPath));
+    const retentionManifest = readJson(String(receipt.retentionManifestPath));
     const retainedProfile = readJson(String(receipt.retainedProfilePath));
     const segmentManifestPath = path.join(outputDirectory, String(receipt.firstSegmentManifestPath));
     const segmentManifest = readJson(segmentManifestPath);
@@ -111,32 +117,59 @@ describe('runReviewCaptureSuccessorRuntimeSelfTestWriter script', () => {
       governedTransportSchemaId: '1.0',
       successorExperimentalSchemaId: 'successor-feedback-experimental-v1',
       packetFamilyEmissionStatus: 'packet-families-emitted',
-      segmentCount: 1,
+      segmentCount: 2,
+      emittedSegmentCount: 3,
+      evictedSegmentCount: 1,
+      retentionStatus: 'evicted-oldest-sealed-segment',
       segmentsDirectoryName: 'segments'
     });
-    expect(runtimeManifest.segments).toHaveLength(1);
+    expect(runtimeManifest.segments).toHaveLength(2);
     expect(runtimeManifest.segments[0]).toMatchObject({
-      segmentId: 'mprr-successor-runtime-foundation-smoke-segment-0001',
-      segmentOrdinal: 1,
+      segmentId: 'mprr-successor-runtime-foundation-smoke-segment-0002',
+      segmentOrdinal: 2,
       publicationState: 'sealed-not-yet-published-readable',
       packetFamilyEmissionStatus: 'packet-families-emitted',
+      retentionState: 'retained-after-eviction-check',
       shortPacketCount: 5,
       longPacketCount: 4,
-      shortArtifactRelativePath: 'segments/segment-0001/successor-short.tdms',
-      longArtifactRelativePath: 'segments/segment-0001/successor-long.tdms',
-      segmentManifestRelativePath: 'segments/segment-0001/successor-segment-manifest.json'
+      shortArtifactRelativePath: 'segments/segment-0002/successor-short.tdms',
+      longArtifactRelativePath: 'segments/segment-0002/successor-long.tdms',
+      segmentManifestRelativePath: 'segments/segment-0002/successor-segment-manifest.json',
+      benchmarkFreshnessStates: ['fresh', 'carried-forward']
     });
+    expect(retentionManifest).toMatchObject({
+      schemaVersion: script.expectedRetentionManifestSchema,
+      attemptId: 'mprr-successor-runtime-foundation-smoke',
+      segmentationMode: 'time-based',
+      targetSegmentDurationSeconds: 10,
+      benchmarkSampleCadenceHz: 1,
+      emittedSegmentCount: 3,
+      retainedSegmentCount: 2,
+      evictedSegmentCount: 1,
+      storageBudgetBytes: 13000,
+      storageBudgetScope: 'successor-artifact-root',
+      evictionPolicy: 'delete-oldest-sealed-segment-first',
+      retainedSegmentIds: [
+        'mprr-successor-runtime-foundation-smoke-segment-0002',
+        'mprr-successor-runtime-foundation-smoke-segment-0003'
+      ],
+      evictedSegmentIds: ['mprr-successor-runtime-foundation-smoke-segment-0001']
+    });
+    expect(retentionManifest.evictionReceiptRelativePaths).toHaveLength(1);
 
     expect(retainedProfile.profileId).toBe('successor-runtime-self-test-writer-v1');
     expect(segmentManifest).toMatchObject({
       schemaVersion: script.expectedSegmentManifestSchema,
       attemptId: 'mprr-successor-runtime-foundation-smoke',
-      segmentId: 'mprr-successor-runtime-foundation-smoke-segment-0001',
-      segmentOrdinal: 1,
+      segmentId: 'mprr-successor-runtime-foundation-smoke-segment-0002',
+      segmentOrdinal: 2,
       publicationState: 'sealed-not-yet-published-readable',
       packetFamilyEmissionStatus: 'packet-families-emitted',
       sharedSegmentIdentityField: 'segmentId',
       targetSegmentDurationSeconds: 10,
+      retentionState: 'retained-pending-eviction-check',
+      benchmarkFreshnessField: 'samplingStatus',
+      benchmarkFreshnessStates: ['fresh', 'carried-forward'],
       shortPacketCount: 5,
       longPacketCount: 4,
       shortSynchronizationPatternCount: 1,
@@ -149,7 +182,7 @@ describe('runReviewCaptureSuccessorRuntimeSelfTestWriter script', () => {
       schemaVersion: script.expectedShortArtifactSchema,
       artifactRole: 'successor-short-packet-stream',
       attemptId: 'mprr-successor-runtime-foundation-smoke',
-      segmentId: 'mprr-successor-runtime-foundation-smoke-segment-0001',
+      segmentId: 'mprr-successor-runtime-foundation-smoke-segment-0002',
       packetFamilyEmissionStatus: 'packet-families-emitted',
       packetCount: 5,
       framePairCount: 2
@@ -158,11 +191,29 @@ describe('runReviewCaptureSuccessorRuntimeSelfTestWriter script', () => {
       schemaVersion: script.expectedLongArtifactSchema,
       artifactRole: 'successor-long-packet-stream',
       attemptId: 'mprr-successor-runtime-foundation-smoke',
-      segmentId: 'mprr-successor-runtime-foundation-smoke-segment-0001',
+      segmentId: 'mprr-successor-runtime-foundation-smoke-segment-0002',
       packetFamilyEmissionStatus: 'packet-families-emitted',
       packetCount: 4,
       authoritativeImageSource: true,
       imageReconstructionMode: 'byte-equivalent'
     });
+
+    const evictionReceipt = readJson(String(receipt.firstEvictionReceiptPath));
+    expect(evictionReceipt).toMatchObject({
+      schemaVersion: script.expectedEvictionReceiptSchema,
+      attemptId: 'mprr-successor-runtime-foundation-smoke',
+      evictionReason: 'storage-budget-exceeded',
+      storageBudgetBytes: 13000,
+      evictionPolicy: 'delete-oldest-sealed-segment-first',
+      retainedSegmentIdsAfterEviction: [
+        'mprr-successor-runtime-foundation-smoke-segment-0002',
+        'mprr-successor-runtime-foundation-smoke-segment-0003'
+      ],
+      evictedSegment: {
+        segmentId: 'mprr-successor-runtime-foundation-smoke-segment-0001',
+        benchmarkFreshnessStates: ['fresh', 'carried-forward']
+      }
+    });
+    expect(fs.existsSync(path.join(outputDirectory, 'segments', 'segment-0001'))).toBe(false);
   });
 });

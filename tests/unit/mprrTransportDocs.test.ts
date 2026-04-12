@@ -1813,7 +1813,6 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('loadSuccessorRuntimeSelfTestWriterProfileScript.test.ts');
     expect(testPlan).toContain('runReviewCaptureSuccessorRuntimeWriterFoundationScript.test.ts');
     expect(testPlan).toContain('runReviewCaptureSuccessorRuntimePacketFamilyEmissionScript.test.ts');
-    expect(testPlan).toContain('runReviewCaptureSuccessorRuntimePacketFamilyEmissionScript.test.ts');
     expect(testPlan).toContain('runReviewCaptureSuccessorRuntimeRetentionEvictionScript.test.ts');
     expect(testPlan).toContain('runReviewCaptureSuccessorRuntimeHandshakeReaderReceiptsScript.test.ts');
     expect(testPlan).toContain('runReviewCaptureSuccessorRuntimePacketDerivedImageReaderScript.test.ts');

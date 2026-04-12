@@ -91,7 +91,7 @@ runtime that can:
 
 3. `feature/successor-runtime-retention-and-eviction`
    Status:
-   Planned.
+   Implemented on develop.
    Requirements:
    `MPRR-REQ-163`
    Goal:
@@ -100,6 +100,15 @@ runtime that can:
    The runtime uses time-based segmentation plus storage-budget-based eviction,
    retains eviction receipts, and preserves explicit `fresh` versus
    `carried-forward` benchmark semantics on actual successor artifacts.
+   Current retained slice:
+   [runReviewCaptureSuccessorRuntimeSelfTestWriter.js](../../../../scripts/runReviewCaptureSuccessorRuntimeSelfTestWriter.js),
+   [runReviewCaptureSuccessorRuntimeRetentionEviction.js](../../../../scripts/runReviewCaptureSuccessorRuntimeRetentionEviction.js),
+   and
+   [runReviewCaptureSuccessorRuntimeRetentionEvictionScript.test.ts](../../../../tests/unit/runReviewCaptureSuccessorRuntimeRetentionEvictionScript.test.ts)
+   now retain real successor segments under one `10-second` target, evict the
+   oldest sealed segment under a governed byte budget, retain explicit
+   eviction receipts, and preserve `fresh` versus `carried-forward` benchmark
+   state on retained short artifacts.
 
 4. `feature/successor-runtime-handshake-and-reader-receipts`
    Status:
