@@ -914,11 +914,17 @@ anchored to `ADR-0021`, `ADR-0031`, `ADR-0032`, and `ADR-0041`.
   active capture-volume metrics, sampled at `1 Hz`, retains explicit `fresh`
   versus `carried-forward` semantics, and binds continuous measurement to
   time-based segmentation plus storage-budget-based eviction
-- `TEST-UNIT-120`: review the same package and prove the synchronization-pattern
-  remains an in-band governed packet family, appears between short frame pairs
-  and after every long packet, and is kept separate from sealed publication
-  authority
+- `TEST-UNIT-120`: run
+  `tests/unit/loadSuccessorFeedbackSealedPublicationHandshakeProfileScript.test.ts`,
+  `tests/unit/runReviewCaptureSuccessorSealedPublicationHandshakeContractScript.test.ts`,
+  and `tests/unit/mprrTransportDocs.test.ts` and prove the
+  synchronization-pattern remains one in-band governed packet family, appears
+  between short frame pairs and after every long packet, serves parsing
+  recovery plus inter-packet timing measurement, and stays separate from the
+  sealed publication authority governed by the first `4-phase` writer-or-reader
+  handshake
 - `TEST-UNIT-121`: review the same package and prove the first successor
-  4-phase handshake governs sealed paired-segment publication and consumption,
-  while screenshot fallback proof is retained once per sealed segment for
-  packet-derived agent-feedback cross-checking
+  4-phase handshake governs published-readable sealed paired-segment
+  publication and consumption with retained acknowledgement or read-position
+  evidence, while screenshot fallback proof is retained once per sealed
+  segment for packet-derived agent-feedback cross-checking

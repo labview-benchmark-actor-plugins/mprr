@@ -1532,6 +1532,8 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizeWhitespace(srs)).toContain('`1 Hz`');
     expect(normalizeWhitespace(srs)).toContain('Windows-host CPU and RAM plus governed active capture-volume');
     expect(normalizeWhitespace(srs)).toContain('fresh` versus `carried-forward');
+    expect(normalizeWhitespace(srs)).toContain('stay separate from the sealed segment publication authority');
+    expect(normalizeWhitespace(srs)).toContain('first 4-phase writer or reader handshake');
 
     for (const testId of [
       'TEST-DOC-001',
@@ -1742,6 +1744,8 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('runReviewCaptureSuccessorPacketFamiliesContractScript.test.ts');
     expect(testPlan).toContain('loadSuccessorFeedbackBenchmarkOverlayRetentionProfileScript.test.ts');
     expect(testPlan).toContain('runReviewCaptureSuccessorBenchmarkOverlayRetentionContractScript.test.ts');
+    expect(testPlan).toContain('loadSuccessorFeedbackSealedPublicationHandshakeProfileScript.test.ts');
+    expect(testPlan).toContain('runReviewCaptureSuccessorSealedPublicationHandshakeContractScript.test.ts');
     expect(normalizedTestPlan).toContain('prerecorded playback corpora');
     expect(normalizedTestPlan).toContain('asymmetric-short-vs-long');
     expect(normalizedTestPlan).toContain('real-E-near-full');
@@ -1765,6 +1769,8 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedTestPlan).toContain('fresh` versus `carried-forward');
     expect(normalizedTestPlan).toContain('storage-budget-based');
     expect(normalizedTestPlan).toContain('time-based');
+    expect(normalizedTestPlan).toContain('published-readable');
+    expect(normalizedTestPlan).toContain('acknowledgement or read-position evidence');
     expect(normalizedTestPlan).toContain('five-second countdown');
     expect(normalizedTestPlan).toContain('emergency abort');
     expect(testPlan).toContain('separate packet-structure ADR');
