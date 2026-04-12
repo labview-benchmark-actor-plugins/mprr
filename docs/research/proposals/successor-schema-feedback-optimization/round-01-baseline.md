@@ -131,3 +131,74 @@ These are discussion recommendations only. They are not yet committed as archite
 5. Avoid assuming that a synchronization pattern packet automatically needs its own third TDMS.
    That may be right, but it is still an open design decision and should be justified against parsing, timing, and read-latency goals.
 
+## Round 2 Answers Captured
+
+Answered:
+1. Screenshots should be replaced only for agent feedback, while screenshots remain a fallback proof surface.
+2. The agent should be able to extract payload from TDMS at a specific point in time, reconstruct that payload into an image, verify it against the screenshot, and use OCR against the reconstructed image so assistance is based on a deterministic source.
+4. For short packets, the synchronization pattern should live between each frame pair only.
+6. The user explicitly asked the assistant to make the sequencing decision between substrate and dashboard.
+7. The user is leaning toward sealed-only dashboard consumption first, but is open to tailing live in-progress data if the machine can do it without harming system capability.
+8. The user is open to recommendation on which determinism problem the 4-phase handshake should solve first.
+9. The user is open to recommendation on whether the successor design should be authoritative, diagnostics-only, or split into layers.
+10. The replacement target for screenshot-driven feedback is both the agent surface and the future dashboard surface.
+
+## Round 2 Decisions And Recommendations
+
+These are the current assistant recommendations after the second answer set.
+
+1. Sequence the work as substrate first, dashboard second.
+   The capture/storage substrate should be governed first. The dashboard should be treated as a direct planned consumer of that substrate, but not as part of the first implementation roadmap. This keeps the schema, packet family, persistence policy, and feedback path from being distorted by UI concerns too early.
+
+2. Keep screenshots as proof, but move agent awareness toward packet-derived images.
+   The strongest immediate target is:
+   - packet-derived image for deterministic agent feedback
+   - screenshot retained as fallback proof and cross-check surface
+   This keeps the current proof boundary while reducing dependence on screenshots for agent cognition.
+
+3. Start sealed-only for the new feedback consumer path.
+   The first governed consumer path should read sealed artifacts only. Live tailing may still be valuable later, but it should be treated as a characterization-backed follow-on once the sealed path proves its cost and correctness.
+
+4. Prioritize writer/reader coordination as the first determinism problem for the 4-phase handshake.
+   If the goal is deterministic agent feedback and later dashboard reads, the first handshake target should be the boundary between:
+   - writer sealing or publishing a readable segment
+   - reader consuming only a proven-readable segment
+   This gives immediate value to both agent feedback and later dashboard navigation.
+
+5. Recommend an authoritative core plus diagnostic overlays.
+   The likely clean split is:
+   - authoritative core:
+     short-packet, long-packet, successor timing, successor synchronization, publish/seal boundary
+   - diagnostic overlays:
+     benchmark datapoints, dashboards, additional observability curves
+   This avoids forcing benchmark cadence and dashboard affordances into the same authority class as replay-critical transport.
+
+6. Keep the packet-derived image reconstruction use case explicit.
+   The design is no longer just about metrics. It must preserve deterministic lookup from timepoint to:
+   - short-packet timing position
+   - long-packet payload
+   - reconstructed image
+   - screenshot fallback proof
+
+## Round 2 Open Questions
+
+Still open:
+1. What benchmark sources are authoritative in the first slice?
+   - Windows host only
+   - Windows host plus active capture volume
+   - Windows host plus guest metrics
+
+2. Do you still want the synchronization-pattern in its own third TDMS?
+   Or do you want to revisit that and allow it to be embedded in another successor file family if that proves cleaner?
+
+3. For the 4-phase handshake, do you agree that writer/reader coordination should be the first determinism target?
+   If not, which target should come first instead?
+
+4. Do you agree with splitting the successor design into an authoritative core plus diagnostic overlays?
+   If not, should it instead be all-authoritative or diagnostics-only?
+
+5. For sealed-only first, what is the highest acceptable sealed feedback lag target for the first slice?
+   This can still be later characterized, but we need an initial engineering target to reason about file segmentation.
+
+6. Do you want the reconstructed image to be byte-equivalent to the long-packet payload image representation, or is visual equivalence sufficient for the first slice?
+
