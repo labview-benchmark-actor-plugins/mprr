@@ -891,10 +891,13 @@ anchored to `ADR-0021`, `ADR-0031`, `ADR-0032`, and `ADR-0041`.
   transport schema `1.0` frozen while defining one explicit-opt-in successor
   experimental mode plus the split between authoritative core and diagnostic
   overlays
-- `TEST-UNIT-117`: review the same package and prove the successor first slice
-  uses paired sealed short and long segments under one shared segment identity,
-  one `10-second` target duration, packet timestamp as the primary external
-  lookup key, and sealed-only first consumption
+- `TEST-UNIT-117`: run
+  `tests/unit/loadSuccessorFeedbackPairedSealedSegmentProfileScript.test.ts`,
+  `tests/unit/runReviewCaptureSuccessorPairedSealedSegmentContractScript.test.ts`,
+  and `tests/unit/mprrTransportDocs.test.ts` and prove the successor first
+  slice uses paired sealed short and long segments under one shared segment
+  identity, one `10-second` target duration, packet timestamp as the primary
+  external lookup key, and sealed-only first consumption
 - `TEST-UNIT-118`: review the same package and prove the successor packet
   family gives frame-start general payload capability, frame-end header event
   summary plus payload event detail, one authoritative long-packet header

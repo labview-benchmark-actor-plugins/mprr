@@ -1142,6 +1142,9 @@ describe('MPRR transport docs alignment', () => {
       'feature/successor-schema-paired-sealed-segment-contract'
     );
     expect(normalizedSuccessorSchemaFeedbackRoadmap).toContain(
+      'Implemented on `develop`'
+    );
+    expect(normalizedSuccessorSchemaFeedbackRoadmap).toContain(
       'feature/successor-schema-agent-feedback-reader-proof'
     );
     expect(normalizedRealVmDualPacketExportAdr).toContain(
@@ -1519,6 +1522,7 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizeWhitespace(srs)).toContain('successor experimental mode');
     expect(normalizeWhitespace(srs)).toContain('authoritative core plus diagnostic overlays');
     expect(normalizeWhitespace(srs)).toContain('paired sealed successor short and long segments');
+    expect(normalizeWhitespace(srs)).toContain('packet timestamp as the primary external lookup key');
     expect(normalizeWhitespace(srs)).toContain('authoritative payload-size field in the successor long-packet header');
     expect(normalizeWhitespace(srs)).toContain('`1 Hz`');
     expect(normalizeWhitespace(srs)).toContain('fresh` versus `carried-forward');
@@ -1726,6 +1730,8 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('runReviewCaptureWindowsZeroCopyPacketHarnessRealEStorageProfilesScript.test.ts');
     expect(testPlan).toContain('loadSuccessorFeedbackSchemaProfileScript.test.ts');
     expect(testPlan).toContain('runReviewCaptureSuccessorSchemaContractScript.test.ts');
+    expect(testPlan).toContain('loadSuccessorFeedbackPairedSealedSegmentProfileScript.test.ts');
+    expect(testPlan).toContain('runReviewCaptureSuccessorPairedSealedSegmentContractScript.test.ts');
     expect(normalizedTestPlan).toContain('prerecorded playback corpora');
     expect(normalizedTestPlan).toContain('asymmetric-short-vs-long');
     expect(normalizedTestPlan).toContain('real-E-near-full');
@@ -1740,6 +1746,8 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedTestPlan).toContain('successor experimental mode');
     expect(normalizedTestPlan).toContain('explicit-opt-in');
     expect(normalizedTestPlan).toContain('paired sealed short and long segments');
+    expect(normalizedTestPlan).toContain('sealed-only first consumption');
+    expect(normalizedTestPlan).toContain('packet timestamp as the primary external lookup key');
     expect(normalizedTestPlan).toContain('packet-derived image');
     expect(normalizedTestPlan).toContain('payload-size field');
     expect(normalizedTestPlan).toContain('fresh` versus `carried-forward');

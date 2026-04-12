@@ -675,6 +675,12 @@ The first implemented branch in that roadmap is now
 the governed successor experimental-mode activation, authority-surface split,
 and migration-boundary contract from
 `profiles/review-capture/successor-feedback.experimental.profile.json`.
+The next implemented branch in that roadmap is now
+`npm run review:capture:self-test:successor-paired-sealed-segment-contract`,
+which retains the governed sealed-only paired publication unit with one shared
+`segmentId`, one `10-second` target segment duration, packet timestamp as the
+primary external lookup key, and frame ordinal plus segment offset as the
+secondary indexes.
 The first roadmap stops at the capture or storage substrate and deterministic
 agent-feedback reader path; the dashboard remains a planned consumer rather
 than part of the first implementation slice.
