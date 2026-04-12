@@ -229,7 +229,7 @@ describe('startVmAttemptLiveProgressSurface script', () => {
         '-NoProfile',
         '-Command',
         expect.stringContaining(
-          "Start-Process -FilePath 'C:\\tmp\\published-binary\\git-0123456789ab-clean\\ReviewCaptureLiveProgressSurface.exe'"
+          "$startInfo.FileName = 'C:\\tmp\\published-binary\\git-0123456789ab-clean\\ReviewCaptureLiveProgressSurface.exe';"
         )
       ],
       expect.objectContaining({ cwd: '/mnt/c', shell: false })
@@ -339,5 +339,100 @@ describe('startVmAttemptLiveProgressSurface script', () => {
       status: 'failed',
       failureClass: 'windows-application-control-blocked'
     });
+  });
+
+  it('accepts one ready receipt that appears before the deadline even when the final sleep crosses it', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-live-progress-surface-boundary-'));
+    const statePath = path.join(tempRoot, 'vm-live-progress-state.json');
+    const readyReceiptPath = path.join(
+      tempRoot,
+      'live-progress-surface',
+      'vm-live-progress-surface-ready.json'
+    );
+    const baseMs = Date.parse('2026-04-12T17:20:00.000Z');
+    let currentMs = baseMs;
+    const dateNowSpy = vi.spyOn(Date, 'now').mockImplementation(() => currentMs);
+
+    try {
+      const result = script.startVmAttemptLiveProgressSurface(
+        {
+          attemptId: 'vihs-live-progress-boundary',
+          statePath
+        },
+        {
+          publishSurfaceExecutableImpl: () => ({
+            schemaVersion: 'vm-live-progress-surface-published-binary-manifest-v1',
+            publishedBinaryDirectory: '/tmp/published-binary/git-0123456789ab-clean',
+            publishedBinaryManifestPath:
+              '/tmp/published-binary/vm-live-progress-surface-published-binary-manifest.json',
+            executablePath:
+              '/tmp/published-binary/git-0123456789ab-clean/ReviewCaptureLiveProgressSurface.exe',
+            versionIdentity: 'git-0123456789ab-clean',
+            sourceRevision: '0123456789abcdef0123456789abcdef01234567',
+            sourceTreeState: 'clean',
+            runtimeIdentifier: 'win-x64'
+          }),
+          translateLinuxPathToWindowsImpl: (linuxPath: string) => {
+            if (
+              linuxPath
+              === '/tmp/published-binary/git-0123456789ab-clean/ReviewCaptureLiveProgressSurface.exe'
+            ) {
+              return 'C:\\tmp\\published-binary\\git-0123456789ab-clean\\ReviewCaptureLiveProgressSurface.exe';
+            }
+            if (linuxPath === '/tmp/published-binary/git-0123456789ab-clean') {
+              return 'C:\\tmp\\published-binary\\git-0123456789ab-clean';
+            }
+            if (
+              linuxPath === '/tmp/published-binary/vm-live-progress-surface-published-binary-manifest.json'
+            ) {
+              return 'C:\\tmp\\published-binary\\vm-live-progress-surface-published-binary-manifest.json';
+            }
+            return `C:\\tmp\\${path.basename(linuxPath)}`;
+          },
+          spawnImpl: vi.fn(() => ({
+            status: 0,
+            stdout: JSON.stringify({
+              processId: 4343,
+              statePath: 'C:\\tmp\\vm-live-progress-state.json',
+              windowTitle: 'MPRR Live Progress · attempt',
+              targetMonitorPolicy: 'secondary-monitor-then-primary'
+            }),
+            stderr: ''
+          })),
+          isWindowsProcessAliveImpl: () => true,
+          readJsonIfExistsImpl: (candidatePath: string) => {
+            if (candidatePath === readyReceiptPath && currentMs >= baseMs + 4900) {
+              const payload = {
+                schemaVersion: 'vm-live-progress-surface-ready-v1',
+                readyAtUtc: '2026-04-12T17:20:04.900Z',
+                lastSeenAliveAtUtc: '2026-04-12T17:20:04.900Z'
+              };
+              fs.mkdirSync(path.dirname(readyReceiptPath), { recursive: true });
+              fs.writeFileSync(readyReceiptPath, JSON.stringify(payload, null, 2), 'utf8');
+              return payload;
+            }
+            if (!fs.existsSync(candidatePath)) {
+              return null;
+            }
+            return JSON.parse(fs.readFileSync(candidatePath, 'utf8'));
+          },
+          sleepImpl: () => {
+            currentMs = baseMs + 6000;
+          },
+          pollIntervalMs: 200,
+          readyTimeoutMs: 5000
+        }
+      );
+
+      expect(result).toMatchObject({
+        processId: 4343,
+        launchMode: 'published-win-x64-single-file-exe'
+      });
+      expect(JSON.parse(fs.readFileSync(readyReceiptPath, 'utf8'))).toMatchObject({
+        schemaVersion: 'vm-live-progress-surface-ready-v1'
+      });
+    } finally {
+      dateNowSpy.mockRestore();
+    }
   });
 });

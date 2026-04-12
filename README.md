@@ -624,8 +624,12 @@ public launcher publishes one `win-x64` single-file
 machine-readable provenance manifest with version identity and source
 revision, and treats the repo-local
 `bin/Debug/net8.0-windows/ReviewCaptureLiveProgressSurface.dll` launch as
-diagnostic-only. The next branch is the combined live-progress proof and
-gate-promotion surface.
+diagnostic-only. The combined live-progress proof and gate-promotion surface
+is now implemented too: `npm run fixture:vihs:proof:real-vm-live-progress-surface`
+retains one governed proof receipt that pairs retained blocked-launch
+classification with the healthy published-binary path through the same
+launcher and ready or liveness contract that the public ready-from-zero lane
+uses.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one

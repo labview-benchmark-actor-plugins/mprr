@@ -96,6 +96,15 @@ change.
    Exit criteria:
    The repo retains one proof surface that explains why a blocked launch was
    rejected and why a healthy published launch was allowed to continue.
+   Current retained slice:
+   `scripts/runReviewCaptureRealVmLiveProgressSurfaceProof.js`,
+   `tests/unit/runReviewCaptureRealVmLiveProgressSurfaceProofScript.test.ts`,
+   and the public command
+   `npm run fixture:vihs:proof:real-vm-live-progress-surface` now retain one
+   combined proof receipt under the fixture root that pairs retained
+   blocked-launch evidence with one authoritative published `win-x64` launch
+   through the same live-progress launcher and ready or liveness contract used
+   by the public lane.
 
 ## Notes
 

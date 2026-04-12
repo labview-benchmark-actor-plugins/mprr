@@ -822,9 +822,10 @@
   from one governed `win-x64` single-file Windows boundary with retained
   provenance instead of one repo-local debug DLL path
 - `TEST-UNIT-108`: run
-  one combined real-VM live-progress proof surface and prove blocked debug-DLL
-  launch is rejected, healthy published-binary launch is accepted, and the
-  ready-from-zero lane only treats the published launch path as authoritative
+  `tests/unit/runReviewCaptureRealVmLiveProgressSurfaceProofScript.test.ts`
+  and prove one combined real-VM live-progress proof surface validates
+  retained blocked-launch classification, accepts the healthy published-binary
+  launch, and only treats the published launch path as authoritative
 
 The Windows-first rolling-block verification package is anchored to
 `ADR-0031`, `ADR-0032`, and the roadmap at
