@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -75,13 +76,15 @@ public static class DualPacketBinaryLayout
 
 public sealed class DualPacketValidationException : Exception
 {
-    public DualPacketValidationException(string corruptionClass, string message)
+    public DualPacketValidationException(string corruptionClass, string message, string failureStage = "unknown")
         : base(message)
     {
         CorruptionClass = corruptionClass;
+        FailureStage = failureStage;
     }
 
     public string CorruptionClass { get; }
+    public string FailureStage { get; }
 }
 
 public sealed record DualPacketSpec
@@ -156,6 +159,22 @@ public sealed record DualPacketStreamReadResult
     public DualPacketRecord[] Packets { get; init; } = Array.Empty<DualPacketRecord>();
 }
 
+public sealed record DualPacketStreamSequentialReadResult
+{
+    public string StreamPath { get; init; } = string.Empty;
+    public TransportSchemaVersion SchemaVersion { get; init; }
+    public DualPacketStreamId StreamId { get; init; }
+    public int PacketCount { get; init; }
+    public long InputBytes { get; init; }
+    public long PeakBufferedPacketBytes { get; init; }
+    public uint PeakPayloadBytes { get; init; }
+    public ulong? FirstWriterLocalSequence { get; init; }
+    public ulong? LastWriterLocalSequence { get; init; }
+    public ulong? FirstTimingTicks64 { get; init; }
+    public ulong? LastTimingTicks64 { get; init; }
+    public long SequentialReadDurationMilliseconds { get; init; }
+}
+
 public static class DualPacketNames
 {
     public static string GetStreamName(DualPacketStreamId streamId)
@@ -205,14 +224,16 @@ public static class DualPacketPayloadCodec
         {
             throw new DualPacketValidationException(
                 "malformed-frame-start-payload",
-                $"Frame-start payload must be {DualPacketBinaryLayout.FrameStartPayloadByteLength} bytes; got {payload.Length}.");
+                $"Frame-start payload must be {DualPacketBinaryLayout.FrameStartPayloadByteLength} bytes; got {payload.Length}.",
+                "validate-payload-layout");
         }
 
         if (payload[13] != 0 || payload[14] != 0 || payload[15] != 0)
         {
             throw new DualPacketValidationException(
                 "frame-start-reserved-bytes-nonzero",
-                "Frame-start payload reserved bytes must be zero.");
+                "Frame-start payload reserved bytes must be zero.",
+                "validate-payload-layout");
         }
 
         return new DualPacketFrameStartInfo
@@ -246,7 +267,8 @@ public static class DualPacketPayloadCodec
         {
             throw new DualPacketValidationException(
                 "malformed-frame-end-payload",
-                $"Frame-end payload must be {DualPacketBinaryLayout.FrameEndPayloadByteLength} bytes; got {payload.Length}.");
+                $"Frame-end payload must be {DualPacketBinaryLayout.FrameEndPayloadByteLength} bytes; got {payload.Length}.",
+                "validate-payload-layout");
         }
 
         return new DualPacketFrameEndInfo
@@ -290,7 +312,8 @@ public static class DualPacketPayloadCodec
         {
             throw new DualPacketValidationException(
                 "short-stream-payload-kind-mismatch",
-                $"Short-packet stream packet {writerLocalSequence} cannot carry {DualPacketNames.GetPacketKindName(packetKind)}.");
+                $"Short-packet stream packet {writerLocalSequence} cannot carry {DualPacketNames.GetPacketKindName(packetKind)}.",
+                "validate-payload-layout");
         }
 
         if (streamId == DualPacketStreamId.LongPacket
@@ -299,7 +322,8 @@ public static class DualPacketPayloadCodec
         {
             throw new DualPacketValidationException(
                 "long-stream-payload-kind-mismatch",
-                $"Long-packet stream packet {writerLocalSequence} cannot carry {DualPacketNames.GetPacketKindName(packetKind)}.");
+                $"Long-packet stream packet {writerLocalSequence} cannot carry {DualPacketNames.GetPacketKindName(packetKind)}.",
+                "validate-payload-layout");
         }
 
         switch (packetKind)
@@ -315,7 +339,8 @@ public static class DualPacketPayloadCodec
                 {
                     throw new DualPacketValidationException(
                         "malformed-cursor-sample-payload",
-                        $"Cursor-sample payload for packet {writerLocalSequence} must be {TransportBinaryLayout.CursorSamplePayloadByteLength} bytes; got {payload.Length}.");
+                        $"Cursor-sample payload for packet {writerLocalSequence} must be {TransportBinaryLayout.CursorSamplePayloadByteLength} bytes; got {payload.Length}.",
+                        "validate-payload-layout");
                 }
 
                 return;
@@ -324,7 +349,8 @@ public static class DualPacketPayloadCodec
                 {
                     throw new DualPacketValidationException(
                         "malformed-click-payload",
-                        $"Click payload for packet {writerLocalSequence} must be {TransportBinaryLayout.ClickPayloadByteLength} bytes; got {payload.Length}.");
+                        $"Click payload for packet {writerLocalSequence} must be {TransportBinaryLayout.ClickPayloadByteLength} bytes; got {payload.Length}.",
+                        "validate-payload-layout");
                 }
 
                 return;
@@ -342,14 +368,16 @@ public static class DualPacketPayloadCodec
                 {
                     throw new DualPacketValidationException(
                         "empty-frame-payload",
-                        $"Frame-payload packet {writerLocalSequence} must not be empty.");
+                        $"Frame-payload packet {writerLocalSequence} must not be empty.",
+                        "validate-payload-layout");
                 }
 
                 return;
             default:
                 throw new DualPacketValidationException(
                     "unsupported-dual-packet-kind",
-                    $"Unsupported dual-packet kind {(byte)packetKind:x2}.");
+                    $"Unsupported dual-packet kind {(byte)packetKind:x2}.",
+                    "validate-payload-layout");
         }
     }
 }
@@ -488,136 +516,198 @@ public sealed class DualPacketStreamReader
 {
     public DualPacketStreamReadResult ReadPackets(string streamPath)
     {
-        using var stream = File.OpenRead(streamPath);
         var records = new List<DualPacketRecord>();
+        var sequentialResult = ReadPacketsSequentially(streamPath, records.Add);
+
+        return new DualPacketStreamReadResult
+        {
+            StreamPath = sequentialResult.StreamPath,
+            SchemaVersion = sequentialResult.SchemaVersion,
+            StreamId = sequentialResult.StreamId,
+            Packets = records.ToArray()
+        };
+    }
+
+    public DualPacketStreamSequentialReadResult ReadPacketsSequentially(
+        string streamPath,
+        Action<DualPacketRecord>? onPacket = null)
+    {
+        using var stream = File.OpenRead(streamPath);
         TransportSchemaVersion? schemaVersion = null;
         DualPacketStreamId? streamId = null;
+        var packetCount = 0;
+        var peakBufferedPacketBytes = 0L;
+        uint peakPayloadBytes = 0;
+        ulong? firstWriterLocalSequence = null;
+        ulong? lastWriterLocalSequence = null;
+        ulong? firstTimingTicks64 = null;
+        ulong? lastTimingTicks64 = null;
+        var stopwatch = Stopwatch.StartNew();
 
         while (stream.Position < stream.Length)
         {
-            var packetOffset = stream.Position;
-            var header = ReadExactly(stream, DualPacketBinaryLayout.PacketHeaderByteLength, "packet-header-truncated");
-            ValidateHeaderMagic(header);
-            var packetSchemaVersion = TransportSchemaVersion.FromUInt32(BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(8, 4)));
-            DualPacketTransportSchema.AssertSupported(packetSchemaVersion);
-            schemaVersion ??= packetSchemaVersion;
-            var headerBytes = BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(12, 2));
-            if (headerBytes != DualPacketBinaryLayout.PacketHeaderByteLength)
-            {
-                throw new DualPacketValidationException(
-                    "unexpected-dual-packet-header-bytes",
-                    $"Expected dual-packet header length {DualPacketBinaryLayout.PacketHeaderByteLength}, got {headerBytes}.");
-            }
-
-            ValidateHeaderCrc(header);
-            var footerBytes = BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(14, 2));
-            if (footerBytes != DualPacketBinaryLayout.ShortPacketFooterByteLength
-                && footerBytes != DualPacketBinaryLayout.LongPacketFooterByteLength)
-            {
-                throw new DualPacketValidationException(
-                    "unexpected-dual-packet-footer-bytes",
-                    $"Unexpected dual-packet footer length {footerBytes}.");
-            }
-
-            var packetStreamId = (DualPacketStreamId)header[16];
-            streamId ??= packetStreamId;
-            if (streamId != packetStreamId)
-            {
-                throw new DualPacketValidationException(
-                    "mixed-stream-id-in-single-stream",
-                    $"Single dual-packet stream file contains both {DualPacketNames.GetStreamName(streamId.Value)} and {DualPacketNames.GetStreamName(packetStreamId)} packets.");
-            }
-
-            var packetKind = (DualPacketKind)header[17];
-            var flags = BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(18, 2));
-            if ((flags & DualPacketFlags.ReservedMask) != 0)
-            {
-                throw new DualPacketValidationException(
-                    "dual-packet-reserved-flag-bits-set",
-                    $"Reserved flag bits are set for writer local sequence {BinaryPrimitives.ReadUInt64LittleEndian(header.AsSpan(24, 8))}.");
-            }
-
-            var writerLocalSequence = BinaryPrimitives.ReadUInt64LittleEndian(header.AsSpan(24, 8));
-            var timingTicks64 = BinaryPrimitives.ReadUInt64LittleEndian(header.AsSpan(32, 8));
-            var frameId = BinaryPrimitives.ReadUInt64LittleEndian(header.AsSpan(40, 8));
-            var payloadDescriptorId = BinaryPrimitives.ReadUInt64LittleEndian(header.AsSpan(48, 8));
-            var payloadBytes = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(56, 4));
-            var reserved32 = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(60, 4));
-            if (reserved32 != 0)
-            {
-                throw new DualPacketValidationException(
-                    "dual-packet-header-reserved-nonzero",
-                    $"Reserved dual-packet header field must be zero for writer local sequence {writerLocalSequence}.");
-            }
-
-            var payload = ReadExactly(stream, checked((int)payloadBytes), "dual-packet-payload-truncated");
-            DualPacketPayloadCodec.ValidatePayloadLayout(packetStreamId, packetKind, payload, writerLocalSequence);
-            var footer = ReadExactly(stream, footerBytes, "dual-packet-footer-truncated");
-            ValidateFooterMagic(footer);
-            var payloadCrc32C = BinaryPrimitives.ReadUInt32LittleEndian(footer.AsSpan(8, 4));
-            var expectedPayloadCrc32C = Crc32C.Compute(payload);
-            if (payloadCrc32C != expectedPayloadCrc32C)
-            {
-                throw new DualPacketValidationException(
-                    "dual-packet-payload-crc-mismatch",
-                    $"Payload CRC32C mismatch for writer local sequence {writerLocalSequence}.");
-            }
-
-            var packetSpanBytes = BinaryPrimitives.ReadUInt32LittleEndian(footer.AsSpan(12, 4));
-            var expectedPacketSpanBytes = (uint)(DualPacketBinaryLayout.PacketHeaderByteLength + payload.Length + footerBytes);
-            if (packetSpanBytes != expectedPacketSpanBytes)
-            {
-                throw new DualPacketValidationException(
-                    "dual-packet-packet-span-mismatch",
-                    $"Dual-packet packet span mismatch for writer local sequence {writerLocalSequence}; expected {expectedPacketSpanBytes}, got {packetSpanBytes}.");
-            }
-
-            byte[]? payloadSha256 = null;
-            if (footerBytes == DualPacketBinaryLayout.LongPacketFooterByteLength)
-            {
-                payloadSha256 = footer.AsSpan(16, SHA256.HashSizeInBytes).ToArray();
-                var expectedPayloadSha256 = SHA256.HashData(payload);
-                if (!payloadSha256.AsSpan().SequenceEqual(expectedPayloadSha256))
-                {
-                    throw new DualPacketValidationException(
-                        "dual-packet-payload-sha256-mismatch",
-                        $"Payload SHA-256 mismatch for writer local sequence {writerLocalSequence}.");
-                }
-            }
-
-            records.Add(new DualPacketRecord
-            {
-                PacketByteOffset = packetOffset,
-                StreamId = packetStreamId,
-                PacketKind = packetKind,
-                Flags = flags,
-                FooterBytes = footerBytes,
-                WriterLocalSequence = writerLocalSequence,
-                TimingTicks64 = timingTicks64,
-                FrameId = frameId,
-                PayloadDescriptorId = payloadDescriptorId,
-                PayloadBytes = payloadBytes,
-                HeaderCrc32C = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(20, 4)),
-                PayloadCrc32C = payloadCrc32C,
-                PacketSpanBytes = packetSpanBytes,
-                PayloadSha256 = payloadSha256,
-                Payload = payload
-            });
+            var packet = ReadNextPacket(stream, ref schemaVersion, ref streamId);
+            peakBufferedPacketBytes = Math.Max(peakBufferedPacketBytes, packet.PacketSpanBytes);
+            peakPayloadBytes = Math.Max(peakPayloadBytes, packet.PayloadBytes);
+            firstWriterLocalSequence ??= packet.WriterLocalSequence;
+            lastWriterLocalSequence = packet.WriterLocalSequence;
+            firstTimingTicks64 ??= packet.TimingTicks64;
+            lastTimingTicks64 = packet.TimingTicks64;
+            packetCount += 1;
+            onPacket?.Invoke(packet);
         }
 
-        if (records.Count == 0 || schemaVersion is null || streamId is null)
+        stopwatch.Stop();
+
+        if (packetCount == 0 || schemaVersion is null || streamId is null)
         {
             throw new DualPacketValidationException(
                 "empty-dual-packet-stream",
-                $"Dual-packet stream {streamPath} does not contain any packets.");
+                $"Dual-packet stream {streamPath} does not contain any packets.",
+                "stream-empty");
         }
 
-        return new DualPacketStreamReadResult
+        return new DualPacketStreamSequentialReadResult
         {
             StreamPath = Path.GetFullPath(streamPath),
             SchemaVersion = schemaVersion.Value,
             StreamId = streamId.Value,
-            Packets = records.ToArray()
+            PacketCount = packetCount,
+            InputBytes = stream.Length,
+            PeakBufferedPacketBytes = peakBufferedPacketBytes,
+            PeakPayloadBytes = peakPayloadBytes,
+            FirstWriterLocalSequence = firstWriterLocalSequence,
+            LastWriterLocalSequence = lastWriterLocalSequence,
+            FirstTimingTicks64 = firstTimingTicks64,
+            LastTimingTicks64 = lastTimingTicks64,
+            SequentialReadDurationMilliseconds = stopwatch.ElapsedMilliseconds
+        };
+    }
+
+    private static DualPacketRecord ReadNextPacket(
+        Stream stream,
+        ref TransportSchemaVersion? schemaVersion,
+        ref DualPacketStreamId? streamId)
+    {
+        var packetOffset = stream.Position;
+        var header = ReadExactly(
+            stream,
+            DualPacketBinaryLayout.PacketHeaderByteLength,
+            "packet-header-truncated",
+            "read-header");
+        ValidateHeaderMagic(header);
+        var packetSchemaVersion = TransportSchemaVersion.FromUInt32(BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(8, 4)));
+        DualPacketTransportSchema.AssertSupported(packetSchemaVersion);
+        schemaVersion ??= packetSchemaVersion;
+        var headerBytes = BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(12, 2));
+        if (headerBytes != DualPacketBinaryLayout.PacketHeaderByteLength)
+        {
+            throw new DualPacketValidationException(
+                "unexpected-dual-packet-header-bytes",
+                $"Expected dual-packet header length {DualPacketBinaryLayout.PacketHeaderByteLength}, got {headerBytes}.",
+                "validate-header-layout");
+        }
+
+        ValidateHeaderCrc(header);
+        var footerBytes = BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(14, 2));
+        if (footerBytes != DualPacketBinaryLayout.ShortPacketFooterByteLength
+            && footerBytes != DualPacketBinaryLayout.LongPacketFooterByteLength)
+        {
+            throw new DualPacketValidationException(
+                "unexpected-dual-packet-footer-bytes",
+                $"Unexpected dual-packet footer length {footerBytes}.",
+                "validate-header-layout");
+        }
+
+        var packetStreamId = (DualPacketStreamId)header[16];
+        streamId ??= packetStreamId;
+        if (streamId != packetStreamId)
+        {
+            throw new DualPacketValidationException(
+                "mixed-stream-id-in-single-stream",
+                $"Single dual-packet stream file contains both {DualPacketNames.GetStreamName(streamId.Value)} and {DualPacketNames.GetStreamName(packetStreamId)} packets.",
+                "validate-stream-identity");
+        }
+
+        var packetKind = (DualPacketKind)header[17];
+        var flags = BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(18, 2));
+        var writerLocalSequence = BinaryPrimitives.ReadUInt64LittleEndian(header.AsSpan(24, 8));
+        if ((flags & DualPacketFlags.ReservedMask) != 0)
+        {
+            throw new DualPacketValidationException(
+                "dual-packet-reserved-flag-bits-set",
+                $"Reserved flag bits are set for writer local sequence {writerLocalSequence}.",
+                "validate-header-flags");
+        }
+
+        var timingTicks64 = BinaryPrimitives.ReadUInt64LittleEndian(header.AsSpan(32, 8));
+        var frameId = BinaryPrimitives.ReadUInt64LittleEndian(header.AsSpan(40, 8));
+        var payloadDescriptorId = BinaryPrimitives.ReadUInt64LittleEndian(header.AsSpan(48, 8));
+        var payloadBytes = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(56, 4));
+        var reserved32 = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(60, 4));
+        if (reserved32 != 0)
+        {
+            throw new DualPacketValidationException(
+                "dual-packet-header-reserved-nonzero",
+                $"Reserved dual-packet header field must be zero for writer local sequence {writerLocalSequence}.",
+                "validate-header-layout");
+        }
+
+        var payload = ReadExactly(stream, checked((int)payloadBytes), "dual-packet-payload-truncated", "read-payload");
+        DualPacketPayloadCodec.ValidatePayloadLayout(packetStreamId, packetKind, payload, writerLocalSequence);
+        var footer = ReadExactly(stream, footerBytes, "dual-packet-footer-truncated", "read-footer");
+        ValidateFooterMagic(footer);
+        var payloadCrc32C = BinaryPrimitives.ReadUInt32LittleEndian(footer.AsSpan(8, 4));
+        var expectedPayloadCrc32C = Crc32C.Compute(payload);
+        if (payloadCrc32C != expectedPayloadCrc32C)
+        {
+            throw new DualPacketValidationException(
+                "dual-packet-payload-crc-mismatch",
+                $"Payload CRC32C mismatch for writer local sequence {writerLocalSequence}.",
+                "validate-payload-crc32c");
+        }
+
+        var packetSpanBytes = BinaryPrimitives.ReadUInt32LittleEndian(footer.AsSpan(12, 4));
+        var expectedPacketSpanBytes = (uint)(DualPacketBinaryLayout.PacketHeaderByteLength + payload.Length + footerBytes);
+        if (packetSpanBytes != expectedPacketSpanBytes)
+        {
+            throw new DualPacketValidationException(
+                "dual-packet-packet-span-mismatch",
+                $"Dual-packet packet span mismatch for writer local sequence {writerLocalSequence}; expected {expectedPacketSpanBytes}, got {packetSpanBytes}.",
+                "validate-packet-span");
+        }
+
+        byte[]? payloadSha256 = null;
+        if (footerBytes == DualPacketBinaryLayout.LongPacketFooterByteLength)
+        {
+            payloadSha256 = footer.AsSpan(16, SHA256.HashSizeInBytes).ToArray();
+            var expectedPayloadSha256 = SHA256.HashData(payload);
+            if (!payloadSha256.AsSpan().SequenceEqual(expectedPayloadSha256))
+            {
+                throw new DualPacketValidationException(
+                    "dual-packet-payload-sha256-mismatch",
+                    $"Payload SHA-256 mismatch for writer local sequence {writerLocalSequence}.",
+                    "validate-payload-sha256");
+            }
+        }
+
+        return new DualPacketRecord
+        {
+            PacketByteOffset = packetOffset,
+            StreamId = packetStreamId,
+            PacketKind = packetKind,
+            Flags = flags,
+            FooterBytes = footerBytes,
+            WriterLocalSequence = writerLocalSequence,
+            TimingTicks64 = timingTicks64,
+            FrameId = frameId,
+            PayloadDescriptorId = payloadDescriptorId,
+            PayloadBytes = payloadBytes,
+            HeaderCrc32C = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(20, 4)),
+            PayloadCrc32C = payloadCrc32C,
+            PacketSpanBytes = packetSpanBytes,
+            PayloadSha256 = payloadSha256,
+            Payload = payload
         };
     }
 
@@ -625,7 +715,10 @@ public sealed class DualPacketStreamReader
     {
         if (!header.Slice(0, 8).SequenceEqual(DualPacketTransportConstants.PacketMagicBytes))
         {
-            throw new DualPacketValidationException("dual-packet-header-magic-mismatch", "Dual-packet header magic is invalid.");
+            throw new DualPacketValidationException(
+                "dual-packet-header-magic-mismatch",
+                "Dual-packet header magic is invalid.",
+                "validate-header-magic");
         }
     }
 
@@ -633,7 +726,10 @@ public sealed class DualPacketStreamReader
     {
         if (!footer.Slice(0, 8).SequenceEqual(DualPacketTransportConstants.FooterMagicBytes))
         {
-            throw new DualPacketValidationException("dual-packet-footer-magic-mismatch", "Dual-packet footer magic is invalid.");
+            throw new DualPacketValidationException(
+                "dual-packet-footer-magic-mismatch",
+                "Dual-packet footer magic is invalid.",
+                "validate-footer-magic");
         }
     }
 
@@ -648,11 +744,14 @@ public sealed class DualPacketStreamReader
         var expectedCrc = Crc32C.Compute(headerCopy.AsSpan(8, DualPacketBinaryLayout.PacketHeaderByteLength - 8));
         if (actualCrc != expectedCrc)
         {
-            throw new DualPacketValidationException("dual-packet-header-crc-mismatch", "Dual-packet header CRC32C is invalid.");
+            throw new DualPacketValidationException(
+                "dual-packet-header-crc-mismatch",
+                "Dual-packet header CRC32C is invalid.",
+                "validate-header-crc32c");
         }
     }
 
-    private static byte[] ReadExactly(Stream stream, int byteCount, string corruptionClass)
+    private static byte[] ReadExactly(Stream stream, int byteCount, string corruptionClass, string failureStage)
     {
         var buffer = new byte[byteCount];
         var totalRead = 0;
@@ -663,7 +762,8 @@ public sealed class DualPacketStreamReader
             {
                 throw new DualPacketValidationException(
                     corruptionClass,
-                    $"Expected {byteCount} bytes but stream ended after {totalRead} bytes.");
+                    $"Expected {byteCount} bytes but stream ended after {totalRead} bytes.",
+                    failureStage);
             }
 
             totalRead += read;
