@@ -198,6 +198,12 @@ describe('MPRR transport docs alignment', () => {
     const normalizedSuccessorRuntimeImplementationAdr = normalizeWhitespace(
       successorRuntimeImplementationAdr
     );
+    const successorRuntimeFixtureAdoptionAdr = read(
+      'docs/architecture/adr/ADR-0043-successor-runtime-shadow-adoption-on-real-vm-fixture-lane.md'
+    );
+    const normalizedSuccessorRuntimeFixtureAdoptionAdr = normalizeWhitespace(
+      successorRuntimeFixtureAdoptionAdr
+    );
     const windowsHostCaptureProcedureProfile = read(
       'procedures/vi-history-suite/windows-host-review-capture.procedure-profile.json'
     );
@@ -281,6 +287,12 @@ describe('MPRR transport docs alignment', () => {
     );
     const normalizedSuccessorRuntimeImplementationRoadmap = normalizeWhitespace(
       successorRuntimeImplementationRoadmap
+    );
+    const successorRuntimeFixtureAdoptionRoadmap = read(
+      'docs/architecture/roadmaps/successor-runtime-fixture-adoption-roadmap.md'
+    );
+    const normalizedSuccessorRuntimeFixtureAdoptionRoadmap = normalizeWhitespace(
+      successorRuntimeFixtureAdoptionRoadmap
     );
     const windowsZeroCopyResearchIndex = read(
       'docs/research/windows/zero-copy-ring-buffer/README.md'
@@ -377,6 +389,9 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain(
       'ADR-0040-real-vm-guest-preparation-automation-for-docker-repo-target-and-right-click-proof.md'
     );
+    expect(readme).toContain(
+      'ADR-0043-successor-runtime-shadow-adoption-on-real-vm-fixture-lane.md'
+    );
     expect(readme).toContain('mprr-windows-zero-copy-ring-buffer-roadmap.md');
     expect(readme).toContain('real-vm-live-self-test-gate-roadmap.md');
     expect(readme).toContain('real-vm-stopwatch-timing-and-seal-visibility-roadmap.md');
@@ -384,6 +399,7 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain('real-attempt-streaming-consolidation-roadmap.md');
     expect(readme).toContain('real-vm-live-progress-surface-hard-gate-roadmap.md');
     expect(readme).toContain('real-vm-guest-preparation-automation-roadmap.md');
+    expect(readme).toContain('successor-runtime-fixture-adoption-roadmap.md');
     expect(readme).toContain('docs/research/windows/zero-copy-ring-buffer/');
     expect(normalizedReadme).toContain('machine-readable provenance manifest');
     expect(normalizedReadme).toContain('page-topic and diagram index');
@@ -1139,6 +1155,15 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedSuccessorRuntimeImplementationAdr).toContain(
       'fail closed if characterized sealed feedback exceeds `10` seconds'
     );
+    expect(normalizedSuccessorRuntimeFixtureAdoptionAdr).toContain(
+      'explicit opt-in shadow path'
+    );
+    expect(normalizedSuccessorRuntimeFixtureAdoptionAdr).toContain(
+      'real VM fixture lane'
+    );
+    expect(normalizedSuccessorRuntimeFixtureAdoptionAdr).toContain(
+      'authority floor'
+    );
     expect(normalizedSuccessorSchemaFeedbackRoadmap).toContain('Implemented on `develop`');
     expect(normalizedSuccessorSchemaFeedbackRoadmap).toContain('explicit-opt-in experimental-mode');
     expect(normalizedSuccessorRuntimeImplementationRoadmap).toContain(
@@ -1161,6 +1186,21 @@ describe('MPRR transport docs alignment', () => {
     );
     expect(normalizedSuccessorRuntimeImplementationRoadmap).toContain(
       'Implemented on `develop`'
+    );
+    expect(normalizedSuccessorRuntimeFixtureAdoptionRoadmap).toContain(
+      'feature/successor-fixture-shadow-contract-and-attempt-root'
+    );
+    expect(normalizedSuccessorRuntimeFixtureAdoptionRoadmap).toContain(
+      'feature/successor-fixture-shadow-segment-emission'
+    );
+    expect(normalizedSuccessorRuntimeFixtureAdoptionRoadmap).toContain(
+      'feature/successor-fixture-shadow-agent-feedback-reader'
+    );
+    expect(normalizedSuccessorRuntimeFixtureAdoptionRoadmap).toContain(
+      'feature/successor-fixture-shadow-authority-floor-and-gate'
+    );
+    expect(normalizedSuccessorRuntimeFixtureAdoptionRoadmap).toContain(
+      'feature/successor-fixture-shadow-adoption-proof'
     );
     expect(normalizedRealVmStopwatchTimingSealVisibilityRoadmap).toContain(
       'feature/real-vm-stopwatch-timing-validation-contract'
@@ -1568,7 +1608,12 @@ describe('MPRR transport docs alignment', () => {
       'MPRR-REQ-163',
       'MPRR-REQ-164',
       'MPRR-REQ-165',
-      'MPRR-REQ-166'
+      'MPRR-REQ-166',
+      'MPRR-REQ-167',
+      'MPRR-REQ-168',
+      'MPRR-REQ-169',
+      'MPRR-REQ-170',
+      'MPRR-REQ-171'
     ]) {
       expect(srs).toContain(reqId);
       expect(rtm).toContain(reqId);
@@ -1593,6 +1638,9 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizeWhitespace(srs)).toContain('first 4-phase writer or reader handshake');
     expect(normalizeWhitespace(srs)).toContain('resolve a packet timestamp to one published-readable paired segment');
     expect(normalizeWhitespace(srs)).toContain('cross-check that image against one screenshot fallback proof retained once per sealed segment');
+    expect(normalizeWhitespace(srs)).toContain('explicit-opt-in shadow path on the public `virtualbox-vm-guest-ready-from-zero` lane');
+    expect(normalizeWhitespace(srs)).toContain('advisory agent or operator assistance');
+    expect(normalizeWhitespace(srs)).toContain('current governed capture floor as authoritative');
     expect(normalizeWhitespace(srs)).toContain('actual successor runtime only on the governed self-test surface');
     expect(normalizeWhitespace(srs)).toContain('reader acknowledgement or read-position receipts');
     expect(normalizeWhitespace(srs)).toContain('fail closed if that measured lag exceeds `10` seconds');
@@ -1889,6 +1937,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('ADR-0040');
     expect(testPlan).toContain('ADR-0041');
     expect(testPlan).toContain('ADR-0042');
+    expect(testPlan).toContain('ADR-0043');
     expect(testPlan).toContain('TEST-UNIT-081');
     expect(testPlan).toContain('TEST-UNIT-083');
     expect(testPlan).toContain('TEST-UNIT-084');
@@ -1935,6 +1984,11 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('TEST-UNIT-125');
     expect(testPlan).toContain('TEST-UNIT-126');
     expect(testPlan).toContain('TEST-UNIT-127');
+    expect(testPlan).toContain('TEST-UNIT-128');
+    expect(testPlan).toContain('TEST-UNIT-129');
+    expect(testPlan).toContain('TEST-UNIT-130');
+    expect(testPlan).toContain('TEST-UNIT-131');
+    expect(testPlan).toContain('TEST-UNIT-132');
     expect(testPlan).toContain('TEST-UNIT-076');
     expect(testPlan).toContain('TEST-UNIT-077');
     expect(testPlan).toContain('machine-readable');

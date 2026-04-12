@@ -884,7 +884,7 @@ The real-VM guest-preparation automation verification package is anchored to
 The successor-schema deterministic agent-feedback verification package is
 anchored to `ADR-0021`, `ADR-0031`, `ADR-0032`, and `ADR-0041`.
 The successor-runtime implementation verification package is anchored to
-`ADR-0021`, `ADR-0031`, `ADR-0032`, `ADR-0041`, and `ADR-0042`.
+`ADR-0021`, `ADR-0031`, `ADR-0032`, `ADR-0041`, `ADR-0042`, and `ADR-0043`.
 
 - `TEST-UNIT-116`: run
   `tests/unit/loadSuccessorFeedbackSchemaProfileScript.test.ts`,
@@ -981,3 +981,28 @@ The successor-runtime implementation verification package is anchored to
   `published-readable` receipt to the packet-derived image proof on this
   machine, fails closed above the governed `10-second` budget, and rejects
   runtime drift from the successor contract frozen by `ADR-0041`
+- `TEST-UNIT-128`: run `tests/unit/mprrTransportDocs.test.ts` and prove the
+  first downstream successor adoption remains one explicit-opt-in shadow path
+  on `virtualbox-vm-guest-ready-from-zero`, under the same real attempt root,
+  without mutating governed transport schema `1.0` or replacing the current raw
+  replay family as the authority floor
+- `TEST-UNIT-129`: run `tests/unit/mprrTransportDocs.test.ts` and prove the
+  downstream shadow path is planned to emit paired sealed successor short and
+  long artifacts under the same real attempt root with shared `segmentId`,
+  published-readable receipts, the governed `10-second` target, and one
+  same-segment screenshot fallback proof per retained shadow segment
+- `TEST-UNIT-130`: run `tests/unit/mprrTransportDocs.test.ts` and prove the
+  first downstream shadow reader is planned to resolve real fixture packet
+  timestamps to published-readable successor shadow segments, reconstruct
+  byte-equivalent packet-derived images, cross-check them against same-segment
+  screenshot fallback proof, and classify the result as advisory agent or
+  operator assistance
+- `TEST-UNIT-131`: run `tests/unit/mprrTransportDocs.test.ts` and prove the
+  downstream shadow adoption package preserves the current governed capture,
+  raw replay family, and stop-path authority as the required floor while
+  successor shadow outcomes are introduced and classified explicitly
+- `TEST-UNIT-132`: run `tests/unit/mprrTransportDocs.test.ts` and prove the
+  next downstream proof package is planned to retain one real
+  `virtualbox-vm-guest-ready-from-zero` attempt showing successor shadow
+  emission, `10-second` feedback-budget compliance, same-segment screenshot
+  fallback cross-check, and explicit shadow authority classification
