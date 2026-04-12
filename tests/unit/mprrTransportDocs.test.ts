@@ -138,6 +138,12 @@ describe('MPRR transport docs alignment', () => {
     const normalizedWindowsZeroCopyPacketHarnessAdr = normalizeWhitespace(
       windowsZeroCopyPacketHarnessAdr
     );
+    const realVmOperatorControlAdr = read(
+      'docs/architecture/adr/ADR-0033-real-vm-operator-control-first-gate-before-zero-lineage-kickoff.md'
+    );
+    const normalizedRealVmOperatorControlAdr = normalizeWhitespace(
+      realVmOperatorControlAdr
+    );
     const windowsHostCaptureProcedureProfile = read(
       'procedures/vi-history-suite/windows-host-review-capture.procedure-profile.json'
     );
@@ -245,6 +251,9 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain(
       'ADR-0032-windows-zero-copy-packet-harness-cli-boundary.md'
     );
+    expect(readme).toContain(
+      'ADR-0033-real-vm-operator-control-first-gate-before-zero-lineage-kickoff.md'
+    );
     expect(readme).toContain('mprr-windows-zero-copy-ring-buffer-roadmap.md');
     expect(readme).toContain('docs/research/windows/zero-copy-ring-buffer/');
     expect(normalizedReadme).toContain('machine-readable provenance manifest');
@@ -255,6 +264,7 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedReadme).toContain('repo-owned self-test surface');
     expect(normalizedReadme).toContain('dual-packet-stream TDMS architecture');
     expect(normalizedReadme).toContain('Windows-first zero-copy ring-buffer phase');
+    expect(normalizedReadme).toContain('operator-control surface before kickoff begins');
     expect(normalizedReadme).toContain('bounded-memory rolling-block substrate');
     expect(normalizedReadme).toContain('dual-packet-correlation-receipt.json');
     expect(normalizedReadme).toContain('short-packet-analysis-summary.json');
@@ -276,6 +286,7 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain('review:capture:self-test:dual-packet-optimization');
     expect(readme).toContain('review:capture:self-test:dual-packet-consolidate');
     expect(readme).toContain('review:capture:self-test:dual-packet-gate');
+    expect(readme).toContain('review:capture:vm-operator-control:host');
     expect(readme).toContain('post-seal-consolidation');
     expect(readme).toContain('dual-packet-fail-closed-gate');
     expect(readme).toContain('dual-packet-consolidation-receipt.json');
@@ -919,6 +930,13 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedWindowsZeroCopyPacketHarnessAdr).toContain(
       'zero-copy ring proof tool shall evolve to consume harness output'
     );
+    expect(normalizedRealVmOperatorControlAdr).toContain(
+      'separate attempt-scoped operator-control surface before zero-lineage kickoff begins'
+    );
+    expect(normalizedRealVmOperatorControlAdr).toContain('vm-operator-control-state.json');
+    expect(normalizedRealVmOperatorControlAdr).toContain(
+      'operator-control/surface/vm-operator-control-surface-session.json'
+    );
     expect(normalizedWindowsZeroCopyConceptCrosswalk).toContain('DualPacketTransport.cs');
     expect(normalizedWindowsZeroCopyConceptCrosswalk).toContain(
       'runReviewCaptureSelfTestDualPacketLiveCapture.js'
@@ -1183,7 +1201,10 @@ describe('MPRR transport docs alignment', () => {
       'MPRR-REQ-112',
       'MPRR-REQ-113',
       'MPRR-REQ-114',
-      'MPRR-REQ-121'
+      'MPRR-REQ-121',
+      'MPRR-REQ-122',
+      'MPRR-REQ-123',
+      'MPRR-REQ-124'
     ]) {
       expect(srs).toContain(reqId);
       expect(rtm).toContain(reqId);
@@ -1280,6 +1301,9 @@ describe('MPRR transport docs alignment', () => {
       'TEST-UNIT-081',
       'TEST-UNIT-082',
       'TEST-UNIT-083',
+      'TEST-UNIT-084',
+      'TEST-UNIT-085',
+      'TEST-UNIT-086',
       'TEST-INTEG-001',
       'TEST-INTEG-002'
     ]) {
@@ -1344,6 +1368,9 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('runVirtualBoxVmGuestKickoffProcedureLaneScript.test.ts');
     expect(testPlan).toContain('runVirtualBoxVmGuestPreparationProcedureLaneScript.test.ts');
     expect(testPlan).toContain('runVirtualBoxVmGuestReadyFromZeroProcedureLaneScript.test.ts');
+    expect(testPlan).toContain('vmOperatorControlStateScript.test.ts');
+    expect(testPlan).toContain('startVmAttemptOperatorControlSurfaceScript.test.ts');
+    expect(testPlan).toContain('reviewCaptureVmOperatorControlSurfaceDotnet.test.ts');
     expect(testPlan).toContain('runZeroLineageStartupWatchdogScript.test.ts');
     expect(testPlan).toContain('zeroLineageStalledKickoffProof.test.ts');
     expect(testPlan).toContain('runVirtualBoxVmGuestCaptureProcedureLaneScript.test.ts');
@@ -1410,8 +1437,12 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('ADR-0030');
     expect(testPlan).toContain('ADR-0031');
     expect(testPlan).toContain('ADR-0032');
+    expect(testPlan).toContain('ADR-0033');
     expect(testPlan).toContain('TEST-UNIT-081');
     expect(testPlan).toContain('TEST-UNIT-083');
+    expect(testPlan).toContain('TEST-UNIT-084');
+    expect(testPlan).toContain('TEST-UNIT-085');
+    expect(testPlan).toContain('TEST-UNIT-086');
     expect(testPlan).toContain('TEST-UNIT-076');
     expect(testPlan).toContain('TEST-UNIT-077');
     expect(testPlan).toContain('machine-readable');

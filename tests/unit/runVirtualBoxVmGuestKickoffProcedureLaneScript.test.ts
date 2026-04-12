@@ -116,6 +116,83 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
     expect(options.seedPort).toBe(3080);
   });
 
+  it('fails closed before kickoff bootstrapping when the shared VM operator-control session requests stop', async () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-kickoff-stop-'));
+    const operatorControlStatePath = path.join(
+      tempRoot,
+      'operator-control',
+      'vm-operator-control-state.json'
+    );
+    const stopRequestPath = path.join(
+      tempRoot,
+      'operator-control',
+      'requests',
+      'stop-request.json'
+    );
+    fs.mkdirSync(path.dirname(operatorControlStatePath), { recursive: true });
+    fs.mkdirSync(path.dirname(stopRequestPath), { recursive: true });
+    fs.writeFileSync(
+      operatorControlStatePath,
+      `${JSON.stringify(
+        {
+          schemaVersion: 'vm-operator-control-state-v1',
+          controlSessionState: 'trigger-issued',
+          authoritativeOutcome: 'pending'
+        },
+        null,
+        2
+      )}\n`,
+      'utf8'
+    );
+    fs.writeFileSync(
+      stopRequestPath,
+      `${JSON.stringify(
+        {
+          schemaVersion: 'vm-operator-control-request-v1',
+          requestType: 'stop',
+          requestedAtUtc: '2026-04-11T05:09:00.000Z',
+          sourceControlId: 'off-target-stop-control'
+        },
+        null,
+        2
+      )}\n`,
+      'utf8'
+    );
+    const runBootstrapImpl = vi.fn();
+
+    await expect(
+      runVirtualBoxVmGuestKickoffProcedureLane(
+        {
+          procedureProfilePath: '/tmp/vihs-vm-guest-kickoff-procedure-profile.json',
+          attemptId: 'vihs-vm-guest-kickoff-stop',
+          outputRoot: tempRoot,
+          operatorControl: {
+            statePath: operatorControlStatePath,
+            stopRequestPath,
+            abortRequestPath: path.join(tempRoot, 'operator-control', 'requests', 'abort-request.json')
+          }
+        },
+        {
+          now: new Date('2026-04-11T05:10:00.000Z'),
+          loadProcedureProfileImpl: () => buildKickoffProfile(),
+          enforceFixtureSelfTestGateImpl: () => ({
+            gateStatus: 'authoritative',
+            evaluatedAtUtc: '2026-04-11T05:10:00.000Z',
+            nextAdvisedAction: 'allow-downstream-promotion'
+          }),
+          runBootstrapImpl
+        }
+      )
+    ).rejects.toThrow('operator-control-stop-requested-during-kickoff');
+
+    expect(runBootstrapImpl).not.toHaveBeenCalled();
+    expect(JSON.parse(fs.readFileSync(operatorControlStatePath, 'utf8'))).toMatchObject({
+      controlSessionState: 'stop-requested',
+      authoritativeOutcome: 'pending'
+    });
+    expect(fs.existsSync(stopRequestPath)).toBe(false);
+  });
+
   it('retains one authoritative launched receipt when the kickoff proof boundaries succeed', async () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-kickoff-success-'));
     const progressStatePath = path.join(

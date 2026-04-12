@@ -37,7 +37,8 @@ describe('loadProcedureProfile helper', () => {
     expect(profile.operatorWorkflow).toEqual({
       canonicalLiveTarget: 'windows-primary-laptop-screen',
       operatorObservationSurface: 'secondary-monitor',
-      requiresSecondaryMonitorForObservation: true
+      requiresSecondaryMonitorForObservation: true,
+      operatorControl: null
     });
   });
 
@@ -53,6 +54,8 @@ describe('loadProcedureProfile helper', () => {
       fixtureProfilePath: expect.stringContaining('fixtures/vi-history-suite.fixture-profile.json'),
       attemptIdPrefix: 'vihs-host-replay',
       requiresLowerLayerSelfTestGate: true,
+      requiresOperatorStartGate: false,
+      operatorStartCountdownSeconds: null,
       canonicalLiveTarget: 'windows-primary-laptop-screen',
       operatorObservationSurface: 'secondary-monitor',
       requiresSecondaryMonitorForObservation: true
@@ -82,7 +85,8 @@ describe('loadProcedureProfile helper', () => {
     expect(profile.operatorWorkflow).toEqual({
       canonicalLiveTarget: 'windows-primary-laptop-screen',
       operatorObservationSurface: 'secondary-monitor',
-      requiresSecondaryMonitorForObservation: true
+      requiresSecondaryMonitorForObservation: true,
+      operatorControl: null
     });
   });
 
@@ -212,6 +216,19 @@ describe('loadProcedureProfile helper', () => {
         '/mnt/c/home/sveld/code/standards/mprr/procedures/vi-history-suite/virtualbox-vm-guest-kickoff.procedure-profile.json',
       preparationProcedureProfilePath:
         '/mnt/c/home/sveld/code/standards/mprr/procedures/vi-history-suite/virtualbox-vm-guest-preparation.procedure-profile.json'
+    });
+    expect(profile.operatorWorkflow).toEqual({
+      canonicalLiveTarget: 'windows-primary-laptop-screen',
+      operatorObservationSurface: 'secondary-monitor',
+      requiresSecondaryMonitorForObservation: true,
+      operatorControl: {
+        requireStartGateBeforeKickoff: true,
+        countdownSeconds: 5,
+        startAcceptanceTimeoutMs: 7200000,
+        targetMonitorControlId: 'target-monitor-start-control',
+        offTargetStopControlId: 'off-target-stop-control',
+        emergencyAbortHotkey: 'Ctrl+Shift+F12'
+      }
     });
   });
 });

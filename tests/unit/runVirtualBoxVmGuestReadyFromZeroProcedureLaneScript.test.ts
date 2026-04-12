@@ -50,8 +50,49 @@ function buildReadyFromZeroProfile(
     operatorWorkflow: {
       canonicalLiveTarget: 'windows-primary-laptop-screen',
       operatorObservationSurface: 'secondary-monitor',
-      requiresSecondaryMonitorForObservation: true
+      requiresSecondaryMonitorForObservation: true,
+      operatorControl: {
+        requireStartGateBeforeKickoff: true,
+        countdownSeconds: 5,
+        startAcceptanceTimeoutMs: 7200000,
+        targetMonitorControlId: 'target-monitor-start-control',
+        offTargetStopControlId: 'off-target-stop-control',
+        emergencyAbortHotkey: 'Ctrl+Shift+F12'
+      }
     }
+  };
+}
+
+function buildOperatorControlGateDeps(tempRoot: string) {
+  return {
+    startVmAttemptOperatorControlSurfaceImpl: vi.fn((options: Record<string, unknown>) => {
+      fs.mkdirSync(path.dirname(options.statePath as string), { recursive: true });
+      fs.writeFileSync(
+        options.statePath as string,
+        `${JSON.stringify(
+          {
+            schemaVersion: 'vm-operator-control-state-v1',
+            controlSessionState: 'armed',
+            authoritativeOutcome: 'pending'
+          },
+          null,
+          2
+        )}\n`,
+        'utf8'
+      );
+      return {
+        schemaVersion: 'vm-operator-control-surface-session-v1',
+        attemptId: 'vihs-vm-guest-ready-from-zero-test',
+        processId: 6262,
+        statePath: options.statePath,
+        startRequestPath: options.startRequestPath,
+        stopRequestPath: options.stopRequestPath,
+        abortRequestPath: options.abortRequestPath,
+        sessionReceiptPath: options.sessionReceiptPath,
+        countdownSeconds: 5
+      };
+    }),
+    waitForVmOperatorStartAcceptanceImpl: vi.fn()
   };
 }
 
@@ -76,6 +117,102 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
     expect(options.targetFps).toBe(12);
     expect(options.seedPort).toBe(3080);
     expect(options.waitTimeoutMs).toBe(7200000);
+    expect(options.operatorControlPaths).toMatchObject({
+      statePath: expect.stringContaining('/operator-control/vm-operator-control-state.json'),
+      startRequestPath: expect.stringContaining('/operator-control/requests/start-request.json'),
+      stopRequestPath: expect.stringContaining('/operator-control/requests/stop-request.json'),
+      abortRequestPath: expect.stringContaining('/operator-control/requests/abort-request.json')
+    });
+  });
+
+  it('launches the VM operator-control surface and requires start acceptance before kickoff begins', async () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-ready-from-zero-gate-'));
+    const events: string[] = [];
+    const startVmAttemptOperatorControlSurfaceImpl = vi.fn((options: Record<string, unknown>) => {
+      events.push('surface-started');
+      fs.mkdirSync(path.dirname(options.statePath as string), { recursive: true });
+      fs.writeFileSync(
+        options.statePath as string,
+        `${JSON.stringify(
+          {
+            schemaVersion: 'vm-operator-control-state-v1',
+            controlSessionState: 'armed',
+            authoritativeOutcome: 'pending'
+          },
+          null,
+          2
+        )}\n`,
+        'utf8'
+      );
+      return {
+        schemaVersion: 'vm-operator-control-surface-session-v1',
+        attemptId: 'vihs-vm-guest-ready-from-zero-gate',
+        processId: 9191,
+        statePath: options.statePath,
+        startRequestPath: options.startRequestPath,
+        stopRequestPath: options.stopRequestPath,
+        abortRequestPath: options.abortRequestPath,
+        sessionReceiptPath: options.sessionReceiptPath,
+        countdownSeconds: 5
+      };
+    });
+    const waitForVmOperatorStartAcceptanceImpl = vi.fn(() => {
+      events.push('start-accepted');
+    });
+    const runVirtualBoxVmGuestKickoffProcedureLaneImpl = vi.fn(async (options: Record<string, unknown>) => {
+      events.push('kickoff-started');
+      return {
+        files: { receiptPath: path.join(tempRoot, 'kickoff', 'kickoff-receipt.json') },
+        authorityStatus: 'authoritative',
+        kickoffStatus: 'launched',
+        attemptId: 'vihs-vm-guest-ready-from-zero-gate',
+        vmProfileId: 'ubuntu-24.04-lts-desktop-amd64',
+        vmName: 'vi-history-suite-ubuntu-24.04.4',
+        outputDirectory: path.join(tempRoot, 'kickoff-output'),
+        kickoffDirectory: path.join(tempRoot, 'kickoff'),
+        operatorControl: options.operatorControl
+      };
+    });
+
+    const receipt = await runVirtualBoxVmGuestReadyFromZeroProcedureLane(
+      {
+        procedureProfilePath: '/tmp/vihs-vm-guest-ready-from-zero-procedure-profile.json',
+        outputRoot: tempRoot,
+        attemptId: 'vihs-vm-guest-ready-from-zero-gate'
+      },
+      {
+        now: new Date('2026-04-11T06:05:00.000Z'),
+        loadProcedureProfileImpl: () => buildReadyFromZeroProfile(),
+        startVmAttemptOperatorControlSurfaceImpl,
+        waitForVmOperatorStartAcceptanceImpl,
+        runVirtualBoxVmGuestKickoffProcedureLaneImpl,
+        runVirtualBoxVmGuestPreparationProcedureLaneImpl: vi.fn(() => ({
+          files: { receiptPath: path.join(tempRoot, 'prep', 'prep-receipt.json') },
+          authorityStatus: 'authoritative',
+          preparationStatus: 'prepared',
+          vmProfileId: 'ubuntu-24.04-lts-desktop-amd64',
+          vmName: 'vi-history-suite-ubuntu-24.04.4',
+          outputDirectory: path.join(tempRoot, 'prep-output'),
+          guestReadyReceipt: {
+            guestReadyReceiptPath: path.join(tempRoot, 'ready', 'virtualbox-vm-guest-ready-receipt.json'),
+            authorityStatus: 'authoritative',
+            vmProfileId: 'ubuntu-24.04-lts-desktop-amd64',
+            vmName: 'vi-history-suite-ubuntu-24.04.4',
+            guestPlatformId: 'virtualbox-ubuntu-24.04.4-desktop',
+            installedExtensionId: 'svelderrainruiz.vi-history-suite',
+            capturedAt: '2026-04-11T06:08:00.000Z'
+          }
+        }))
+      }
+    );
+
+    expect(events).toEqual(['surface-started', 'start-accepted', 'kickoff-started']);
+    expect(startVmAttemptOperatorControlSurfaceImpl).toHaveBeenCalledTimes(1);
+    expect(waitForVmOperatorStartAcceptanceImpl).toHaveBeenCalledTimes(1);
+    expect(runVirtualBoxVmGuestKickoffProcedureLaneImpl).toHaveBeenCalledTimes(1);
+    expect(receipt.operatorControl).toMatchObject({
+      statePath: expect.stringContaining('/operator-control/vm-operator-control-state.json')
+    });
   });
 
   it('retains one authoritative combined receipt when kickoff and preparation both succeed', async () => {
@@ -91,6 +228,7 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
       {
         now: new Date('2026-04-11T06:05:00.000Z'),
         loadProcedureProfileImpl: () => buildReadyFromZeroProfile(),
+        ...buildOperatorControlGateDeps(tempRoot),
         runVirtualBoxVmGuestKickoffProcedureLaneImpl: vi.fn(async () => ({
           files: { receiptPath: kickoffReceiptPath },
           authorityStatus: 'authoritative',
@@ -141,6 +279,7 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
       {
         now: new Date('2026-04-11T06:10:00.000Z'),
         loadProcedureProfileImpl: () => buildReadyFromZeroProfile(),
+        ...buildOperatorControlGateDeps(tempRoot),
         runVirtualBoxVmGuestKickoffProcedureLaneImpl: vi.fn(async () => ({
           files: { receiptPath: path.join(tempRoot, 'kickoff', 'kickoff-receipt.json') },
           authorityStatus: 'non-authoritative',
@@ -239,6 +378,7 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
       {
         now: new Date('2026-04-11T06:09:00.000Z'),
         loadProcedureProfileImpl: () => buildReadyFromZeroProfile(),
+        ...buildOperatorControlGateDeps(tempRoot),
         runVirtualBoxVmGuestKickoffProcedureLaneImpl: vi.fn(async () => ({
           files: { receiptPath: path.join(tempRoot, 'kickoff', 'kickoff-receipt.json') },
           authorityStatus: 'authoritative',

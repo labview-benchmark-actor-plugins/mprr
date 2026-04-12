@@ -33,6 +33,12 @@ const {
   updateVmLiveProgressState,
   upsertStage
 } = require('./vmLiveProgressState.js');
+const {
+  consumeOperatorControlRequest,
+  readJsonIfExists: readVmOperatorControlStateIfExists,
+  setVmOperatorControlSessionState,
+  updateVmOperatorControlState
+} = require('./vmOperatorControlState.js');
 
 const receiptFileName = 'virtualbox-vm-guest-preparation-receipt.json';
 const defaultWaitTimeoutMs = 7200000;
@@ -393,6 +399,90 @@ function summarizeGuestReadyReceipt(receipt) {
   };
 }
 
+function summarizeOperatorControlSession(operatorControl, deps = {}) {
+  if (!operatorControl?.statePath) {
+    return null;
+  }
+
+  const state = readVmOperatorControlStateIfExists(operatorControl.statePath, deps);
+  return {
+    statePath: operatorControl.statePath,
+    sessionReceiptPath: operatorControl.sessionReceiptPath ?? null,
+    startRequestPath: operatorControl.startRequestPath ?? null,
+    stopRequestPath: operatorControl.stopRequestPath ?? null,
+    abortRequestPath: operatorControl.abortRequestPath ?? null,
+    processId: operatorControl.processId ?? null,
+    countdownSeconds: operatorControl.countdownSeconds ?? null,
+    controlSessionState: state?.controlSessionState ?? null,
+    finalStopDisposition: state?.finalStopDisposition ?? null,
+    authoritativeOutcome: state?.authoritativeOutcome ?? null
+  };
+}
+
+function updateOperatorControlState(operatorControl, updater, deps = {}) {
+  if (!operatorControl?.statePath) {
+    return null;
+  }
+
+  return updateVmOperatorControlState(operatorControl.statePath, updater, {}, deps);
+}
+
+function throwIfOperatorControlInterrupted(operatorControl, deps = {}, location = 'preparation') {
+  if (!operatorControl?.statePath) {
+    return null;
+  }
+
+  const abortRequest = consumeOperatorControlRequest(operatorControl.abortRequestPath, deps);
+  if (abortRequest) {
+    updateOperatorControlState(
+      operatorControl,
+      (state) => {
+        setVmOperatorControlSessionState(
+          state,
+          'abort-requested',
+          {
+            actor: 'operator',
+            detail: `Operator abort request arrived during ${location}.`,
+            summary: `Operator abort requested during ${location}. MPRR is cleaning up the zero-lineage VM procedure.`,
+            operatorInstruction: 'Wait while MPRR aborts the VM attempt and destroys the lineage.',
+            finalStopDisposition: 'abort-requested',
+            authoritativeOutcome: 'non-authoritative'
+          }
+        );
+        return state;
+      },
+      deps
+    );
+    throw new Error(`operator-control-abort-requested-during-${location}`);
+  }
+
+  const stopRequest = consumeOperatorControlRequest(operatorControl.stopRequestPath, deps);
+  if (stopRequest) {
+    updateOperatorControlState(
+      operatorControl,
+      (state) => {
+        setVmOperatorControlSessionState(
+          state,
+          'stop-requested',
+          {
+            actor: 'operator',
+            detail: `Operator stop request arrived during ${location}.`,
+            summary: `Operator stop requested during ${location}. MPRR is sealing and cleaning up the zero-lineage VM procedure.`,
+            operatorInstruction: 'Wait while MPRR seals the attempt and destroys the lineage.',
+            finalStopDisposition: 'operator-stop-requested',
+            authoritativeOutcome: 'non-authoritative'
+          }
+        );
+        return state;
+      },
+      deps
+    );
+    throw new Error(`operator-control-stop-requested-during-${location}`);
+  }
+
+  return null;
+}
+
 function buildSkippedDestroyResult(reason) {
   return {
     attempted: false,
@@ -667,6 +757,7 @@ function resolveEffectiveOptions(parsed, deps = {}) {
     outputRoot,
     outputDirectory,
     progressStatePath: kickoffReceipt?.progressSurface?.statePath ?? null,
+    operatorControl: kickoffReceipt?.operatorControl ?? null,
     readyProcedureProfilePath: procedureProfile.guestPreparation.readyProcedureProfilePath,
     files: {
       receiptPath: path.join(outputDirectory, receiptFileName),
@@ -698,6 +789,7 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
   const pollAttempts = [];
   const nonAuthoritativeReasons = [];
   const kickoffSummary = summarizeKickoffReceipt(options.kickoffReceipt);
+  const operatorControlSummary = summarizeOperatorControlSession(options.operatorControl, deps);
   const checks = {
     guestPasswordFile: {
       status: checkStatus(existsSyncImpl(options.guestPasswordFilePath)),
@@ -816,6 +908,8 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
       throw new Error(nonAuthoritativeReasons.join('; '));
     }
 
+    throwIfOperatorControlInterrupted(options.operatorControl, deps, 'preparation');
+
     const vmLookupResult = runVBoxManageImpl(
       vboxManageCommand,
       ['showvminfo', options.vmName, '--machinereadable'],
@@ -872,6 +966,7 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
 
     const deadline = nowMsImpl() + options.waitTimeoutMs;
     while (nowMsImpl() <= deadline) {
+      throwIfOperatorControlInterrupted(options.operatorControl, deps, 'preparation');
       const vmStateResult = runVBoxManageImpl(
         vboxManageCommand,
         ['showvminfo', options.vmName, '--machinereadable'],
@@ -937,6 +1032,7 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
         }
       }
 
+      throwIfOperatorControlInterrupted(options.operatorControl, deps, 'preparation');
       const guestProbeResult = runVBoxManageImpl(
         vboxManageCommand,
         [
@@ -1029,6 +1125,7 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
         }
 
         if (!baseBootstrapAttempted) {
+          throwIfOperatorControlInterrupted(options.operatorControl, deps, 'preparation');
           updatePreparationLiveProgress(
             options.progressStatePath,
             options,
@@ -1083,6 +1180,7 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
           writeText(options.files.bootstrapStdoutPath, baseBootstrapResult.stdout, deps);
           writeText(options.files.bootstrapStderrPath, baseBootstrapResult.stderr, deps);
           baseBootstrapAttempted = true;
+          throwIfOperatorControlInterrupted(options.operatorControl, deps, 'preparation');
           if (baseBootstrapResult.status !== 0) {
             throw new Error(
               `guest-base-bootstrap-failed: ${baseBootstrapResult.stderr.trim() || baseBootstrapResult.stdout.trim() || 'unknown error'}`
@@ -1150,6 +1248,7 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
         );
       }
 
+      throwIfOperatorControlInterrupted(options.operatorControl, deps, 'preparation');
       sleepImpl(options.pollIntervalMs);
     }
 
@@ -1162,6 +1261,7 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
     }
 
     if (!lastProbeSummary.codeCommandAvailable || !lastProbeSummary.extensionInstalled) {
+      throwIfOperatorControlInterrupted(options.operatorControl, deps, 'preparation');
       updatePreparationLiveProgress(
         options.progressStatePath,
         options,
@@ -1223,6 +1323,7 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
       );
       writeText(options.files.installStdoutPath, installResult.stdout, deps);
       writeText(options.files.installStderrPath, installResult.stderr, deps);
+      throwIfOperatorControlInterrupted(options.operatorControl, deps, 'preparation');
       if (installResult.status !== 0) {
         throw new Error(
           `guest-provisioning-failed: ${installResult.stderr.trim() || installResult.stdout.trim() || 'unknown error'}`
@@ -1262,6 +1363,7 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
       writeText(options.files.installStderrPath, '', deps);
     }
 
+    throwIfOperatorControlInterrupted(options.operatorControl, deps, 'preparation');
     guestReadyReceipt = runVirtualBoxVmGuestReadyProbeImpl(
       {
         procedureProfilePath: options.readyProcedureProfilePath,
@@ -1352,6 +1454,7 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
       vmLifecycleEvents,
       restartRecoveryActions,
       kickoff: kickoffSummary,
+      operatorControl: operatorControlSummary,
       preProvisionSummary: lastProbeSummary,
       guestReadyReceipt: summarizeGuestReadyReceipt(guestReadyReceipt),
       nonAuthoritativeReasons: [],
@@ -1433,6 +1536,7 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
       vmLifecycleEvents,
       restartRecoveryActions,
       kickoff: kickoffSummary,
+      operatorControl: summarizeOperatorControlSession(options.operatorControl, deps),
       preProvisionSummary: lastProbeSummary,
       guestReadyReceipt: guestReadyReceipt ? summarizeGuestReadyReceipt(guestReadyReceipt) : null,
       nonAuthoritativeReasons,

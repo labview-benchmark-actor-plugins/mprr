@@ -338,6 +338,7 @@ function normalizeProcedureProfile(payload, profilePath, deps = {}) {
   }
 
   const operatorWorkflow = payload.operatorWorkflow ?? {};
+  const operatorControl = operatorWorkflow.operatorControl ?? null;
   const base = {
     profilePath,
     schemaVersion: payload.schemaVersion,
@@ -368,7 +369,37 @@ function normalizeProcedureProfile(payload, profilePath, deps = {}) {
       requiresSecondaryMonitorForObservation: requireBoolean(
         operatorWorkflow.requiresSecondaryMonitorForObservation,
         'operatorWorkflow.requiresSecondaryMonitorForObservation'
-      )
+      ),
+      operatorControl: operatorControl
+        ? {
+            requireStartGateBeforeKickoff: requireBoolean(
+              operatorControl.requireStartGateBeforeKickoff,
+              'operatorWorkflow.operatorControl.requireStartGateBeforeKickoff'
+            ),
+            countdownSeconds: requireInteger(
+              operatorControl.countdownSeconds,
+              'operatorWorkflow.operatorControl.countdownSeconds',
+              3
+            ),
+            startAcceptanceTimeoutMs: requireInteger(
+              operatorControl.startAcceptanceTimeoutMs,
+              'operatorWorkflow.operatorControl.startAcceptanceTimeoutMs',
+              1
+            ),
+            targetMonitorControlId: requireNonEmptyString(
+              operatorControl.targetMonitorControlId,
+              'operatorWorkflow.operatorControl.targetMonitorControlId'
+            ),
+            offTargetStopControlId: requireNonEmptyString(
+              operatorControl.offTargetStopControlId,
+              'operatorWorkflow.operatorControl.offTargetStopControlId'
+            ),
+            emergencyAbortHotkey: requireNonEmptyString(
+              operatorControl.emergencyAbortHotkey,
+              'operatorWorkflow.operatorControl.emergencyAbortHotkey'
+            )
+          }
+        : null
     }
   };
 
@@ -423,7 +454,11 @@ function summarizeProcedureProfile(profile) {
     canonicalLiveTarget: profile.operatorWorkflow.canonicalLiveTarget,
     operatorObservationSurface: profile.operatorWorkflow.operatorObservationSurface,
     requiresSecondaryMonitorForObservation:
-      profile.operatorWorkflow.requiresSecondaryMonitorForObservation
+      profile.operatorWorkflow.requiresSecondaryMonitorForObservation,
+    requiresOperatorStartGate:
+      profile.operatorWorkflow.operatorControl?.requireStartGateBeforeKickoff ?? false,
+    operatorStartCountdownSeconds:
+      profile.operatorWorkflow.operatorControl?.countdownSeconds ?? null
   };
 }
 
