@@ -117,7 +117,14 @@ replace `short.tdms` or `long.tdms` as the primary retained evidence.
    authoritative, non-authoritative, failed, or deferred while preserving the
    raw replay boundary.
    Current retained slice:
-   Not yet implemented. This is now the next branch.
+   Implemented in
+   `scripts/runReviewCaptureRealAttemptStreamingConsolidationProof.js`,
+   `tests/unit/runReviewCaptureRealAttemptStreamingConsolidationProofScript.test.ts`,
+   and the package command
+   `fixture:vihs:proof:real-attempt-streaming-consolidation`. The retained
+   proof receipt now packages the raw replay boundary, portable replay outcome,
+   and ready-from-zero visibility evidence into one governed portability proof
+   surface without reopening the lower-layer contracts.
 
 ## Notes
 

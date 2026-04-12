@@ -459,6 +459,7 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain('fixture:vihs:procedure:vm-guest-kickoff');
     expect(readme).toContain('fixture:vihs:procedure:vm-guest-ready');
     expect(readme).toContain('fixture:vihs:proof:real-vm-stopwatch-seal');
+    expect(readme).toContain('fixture:vihs:proof:real-attempt-streaming-consolidation');
     expect(readme).toContain('fixture:vihs:procedure:vm-guest-ready-probe');
     expect(readme).toContain('review:capture:live-progress:host');
     expect(readme).toContain('destroy-on-non-authoritative');
