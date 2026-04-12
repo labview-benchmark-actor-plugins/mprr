@@ -168,6 +168,12 @@ describe('MPRR transport docs alignment', () => {
     const normalizedRealVmDualPacketExportAdr = normalizeWhitespace(
       realVmDualPacketExportAdr
     );
+    const realAttemptStreamingConsolidationAdr = read(
+      'docs/architecture/adr/ADR-0038-real-attempt-streaming-post-seal-consolidation-for-portable-replay.md'
+    );
+    const normalizedRealAttemptStreamingConsolidationAdr = normalizeWhitespace(
+      realAttemptStreamingConsolidationAdr
+    );
     const windowsHostCaptureProcedureProfile = read(
       'procedures/vi-history-suite/windows-host-review-capture.procedure-profile.json'
     );
@@ -221,6 +227,12 @@ describe('MPRR transport docs alignment', () => {
     );
     const normalizedRealVmDualPacketExportRoadmap = normalizeWhitespace(
       realVmDualPacketExportRoadmap
+    );
+    const realAttemptStreamingConsolidationRoadmap = read(
+      'docs/architecture/roadmaps/real-attempt-streaming-consolidation-roadmap.md'
+    );
+    const normalizedRealAttemptStreamingConsolidationRoadmap = normalizeWhitespace(
+      realAttemptStreamingConsolidationRoadmap
     );
     const windowsZeroCopyResearchIndex = read(
       'docs/research/windows/zero-copy-ring-buffer/README.md'
@@ -308,10 +320,14 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain(
       'ADR-0037-real-attempt-raw-dual-packet-export-integration-for-replay-capable-capture-lanes.md'
     );
+    expect(readme).toContain(
+      'ADR-0038-real-attempt-streaming-post-seal-consolidation-for-portable-replay.md'
+    );
     expect(readme).toContain('mprr-windows-zero-copy-ring-buffer-roadmap.md');
     expect(readme).toContain('real-vm-live-self-test-gate-roadmap.md');
     expect(readme).toContain('real-vm-stopwatch-timing-and-seal-visibility-roadmap.md');
     expect(readme).toContain('real-vm-dual-packet-export-integration-roadmap.md');
+    expect(readme).toContain('real-attempt-streaming-consolidation-roadmap.md');
     expect(readme).toContain('docs/research/windows/zero-copy-ring-buffer/');
     expect(normalizedReadme).toContain('machine-readable provenance manifest');
     expect(normalizedReadme).toContain('page-topic and diagram index');
@@ -1051,6 +1067,28 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedRealVmDualPacketExportRoadmap).toContain(
       'feature/real-vm-dual-packet-export-proof'
     );
+    expect(normalizedRealAttemptStreamingConsolidationAdr).toContain(
+      'Real-Attempt Streaming Post-Seal Consolidation For Portable Replay'
+    );
+    expect(normalizedRealAttemptStreamingConsolidationAdr).toContain('streaming-safe');
+    expect(normalizedRealAttemptStreamingConsolidationAdr).toContain(
+      'raw replay family as the minimum replay boundary'
+    );
+    expect(normalizedRealAttemptStreamingConsolidationAdr).toContain(
+      'current in-memory reader'
+    );
+    expect(normalizedRealAttemptStreamingConsolidationRoadmap).toContain(
+      'feature/real-attempt-streaming-consolidation-contract'
+    );
+    expect(normalizedRealAttemptStreamingConsolidationRoadmap).toContain(
+      'feature/real-attempt-sequential-dual-packet-reader'
+    );
+    expect(normalizedRealAttemptStreamingConsolidationRoadmap).toContain(
+      'feature/real-attempt-streaming-consolidator-runtime'
+    );
+    expect(normalizedRealAttemptStreamingConsolidationRoadmap).toContain(
+      'feature/real-attempt-stop-lane-consolidation-integration'
+    );
     expect(normalizedRealVmOperatorControlReadyAdr).toContain(
       'vm-operator-control-surface-crash.json'
     );
@@ -1351,7 +1389,11 @@ describe('MPRR transport docs alignment', () => {
       'MPRR-REQ-136',
       'MPRR-REQ-137',
       'MPRR-REQ-138',
-      'MPRR-REQ-139'
+      'MPRR-REQ-139',
+      'MPRR-REQ-140',
+      'MPRR-REQ-141',
+      'MPRR-REQ-142',
+      'MPRR-REQ-143'
     ]) {
       expect(srs).toContain(reqId);
       expect(rtm).toContain(reqId);
@@ -1601,6 +1643,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('ADR-0035');
     expect(testPlan).toContain('ADR-0036');
     expect(testPlan).toContain('ADR-0037');
+    expect(testPlan).toContain('ADR-0038');
     expect(testPlan).toContain('TEST-UNIT-081');
     expect(testPlan).toContain('TEST-UNIT-083');
     expect(testPlan).toContain('TEST-UNIT-084');
@@ -1621,6 +1664,9 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('TEST-UNIT-099');
     expect(testPlan).toContain('TEST-UNIT-100');
     expect(testPlan).toContain('TEST-UNIT-101');
+    expect(testPlan).toContain('TEST-UNIT-102');
+    expect(testPlan).toContain('TEST-UNIT-103');
+    expect(testPlan).toContain('TEST-UNIT-104');
     expect(testPlan).toContain('TEST-UNIT-076');
     expect(testPlan).toContain('TEST-UNIT-077');
     expect(testPlan).toContain('machine-readable');
