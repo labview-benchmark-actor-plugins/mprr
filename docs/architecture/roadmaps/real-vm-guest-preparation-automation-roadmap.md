@@ -71,6 +71,7 @@ should be able to:
    automation step cleanly when operator cancellation arrives.
 
 3. `feature/real-vm-guest-preparation-docker-readiness-gate`
+   Implemented on `develop`.
    Requirements:
    `MPRR-REQ-152`
    Goal:
