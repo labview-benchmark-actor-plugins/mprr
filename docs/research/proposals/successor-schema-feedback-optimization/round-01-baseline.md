@@ -372,3 +372,59 @@ The proposal is narrower now, but a few decisions still matter before a roadmap 
    - successor only in experimental mode first
    - offline export from current `v1`
 
+## Round 5 Answers Captured
+
+Answered:
+1. The user agrees with `1 Hz` as the first-slice benchmark sampling default.
+2. The user agrees with `10-second` sealed segments as the first-slice publication target.
+3. The user agrees that short and long successor artifacts should publish under one paired segment identity.
+4. The user agrees that screenshot fallback proof should be taken once per sealed segment in the first slice.
+5. The user agrees that migration should begin as successor experimental mode first rather than default dual-write.
+
+## Round 5 Decisions And Recommendations
+
+These round-5 answers close the remaining first-order design questions that were still blocking honest roadmap work.
+
+1. First-slice benchmark cadence is fixed at `1 Hz`.
+2. First-slice sealed publication target is fixed at `10 seconds`.
+3. Successor short and long artifacts will publish under one paired sealed segment identity.
+4. Screenshot fallback proof will be retained once per sealed segment in the first slice.
+5. Migration will begin as successor experimental mode first, not default dual-write.
+
+## Roadmap Readiness Determination
+
+The proposal is now narrow enough to support a roadmap draft.
+
+Current roadmap-ready successor direction:
+
+- this is a successor transport/schema effort, not an in-place optimization of governed transport schema `1.0`
+- screenshots remain fallback proof and cross-check surfaces, but not the primary agent-feedback source
+- the first implementation roadmap should cover the successor capture/storage substrate and deterministic agent-feedback read path, not the dashboard UI itself
+- the first consumer path is sealed-only
+- the first-slice publication target is `10 seconds`
+- benchmark authority in the first slice is Windows host plus governed active capture volume only
+- benchmark cadence in the first slice is `1 Hz`, with `fresh` versus `carried-forward` explicitly represented
+- successor short and long artifacts publish under one paired sealed segment identity
+- packet timestamp is the first-class external lookup key, with frame ordinal and segment-plus-offset as secondary indexes
+- the synchronization-pattern is a real governed successor packet family, embedded in-band rather than stored in a separate third TDMS in the first slice
+- the synchronization-pattern serves parsing recovery and inter-packet timing measurement, while publication authority is handled separately by the 4-phase writer/reader handshake
+- the 4-phase handshake first governs writer/publisher to reader/consumer coordination at the sealed-segment boundary
+- successor short-packet frame-start gains general payload capability, with benchmark data as the first authoritative use
+- successor short-packet frame-end carries event summary in header and authoritative detailed events in payload
+- long-packet payload remains the authoritative source for reconstructing the image used for deterministic agent feedback
+- reconstructed packet-derived images should be byte-equivalent to the long-packet payload representation in the first slice
+- continuous measurement runs all the time during capture
+- continuous-measurement retention uses time-based segmentation plus storage-budget-based eviction
+- event-triggered persistence is expected to evolve from RAM-only rolling retention toward deletion of sealed TDMS artifacts under the new model
+- migration should begin in successor experimental mode first
+
+## Recommended Next Step
+
+The next step should be one roadmap and ADR package that does at least these things:
+
+1. define the successor packet families and their authority split
+2. define paired sealed segment publication and 4-phase handshake boundaries
+3. define first-slice continuous-measurement retention and eviction policy
+4. define the deterministic agent-feedback read path from timepoint to packet-derived image
+5. define migration from governed `v1` toward successor experimental mode
+
