@@ -15,10 +15,11 @@ const scriptPath = path.resolve(
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const script = require(scriptPath) as {
-  expectedPlaceholderArtifactSchema: string;
+  expectedLongArtifactSchema: string;
   expectedReceiptSchema: string;
   expectedRuntimeManifestSchema: string;
   expectedSegmentManifestSchema: string;
+  expectedShortArtifactSchema: string;
   parseArgs: (argv: string[]) => {
     helpRequested: boolean;
     json: boolean;
@@ -81,7 +82,7 @@ describe('runReviewCaptureSuccessorRuntimeSelfTestWriter script', () => {
       governedTransportSchemaId: '1.0',
       successorExperimentalSchemaId: 'successor-feedback-experimental-v1',
       mutatesGovernedTransportSchemaInPlace: false,
-      packetFamilyEmissionStatus: 'foundation-only',
+      packetFamilyEmissionStatus: 'packet-families-emitted',
       publicationMode: 'sealed-only',
       targetSegmentDurationSeconds: 10,
       segmentCount: 1,
@@ -109,7 +110,7 @@ describe('runReviewCaptureSuccessorRuntimeSelfTestWriter script', () => {
       runtimeMode: 'successor-experimental',
       governedTransportSchemaId: '1.0',
       successorExperimentalSchemaId: 'successor-feedback-experimental-v1',
-      packetFamilyEmissionStatus: 'foundation-only',
+      packetFamilyEmissionStatus: 'packet-families-emitted',
       segmentCount: 1,
       segmentsDirectoryName: 'segments'
     });
@@ -118,7 +119,9 @@ describe('runReviewCaptureSuccessorRuntimeSelfTestWriter script', () => {
       segmentId: 'mprr-successor-runtime-foundation-smoke-segment-0001',
       segmentOrdinal: 1,
       publicationState: 'sealed-not-yet-published-readable',
-      packetFamilyEmissionStatus: 'foundation-only',
+      packetFamilyEmissionStatus: 'packet-families-emitted',
+      shortPacketCount: 5,
+      longPacketCount: 4,
       shortArtifactRelativePath: 'segments/segment-0001/successor-short.tdms',
       longArtifactRelativePath: 'segments/segment-0001/successor-long.tdms',
       segmentManifestRelativePath: 'segments/segment-0001/successor-segment-manifest.json'
@@ -131,26 +134,35 @@ describe('runReviewCaptureSuccessorRuntimeSelfTestWriter script', () => {
       segmentId: 'mprr-successor-runtime-foundation-smoke-segment-0001',
       segmentOrdinal: 1,
       publicationState: 'sealed-not-yet-published-readable',
-      packetFamilyEmissionStatus: 'foundation-only',
+      packetFamilyEmissionStatus: 'packet-families-emitted',
       sharedSegmentIdentityField: 'segmentId',
-      targetSegmentDurationSeconds: 10
+      targetSegmentDurationSeconds: 10,
+      shortPacketCount: 5,
+      longPacketCount: 4,
+      shortSynchronizationPatternCount: 1,
+      longSynchronizationPatternCount: 2
     });
 
     const shortArtifact = readJson(shortArtifactPath);
     const longArtifact = readJson(longArtifactPath);
     expect(shortArtifact).toMatchObject({
-      schemaVersion: script.expectedPlaceholderArtifactSchema,
-      artifactRole: 'successor-short-packet-foundation',
+      schemaVersion: script.expectedShortArtifactSchema,
+      artifactRole: 'successor-short-packet-stream',
       attemptId: 'mprr-successor-runtime-foundation-smoke',
       segmentId: 'mprr-successor-runtime-foundation-smoke-segment-0001',
-      packetFamilyEmissionStatus: 'foundation-only'
+      packetFamilyEmissionStatus: 'packet-families-emitted',
+      packetCount: 5,
+      framePairCount: 2
     });
     expect(longArtifact).toMatchObject({
-      schemaVersion: script.expectedPlaceholderArtifactSchema,
-      artifactRole: 'successor-long-packet-foundation',
+      schemaVersion: script.expectedLongArtifactSchema,
+      artifactRole: 'successor-long-packet-stream',
       attemptId: 'mprr-successor-runtime-foundation-smoke',
       segmentId: 'mprr-successor-runtime-foundation-smoke-segment-0001',
-      packetFamilyEmissionStatus: 'foundation-only'
+      packetFamilyEmissionStatus: 'packet-families-emitted',
+      packetCount: 4,
+      authoritativeImageSource: true,
+      imageReconstructionMode: 'byte-equivalent'
     });
   });
 });

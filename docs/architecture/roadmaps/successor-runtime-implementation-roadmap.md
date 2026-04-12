@@ -68,7 +68,7 @@ runtime that can:
 
 2. `feature/successor-runtime-packet-family-emission`
    Status:
-   Planned.
+   Implemented on `develop`.
    Requirements:
    `MPRR-REQ-162`
    Goal:
@@ -80,6 +80,14 @@ runtime that can:
    - long-packet header `payloadByteCount`
    - in-band synchronization-pattern placement across the short and long
      streams
+   Current retained slice:
+   `scripts/runReviewCaptureSuccessorRuntimeSelfTestWriter.js`,
+   `scripts/runReviewCaptureSuccessorRuntimePacketFamilyEmission.js`, and
+   `tests/unit/runReviewCaptureSuccessorRuntimePacketFamilyEmissionScript.test.ts`
+   now retain real frame-start benchmark payloads, frame-end header summary
+   plus payload event detail, authoritative long-packet header
+   `payloadByteCount`, and governed synchronization-pattern placement across
+   the emitted short and long successor artifacts.
 
 3. `feature/successor-runtime-retention-and-eviction`
    Status:
