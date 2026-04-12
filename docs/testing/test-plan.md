@@ -898,11 +898,14 @@ anchored to `ADR-0021`, `ADR-0031`, `ADR-0032`, and `ADR-0041`.
   slice uses paired sealed short and long segments under one shared segment
   identity, one `10-second` target duration, packet timestamp as the primary
   external lookup key, and sealed-only first consumption
-- `TEST-UNIT-118`: review the same package and prove the successor packet
+- `TEST-UNIT-118`: run
+  `tests/unit/loadSuccessorFeedbackPacketFamiliesProfileScript.test.ts`,
+  `tests/unit/runReviewCaptureSuccessorPacketFamiliesContractScript.test.ts`,
+  and `tests/unit/mprrTransportDocs.test.ts` and prove the successor packet
   family gives frame-start general payload capability, frame-end header event
   summary plus payload event detail, one authoritative long-packet header
-  payload-size field, and byte-equivalent packet-derived image reconstruction
-  from long-packet payload
+  payload-size field, in-band synchronization-pattern placement, and
+  byte-equivalent packet-derived image reconstruction from long-packet payload
 - `TEST-UNIT-119`: review the same package and prove the first successor
   benchmark overlay is Windows-host plus governed active capture-volume only,
   sampled at `1 Hz`, with explicit `fresh` versus `carried-forward` semantics
