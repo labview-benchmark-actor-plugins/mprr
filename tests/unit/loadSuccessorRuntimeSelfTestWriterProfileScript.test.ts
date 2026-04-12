@@ -26,10 +26,12 @@ describe('loadSuccessorRuntimeSelfTestWriterProfile helper', () => {
       outputRoot: '/mnt/e/MPRR/review-capture-self-test-surface/successor-runtime-self-test',
       attemptIdPrefix: 'mprr-successor-runtime-self-test',
       runtimeManifestFileName: 'successor-runtime-manifest.json',
+      retentionManifestFileName: 'successor-runtime-retention-manifest.json',
       receiptFileName: 'successor-runtime-self-test-receipt.json',
       retainedProfileFileName: 'successor-runtime-self-test-writer-profile.json',
       segmentsDirectoryName: 'segments',
-      segmentDirectoryPrefix: 'segment-'
+      segmentDirectoryPrefix: 'segment-',
+      evictionReceiptsDirectoryName: 'eviction-receipts'
     });
     expect(profile.segmentFoundation).toEqual({
       publicationMode: 'sealed-only',
@@ -39,8 +41,17 @@ describe('loadSuccessorRuntimeSelfTestWriterProfile helper', () => {
       shortArtifactFileName: 'successor-short.tdms',
       longArtifactFileName: 'successor-long.tdms',
       segmentManifestFileName: 'successor-segment-manifest.json',
-      initialSegmentCount: 1,
+      initialSegmentCount: 3,
       packetFamilyEmissionStatus: 'foundation-only'
+    });
+    expect(profile.continuousMeasurementRetention).toEqual({
+      segmentationMode: 'time-based',
+      evictionMode: 'storage-budget-based',
+      storageBudgetScope: 'successor-artifact-root',
+      evictionPolicy: 'delete-oldest-sealed-segment-first',
+      storageBudgetBytes: 13000,
+      minimumRetainedSegmentCount: 2,
+      requiresEvictionReceipt: true
     });
   });
 
@@ -61,7 +72,9 @@ describe('loadSuccessorRuntimeSelfTestWriterProfile helper', () => {
       attemptIdPrefix: 'mprr-successor-runtime-self-test',
       publicationMode: 'sealed-only',
       targetSegmentDurationSeconds: 10,
-      initialSegmentCount: 1
+      initialSegmentCount: 3,
+      storageBudgetBytes: 13000,
+      minimumRetainedSegmentCount: 2
     });
   });
 });

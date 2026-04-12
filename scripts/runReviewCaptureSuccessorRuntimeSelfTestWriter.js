@@ -16,10 +16,15 @@ const {
 const {
   loadSuccessorFeedbackPacketFamiliesProfile
 } = require('./loadSuccessorFeedbackPacketFamiliesProfile.js');
+const {
+  loadSuccessorFeedbackBenchmarkOverlayRetentionProfile
+} = require('./loadSuccessorFeedbackBenchmarkOverlayRetentionProfile.js');
 
 const expectedReceiptSchema = 'mprr-successor-runtime-self-test-receipt-v1';
 const expectedRuntimeManifestSchema = 'mprr-successor-runtime-self-test-manifest-v1';
+const expectedRetentionManifestSchema = 'mprr-successor-runtime-retention-manifest-v1';
 const expectedSegmentManifestSchema = 'mprr-successor-runtime-segment-manifest-v1';
+const expectedEvictionReceiptSchema = 'mprr-successor-runtime-eviction-receipt-v1';
 const expectedShortArtifactSchema = 'mprr-successor-runtime-short-artifact-v1';
 const expectedLongArtifactSchema = 'mprr-successor-runtime-long-artifact-v1';
 
@@ -27,7 +32,7 @@ function getUsage() {
   return [
     'Usage: node scripts/runReviewCaptureSuccessorRuntimeSelfTestWriter.js [--profile-path <path>] [--output-dir <path>] [--attempt-id <id>] [--json] [--help]',
     '',
-    'Retain one explicit-opt-in successor runtime self-test writer foundation with one paired sealed successor segment root and one runtime manifest.'
+    'Retain one explicit-opt-in successor runtime self-test writer foundation with paired sealed successor segments, continuous-measurement retention, and retained eviction evidence.'
   ].join('\n');
 }
 
@@ -108,14 +113,48 @@ function isoAt(baseTime, offsetMilliseconds) {
   return new Date(baseTime.getTime() + offsetMilliseconds).toISOString();
 }
 
-function buildShortArtifact(packetFamiliesProfile, attemptId, segmentId) {
+function directorySizeBytes(filePath) {
+  const stats = fs.statSync(filePath);
+  if (stats.isFile()) {
+    return stats.size;
+  }
+
+  return fs
+    .readdirSync(filePath, { withFileTypes: true })
+    .reduce((total, entry) => total + directorySizeBytes(path.join(filePath, entry.name)), 0);
+}
+
+function buildBenchmarkMetrics(segmentOrdinal) {
+  return {
+    cpuUsagePercent: 16 + segmentOrdinal * 1.5,
+    ramUsageBytes: 8589934592 + segmentOrdinal * 16777216,
+    governedCaptureVolumeId: 'active-capture-volume',
+    activeTimePercent: 10 + segmentOrdinal * 1.2,
+    transferRateBytesPerSecond: 10485760 + segmentOrdinal * 524288,
+    availableStorageBytes: 812345678901 - segmentOrdinal * 11111111
+  };
+}
+
+function buildShortArtifact(
+  packetFamiliesProfile,
+  benchmarkOverlayProfile,
+  attemptId,
+  segmentId,
+  segmentOrdinal,
+  segmentDurationSeconds
+) {
   const baseTime = new Date('2026-04-12T00:00:00.000Z');
-  const frameOneId = 'frame-0001';
-  const frameTwoId = 'frame-0002';
-  const frameOneStartTimestamp = isoAt(baseTime, 0);
-  const frameOneEndTimestamp = isoAt(baseTime, 120);
-  const frameTwoStartTimestamp = isoAt(baseTime, 5000);
-  const frameTwoEndTimestamp = isoAt(baseTime, 5120);
+  const segmentBaseOffsetMilliseconds = (segmentOrdinal - 1) * segmentDurationSeconds * 1000;
+  const freshState = benchmarkOverlayProfile.benchmarkOverlay.freshnessSemantics.measuredState;
+  const carriedForwardState =
+    benchmarkOverlayProfile.benchmarkOverlay.freshnessSemantics.propagatedState;
+  const freshMetrics = buildBenchmarkMetrics(segmentOrdinal);
+  const frameOneId = `frame-${String((segmentOrdinal - 1) * 2 + 1).padStart(4, '0')}`;
+  const frameTwoId = `frame-${String((segmentOrdinal - 1) * 2 + 2).padStart(4, '0')}`;
+  const frameOneStartTimestamp = isoAt(baseTime, segmentBaseOffsetMilliseconds);
+  const frameOneEndTimestamp = isoAt(baseTime, segmentBaseOffsetMilliseconds + 120);
+  const frameTwoStartTimestamp = isoAt(baseTime, segmentBaseOffsetMilliseconds + 5000);
+  const frameTwoEndTimestamp = isoAt(baseTime, segmentBaseOffsetMilliseconds + 5120);
 
   return {
     schemaVersion: expectedShortArtifactSchema,
@@ -130,33 +169,27 @@ function buildShortArtifact(packetFamiliesProfile, attemptId, segmentId) {
         packetKind: packetFamiliesProfile.shortPacketFamily.frameStart.packetKind,
         packetTimestamp: frameOneStartTimestamp,
         frameId: frameOneId,
-        frameOrdinal: 1,
+        frameOrdinal: (segmentOrdinal - 1) * 2 + 1,
         payloadCapability: packetFamiliesProfile.shortPacketFamily.frameStart.payloadCapability,
         payload: {
           benchmarkPayloadUse:
             packetFamiliesProfile.shortPacketFamily.frameStart.firstAuthoritativePayloadUse,
-          samplingStatus: 'fresh',
-          metrics: {
-            cpuUsagePercent: 17.5,
-            ramUsageBytes: 8589934592,
-            governedCaptureVolumeId: 'active-capture-volume',
-            activeTimePercent: 11.2,
-            transferRateBytesPerSecond: 10485760,
-            availableStorageBytes: 812345678901
-          }
+          sampleCadenceHz: benchmarkOverlayProfile.benchmarkOverlay.sampleCadenceHz,
+          samplingStatus: freshState,
+          metrics: freshMetrics
         }
       },
       {
         packetKind: packetFamiliesProfile.shortPacketFamily.frameEnd.packetKind,
         packetTimestamp: frameOneEndTimestamp,
         frameId: frameOneId,
-        frameOrdinal: 1,
+        frameOrdinal: (segmentOrdinal - 1) * 2 + 1,
         headerSummary: {
           eventCountByKind: {
             keyboard: 1,
             mouse: 1
           },
-          eventDigest: 'keyboard:1|mouse:1'
+          eventDigest: `segment-${segmentOrdinal}-keyboard:1|mouse:1`
         },
         payload: {
           events: [
@@ -164,7 +197,7 @@ function buildShortArtifact(packetFamiliesProfile, attemptId, segmentId) {
               eventKind: 'keyboard',
               eventTimestamp: frameOneEndTimestamp,
               eventData: {
-                key: 'F1',
+                key: `F${segmentOrdinal}`,
                 state: 'down'
               }
             },
@@ -174,8 +207,8 @@ function buildShortArtifact(packetFamiliesProfile, attemptId, segmentId) {
               eventData: {
                 button: 'left',
                 action: 'click',
-                x: 640,
-                y: 360
+                x: 640 + segmentOrdinal,
+                y: 360 + segmentOrdinal
               }
             }
           ]
@@ -183,7 +216,7 @@ function buildShortArtifact(packetFamiliesProfile, attemptId, segmentId) {
       },
       {
         packetKind: 'synchronization-pattern',
-        packetTimestamp: isoAt(baseTime, 2500),
+        packetTimestamp: isoAt(baseTime, segmentBaseOffsetMilliseconds + 2500),
         placement: packetFamiliesProfile.synchronizationPatternFamily.shortStreamPlacement,
         precedingFrameId: frameOneId,
         followingFrameId: frameTwoId,
@@ -193,19 +226,16 @@ function buildShortArtifact(packetFamiliesProfile, attemptId, segmentId) {
         packetKind: packetFamiliesProfile.shortPacketFamily.frameStart.packetKind,
         packetTimestamp: frameTwoStartTimestamp,
         frameId: frameTwoId,
-        frameOrdinal: 2,
+        frameOrdinal: (segmentOrdinal - 1) * 2 + 2,
         payloadCapability: packetFamiliesProfile.shortPacketFamily.frameStart.payloadCapability,
         payload: {
           benchmarkPayloadUse:
             packetFamiliesProfile.shortPacketFamily.frameStart.firstAuthoritativePayloadUse,
-          samplingStatus: 'fresh',
+          sampleCadenceHz: benchmarkOverlayProfile.benchmarkOverlay.sampleCadenceHz,
+          samplingStatus: carriedForwardState,
+          carriedForwardFromPacketTimestamp: frameOneStartTimestamp,
           metrics: {
-            cpuUsagePercent: 19.25,
-            ramUsageBytes: 8606711808,
-            governedCaptureVolumeId: 'active-capture-volume',
-            activeTimePercent: 13.4,
-            transferRateBytesPerSecond: 11534336,
-            availableStorageBytes: 812334567890
+            ...freshMetrics
           }
         }
       },
@@ -213,12 +243,12 @@ function buildShortArtifact(packetFamiliesProfile, attemptId, segmentId) {
         packetKind: packetFamiliesProfile.shortPacketFamily.frameEnd.packetKind,
         packetTimestamp: frameTwoEndTimestamp,
         frameId: frameTwoId,
-        frameOrdinal: 2,
+        frameOrdinal: (segmentOrdinal - 1) * 2 + 2,
         headerSummary: {
           eventCountByKind: {
             keyboard: 1
           },
-          eventDigest: 'keyboard:1'
+          eventDigest: `segment-${segmentOrdinal}-keyboard:1`
         },
         payload: {
           events: [
@@ -226,7 +256,7 @@ function buildShortArtifact(packetFamiliesProfile, attemptId, segmentId) {
               eventKind: 'keyboard',
               eventTimestamp: frameTwoEndTimestamp,
               eventData: {
-                key: 'F2',
+                key: `F${segmentOrdinal + 10}`,
                 state: 'down'
               }
             }
@@ -237,11 +267,12 @@ function buildShortArtifact(packetFamiliesProfile, attemptId, segmentId) {
   };
 }
 
-function buildLongArtifact(packetFamiliesProfile, attemptId, segmentId) {
+function buildLongArtifact(packetFamiliesProfile, attemptId, segmentId, segmentOrdinal, segmentDurationSeconds) {
   const baseTime = new Date('2026-04-12T00:00:00.000Z');
   const payloadSizeField = packetFamiliesProfile.longPacketFamily.headerPayloadSizeField;
-  const payloadOne = Buffer.from('successor-frame-0001-image', 'utf8');
-  const payloadTwo = Buffer.from('successor-frame-0002-image', 'utf8');
+  const segmentBaseOffsetMilliseconds = (segmentOrdinal - 1) * segmentDurationSeconds * 1000;
+  const payloadOne = Buffer.from(`successor-segment-${segmentOrdinal}-frame-0001-image`, 'utf8');
+  const payloadTwo = Buffer.from(`successor-segment-${segmentOrdinal}-frame-0002-image`, 'utf8');
 
   return {
     schemaVersion: expectedLongArtifactSchema,
@@ -255,41 +286,63 @@ function buildLongArtifact(packetFamiliesProfile, attemptId, segmentId) {
     packets: [
       {
         packetKind: packetFamiliesProfile.longPacketFamily.packetKind,
-        packetTimestamp: isoAt(baseTime, 120),
-        frameId: 'frame-0001',
-        payloadDescriptorId: 'image-payload-0001',
+        packetTimestamp: isoAt(baseTime, segmentBaseOffsetMilliseconds + 120),
+        frameId: `frame-${String((segmentOrdinal - 1) * 2 + 1).padStart(4, '0')}`,
+        payloadDescriptorId: `image-payload-${String(segmentOrdinal).padStart(4, '0')}-0001`,
         [payloadSizeField]: payloadOne.byteLength,
         payloadBytesBase64: payloadOne.toString('base64')
       },
       {
         packetKind: 'synchronization-pattern',
-        packetTimestamp: isoAt(baseTime, 130),
+        packetTimestamp: isoAt(baseTime, segmentBaseOffsetMilliseconds + 130),
         placement: packetFamiliesProfile.synchronizationPatternFamily.longStreamPlacement,
-        precedingFrameId: 'frame-0001',
+        precedingFrameId: `frame-${String((segmentOrdinal - 1) * 2 + 1).padStart(4, '0')}`,
         responsibilities: packetFamiliesProfile.synchronizationPatternFamily.responsibilities
       },
       {
         packetKind: packetFamiliesProfile.longPacketFamily.packetKind,
-        packetTimestamp: isoAt(baseTime, 5120),
-        frameId: 'frame-0002',
-        payloadDescriptorId: 'image-payload-0002',
+        packetTimestamp: isoAt(baseTime, segmentBaseOffsetMilliseconds + 5120),
+        frameId: `frame-${String((segmentOrdinal - 1) * 2 + 2).padStart(4, '0')}`,
+        payloadDescriptorId: `image-payload-${String(segmentOrdinal).padStart(4, '0')}-0002`,
         [payloadSizeField]: payloadTwo.byteLength,
         payloadBytesBase64: payloadTwo.toString('base64')
       },
       {
         packetKind: 'synchronization-pattern',
-        packetTimestamp: isoAt(baseTime, 5130),
+        packetTimestamp: isoAt(baseTime, segmentBaseOffsetMilliseconds + 5130),
         placement: packetFamiliesProfile.synchronizationPatternFamily.longStreamPlacement,
-        precedingFrameId: 'frame-0002',
+        precedingFrameId: `frame-${String((segmentOrdinal - 1) * 2 + 2).padStart(4, '0')}`,
         responsibilities: packetFamiliesProfile.synchronizationPatternFamily.responsibilities
       }
     ]
   };
 }
 
-function writePacketArtifacts(shortArtifactPath, longArtifactPath, packetFamiliesProfile, segmentId, attemptId) {
-  const shortArtifact = buildShortArtifact(packetFamiliesProfile, attemptId, segmentId);
-  const longArtifact = buildLongArtifact(packetFamiliesProfile, attemptId, segmentId);
+function writePacketArtifacts(
+  shortArtifactPath,
+  longArtifactPath,
+  packetFamiliesProfile,
+  benchmarkOverlayProfile,
+  segmentId,
+  attemptId,
+  segmentOrdinal,
+  segmentDurationSeconds
+) {
+  const shortArtifact = buildShortArtifact(
+    packetFamiliesProfile,
+    benchmarkOverlayProfile,
+    attemptId,
+    segmentId,
+    segmentOrdinal,
+    segmentDurationSeconds
+  );
+  const longArtifact = buildLongArtifact(
+    packetFamiliesProfile,
+    attemptId,
+    segmentId,
+    segmentOrdinal,
+    segmentDurationSeconds
+  );
   writeJson(shortArtifactPath, shortArtifact);
   writeJson(longArtifactPath, longArtifact);
   return {
@@ -307,121 +360,250 @@ function validatePayloadSizes(longArtifact, packetFamiliesProfile) {
 
     const payloadBytes = Buffer.from(packet.payloadBytesBase64, 'base64');
     if (payloadBytes.byteLength !== packet[payloadSizeField]) {
-      throw new Error('Successor runtime self-test writer emitted one long-packet payloadByteCount that does not match the retained payload bytes.');
+      throw new Error(
+        'Successor runtime self-test writer emitted one long-packet payloadByteCount that does not match the retained payload bytes.'
+      );
     }
   }
 }
 
-function validateArtifactEmission(shortArtifact, longArtifact, packetFamiliesProfile) {
+function validateFreshnessSemantics(shortArtifact, benchmarkOverlayProfile) {
+  const frameStartPackets = shortArtifact.packets.filter(
+    (packet) => packet.packetKind === 'frame-start'
+  );
+  const freshnessStates = frameStartPackets.map((packet) => packet.payload.samplingStatus);
+  const freshState = benchmarkOverlayProfile.benchmarkOverlay.freshnessSemantics.measuredState;
+  const carriedForwardState =
+    benchmarkOverlayProfile.benchmarkOverlay.freshnessSemantics.propagatedState;
+
+  if (freshnessStates.join(',') !== `${freshState},${carriedForwardState}`) {
+    throw new Error(
+      'Successor runtime self-test writer requires each retained short artifact to preserve explicit fresh then carried-forward benchmark states.'
+    );
+  }
+
+  const freshMetrics = frameStartPackets[0].payload.metrics;
+  const carriedForwardMetrics = frameStartPackets[1].payload.metrics;
+  if (JSON.stringify(freshMetrics) !== JSON.stringify(carriedForwardMetrics)) {
+    throw new Error(
+      'Successor runtime self-test writer requires carried-forward benchmark packets to preserve the prior measured benchmark values.'
+    );
+  }
+}
+
+function validateArtifactEmission(shortArtifact, longArtifact, packetFamiliesProfile, benchmarkOverlayProfile) {
   const shortPacketKinds = shortArtifact.packets.map((packet) => packet.packetKind);
   const longPacketKinds = longArtifact.packets.map((packet) => packet.packetKind);
   if (
     shortPacketKinds.join(',') !==
     'frame-start,frame-end,synchronization-pattern,frame-start,frame-end'
   ) {
-    throw new Error('Successor runtime self-test writer requires short-stream ordering of frame-start, frame-end, synchronization-pattern, frame-start, frame-end.');
+    throw new Error(
+      'Successor runtime self-test writer requires short-stream ordering of frame-start, frame-end, synchronization-pattern, frame-start, frame-end.'
+    );
   }
   if (
     longPacketKinds.join(',') !==
     'frame-payload,synchronization-pattern,frame-payload,synchronization-pattern'
   ) {
-    throw new Error('Successor runtime self-test writer requires long-stream ordering of frame-payload and synchronization-pattern alternation.');
+    throw new Error(
+      'Successor runtime self-test writer requires long-stream ordering of frame-payload and synchronization-pattern alternation.'
+    );
   }
   validatePayloadSizes(longArtifact, packetFamiliesProfile);
+  validateFreshnessSemantics(shortArtifact, benchmarkOverlayProfile);
 }
 
-function validateAlignment(profile, schemaProfile, pairedProfile, packetFamiliesProfile) {
+function validateAlignment(
+  profile,
+  schemaProfile,
+  pairedProfile,
+  packetFamiliesProfile,
+  benchmarkOverlayProfile
+) {
   if (profile.runtimeBoundary.activationMode !== schemaProfile.activationPolicy.activationMode) {
-    throw new Error('Successor runtime self-test writer requires activation-mode parity with the successor schema profile.');
+    throw new Error(
+      'Successor runtime self-test writer requires activation-mode parity with the successor schema profile.'
+    );
   }
   if (
     profile.runtimeBoundary.successorRuntimeMode !==
     schemaProfile.activationPolicy.successorRuntimeMode
   ) {
-    throw new Error('Successor runtime self-test writer requires successor-runtime-mode parity with the successor schema profile.');
+    throw new Error(
+      'Successor runtime self-test writer requires successor-runtime-mode parity with the successor schema profile.'
+    );
   }
   if (
     profile.runtimeBoundary.governedTransportSchemaId !==
     schemaProfile.transportSchemaBoundary.currentFrozenTransportSchemaId
   ) {
-    throw new Error('Successor runtime self-test writer requires governed transport schema parity with the successor schema profile.');
+    throw new Error(
+      'Successor runtime self-test writer requires governed transport schema parity with the successor schema profile.'
+    );
   }
   if (
     profile.runtimeBoundary.successorExperimentalSchemaId !==
     schemaProfile.transportSchemaBoundary.successorExperimentalSchemaId
   ) {
-    throw new Error('Successor runtime self-test writer requires successor experimental schema parity with the successor schema profile.');
+    throw new Error(
+      'Successor runtime self-test writer requires successor experimental schema parity with the successor schema profile.'
+    );
   }
   if (
     profile.segmentFoundation.publicationMode !==
     pairedProfile.publicationBoundary.publicationMode
   ) {
-    throw new Error('Successor runtime self-test writer requires sealed publication-mode parity with the paired segment profile.');
+    throw new Error(
+      'Successor runtime self-test writer requires sealed publication-mode parity with the paired segment profile.'
+    );
   }
   if (
     profile.segmentFoundation.targetSegmentDurationSeconds !==
     pairedProfile.publicationBoundary.targetSegmentDurationSeconds
   ) {
-    throw new Error('Successor runtime self-test writer requires target segment duration parity with the paired segment profile.');
+    throw new Error(
+      'Successor runtime self-test writer requires target segment duration parity with the paired segment profile.'
+    );
   }
   if (
     profile.segmentFoundation.sharedSegmentIdentityField !==
     pairedProfile.publicationBoundary.sharedSegmentIdentityField
   ) {
-    throw new Error('Successor runtime self-test writer requires shared segment identity parity with the paired segment profile.');
+    throw new Error(
+      'Successor runtime self-test writer requires shared segment identity parity with the paired segment profile.'
+    );
   }
   if (
     profile.segmentFoundation.shortArtifactFileName !==
     pairedProfile.artifactContract.shortArtifactFileName
   ) {
-    throw new Error('Successor runtime self-test writer requires short artifact filename parity with the paired segment profile.');
+    throw new Error(
+      'Successor runtime self-test writer requires short artifact filename parity with the paired segment profile.'
+    );
   }
   if (
     profile.segmentFoundation.longArtifactFileName !==
     pairedProfile.artifactContract.longArtifactFileName
   ) {
-    throw new Error('Successor runtime self-test writer requires long artifact filename parity with the paired segment profile.');
+    throw new Error(
+      'Successor runtime self-test writer requires long artifact filename parity with the paired segment profile.'
+    );
   }
   if (packetFamiliesProfile.shortPacketFamily.frameStart.packetKind !== 'frame-start') {
-    throw new Error('Successor runtime self-test writer requires frame-start packet-kind parity with the packet families profile.');
+    throw new Error(
+      'Successor runtime self-test writer requires frame-start packet-kind parity with the packet families profile.'
+    );
   }
   if (packetFamiliesProfile.shortPacketFamily.frameEnd.packetKind !== 'frame-end') {
-    throw new Error('Successor runtime self-test writer requires frame-end packet-kind parity with the packet families profile.');
+    throw new Error(
+      'Successor runtime self-test writer requires frame-end packet-kind parity with the packet families profile.'
+    );
   }
   if (packetFamiliesProfile.longPacketFamily.packetKind !== 'frame-payload') {
-    throw new Error('Successor runtime self-test writer requires long packet-kind parity with the packet families profile.');
+    throw new Error(
+      'Successor runtime self-test writer requires long packet-kind parity with the packet families profile.'
+    );
   }
   if (packetFamiliesProfile.longPacketFamily.headerPayloadSizeField !== 'payloadByteCount') {
-    throw new Error('Successor runtime self-test writer requires the long-packet payload-size field to remain payloadByteCount.');
+    throw new Error(
+      'Successor runtime self-test writer requires the long-packet payload-size field to remain payloadByteCount.'
+    );
   }
   if (!packetFamiliesProfile.longPacketFamily.authoritativeImageSource) {
-    throw new Error('Successor runtime self-test writer requires the long-packet payload to remain the authoritative image source.');
+    throw new Error(
+      'Successor runtime self-test writer requires the long-packet payload to remain the authoritative image source.'
+    );
   }
   if (packetFamiliesProfile.synchronizationPatternFamily.storageMode !== 'in-band') {
-    throw new Error('Successor runtime self-test writer requires the synchronization-pattern family to remain in-band.');
+    throw new Error(
+      'Successor runtime self-test writer requires the synchronization-pattern family to remain in-band.'
+    );
   }
   if (
     packetFamiliesProfile.synchronizationPatternFamily.shortStreamPlacement !==
     'between-frame-pairs'
   ) {
-    throw new Error('Successor runtime self-test writer requires short-stream synchronization placement between frame pairs.');
+    throw new Error(
+      'Successor runtime self-test writer requires short-stream synchronization placement between frame pairs.'
+    );
   }
   if (
     packetFamiliesProfile.synchronizationPatternFamily.longStreamPlacement !==
     'after-every-long-packet'
   ) {
-    throw new Error('Successor runtime self-test writer requires long-stream synchronization placement after every long packet.');
+    throw new Error(
+      'Successor runtime self-test writer requires long-stream synchronization placement after every long packet.'
+    );
   }
   if (packetFamiliesProfile.synchronizationPatternFamily.publicationAuthority) {
-    throw new Error('Successor runtime self-test writer requires the synchronization-pattern family to remain separate from publication authority.');
+    throw new Error(
+      'Successor runtime self-test writer requires the synchronization-pattern family to remain separate from publication authority.'
+    );
+  }
+  if (
+    profile.segmentFoundation.targetSegmentDurationSeconds !==
+    benchmarkOverlayProfile.retentionPolicy.segmentDurationSeconds
+  ) {
+    throw new Error(
+      'Successor runtime self-test writer requires target segment duration parity with the benchmark-overlay retention profile.'
+    );
+  }
+  if (
+    profile.continuousMeasurementRetention.segmentationMode !==
+    benchmarkOverlayProfile.retentionPolicy.segmentationMode
+  ) {
+    throw new Error(
+      'Successor runtime self-test writer requires segmentation-mode parity with the benchmark-overlay retention profile.'
+    );
+  }
+  if (
+    profile.continuousMeasurementRetention.evictionMode !==
+    benchmarkOverlayProfile.retentionPolicy.evictionMode
+  ) {
+    throw new Error(
+      'Successor runtime self-test writer requires eviction-mode parity with the benchmark-overlay retention profile.'
+    );
+  }
+  if (
+    profile.continuousMeasurementRetention.storageBudgetScope !==
+    benchmarkOverlayProfile.retentionPolicy.storageBudgetScope
+  ) {
+    throw new Error(
+      'Successor runtime self-test writer requires storage-budget scope parity with the benchmark-overlay retention profile.'
+    );
+  }
+  if (
+    profile.continuousMeasurementRetention.evictionPolicy !==
+    benchmarkOverlayProfile.retentionPolicy.evictionPolicy
+  ) {
+    throw new Error(
+      'Successor runtime self-test writer requires eviction policy parity with the benchmark-overlay retention profile.'
+    );
+  }
+  if (
+    profile.continuousMeasurementRetention.requiresEvictionReceipt !==
+    benchmarkOverlayProfile.retentionPolicy.requiresRetentionReceipt
+  ) {
+    throw new Error(
+      'Successor runtime self-test writer requires eviction-receipt parity with the benchmark-overlay retention profile.'
+    );
   }
   if (profile.runtimeBoundary.mutatesGovernedTransportSchemaInPlace) {
-    throw new Error('Successor runtime self-test writer must not mutate governed transport schema `1.0` in place.');
+    throw new Error(
+      'Successor runtime self-test writer must not mutate governed transport schema `1.0` in place.'
+    );
   }
 }
 
-function retainInitialSegment(outputDirectory, profile, packetFamiliesProfile, attemptId) {
-  const segmentOrdinal = 1;
+function retainSegment(
+  outputDirectory,
+  profile,
+  packetFamiliesProfile,
+  benchmarkOverlayProfile,
+  attemptId,
+  segmentOrdinal
+) {
   const segmentDirectoryName = `${profile.outputContract.segmentDirectoryPrefix}${String(
     segmentOrdinal
   ).padStart(4, '0')}`;
@@ -449,26 +631,38 @@ function retainInitialSegment(outputDirectory, profile, packetFamiliesProfile, a
     shortArtifactPath,
     longArtifactPath,
     packetFamiliesProfile,
+    benchmarkOverlayProfile,
     segmentId,
-    attemptId
+    attemptId,
+    segmentOrdinal,
+    profile.segmentFoundation.targetSegmentDurationSeconds
   );
   validateArtifactEmission(
     emittedArtifacts.shortArtifact,
     emittedArtifacts.longArtifact,
-    packetFamiliesProfile
+    packetFamiliesProfile,
+    benchmarkOverlayProfile
   );
 
+  const frameStartPackets = emittedArtifacts.shortArtifact.packets.filter(
+    (packet) => packet.packetKind === packetFamiliesProfile.shortPacketFamily.frameStart.packetKind
+  );
   const segmentManifest = {
     schemaVersion: expectedSegmentManifestSchema,
     attemptId,
     segmentId,
     segmentOrdinal,
     publicationState: 'sealed-not-yet-published-readable',
+    retentionState: 'retained-pending-eviction-check',
     packetFamilyEmissionStatus: emittedArtifacts.shortArtifact.packetFamilyEmissionStatus,
     shortArtifactRelativePath: path.relative(outputDirectory, shortArtifactPath),
     longArtifactRelativePath: path.relative(outputDirectory, longArtifactPath),
     sharedSegmentIdentityField: profile.segmentFoundation.sharedSegmentIdentityField,
     targetSegmentDurationSeconds: profile.segmentFoundation.targetSegmentDurationSeconds,
+    segmentStartTimestamp: frameStartPackets[0].packetTimestamp,
+    segmentEndTimestamp: frameStartPackets[frameStartPackets.length - 1].packetTimestamp,
+    benchmarkFreshnessField: 'samplingStatus',
+    benchmarkFreshnessStates: frameStartPackets.map((packet) => packet.payload.samplingStatus),
     shortPacketCount: emittedArtifacts.shortArtifact.packetCount,
     longPacketCount: emittedArtifacts.longArtifact.packetCount,
     shortSynchronizationPatternCount: emittedArtifacts.shortArtifact.packets.filter(
@@ -476,21 +670,157 @@ function retainInitialSegment(outputDirectory, profile, packetFamiliesProfile, a
     ).length,
     longSynchronizationPatternCount: emittedArtifacts.longArtifact.packets.filter(
       (packet) => packet.packetKind === 'synchronization-pattern'
-    ).length
+    ).length,
+    segmentSizeBytes: 0
   };
+  writeJson(segmentManifestPath, segmentManifest);
+  segmentManifest.segmentSizeBytes = directorySizeBytes(segmentDirectory);
   writeJson(segmentManifestPath, segmentManifest);
 
   return {
     segmentId,
     segmentOrdinal,
+    segmentDirectory,
     segmentDirectoryName,
     publicationState: segmentManifest.publicationState,
+    retentionState: segmentManifest.retentionState,
     packetFamilyEmissionStatus: segmentManifest.packetFamilyEmissionStatus,
     shortPacketCount: segmentManifest.shortPacketCount,
     longPacketCount: segmentManifest.longPacketCount,
     shortArtifactRelativePath: segmentManifest.shortArtifactRelativePath,
     longArtifactRelativePath: segmentManifest.longArtifactRelativePath,
-    segmentManifestRelativePath: path.relative(outputDirectory, segmentManifestPath)
+    segmentManifestRelativePath: path.relative(outputDirectory, segmentManifestPath),
+    benchmarkFreshnessStates: segmentManifest.benchmarkFreshnessStates,
+    segmentSizeBytes: segmentManifest.segmentSizeBytes
+  };
+}
+
+function writeEvictionReceipt(
+  outputDirectory,
+  profile,
+  attemptId,
+  evictionOrdinal,
+  evictedSegment,
+  totalRetainedBytesBeforeEviction,
+  totalRetainedBytesAfterEviction,
+  retainedSegmentIdsAfterEviction
+) {
+  const receipt = {
+    schemaVersion: expectedEvictionReceiptSchema,
+    generatedAtUtc: new Date().toISOString(),
+    authoritativeOutcome: 'authoritative',
+    attemptId,
+    evictionOrdinal,
+    evictionReason: 'storage-budget-exceeded',
+    storageBudgetBytes: profile.continuousMeasurementRetention.storageBudgetBytes,
+    storageBudgetScope: profile.continuousMeasurementRetention.storageBudgetScope,
+    evictionPolicy: profile.continuousMeasurementRetention.evictionPolicy,
+    totalRetainedBytesBeforeEviction,
+    totalRetainedBytesAfterEviction,
+    retainedSegmentIdsAfterEviction,
+    evictedSegment: {
+      segmentId: evictedSegment.segmentId,
+      segmentOrdinal: evictedSegment.segmentOrdinal,
+      segmentSizeBytes: evictedSegment.segmentSizeBytes,
+      shortArtifactRelativePath: evictedSegment.shortArtifactRelativePath,
+      longArtifactRelativePath: evictedSegment.longArtifactRelativePath,
+      segmentManifestRelativePath: evictedSegment.segmentManifestRelativePath,
+      benchmarkFreshnessStates: evictedSegment.benchmarkFreshnessStates
+    }
+  };
+  const receiptPath = path.join(
+    outputDirectory,
+    profile.outputContract.evictionReceiptsDirectoryName,
+    `eviction-receipt-${String(evictionOrdinal).padStart(4, '0')}.json`
+  );
+  writeJson(receiptPath, receipt);
+  fs.rmSync(evictedSegment.segmentDirectory, { recursive: true, force: true });
+
+  return {
+    receiptPath,
+    receiptRelativePath: path.relative(outputDirectory, receiptPath),
+    ...receipt
+  };
+}
+
+function applyRetentionPolicy(outputDirectory, profile, attemptId, emittedSegments) {
+  const retainedSegments = [...emittedSegments];
+  const evictionReceipts = [];
+  let totalRetainedBytes = retainedSegments.reduce(
+    (total, segment) => total + segment.segmentSizeBytes,
+    0
+  );
+
+  while (
+    totalRetainedBytes > profile.continuousMeasurementRetention.storageBudgetBytes &&
+    retainedSegments.length > profile.continuousMeasurementRetention.minimumRetainedSegmentCount
+  ) {
+    const evictedSegment = retainedSegments.shift();
+    const totalRetainedBytesBeforeEviction = totalRetainedBytes;
+    totalRetainedBytes -= evictedSegment.segmentSizeBytes;
+    evictionReceipts.push(
+      writeEvictionReceipt(
+        outputDirectory,
+        profile,
+        attemptId,
+        evictionReceipts.length + 1,
+        evictedSegment,
+        totalRetainedBytesBeforeEviction,
+        totalRetainedBytes,
+        retainedSegments.map((segment) => segment.segmentId)
+      )
+    );
+  }
+
+  if (totalRetainedBytes > profile.continuousMeasurementRetention.storageBudgetBytes) {
+    throw new Error(
+      'Successor runtime self-test writer could not satisfy the storage budget without violating the minimum retained segment count.'
+    );
+  }
+
+  return {
+    retainedSegments,
+    evictionReceipts,
+    totalRetainedBytes
+  };
+}
+
+function buildRetentionManifest(
+  outputDirectory,
+  profile,
+  benchmarkOverlayProfile,
+  attemptId,
+  emittedSegments,
+  retainedSegments,
+  evictionReceipts,
+  totalRetainedBytes
+) {
+  const retentionManifest = {
+    schemaVersion: expectedRetentionManifestSchema,
+    attemptId,
+    segmentationMode: profile.continuousMeasurementRetention.segmentationMode,
+    targetSegmentDurationSeconds: profile.segmentFoundation.targetSegmentDurationSeconds,
+    benchmarkSampleCadenceHz: benchmarkOverlayProfile.benchmarkOverlay.sampleCadenceHz,
+    freshnessStates: benchmarkOverlayProfile.benchmarkOverlay.freshnessSemantics,
+    emittedSegmentCount: emittedSegments.length,
+    retainedSegmentCount: retainedSegments.length,
+    evictedSegmentCount: evictionReceipts.length,
+    storageBudgetBytes: profile.continuousMeasurementRetention.storageBudgetBytes,
+    storageBudgetScope: profile.continuousMeasurementRetention.storageBudgetScope,
+    evictionPolicy: profile.continuousMeasurementRetention.evictionPolicy,
+    totalRetainedBytes,
+    retainedSegmentIds: retainedSegments.map((segment) => segment.segmentId),
+    evictedSegmentIds: evictionReceipts.map((receipt) => receipt.evictedSegment.segmentId),
+    evictionReceiptRelativePaths: evictionReceipts.map((receipt) => receipt.receiptRelativePath)
+  };
+  const retentionManifestPath = path.join(
+    outputDirectory,
+    profile.outputContract.retentionManifestFileName
+  );
+  writeJson(retentionManifestPath, retentionManifest);
+  return {
+    retentionManifest,
+    retentionManifestPath
   };
 }
 
@@ -499,7 +829,14 @@ function buildRuntimeArtifacts(parsed) {
   const schemaProfile = loadSuccessorFeedbackSchemaProfile();
   const pairedProfile = loadSuccessorFeedbackPairedSealedSegmentProfile();
   const packetFamiliesProfile = loadSuccessorFeedbackPacketFamiliesProfile();
-  validateAlignment(profile, schemaProfile, pairedProfile, packetFamiliesProfile);
+  const benchmarkOverlayProfile = loadSuccessorFeedbackBenchmarkOverlayRetentionProfile();
+  validateAlignment(
+    profile,
+    schemaProfile,
+    pairedProfile,
+    packetFamiliesProfile,
+    benchmarkOverlayProfile
+  );
 
   const attemptId = resolveAttemptId(parsed, profile);
   const outputDirectory = resolveOutputDirectory(parsed, profile, attemptId);
@@ -511,12 +848,37 @@ function buildRuntimeArtifacts(parsed) {
   );
   writeJson(retainedProfilePath, profile);
 
-  const retainedSegment = retainInitialSegment(
+  const emittedSegments = [];
+  for (let segmentOrdinal = 1; segmentOrdinal <= profile.segmentFoundation.initialSegmentCount; segmentOrdinal += 1) {
+    emittedSegments.push(
+      retainSegment(
+        outputDirectory,
+        profile,
+        packetFamiliesProfile,
+        benchmarkOverlayProfile,
+        attemptId,
+        segmentOrdinal
+      )
+    );
+  }
+
+  const retentionResult = applyRetentionPolicy(
     outputDirectory,
     profile,
-    packetFamiliesProfile,
-    attemptId
+    attemptId,
+    emittedSegments
   );
+  const { retentionManifest, retentionManifestPath } = buildRetentionManifest(
+    outputDirectory,
+    profile,
+    benchmarkOverlayProfile,
+    attemptId,
+    emittedSegments,
+    retentionResult.retainedSegments,
+    retentionResult.evictionReceipts,
+    retentionResult.totalRetainedBytes
+  );
+
   const runtimeManifestPath = path.join(
     outputDirectory,
     profile.outputContract.runtimeManifestFileName
@@ -530,10 +892,28 @@ function buildRuntimeArtifacts(parsed) {
     runtimeMode: profile.runtimeBoundary.successorRuntimeMode,
     governedTransportSchemaId: profile.runtimeBoundary.governedTransportSchemaId,
     successorExperimentalSchemaId: profile.runtimeBoundary.successorExperimentalSchemaId,
-    packetFamilyEmissionStatus: retainedSegment.packetFamilyEmissionStatus,
-    segmentCount: profile.segmentFoundation.initialSegmentCount,
+    packetFamilyEmissionStatus: 'packet-families-emitted',
+    segmentCount: retentionResult.retainedSegments.length,
+    emittedSegmentCount: emittedSegments.length,
+    evictedSegmentCount: retentionResult.evictionReceipts.length,
+    retentionStatus:
+      retentionResult.evictionReceipts.length > 0 ? 'evicted-oldest-sealed-segment' : 'within-budget-without-eviction',
+    retentionManifestRelativePath: path.relative(outputDirectory, retentionManifestPath),
     segmentsDirectoryName: profile.outputContract.segmentsDirectoryName,
-    segments: [retainedSegment]
+    segments: retentionResult.retainedSegments.map((segment) => ({
+      segmentId: segment.segmentId,
+      segmentOrdinal: segment.segmentOrdinal,
+      publicationState: segment.publicationState,
+      retentionState: 'retained-after-eviction-check',
+      packetFamilyEmissionStatus: segment.packetFamilyEmissionStatus,
+      shortPacketCount: segment.shortPacketCount,
+      longPacketCount: segment.longPacketCount,
+      shortArtifactRelativePath: segment.shortArtifactRelativePath,
+      longArtifactRelativePath: segment.longArtifactRelativePath,
+      segmentManifestRelativePath: segment.segmentManifestRelativePath,
+      benchmarkFreshnessStates: segment.benchmarkFreshnessStates,
+      segmentSizeBytes: segment.segmentSizeBytes
+    }))
   };
   writeJson(runtimeManifestPath, runtimeManifest);
 
@@ -547,6 +927,7 @@ function buildRuntimeArtifacts(parsed) {
     governingAdrs: ['ADR-0041', 'ADR-0042'],
     retainedProfilePath,
     runtimeManifestPath,
+    retentionManifestPath,
     runtimeScope: profile.runtimeBoundary.runtimeScope,
     runtimeMode: profile.runtimeBoundary.successorRuntimeMode,
     activationMode: profile.runtimeBoundary.activationMode,
@@ -554,13 +935,20 @@ function buildRuntimeArtifacts(parsed) {
     successorExperimentalSchemaId: profile.runtimeBoundary.successorExperimentalSchemaId,
     mutatesGovernedTransportSchemaInPlace:
       profile.runtimeBoundary.mutatesGovernedTransportSchemaInPlace,
-    packetFamilyEmissionStatus: retainedSegment.packetFamilyEmissionStatus,
+    packetFamilyEmissionStatus: 'packet-families-emitted',
     publicationMode: profile.segmentFoundation.publicationMode,
     targetSegmentDurationSeconds: profile.segmentFoundation.targetSegmentDurationSeconds,
     segmentCount: runtimeManifest.segmentCount,
+    emittedSegmentCount: runtimeManifest.emittedSegmentCount,
+    evictedSegmentCount: runtimeManifest.evictedSegmentCount,
+    storageBudgetBytes: profile.continuousMeasurementRetention.storageBudgetBytes,
     segmentsDirectoryName: profile.outputContract.segmentsDirectoryName,
-    firstSegmentId: retainedSegment.segmentId,
-    firstSegmentManifestPath: retainedSegment.segmentManifestRelativePath
+    firstSegmentId: runtimeManifest.segments[0].segmentId,
+    firstSegmentManifestPath: runtimeManifest.segments[0].segmentManifestRelativePath,
+    firstEvictionReceiptPath:
+      retentionManifest.evictionReceiptRelativePaths[0]
+        ? path.join(outputDirectory, retentionManifest.evictionReceiptRelativePaths[0])
+        : null
   };
   writeJson(receiptPath, receipt);
 
@@ -595,8 +983,10 @@ if (require.main === module) {
 
 module.exports = {
   buildRuntimeArtifacts,
+  expectedEvictionReceiptSchema,
   expectedLongArtifactSchema,
   expectedReceiptSchema,
+  expectedRetentionManifestSchema,
   expectedRuntimeManifestSchema,
   expectedSegmentManifestSchema,
   expectedShortArtifactSchema,
