@@ -22,6 +22,10 @@ That is the wrong ownership boundary. The real VM procedure should begin only
 when `mprr` owns both the lower-layer gate pass and the operator authorization
 to spend a fresh zero-lineage VM attempt.
 
+This ADR governs the operator-authorization boundary only. The later live
+attempt-scoped fiducial and stopwatch gate that must follow operator start
+acceptance is governed separately by ADR-0034.
+
 ## Decision
 
 The public real VM guest-ready lane at

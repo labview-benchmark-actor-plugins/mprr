@@ -237,6 +237,16 @@ governed operator start acceptance plus the five-second countdown there, and
 keeps stop or abort control on that same retained surface through kickoff and
 preparation instead of asking the operator to stop the real VM lane through
 chat.
+That operator-control-first boundary is necessary but not sufficient for trust.
+The next governed correction now lives in
+`docs/architecture/adr/ADR-0034-live-attempt-scoped-fiducial-stopwatch-gate-before-real-vm-kickoff.md`
+and
+`docs/architecture/roadmaps/real-vm-live-self-test-gate-roadmap.md`. For the
+public real VM lane, prior retained self-test receipts are no longer the
+intended promotion boundary on their own; after operator start acceptance,
+`mprr` must run one live attempt-scoped fiducial immediately followed by the
+`mprr` stopwatch surface and retain durable `start`, `stop`, and `abort`
+action evidence before zero-lineage kickoff is treated as trustworthy.
 The first zero-lineage kickoff step for that guest lane now lives at
 `procedures/vi-history-suite/virtualbox-vm-guest-kickoff.procedure-profile.json`,
 loaded by `scripts/loadProcedureProfile.js` and executed by
@@ -463,11 +473,15 @@ The real VM operator-control-first boundary now lives in
 and the governed host launcher for that surface is
 `scripts/startVmAttemptOperatorControlSurface.js`, exposed as
 `npm run review:capture:vm-operator-control:host`.
-The real VM operator-control-first boundary now lives in
-`docs/architecture/adr/ADR-0033-real-vm-operator-control-first-gate-before-zero-lineage-kickoff.md`,
-and the governed host launcher for that surface is
-`scripts/startVmAttemptOperatorControlSurface.js`, exposed as
-`npm run review:capture:vm-operator-control:host`.
+The next real VM trust-boundary correction now lives in
+`docs/architecture/adr/ADR-0034-live-attempt-scoped-fiducial-stopwatch-gate-before-real-vm-kickoff.md`
+and
+`docs/architecture/roadmaps/real-vm-live-self-test-gate-roadmap.md`. That
+planned slice requires one live attempt-scoped `mprr` fiducial immediately
+followed by one live attempt-scoped `mprr` stopwatch surface before real VM
+kickoff, rejects stale-proof-only promotion for that lane, and adds durable
+operator-action evidence instead of relying only on the consumed request files
+or the state timeline.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one
