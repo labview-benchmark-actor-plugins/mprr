@@ -68,7 +68,12 @@ function buildReadyFromZeroProfile(
 function buildOperatorControlGateDeps(tempRoot: string) {
   const writeLiveSelfTestFiles = () => {
     const liveSelfTestDirectory = path.join(tempRoot, 'lower-layer-live-self-test');
+    const stopwatchTimingValidationDirectory = path.join(
+      liveSelfTestDirectory,
+      'stopwatch-timing-validation'
+    );
     fs.mkdirSync(liveSelfTestDirectory, { recursive: true });
+    fs.mkdirSync(stopwatchTimingValidationDirectory, { recursive: true });
     fs.writeFileSync(
       path.join(liveSelfTestDirectory, 'live-fiducial-receipt.json'),
       `${JSON.stringify({ receiptStatus: 'completed' }, null, 2)}\n`,
@@ -77,6 +82,52 @@ function buildOperatorControlGateDeps(tempRoot: string) {
     fs.writeFileSync(
       path.join(liveSelfTestDirectory, 'live-stopwatch-receipt.json'),
       `${JSON.stringify({ receiptStatus: 'completed' }, null, 2)}\n`,
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(stopwatchTimingValidationDirectory, 'image-derived-stopwatch-progression.json'),
+      '{}\n',
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(stopwatchTimingValidationDirectory, 'short-packet-timing-evidence.json'),
+      '{}\n',
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(stopwatchTimingValidationDirectory, 'long-packet-timing-evidence.json'),
+      '{}\n',
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(stopwatchTimingValidationDirectory, 'live-stopwatch-timing-validation-receipt.json'),
+      `${JSON.stringify(
+        {
+          receiptStatus: 'authoritative',
+          enforcementStatus: 'fail-closed-before-kickoff',
+          observedWindowMilliseconds: 12000,
+          validationOutcome: {
+            authorityStatus: 'authoritative'
+          },
+          evidencePaths: {
+            imageDerivedStopwatchProgressionPath: path.join(
+              stopwatchTimingValidationDirectory,
+              'image-derived-stopwatch-progression.json'
+            ),
+            shortPacketTimingEvidencePath: path.join(
+              stopwatchTimingValidationDirectory,
+              'short-packet-timing-evidence.json'
+            ),
+            longPacketTimingEvidencePath: path.join(
+              stopwatchTimingValidationDirectory,
+              'long-packet-timing-evidence.json'
+            )
+          },
+          blockingReasons: []
+        },
+        null,
+        2
+      )}\n`,
       'utf8'
     );
     fs.writeFileSync(
@@ -159,6 +210,11 @@ function buildOperatorControlGateDeps(tempRoot: string) {
       writeLiveSelfTestFiles();
       return {
         liveSelfTestDirectory: path.join(tempRoot, 'lower-layer-live-self-test'),
+        stopwatchTimingValidationDirectory: path.join(
+          tempRoot,
+          'lower-layer-live-self-test',
+          'stopwatch-timing-validation'
+        ),
         liveFiducialReceiptPath: path.join(
           tempRoot,
           'lower-layer-live-self-test',
@@ -169,6 +225,12 @@ function buildOperatorControlGateDeps(tempRoot: string) {
           'lower-layer-live-self-test',
           'live-stopwatch-receipt.json'
         ),
+        liveStopwatchTimingValidationReceiptPath: path.join(
+          tempRoot,
+          'lower-layer-live-self-test',
+          'stopwatch-timing-validation',
+          'live-stopwatch-timing-validation-receipt.json'
+        ),
         liveSelfTestGateReceiptPath: path.join(
           tempRoot,
           'lower-layer-live-self-test',
@@ -176,6 +238,10 @@ function buildOperatorControlGateDeps(tempRoot: string) {
         ),
         gateStatus: 'authoritative',
         priorRetainedProofPolicy: 'diagnostic-only-for-real-vm-lane',
+        timingValidationStatus: 'authoritative',
+        timingValidationAuthorityStatus: 'authoritative',
+        timingValidationEnforcementStatus: 'fail-closed-before-kickoff',
+        timingValidationObservedWindowMilliseconds: 12000,
         preKickoffSequence: [
           { id: 'operator-control-start-accepted', status: 'completed' },
           { id: 'live-fiducial', status: 'completed' },

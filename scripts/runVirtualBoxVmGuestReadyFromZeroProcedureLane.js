@@ -57,6 +57,9 @@ const {
   startVmAttemptOperatorControlSurface
 } = require('./startVmAttemptOperatorControlSurface.js');
 const {
+  retainVmLiveStopwatchTimingValidation
+} = require('./vmLiveStopwatchTimingValidation.js');
+const {
   classifyZeroLineagePoisonedReceipt
 } = require('./zeroLineagePoisonedReceiptClassifier.js');
 
@@ -901,6 +904,8 @@ function runVmLiveSelfTestSequence(options, receipt, deps = {}) {
   const startStopwatchSurfaceImpl =
     deps.startReviewCaptureWindowsHostStopwatchSurfaceImpl ??
     startReviewCaptureWindowsHostStopwatchSurface;
+  const retainVmLiveStopwatchTimingValidationImpl =
+    deps.retainVmLiveStopwatchTimingValidationImpl ?? retainVmLiveStopwatchTimingValidation;
   const waitForSurfaceMetadataImpl = deps.waitForSurfaceMetadataImpl ?? waitForSurfaceMetadata;
   const stopWindowsProcessImpl = deps.stopWindowsProcessImpl ?? stopWindowsProcess;
   const nowIso = (deps.now ?? new Date()).toISOString();
@@ -943,20 +948,30 @@ function runVmLiveSelfTestSequence(options, receipt, deps = {}) {
     stopwatchMetadata,
     deps
   );
-  markLiveSelfTestGateStep(
-    options.liveSelfTestPaths,
-    'live-stopwatch',
-    'completed',
-    stopwatchMetadata.payload?.updatedAtUtc ?? nowIso,
-    {
-      evidencePath: options.liveSelfTestPaths.liveStopwatchReceiptPath
-    },
-    deps
-  );
   primeStopwatchTimingValidationContract(
     options.liveSelfTestPaths,
     stopwatchSession,
     stopwatchMetadata,
+    deps
+  );
+  const timingValidationReceipt = retainVmLiveStopwatchTimingValidationImpl(
+    {
+      attemptId: options.attemptId,
+      paths: options.liveSelfTestPaths,
+      stopwatchSession,
+      stopwatchMetadata,
+      targetMonitor: options.procedureProfile.operatorWorkflow.canonicalLiveTarget
+    },
+    deps
+  );
+  markLiveSelfTestGateStep(
+    options.liveSelfTestPaths,
+    'live-stopwatch',
+    'completed',
+    timingValidationReceipt?.timingWindowClosedAtUtc ?? stopwatchMetadata.payload?.updatedAtUtc ?? nowIso,
+    {
+      evidencePath: options.liveSelfTestPaths.liveStopwatchReceiptPath
+    },
     deps
   );
   stopWindowsProcessImpl(stopwatchSession.processId, deps);
@@ -1257,11 +1272,11 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
             'trigger-issued',
             {
               actor: 'system',
-              detail: 'MPRR accepted the start gate, rendered the live fiducial plus stopwatch sequence, and is preparing kickoff.',
+              detail: 'MPRR accepted the start gate, completed the live fiducial, retained one authoritative live stopwatch timing-validation receipt, and is preparing kickoff.',
               summary:
-                'Operator start accepted. MPRR completed the live fiducial and stopwatch sequence before kickoff.',
+                'Operator start accepted. MPRR completed the live fiducial and one authoritative stopwatch timing-validation gate before kickoff.',
               operatorInstruction:
-                'Wait while MPRR hands off from the live fiducial and stopwatch sequence into kickoff.'
+                'Wait while MPRR hands off from the live fiducial and stopwatch timing-validation gate into kickoff.'
             }
           );
           return state;

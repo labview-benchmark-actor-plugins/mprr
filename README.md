@@ -516,8 +516,14 @@ The next follow-on roadmap for that same real VM trust boundary now lives in
 `docs/architecture/adr/ADR-0036-real-vm-stopwatch-timing-validation-and-post-stop-seal-visibility.md`
 and
 `docs/architecture/roadmaps/real-vm-stopwatch-timing-and-seal-visibility-roadmap.md`.
-It governs the stronger stopwatch timing-validation window and the missing
-operator-visible sealing progress after `Stop`.
+Its first two slices are now retained in `scripts/vmLiveSelfTestState.js`,
+`scripts/vmLiveStopwatchTimingValidation.js`, and
+`scripts/runVirtualBoxVmGuestReadyFromZeroProcedureLane.js`. The real VM lane
+now retains one authoritative same-attempt stopwatch timing-validation receipt,
+compares image-derived stopwatch progression against same-attempt short-packet
+and long-packet timing evidence, and fails closed before kickoff when that
+receipt is too short, over budget, or non-authoritative. The remaining follow-
+on slice is the missing operator-visible sealing progress after `Stop`.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one
