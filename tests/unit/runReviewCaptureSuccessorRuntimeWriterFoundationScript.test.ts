@@ -95,7 +95,7 @@ describe('runReviewCaptureSuccessorRuntimeSelfTestWriter script', () => {
       evictedSegmentCount: 1,
       writerPublicationReceiptCount: 2,
       readerEvidenceReceiptCount: 2,
-      storageBudgetBytes: 13000,
+      storageBudgetBytes: 13200,
       segmentsDirectoryName: 'segments',
       firstSegmentId: 'mprr-successor-runtime-foundation-smoke-segment-0002'
     });
@@ -142,6 +142,8 @@ describe('runReviewCaptureSuccessorRuntimeSelfTestWriter script', () => {
       longPacketCount: 4,
       shortArtifactRelativePath: 'segments/segment-0002/successor-short.tdms',
       longArtifactRelativePath: 'segments/segment-0002/successor-long.tdms',
+      screenshotFallbackRelativePath:
+        'segments/segment-0002/successor-segment-screenshot-fallback.png',
       segmentManifestRelativePath: 'segments/segment-0002/successor-segment-manifest.json',
       writerPublicationReceiptRelativePath:
         'writer-publication-receipts/published-readable-receipt-0001.json',
@@ -159,7 +161,7 @@ describe('runReviewCaptureSuccessorRuntimeSelfTestWriter script', () => {
       emittedSegmentCount: 3,
       retainedSegmentCount: 2,
       evictedSegmentCount: 1,
-      storageBudgetBytes: 13000,
+      storageBudgetBytes: 13200,
       storageBudgetScope: 'successor-artifact-root',
       evictionPolicy: 'delete-oldest-sealed-segment-first',
       retainedSegmentIds: [
@@ -194,6 +196,8 @@ describe('runReviewCaptureSuccessorRuntimeSelfTestWriter script', () => {
       sharedSegmentIdentityField: 'segmentId',
       targetSegmentDurationSeconds: 10,
       retentionState: 'retained-after-handshake',
+      screenshotFallbackRelativePath:
+        'segments/segment-0002/successor-segment-screenshot-fallback.png',
       benchmarkFreshnessField: 'samplingStatus',
       benchmarkFreshnessStates: ['fresh', 'carried-forward'],
       writerPublicationReceiptRelativePath:
@@ -209,6 +213,10 @@ describe('runReviewCaptureSuccessorRuntimeSelfTestWriter script', () => {
 
     const shortArtifact = readJson(shortArtifactPath);
     const longArtifact = readJson(longArtifactPath);
+    const screenshotFallbackPath = path.join(
+      outputDirectory,
+      String(segmentManifest.screenshotFallbackRelativePath)
+    );
     expect(shortArtifact).toMatchObject({
       schemaVersion: script.expectedShortArtifactSchema,
       artifactRole: 'successor-short-packet-stream',
@@ -228,13 +236,14 @@ describe('runReviewCaptureSuccessorRuntimeSelfTestWriter script', () => {
       authoritativeImageSource: true,
       imageReconstructionMode: 'byte-equivalent'
     });
+    expect(fs.existsSync(screenshotFallbackPath)).toBe(true);
 
     const evictionReceipt = readJson(String(receipt.firstEvictionReceiptPath));
     expect(evictionReceipt).toMatchObject({
       schemaVersion: script.expectedEvictionReceiptSchema,
       attemptId: 'mprr-successor-runtime-foundation-smoke',
       evictionReason: 'storage-budget-exceeded',
-      storageBudgetBytes: 13000,
+      storageBudgetBytes: 13200,
       evictionPolicy: 'delete-oldest-sealed-segment-first',
       retainedSegmentIdsAfterEviction: [
         'mprr-successor-runtime-foundation-smoke-segment-0002',

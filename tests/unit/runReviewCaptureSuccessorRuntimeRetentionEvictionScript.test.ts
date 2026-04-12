@@ -51,7 +51,7 @@ describe('runReviewCaptureSuccessorRuntimeRetentionEviction script', () => {
       governingAdrs: ['ADR-0041', 'ADR-0042'],
       segmentationMode: 'time-based',
       targetSegmentDurationSeconds: 10,
-      storageBudgetBytes: 13000,
+      storageBudgetBytes: 13200,
       storageBudgetScope: 'successor-artifact-root',
       evictionPolicy: 'delete-oldest-sealed-segment-first',
       benchmarkFreshnessSemantics: {

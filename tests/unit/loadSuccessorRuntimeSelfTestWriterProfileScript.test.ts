@@ -43,6 +43,7 @@ describe('loadSuccessorRuntimeSelfTestWriterProfile helper', () => {
       sharedSegmentIdentityField: 'segmentId',
       shortArtifactFileName: 'successor-short.tdms',
       longArtifactFileName: 'successor-long.tdms',
+      segmentScreenshotFallbackFileName: 'successor-segment-screenshot-fallback.png',
       segmentManifestFileName: 'successor-segment-manifest.json',
       initialSegmentCount: 3,
       packetFamilyEmissionStatus: 'foundation-only'
@@ -52,7 +53,7 @@ describe('loadSuccessorRuntimeSelfTestWriterProfile helper', () => {
       evictionMode: 'storage-budget-based',
       storageBudgetScope: 'successor-artifact-root',
       evictionPolicy: 'delete-oldest-sealed-segment-first',
-      storageBudgetBytes: 13000,
+      storageBudgetBytes: 13200,
       minimumRetainedSegmentCount: 2,
       requiresEvictionReceipt: true
     });
@@ -83,7 +84,7 @@ describe('loadSuccessorRuntimeSelfTestWriterProfile helper', () => {
       publicationMode: 'sealed-only',
       targetSegmentDurationSeconds: 10,
       initialSegmentCount: 3,
-      storageBudgetBytes: 13000,
+      storageBudgetBytes: 13200,
       minimumRetainedSegmentCount: 2,
       publishedReadableState: 'published-readable',
       readerEvidenceType: 'read-position'
