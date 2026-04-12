@@ -1019,6 +1019,7 @@ function summarizeOperatorControlSession(operatorControl, deps = {}) {
   return {
     statePath: operatorControl.statePath,
     sessionReceiptPath: operatorControl.sessionReceiptPath ?? null,
+    actionJournalPath: state?.files?.actionJournalPath ?? null,
     startRequestPath: operatorControl.startRequestPath ?? null,
     stopRequestPath: operatorControl.stopRequestPath ?? null,
     abortRequestPath: operatorControl.abortRequestPath ?? null,
@@ -1026,7 +1027,9 @@ function summarizeOperatorControlSession(operatorControl, deps = {}) {
     countdownSeconds: operatorControl.countdownSeconds ?? null,
     controlSessionState: state?.controlSessionState ?? null,
     finalStopDisposition: state?.finalStopDisposition ?? null,
-    authoritativeOutcome: state?.authoritativeOutcome ?? null
+    authoritativeOutcome: state?.authoritativeOutcome ?? null,
+    preKickoffSequence: state?.preKickoffSequence ?? [],
+    lowerLayerLiveSelfTest: state?.lowerLayerLiveSelfTest ?? null
   };
 }
 
@@ -1141,6 +1144,7 @@ function resolveEffectiveOptions(parsed, deps = {}) {
     seedPort: parsed.seedPort ?? procedureProfile.defaults.seedPort ?? DEFAULT_PORT,
     guestHost: procedureProfile.defaults.guestHost ?? DEFAULT_GUEST_HOST,
     operatorControl: parsed.operatorControl ?? null,
+    preKickoffLiveSelfTest: parsed.preKickoffLiveSelfTest ?? null,
     files: {
       receiptPath: path.join(kickoffDirectory, receiptFileName),
       reviewCaptureSessionPath: path.join(kickoffDirectory, 'review-capture-session.json'),
@@ -1227,6 +1231,7 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
     },
     fixture: options.procedureProfile.fixture,
     lowerLayerSelfTestGate: summarizeFixtureSelfTestGate(fixtureSelfTestGateReceipt),
+    preKickoffLiveSelfTest: options.preKickoffLiveSelfTest ?? null,
     operatorControl: summarizeOperatorControlSession(options.operatorControl, deps),
     operatorWorkflow: options.procedureProfile.operatorWorkflow,
     vmProfileId: options.vmProfileId,
@@ -1262,6 +1267,8 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
     (state) => {
       state.summary = `${lowerLayerGateOperatorSummary.summary} Starting zero-lineage VirtualBox VM kickoff.`;
       state.lowerLayerSelfTestGate = summarizeFixtureSelfTestGate(fixtureSelfTestGateReceipt);
+      state.preKickoffLiveSelfTest = options.preKickoffLiveSelfTest ?? null;
+      state.preKickoffSequence = options.preKickoffLiveSelfTest?.preKickoffSequence ?? [];
       state.overallStatus = 'running';
       setCurrentPhase(state, {
         id: 'kickoff',

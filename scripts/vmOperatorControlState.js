@@ -7,6 +7,7 @@ const stateSchemaVersion = 'vm-operator-control-state-v1';
 const requestSchemaVersion = 'vm-operator-control-request-v1';
 const defaultStateFileName = 'vm-operator-control-state.json';
 const defaultSurfaceSessionFileName = 'vm-operator-control-surface-session.json';
+const defaultActionJournalFileName = 'vm-operator-control-action-journal.jsonl';
 const terminalControlSessionStates = new Set([
   'cancelled-before-start',
   'sealed',
@@ -58,6 +59,7 @@ function buildVmOperatorControlPaths(attemptOutputDirectory) {
     surfaceDirectory,
     requestDirectory,
     statePath: path.join(controlDirectory, defaultStateFileName),
+    actionJournalPath: path.join(controlDirectory, defaultActionJournalFileName),
     surfaceSessionReceiptPath: path.join(surfaceDirectory, defaultSurfaceSessionFileName),
     startRequestPath: path.join(requestDirectory, 'start-request.json'),
     stopRequestPath: path.join(requestDirectory, 'stop-request.json'),
@@ -101,6 +103,8 @@ function buildInitialVmOperatorControlState(options = {}) {
     targetMonitorControlId: options.targetMonitorControlId ?? 'target-monitor-start-control',
     offTargetStopControlId: options.offTargetStopControlId ?? 'off-target-stop-control',
     emergencyAbortHotkey: options.emergencyAbortHotkey ?? 'Ctrl+Shift+F12',
+    preKickoffSequence: [],
+    lowerLayerLiveSelfTest: null,
     stateTimeline: [
       {
         state: 'armed',
@@ -111,6 +115,9 @@ function buildInitialVmOperatorControlState(options = {}) {
     ],
     files: {
       statePath: options.statePath ?? path.join(outputDirectory, 'operator-control', defaultStateFileName),
+      actionJournalPath:
+        options.actionJournalPath ??
+        path.join(outputDirectory, 'operator-control', defaultActionJournalFileName),
       surfaceSessionReceiptPath:
         options.surfaceSessionReceiptPath ??
         path.join(outputDirectory, 'operator-control', 'surface', defaultSurfaceSessionFileName),
@@ -255,9 +262,11 @@ function updateVmOperatorControlState(statePath, updater, options = {}, deps = {
     });
   const draft = JSON.parse(JSON.stringify(existing));
   const result = typeof updater === 'function' ? updater(draft) ?? draft : draft;
+  const derivedPaths = buildVmOperatorControlPaths(path.dirname(path.dirname(statePath)));
   result.schemaVersion = stateSchemaVersion;
   result.updatedAt = (options.now ?? new Date()).toISOString();
   result.files = {
+    ...derivedPaths,
     ...(result.files ?? {}),
     statePath
   };
@@ -281,27 +290,63 @@ function writeOperatorControlRequest(requestPath, requestType, sourceControlId, 
   return request;
 }
 
+function appendOperatorControlActionJournalEntry(actionJournalPath, entry, deps = {}) {
+  const mkdirSyncImpl = deps.mkdirSyncImpl ?? fs.mkdirSync;
+  const appendFileSyncImpl = deps.appendFileSync ?? fs.appendFileSync;
+  mkdirSyncImpl(path.dirname(actionJournalPath), { recursive: true });
+  appendFileSyncImpl(actionJournalPath, `${JSON.stringify(entry)}\n`, 'utf8');
+  return entry;
+}
+
+function resolveActionJournalPath(requestPath, deps = {}) {
+  if (deps.actionJournalPath) {
+    return path.resolve(String(deps.actionJournalPath));
+  }
+
+  const requestDirectory = path.dirname(path.resolve(requestPath));
+  const controlDirectory = path.dirname(requestDirectory);
+  return path.join(controlDirectory, defaultActionJournalFileName);
+}
+
 function consumeOperatorControlRequest(requestPath, deps = {}) {
   const request = readJsonIfExists(requestPath, deps);
   if (!request) {
     return null;
   }
 
+  const actionJournalPath = resolveActionJournalPath(requestPath, deps);
+  appendOperatorControlActionJournalEntry(
+    actionJournalPath,
+    {
+      schemaVersion: 'vm-operator-control-action-journal-entry-v1',
+      requestType: request.requestType ?? null,
+      requestedAtUtc: request.requestedAtUtc ?? null,
+      consumedAtUtc: (deps.now ?? new Date()).toISOString(),
+      sourceControlId: request.sourceControlId ?? null,
+      detail: request.detail ?? null,
+      requestPath
+    },
+    deps
+  );
   removeFileIfExists(requestPath, deps);
   return {
     ...request,
-    requestPath
+    requestPath,
+    actionJournalPath
   };
 }
 
 module.exports = {
+  appendOperatorControlActionJournalEntry,
   buildInitialVmOperatorControlState,
   buildOperatorControlRequest,
   buildVmOperatorControlPaths,
   consumeOperatorControlRequest,
+  defaultActionJournalFileName,
   defaultStateFileName,
   defaultSurfaceSessionFileName,
   readJsonIfExists,
+  resolveActionJournalPath,
   requestSchemaVersion,
   setVmOperatorControlSessionState,
   stateSchemaVersion,

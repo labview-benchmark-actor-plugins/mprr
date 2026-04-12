@@ -20,6 +20,27 @@ const assemblyPath = path.join(
   'net8.0-windows',
   'ReviewCaptureStopwatchSurface.dll'
 );
+const defaultSurfaceMetadataPath =
+  '/mnt/e/VI History Suite/review-capture-stopwatch-surface/surface-metadata.json';
+
+function resetSurfaceMetadataFile(
+  metadataPath = defaultSurfaceMetadataPath,
+  {
+    existsSyncImpl = fs.existsSync,
+    rmSyncImpl = fs.rmSync
+  } = {}
+) {
+  const existedBeforeLaunch = existsSyncImpl(metadataPath);
+  if (existedBeforeLaunch) {
+    rmSyncImpl(metadataPath, { force: true });
+  }
+
+  return {
+    metadataPath,
+    existedBeforeLaunch,
+    removedBeforeLaunch: existedBeforeLaunch
+  };
+}
 
 function toWindowsPath(linuxPath) {
   const result = spawnSync('wslpath', ['-w', linuxPath], {
@@ -68,16 +89,29 @@ function buildSurfaceExecutable(spawnImpl = spawnSync, existsImpl = fs.existsSyn
 
 function buildLaunchCommand(windowsAssemblyPath) {
   const escapedAssemblyPath = windowsAssemblyPath.replace(/'/g, "''");
-  return `$existing = Get-Process dotnet -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq 'VIHS Review Capture Stopwatch' }; if ($existing) { $existing | Stop-Process -Force; Start-Sleep -Milliseconds 250 }; Start-Process -FilePath 'dotnet' -ArgumentList @('${escapedAssemblyPath}')`;
+  return [
+    "$existing = Get-Process dotnet -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq 'VIHS Review Capture Stopwatch' };",
+    'if ($existing) { $existing | Stop-Process -Force; Start-Sleep -Milliseconds 250 };',
+    "$process = Start-Process -FilePath 'dotnet'",
+    `-ArgumentList @('${escapedAssemblyPath}')`,
+    '-PassThru;',
+    '[pscustomobject]@{',
+    '  processId = $process.Id;',
+    `  metadataPath = '${defaultSurfaceMetadataPath.replace(/'/g, "''")}';`,
+    '} | ConvertTo-Json -Compress'
+  ].join(' ');
 }
 
-function main(deps = {}) {
+function startReviewCaptureWindowsHostStopwatchSurface(deps = {}) {
   const buildSurfaceExecutableImpl = deps.buildSurfaceExecutableImpl ?? buildSurfaceExecutable;
   const toWindowsPathImpl = deps.toWindowsPathImpl ?? toWindowsPath;
   const spawnImpl = deps.spawnImpl ?? spawnSync;
-  const stdout = deps.stdout ?? process.stdout;
+  const resetSurfaceMetadataFileImpl =
+    deps.resetSurfaceMetadataFileImpl ?? resetSurfaceMetadataFile;
   const builtAssemblyPath = buildSurfaceExecutableImpl();
   const windowsAssemblyPath = toWindowsPathImpl(builtAssemblyPath);
+  const metadataReset = resetSurfaceMetadataFileImpl(defaultSurfaceMetadataPath, deps);
+  const launchedAtUtc = new Date().toISOString();
   const result = spawnImpl(
     'powershell.exe',
     [
@@ -98,7 +132,21 @@ function main(deps = {}) {
     throw new Error(stderr || stdout || 'Failed to launch the Windows host stopwatch surface.');
   }
 
+  const payload = JSON.parse(String(result.stdout ?? '').trim());
+  return {
+    schemaVersion: 'review-capture-stopwatch-surface-session-v1',
+    launchedAtUtc,
+    processId: payload.processId,
+    metadataPath: payload.metadataPath ?? defaultSurfaceMetadataPath,
+    metadataReset
+  };
+}
+
+function main(deps = {}) {
+  const stdout = deps.stdout ?? process.stdout;
+  const result = startReviewCaptureWindowsHostStopwatchSurface(deps);
   stdout.write('[review-capture-stopwatch-surface] launched on the Windows primary monitor.\n');
+  return result;
 }
 
 if (require.main === module) {
@@ -114,7 +162,10 @@ module.exports = {
   assemblyPath,
   buildLaunchCommand,
   buildSurfaceExecutable,
+  defaultSurfaceMetadataPath,
   main,
   projectPath,
+  resetSurfaceMetadataFile,
+  startReviewCaptureWindowsHostStopwatchSurface,
   toWindowsPath
 };

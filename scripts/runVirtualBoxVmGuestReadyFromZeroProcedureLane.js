@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 
 const {
   defaultViHistorySuiteVirtualBoxVmGuestReadyFromZeroProcedureProfilePath,
@@ -33,6 +34,24 @@ const {
   setVmOperatorControlSessionState,
   updateVmOperatorControlState
 } = require('./vmOperatorControlState.js');
+const {
+  blockVmLiveSelfTestGate,
+  buildVmLiveSelfTestPaths,
+  defaultCalibrationMetadataPath,
+  defaultStopwatchMetadataPath,
+  evaluateVmLiveSelfTestGate,
+  initializeVmLiveSelfTestContract,
+  markLiveSelfTestGateStep,
+  markLiveSelfTestSurfaceCompleted,
+  summarizeVmLiveSelfTestContract,
+  waitForSurfaceMetadata
+} = require('./vmLiveSelfTestState.js');
+const {
+  startReviewCaptureWindowsHostCalibrationSurface
+} = require('./startReviewCaptureWindowsHostCalibrationSurface.js');
+const {
+  startReviewCaptureWindowsHostStopwatchSurface
+} = require('./startReviewCaptureWindowsHostStopwatchSurface.js');
 const {
   startVmAttemptOperatorControlSurface
 } = require('./startVmAttemptOperatorControlSurface.js');
@@ -165,6 +184,46 @@ function sleepMs(milliseconds) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
 }
 
+function stopWindowsProcess(processId, deps = {}) {
+  if (!processId || typeof processId !== 'number') {
+    return {
+      attempted: false,
+      status: 'skipped',
+      reason: 'process-id-missing'
+    };
+  }
+
+  const spawnSyncImpl = deps.spawnSyncImpl ?? spawnSync;
+  const result = spawnSyncImpl(
+    'powershell.exe',
+    [
+      '-NoProfile',
+      '-Command',
+      `if (Get-Process -Id ${processId} -ErrorAction SilentlyContinue) { Stop-Process -Id ${processId} -Force }`
+    ],
+    {
+      cwd: '/mnt/c',
+      encoding: 'utf8',
+      shell: false
+    }
+  );
+
+  if ((result.status ?? 1) !== 0) {
+    return {
+      attempted: true,
+      status: 'error',
+      reason: String(result.stderr ?? result.stdout ?? '').trim() || 'failed-to-stop-windows-process',
+      processId
+    };
+  }
+
+  return {
+    attempted: true,
+    status: 'terminated',
+    processId
+  };
+}
+
 function resolveEffectiveOptions(parsed, deps = {}) {
   const now = deps.now ?? new Date();
   const loadProcedureProfileImpl = deps.loadProcedureProfileImpl ?? loadProcedureProfile;
@@ -202,6 +261,10 @@ function resolveEffectiveOptions(parsed, deps = {}) {
     operatorControlPaths:
       procedureProfile.operatorWorkflow.operatorControl?.requireStartGateBeforeKickoff
         ? buildVmOperatorControlPaths(outputDirectory)
+        : null,
+    liveSelfTestPaths:
+      procedureProfile.operatorWorkflow.operatorControl?.requireStartGateBeforeKickoff
+        ? buildVmLiveSelfTestPaths(outputDirectory)
         : null,
     files: {
       receiptPath: path.join(outputDirectory, receiptFileName)
@@ -255,6 +318,7 @@ function summarizeOperatorControlSession(sessionReceipt, deps = {}) {
   return {
     sessionReceiptPath: sessionReceipt.sessionReceiptPath ?? null,
     statePath: sessionReceipt.statePath ?? null,
+    actionJournalPath: state?.files?.actionJournalPath ?? null,
     startRequestPath: sessionReceipt.startRequestPath ?? null,
     stopRequestPath: sessionReceipt.stopRequestPath ?? null,
     abortRequestPath: sessionReceipt.abortRequestPath ?? null,
@@ -262,8 +326,27 @@ function summarizeOperatorControlSession(sessionReceipt, deps = {}) {
     countdownSeconds: sessionReceipt.countdownSeconds ?? null,
     controlSessionState: state?.controlSessionState ?? null,
     finalStopDisposition: state?.finalStopDisposition ?? null,
-    authoritativeOutcome: state?.authoritativeOutcome ?? null
+    authoritativeOutcome: state?.authoritativeOutcome ?? null,
+    preKickoffSequence: state?.preKickoffSequence ?? [],
+    lowerLayerLiveSelfTest: state?.lowerLayerLiveSelfTest ?? null
   };
+}
+
+function retainPreKickoffSequenceInOperatorControlState(statePath, liveSelfTestSummary, deps = {}) {
+  if (!statePath) {
+    return null;
+  }
+
+  return updateVmOperatorControlState(
+    statePath,
+    (state) => {
+      state.preKickoffSequence = liveSelfTestSummary?.preKickoffSequence ?? [];
+      state.lowerLayerLiveSelfTest = liveSelfTestSummary ?? null;
+      return state;
+    },
+    {},
+    deps
+  );
 }
 
 function waitForVmOperatorStartAcceptance(options, deps = {}) {
@@ -514,6 +597,74 @@ function finalizeVmOperatorControlSession(operatorControlSummary, nextState, opt
   );
 }
 
+function runVmLiveSelfTestSequence(options, receipt, deps = {}) {
+  if (!options.liveSelfTestPaths) {
+    return null;
+  }
+
+  const startCalibrationSurfaceImpl =
+    deps.startReviewCaptureWindowsHostCalibrationSurfaceImpl ??
+    startReviewCaptureWindowsHostCalibrationSurface;
+  const startStopwatchSurfaceImpl =
+    deps.startReviewCaptureWindowsHostStopwatchSurfaceImpl ??
+    startReviewCaptureWindowsHostStopwatchSurface;
+  const waitForSurfaceMetadataImpl = deps.waitForSurfaceMetadataImpl ?? waitForSurfaceMetadata;
+  const stopWindowsProcessImpl = deps.stopWindowsProcessImpl ?? stopWindowsProcess;
+  const nowIso = (deps.now ?? new Date()).toISOString();
+
+  const fiducialSession = startCalibrationSurfaceImpl(deps);
+  const fiducialMetadata = waitForSurfaceMetadataImpl(
+    fiducialSession.metadataPath ?? defaultCalibrationMetadataPath,
+    fiducialSession,
+    15000,
+    deps
+  );
+  markLiveSelfTestSurfaceCompleted(
+    options.liveSelfTestPaths.liveFiducialReceiptPath,
+    fiducialSession,
+    fiducialMetadata,
+    deps
+  );
+  markLiveSelfTestGateStep(
+    options.liveSelfTestPaths,
+    'live-fiducial',
+    'completed',
+    fiducialMetadata.payload?.updatedAtUtc ?? nowIso,
+    {
+      evidencePath: options.liveSelfTestPaths.liveFiducialReceiptPath
+    },
+    deps
+  );
+  stopWindowsProcessImpl(fiducialSession.processId, deps);
+
+  const stopwatchSession = startStopwatchSurfaceImpl(deps);
+  const stopwatchMetadata = waitForSurfaceMetadataImpl(
+    stopwatchSession.metadataPath ?? defaultStopwatchMetadataPath,
+    stopwatchSession,
+    15000,
+    deps
+  );
+  markLiveSelfTestSurfaceCompleted(
+    options.liveSelfTestPaths.liveStopwatchReceiptPath,
+    stopwatchSession,
+    stopwatchMetadata,
+    deps
+  );
+  markLiveSelfTestGateStep(
+    options.liveSelfTestPaths,
+    'live-stopwatch',
+    'completed',
+    stopwatchMetadata.payload?.updatedAtUtc ?? nowIso,
+    {
+      evidencePath: options.liveSelfTestPaths.liveStopwatchReceiptPath
+    },
+    deps
+  );
+  stopWindowsProcessImpl(stopwatchSession.processId, deps);
+
+  return summarizeVmLiveSelfTestContract(options.liveSelfTestPaths, deps);
+}
+
 function terminateProcess(processId, deps = {}) {
   if (!processId || typeof processId !== 'number') {
     return {
@@ -693,6 +844,7 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
     vmName: options.procedureProfile.defaults.vmName,
     outputDirectory: options.outputDirectory,
     operatorControl: null,
+    lowerLayerLiveSelfTest: null,
     kickoff: null,
     preparation: null,
     guestReadyReceipt: null,
@@ -723,6 +875,74 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
       const waitForVmOperatorStartAcceptanceImpl =
         deps.waitForVmOperatorStartAcceptanceImpl ?? waitForVmOperatorStartAcceptance;
       waitForVmOperatorStartAcceptanceImpl(options, deps);
+      const initializeVmLiveSelfTestContractImpl =
+        deps.initializeVmLiveSelfTestContractImpl ?? initializeVmLiveSelfTestContract;
+      const operatorControlState = readVmOperatorControlStateIfExists(
+        options.operatorControlPaths.statePath,
+        deps
+      );
+      const liveSelfTestContract = initializeVmLiveSelfTestContractImpl(
+        {
+          attemptId: options.attemptId,
+          outputDirectory: options.outputDirectory,
+          paths: options.liveSelfTestPaths,
+          canonicalLiveTarget: options.procedureProfile.operatorWorkflow.canonicalLiveTarget,
+          operatorControlStatePath: options.operatorControlPaths.statePath,
+          operatorControlSessionReceiptPath: options.operatorControlPaths.surfaceSessionReceiptPath,
+          startAcceptedAtUtc: operatorControlState?.startAcceptedAtUtc ?? (deps.now ?? new Date()).toISOString()
+        },
+        deps
+      );
+      receipt.lowerLayerLiveSelfTest = summarizeVmLiveSelfTestContract(liveSelfTestContract, deps);
+      retainPreKickoffSequenceInOperatorControlState(
+        options.operatorControlPaths.statePath,
+        receipt.lowerLayerLiveSelfTest,
+        deps
+      );
+      const runVmLiveSelfTestSequenceImpl =
+        deps.runVmLiveSelfTestSequenceImpl ?? runVmLiveSelfTestSequence;
+      const evaluateVmLiveSelfTestGateImpl =
+        deps.evaluateVmLiveSelfTestGateImpl ?? evaluateVmLiveSelfTestGate;
+      const blockVmLiveSelfTestGateImpl =
+        deps.blockVmLiveSelfTestGateImpl ?? blockVmLiveSelfTestGate;
+      try {
+        receipt.lowerLayerLiveSelfTest = runVmLiveSelfTestSequenceImpl(options, receipt, deps);
+        const operatorControlState = readVmOperatorControlStateIfExists(
+          options.operatorControlPaths.statePath,
+          deps
+        );
+        const liveSelfTestGateReceipt = evaluateVmLiveSelfTestGateImpl(
+          options.liveSelfTestPaths,
+          {
+            startAcceptedAtUtc: operatorControlState?.startAcceptedAtUtc ?? null
+          },
+          deps
+        );
+        receipt.lowerLayerLiveSelfTest = summarizeVmLiveSelfTestContract(options.liveSelfTestPaths, deps);
+        retainPreKickoffSequenceInOperatorControlState(
+          options.operatorControlPaths.statePath,
+          receipt.lowerLayerLiveSelfTest,
+          deps
+        );
+        if (liveSelfTestGateReceipt.gateStatus !== 'authoritative') {
+          throw new Error(
+            `live-self-test-gate-blocked: ${(liveSelfTestGateReceipt.blockingReasons ?? []).join('; ') || 'unknown'}`
+          );
+        }
+      } catch (error) {
+        blockVmLiveSelfTestGateImpl(
+          options.liveSelfTestPaths,
+          error instanceof Error ? error.message : String(error),
+          deps
+        );
+        receipt.lowerLayerLiveSelfTest = summarizeVmLiveSelfTestContract(options.liveSelfTestPaths, deps);
+        retainPreKickoffSequenceInOperatorControlState(
+          options.operatorControlPaths.statePath,
+          receipt.lowerLayerLiveSelfTest,
+          deps
+        );
+        throw error;
+      }
       updateVmOperatorControlState(
         options.operatorControlPaths.statePath,
         (state) => {
@@ -731,10 +951,11 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
             'trigger-issued',
             {
               actor: 'system',
-              detail: 'MPRR accepted the start gate and is authorizing the zero-lineage VM kickoff.',
-              summary: 'Operator start accepted. MPRR is authorizing the zero-lineage VM kickoff.',
+              detail: 'MPRR accepted the start gate, rendered the live fiducial plus stopwatch sequence, and is preparing kickoff.',
+              summary:
+                'Operator start accepted. MPRR completed the live fiducial and stopwatch sequence before kickoff.',
               operatorInstruction:
-                'Wait while MPRR evaluates the lower-layer gate and starts the zero-lineage kickoff.'
+                'Wait while MPRR hands off from the live fiducial and stopwatch sequence into kickoff.'
             }
           );
           return state;
@@ -752,7 +973,8 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
         targetFps: options.targetFps,
         guestPasswordFile: options.guestPasswordFilePath,
         seedPort: options.seedPort,
-        operatorControl: receipt.operatorControl
+        operatorControl: receipt.operatorControl,
+        preKickoffLiveSelfTest: receipt.lowerLayerLiveSelfTest
       },
       deps
     );
