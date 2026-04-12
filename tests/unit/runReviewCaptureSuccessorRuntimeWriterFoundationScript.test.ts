@@ -16,7 +16,10 @@ const scriptPath = path.resolve(
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const script = require(scriptPath) as {
   expectedEvictionReceiptSchema: string;
+  expectedHandshakeManifestSchema: string;
   expectedLongArtifactSchema: string;
+  expectedPublishedReadableReceiptSchema: string;
+  expectedReaderEvidenceReceiptSchema: string;
   expectedReceiptSchema: string;
   expectedRetentionManifestSchema: string;
   expectedRuntimeManifestSchema: string;
@@ -90,6 +93,8 @@ describe('runReviewCaptureSuccessorRuntimeSelfTestWriter script', () => {
       segmentCount: 2,
       emittedSegmentCount: 3,
       evictedSegmentCount: 1,
+      writerPublicationReceiptCount: 2,
+      readerEvidenceReceiptCount: 2,
       storageBudgetBytes: 13000,
       segmentsDirectoryName: 'segments',
       firstSegmentId: 'mprr-successor-runtime-foundation-smoke-segment-0002'
@@ -97,6 +102,7 @@ describe('runReviewCaptureSuccessorRuntimeSelfTestWriter script', () => {
 
     const runtimeManifest = readJson(String(receipt.runtimeManifestPath));
     const retentionManifest = readJson(String(receipt.retentionManifestPath));
+    const handshakeManifest = readJson(String(receipt.handshakeManifestPath));
     const retainedProfile = readJson(String(receipt.retainedProfilePath));
     const segmentManifestPath = path.join(outputDirectory, String(receipt.firstSegmentManifestPath));
     const segmentManifest = readJson(segmentManifestPath);
@@ -120,6 +126,8 @@ describe('runReviewCaptureSuccessorRuntimeSelfTestWriter script', () => {
       segmentCount: 2,
       emittedSegmentCount: 3,
       evictedSegmentCount: 1,
+      writerPublicationReceiptCount: 2,
+      readerEvidenceReceiptCount: 2,
       retentionStatus: 'evicted-oldest-sealed-segment',
       segmentsDirectoryName: 'segments'
     });
@@ -127,14 +135,19 @@ describe('runReviewCaptureSuccessorRuntimeSelfTestWriter script', () => {
     expect(runtimeManifest.segments[0]).toMatchObject({
       segmentId: 'mprr-successor-runtime-foundation-smoke-segment-0002',
       segmentOrdinal: 2,
-      publicationState: 'sealed-not-yet-published-readable',
+      publicationState: 'published-readable',
       packetFamilyEmissionStatus: 'packet-families-emitted',
-      retentionState: 'retained-after-eviction-check',
+      retentionState: 'retained-after-handshake',
       shortPacketCount: 5,
       longPacketCount: 4,
       shortArtifactRelativePath: 'segments/segment-0002/successor-short.tdms',
       longArtifactRelativePath: 'segments/segment-0002/successor-long.tdms',
       segmentManifestRelativePath: 'segments/segment-0002/successor-segment-manifest.json',
+      writerPublicationReceiptRelativePath:
+        'writer-publication-receipts/published-readable-receipt-0001.json',
+      readerEvidenceReceiptRelativePath:
+        'reader-evidence-receipts/reader-evidence-receipt-0001.json',
+      readerEvidenceType: 'read-position',
       benchmarkFreshnessStates: ['fresh', 'carried-forward']
     });
     expect(retentionManifest).toMatchObject({
@@ -156,6 +169,19 @@ describe('runReviewCaptureSuccessorRuntimeSelfTestWriter script', () => {
       evictedSegmentIds: ['mprr-successor-runtime-foundation-smoke-segment-0001']
     });
     expect(retentionManifest.evictionReceiptRelativePaths).toHaveLength(1);
+    expect(handshakeManifest).toMatchObject({
+      schemaVersion: script.expectedHandshakeManifestSchema,
+      attemptId: 'mprr-successor-runtime-foundation-smoke',
+      phaseModel: '4-phase',
+      coordinatorScope: 'sealed-paired-segment-boundary',
+      publishedReadableState: 'published-readable',
+      writerPublicationReceiptCount: 2,
+      readerEvidenceReceiptCount: 2,
+      retainedSegmentIds: [
+        'mprr-successor-runtime-foundation-smoke-segment-0002',
+        'mprr-successor-runtime-foundation-smoke-segment-0003'
+      ]
+    });
 
     expect(retainedProfile.profileId).toBe('successor-runtime-self-test-writer-v1');
     expect(segmentManifest).toMatchObject({
@@ -163,13 +189,18 @@ describe('runReviewCaptureSuccessorRuntimeSelfTestWriter script', () => {
       attemptId: 'mprr-successor-runtime-foundation-smoke',
       segmentId: 'mprr-successor-runtime-foundation-smoke-segment-0002',
       segmentOrdinal: 2,
-      publicationState: 'sealed-not-yet-published-readable',
+      publicationState: 'published-readable',
       packetFamilyEmissionStatus: 'packet-families-emitted',
       sharedSegmentIdentityField: 'segmentId',
       targetSegmentDurationSeconds: 10,
-      retentionState: 'retained-pending-eviction-check',
+      retentionState: 'retained-after-handshake',
       benchmarkFreshnessField: 'samplingStatus',
       benchmarkFreshnessStates: ['fresh', 'carried-forward'],
+      writerPublicationReceiptRelativePath:
+        'writer-publication-receipts/published-readable-receipt-0001.json',
+      readerEvidenceReceiptRelativePath:
+        'reader-evidence-receipts/reader-evidence-receipt-0001.json',
+      readerEvidenceType: 'read-position',
       shortPacketCount: 5,
       longPacketCount: 4,
       shortSynchronizationPatternCount: 1,
@@ -215,5 +246,36 @@ describe('runReviewCaptureSuccessorRuntimeSelfTestWriter script', () => {
       }
     });
     expect(fs.existsSync(path.join(outputDirectory, 'segments', 'segment-0001'))).toBe(false);
+
+    const publicationReceipt = readJson(String(receipt.firstPublicationReceiptPath));
+    expect(publicationReceipt).toMatchObject({
+      schemaVersion: script.expectedPublishedReadableReceiptSchema,
+      attemptId: 'mprr-successor-runtime-foundation-smoke',
+      segmentId: 'mprr-successor-runtime-foundation-smoke-segment-0002',
+      phaseModel: '4-phase',
+      phaseId: 'writer-publishes-readable-paired-segment',
+      receiptType: 'published-readable-receipt',
+      publicationState: 'published-readable'
+    });
+
+    const readerEvidenceReceipt = readJson(String(receipt.firstReaderEvidenceReceiptPath));
+    expect(readerEvidenceReceipt).toMatchObject({
+      schemaVersion: script.expectedReaderEvidenceReceiptSchema,
+      attemptId: 'mprr-successor-runtime-foundation-smoke',
+      segmentId: 'mprr-successor-runtime-foundation-smoke-segment-0002',
+      consumerId: 'successor-self-test-reader-v1',
+      consumedPublicationState: 'published-readable',
+      evidenceType: 'read-position',
+      phaseThree: {
+        phaseId: 'reader-consumes-published-readable-paired-segment'
+      },
+      phaseFour: {
+        phaseId: 'reader-retains-read-evidence'
+      },
+      readPosition: {
+        shortPacketIndex: 4,
+        longPacketIndex: 3
+      }
+    });
   });
 });

@@ -27,11 +27,14 @@ describe('loadSuccessorRuntimeSelfTestWriterProfile helper', () => {
       attemptIdPrefix: 'mprr-successor-runtime-self-test',
       runtimeManifestFileName: 'successor-runtime-manifest.json',
       retentionManifestFileName: 'successor-runtime-retention-manifest.json',
+      handshakeManifestFileName: 'successor-runtime-handshake-manifest.json',
       receiptFileName: 'successor-runtime-self-test-receipt.json',
       retainedProfileFileName: 'successor-runtime-self-test-writer-profile.json',
       segmentsDirectoryName: 'segments',
       segmentDirectoryPrefix: 'segment-',
-      evictionReceiptsDirectoryName: 'eviction-receipts'
+      evictionReceiptsDirectoryName: 'eviction-receipts',
+      writerPublicationReceiptsDirectoryName: 'writer-publication-receipts',
+      readerEvidenceReceiptsDirectoryName: 'reader-evidence-receipts'
     });
     expect(profile.segmentFoundation).toEqual({
       publicationMode: 'sealed-only',
@@ -52,6 +55,13 @@ describe('loadSuccessorRuntimeSelfTestWriterProfile helper', () => {
       storageBudgetBytes: 13000,
       minimumRetainedSegmentCount: 2,
       requiresEvictionReceipt: true
+    });
+    expect(profile.sealedPublicationHandshakeRuntime).toEqual({
+      publishedReadableState: 'published-readable',
+      writerReceiptType: 'published-readable-receipt',
+      readerEvidenceType: 'read-position',
+      readerConsumerId: 'successor-self-test-reader-v1',
+      requiresPerSegmentReadEvidence: true
     });
   });
 
@@ -74,7 +84,9 @@ describe('loadSuccessorRuntimeSelfTestWriterProfile helper', () => {
       targetSegmentDurationSeconds: 10,
       initialSegmentCount: 3,
       storageBudgetBytes: 13000,
-      minimumRetainedSegmentCount: 2
+      minimumRetainedSegmentCount: 2,
+      publishedReadableState: 'published-readable',
+      readerEvidenceType: 'read-position'
     });
   });
 });

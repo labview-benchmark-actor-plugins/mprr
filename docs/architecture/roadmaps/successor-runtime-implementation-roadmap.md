@@ -112,7 +112,7 @@ runtime that can:
 
 4. `feature/successor-runtime-handshake-and-reader-receipts`
    Status:
-   Planned.
+   Implemented on develop.
    Requirements:
    `MPRR-REQ-164`
    Goal:
@@ -122,6 +122,15 @@ runtime that can:
    The runtime retains published-readable receipts at the writer boundary and
    reader acknowledgement or read-position receipts at the consumer boundary
    for real paired sealed segments.
+   Current retained slice:
+   [runReviewCaptureSuccessorRuntimeSelfTestWriter.js](../../../../scripts/runReviewCaptureSuccessorRuntimeSelfTestWriter.js),
+   [runReviewCaptureSuccessorRuntimeHandshakeReaderReceipts.js](../../../../scripts/runReviewCaptureSuccessorRuntimeHandshakeReaderReceipts.js),
+   and
+   [runReviewCaptureSuccessorRuntimeHandshakeReaderReceiptsScript.test.ts](../../../../tests/unit/runReviewCaptureSuccessorRuntimeHandshakeReaderReceiptsScript.test.ts)
+   now retain published-readable receipts for each retained segment, retain
+   per-segment reader read-position evidence against the same segment ids,
+   and persist the governed `4-phase` handshake manifest beneath the real
+   successor self-test runtime output root.
 
 5. `feature/successor-runtime-packet-derived-image-reader`
    Status:

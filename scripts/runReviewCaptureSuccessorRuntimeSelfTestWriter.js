@@ -19,12 +19,20 @@ const {
 const {
   loadSuccessorFeedbackBenchmarkOverlayRetentionProfile
 } = require('./loadSuccessorFeedbackBenchmarkOverlayRetentionProfile.js');
+const {
+  loadSuccessorFeedbackSealedPublicationHandshakeProfile
+} = require('./loadSuccessorFeedbackSealedPublicationHandshakeProfile.js');
 
 const expectedReceiptSchema = 'mprr-successor-runtime-self-test-receipt-v1';
 const expectedRuntimeManifestSchema = 'mprr-successor-runtime-self-test-manifest-v1';
 const expectedRetentionManifestSchema = 'mprr-successor-runtime-retention-manifest-v1';
+const expectedHandshakeManifestSchema = 'mprr-successor-runtime-handshake-manifest-v1';
 const expectedSegmentManifestSchema = 'mprr-successor-runtime-segment-manifest-v1';
 const expectedEvictionReceiptSchema = 'mprr-successor-runtime-eviction-receipt-v1';
+const expectedPublishedReadableReceiptSchema =
+  'mprr-successor-runtime-published-readable-receipt-v1';
+const expectedReaderEvidenceReceiptSchema =
+  'mprr-successor-runtime-reader-evidence-receipt-v1';
 const expectedShortArtifactSchema = 'mprr-successor-runtime-short-artifact-v1';
 const expectedLongArtifactSchema = 'mprr-successor-runtime-long-artifact-v1';
 
@@ -32,7 +40,7 @@ function getUsage() {
   return [
     'Usage: node scripts/runReviewCaptureSuccessorRuntimeSelfTestWriter.js [--profile-path <path>] [--output-dir <path>] [--attempt-id <id>] [--json] [--help]',
     '',
-    'Retain one explicit-opt-in successor runtime self-test writer foundation with paired sealed successor segments, continuous-measurement retention, and retained eviction evidence.'
+    'Retain one explicit-opt-in successor runtime self-test writer foundation with paired sealed successor segments, continuous-measurement retention, retained eviction evidence, and real writer-reader handshake receipts.'
   ].join('\n');
 }
 
@@ -107,6 +115,10 @@ function resolveOutputDirectory(parsed, profile, attemptId) {
 function writeJson(filePath, value) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   fs.writeFileSync(filePath, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
+}
+
+function readJson(filePath) {
+  return JSON.parse(fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, ''));
 }
 
 function isoAt(baseTime, offsetMilliseconds) {
@@ -419,7 +431,8 @@ function validateAlignment(
   schemaProfile,
   pairedProfile,
   packetFamiliesProfile,
-  benchmarkOverlayProfile
+  benchmarkOverlayProfile,
+  handshakeProfile
 ) {
   if (profile.runtimeBoundary.activationMode !== schemaProfile.activationPolicy.activationMode) {
     throw new Error(
@@ -587,6 +600,40 @@ function validateAlignment(
   ) {
     throw new Error(
       'Successor runtime self-test writer requires eviction-receipt parity with the benchmark-overlay retention profile.'
+    );
+  }
+  if (handshakeProfile.sealedPublicationHandshake.phaseModel !== '4-phase') {
+    throw new Error(
+      'Successor runtime self-test writer requires the sealed publication handshake to remain 4-phase.'
+    );
+  }
+  const phaseIds = handshakeProfile.sealedPublicationHandshake.phases.map((phase) => phase.phaseId);
+  if (
+    phaseIds.join(',') !==
+    'writer-seals-paired-segment,writer-publishes-readable-paired-segment,reader-consumes-published-readable-paired-segment,reader-retains-read-evidence'
+  ) {
+    throw new Error(
+      'Successor runtime self-test writer requires the governed 4-phase publish-consume handshake ordering.'
+    );
+  }
+  if (
+    profile.sealedPublicationHandshakeRuntime.publishedReadableState !== 'published-readable'
+  ) {
+    throw new Error(
+      'Successor runtime self-test writer requires the runtime published-readable state to remain published-readable.'
+    );
+  }
+  if (
+    profile.sealedPublicationHandshakeRuntime.writerReceiptType !==
+    'published-readable-receipt'
+  ) {
+    throw new Error(
+      'Successor runtime self-test writer requires the runtime writer receipt type to remain published-readable-receipt.'
+    );
+  }
+  if (profile.sealedPublicationHandshakeRuntime.readerEvidenceType !== 'read-position') {
+    throw new Error(
+      'Successor runtime self-test writer requires the runtime reader evidence type to remain read-position.'
     );
   }
   if (profile.runtimeBoundary.mutatesGovernedTransportSchemaInPlace) {
@@ -824,18 +871,204 @@ function buildRetentionManifest(
   };
 }
 
+function writePublishedReadableReceipt(
+  outputDirectory,
+  profile,
+  handshakeProfile,
+  attemptId,
+  segment,
+  receiptOrdinal
+) {
+  const phase = handshakeProfile.sealedPublicationHandshake.phases[1];
+  const receipt = {
+    schemaVersion: expectedPublishedReadableReceiptSchema,
+    generatedAtUtc: new Date().toISOString(),
+    authoritativeOutcome: 'authoritative',
+    attemptId,
+    segmentId: segment.segmentId,
+    segmentOrdinal: segment.segmentOrdinal,
+    phaseModel: handshakeProfile.sealedPublicationHandshake.phaseModel,
+    phaseNumber: phase.phaseNumber,
+    phaseId: phase.phaseId,
+    actor: phase.actor,
+    requiredOutcome: phase.requiredOutcome,
+    receiptType: profile.sealedPublicationHandshakeRuntime.writerReceiptType,
+    publicationState: profile.sealedPublicationHandshakeRuntime.publishedReadableState,
+    coordinatorScope: handshakeProfile.sealedPublicationHandshake.coordinatorScope,
+    publicationInvariants: handshakeProfile.sealedPublicationHandshake.publicationInvariants,
+    sharedSegmentIdentityField: profile.segmentFoundation.sharedSegmentIdentityField,
+    shortArtifactRelativePath: segment.shortArtifactRelativePath,
+    longArtifactRelativePath: segment.longArtifactRelativePath,
+    segmentManifestRelativePath: segment.segmentManifestRelativePath
+  };
+  const receiptPath = path.join(
+    outputDirectory,
+    profile.outputContract.writerPublicationReceiptsDirectoryName,
+    `published-readable-receipt-${String(receiptOrdinal).padStart(4, '0')}.json`
+  );
+  writeJson(receiptPath, receipt);
+  return {
+    receiptPath,
+    receiptRelativePath: path.relative(outputDirectory, receiptPath),
+    ...receipt
+  };
+}
+
+function writeReaderEvidenceReceipt(
+  outputDirectory,
+  profile,
+  handshakeProfile,
+  attemptId,
+  segment,
+  writerPublicationReceipt,
+  receiptOrdinal
+) {
+  const phaseThree = handshakeProfile.sealedPublicationHandshake.phases[2];
+  const phaseFour = handshakeProfile.sealedPublicationHandshake.phases[3];
+  const receipt = {
+    schemaVersion: expectedReaderEvidenceReceiptSchema,
+    generatedAtUtc: new Date().toISOString(),
+    authoritativeOutcome: 'authoritative',
+    attemptId,
+    segmentId: segment.segmentId,
+    segmentOrdinal: segment.segmentOrdinal,
+    phaseModel: handshakeProfile.sealedPublicationHandshake.phaseModel,
+    consumerId: profile.sealedPublicationHandshakeRuntime.readerConsumerId,
+    consumedPublicationState: profile.sealedPublicationHandshakeRuntime.publishedReadableState,
+    phaseThree: {
+      phaseNumber: phaseThree.phaseNumber,
+      phaseId: phaseThree.phaseId,
+      actor: phaseThree.actor,
+      requiredOutcome: phaseThree.requiredOutcome
+    },
+    phaseFour: {
+      phaseNumber: phaseFour.phaseNumber,
+      phaseId: phaseFour.phaseId,
+      actor: phaseFour.actor,
+      requiredOutcome: phaseFour.requiredOutcome
+    },
+    evidenceType: profile.sealedPublicationHandshakeRuntime.readerEvidenceType,
+    writerPublicationReceiptRelativePath: writerPublicationReceipt.receiptRelativePath,
+    readPosition: {
+      shortPacketIndex: segment.shortPacketCount - 1,
+      longPacketIndex: segment.longPacketCount - 1
+    },
+    publicationInvariants: handshakeProfile.sealedPublicationHandshake.publicationInvariants
+  };
+  const receiptPath = path.join(
+    outputDirectory,
+    profile.outputContract.readerEvidenceReceiptsDirectoryName,
+    `reader-evidence-receipt-${String(receiptOrdinal).padStart(4, '0')}.json`
+  );
+  writeJson(receiptPath, receipt);
+  return {
+    receiptPath,
+    receiptRelativePath: path.relative(outputDirectory, receiptPath),
+    ...receipt
+  };
+}
+
+function applySealedPublicationHandshake(
+  outputDirectory,
+  profile,
+  handshakeProfile,
+  attemptId,
+  retainedSegments
+) {
+  const segments = retainedSegments.map((segment) => ({ ...segment }));
+  const writerPublicationReceipts = [];
+  const readerEvidenceReceipts = [];
+
+  for (const segment of segments) {
+    const writerPublicationReceipt = writePublishedReadableReceipt(
+      outputDirectory,
+      profile,
+      handshakeProfile,
+      attemptId,
+      segment,
+      writerPublicationReceipts.length + 1
+    );
+    const readerEvidenceReceipt = writeReaderEvidenceReceipt(
+      outputDirectory,
+      profile,
+      handshakeProfile,
+      attemptId,
+      segment,
+      writerPublicationReceipt,
+      readerEvidenceReceipts.length + 1
+    );
+    const segmentManifestPath = path.join(outputDirectory, segment.segmentManifestRelativePath);
+    const segmentManifest = readJson(segmentManifestPath);
+    segmentManifest.publicationState =
+      profile.sealedPublicationHandshakeRuntime.publishedReadableState;
+    segmentManifest.retentionState = 'retained-after-handshake';
+    segmentManifest.writerPublicationReceiptRelativePath =
+      writerPublicationReceipt.receiptRelativePath;
+    segmentManifest.readerEvidenceReceiptRelativePath =
+      readerEvidenceReceipt.receiptRelativePath;
+    segmentManifest.readerEvidenceType =
+      profile.sealedPublicationHandshakeRuntime.readerEvidenceType;
+    writeJson(segmentManifestPath, segmentManifest);
+
+    segment.publicationState = segmentManifest.publicationState;
+    segment.retentionState = segmentManifest.retentionState;
+    segment.writerPublicationReceiptRelativePath =
+      writerPublicationReceipt.receiptRelativePath;
+    segment.readerEvidenceReceiptRelativePath =
+      readerEvidenceReceipt.receiptRelativePath;
+    segment.readerEvidenceType =
+      profile.sealedPublicationHandshakeRuntime.readerEvidenceType;
+    writerPublicationReceipts.push(writerPublicationReceipt);
+    readerEvidenceReceipts.push(readerEvidenceReceipt);
+  }
+
+  const handshakeManifest = {
+    schemaVersion: expectedHandshakeManifestSchema,
+    attemptId,
+    phaseModel: handshakeProfile.sealedPublicationHandshake.phaseModel,
+    coordinatorScope: handshakeProfile.sealedPublicationHandshake.coordinatorScope,
+    phaseIds: handshakeProfile.sealedPublicationHandshake.phases.map((phase) => phase.phaseId),
+    publicationInvariants: handshakeProfile.sealedPublicationHandshake.publicationInvariants,
+    publishedReadableState: profile.sealedPublicationHandshakeRuntime.publishedReadableState,
+    writerPublicationReceiptCount: writerPublicationReceipts.length,
+    readerEvidenceReceiptCount: readerEvidenceReceipts.length,
+    retainedSegmentIds: segments.map((segment) => segment.segmentId),
+    writerPublicationReceiptRelativePaths: writerPublicationReceipts.map(
+      (receipt) => receipt.receiptRelativePath
+    ),
+    readerEvidenceReceiptRelativePaths: readerEvidenceReceipts.map(
+      (receipt) => receipt.receiptRelativePath
+    )
+  };
+  const handshakeManifestPath = path.join(
+    outputDirectory,
+    profile.outputContract.handshakeManifestFileName
+  );
+  writeJson(handshakeManifestPath, handshakeManifest);
+
+  return {
+    retainedSegments: segments,
+    writerPublicationReceipts,
+    readerEvidenceReceipts,
+    handshakeManifest,
+    handshakeManifestPath
+  };
+}
+
 function buildRuntimeArtifacts(parsed) {
   const profile = loadSuccessorRuntimeSelfTestWriterProfile(parsed.profilePath);
   const schemaProfile = loadSuccessorFeedbackSchemaProfile();
   const pairedProfile = loadSuccessorFeedbackPairedSealedSegmentProfile();
   const packetFamiliesProfile = loadSuccessorFeedbackPacketFamiliesProfile();
   const benchmarkOverlayProfile = loadSuccessorFeedbackBenchmarkOverlayRetentionProfile();
+  const handshakeProfile = loadSuccessorFeedbackSealedPublicationHandshakeProfile();
   validateAlignment(
     profile,
     schemaProfile,
     pairedProfile,
     packetFamiliesProfile,
-    benchmarkOverlayProfile
+    benchmarkOverlayProfile,
+    handshakeProfile
   );
 
   const attemptId = resolveAttemptId(parsed, profile);
@@ -878,6 +1111,13 @@ function buildRuntimeArtifacts(parsed) {
     retentionResult.evictionReceipts,
     retentionResult.totalRetainedBytes
   );
+  const handshakeResult = applySealedPublicationHandshake(
+    outputDirectory,
+    profile,
+    handshakeProfile,
+    attemptId,
+    retentionResult.retainedSegments
+  );
 
   const runtimeManifestPath = path.join(
     outputDirectory,
@@ -896,21 +1136,27 @@ function buildRuntimeArtifacts(parsed) {
     segmentCount: retentionResult.retainedSegments.length,
     emittedSegmentCount: emittedSegments.length,
     evictedSegmentCount: retentionResult.evictionReceipts.length,
+    writerPublicationReceiptCount: handshakeResult.writerPublicationReceipts.length,
+    readerEvidenceReceiptCount: handshakeResult.readerEvidenceReceipts.length,
     retentionStatus:
       retentionResult.evictionReceipts.length > 0 ? 'evicted-oldest-sealed-segment' : 'within-budget-without-eviction',
     retentionManifestRelativePath: path.relative(outputDirectory, retentionManifestPath),
+    handshakeManifestRelativePath: path.relative(outputDirectory, handshakeResult.handshakeManifestPath),
     segmentsDirectoryName: profile.outputContract.segmentsDirectoryName,
-    segments: retentionResult.retainedSegments.map((segment) => ({
+    segments: handshakeResult.retainedSegments.map((segment) => ({
       segmentId: segment.segmentId,
       segmentOrdinal: segment.segmentOrdinal,
       publicationState: segment.publicationState,
-      retentionState: 'retained-after-eviction-check',
+      retentionState: segment.retentionState,
       packetFamilyEmissionStatus: segment.packetFamilyEmissionStatus,
       shortPacketCount: segment.shortPacketCount,
       longPacketCount: segment.longPacketCount,
       shortArtifactRelativePath: segment.shortArtifactRelativePath,
       longArtifactRelativePath: segment.longArtifactRelativePath,
       segmentManifestRelativePath: segment.segmentManifestRelativePath,
+      writerPublicationReceiptRelativePath: segment.writerPublicationReceiptRelativePath,
+      readerEvidenceReceiptRelativePath: segment.readerEvidenceReceiptRelativePath,
+      readerEvidenceType: segment.readerEvidenceType,
       benchmarkFreshnessStates: segment.benchmarkFreshnessStates,
       segmentSizeBytes: segment.segmentSizeBytes
     }))
@@ -928,6 +1174,7 @@ function buildRuntimeArtifacts(parsed) {
     retainedProfilePath,
     runtimeManifestPath,
     retentionManifestPath,
+    handshakeManifestPath: handshakeResult.handshakeManifestPath,
     runtimeScope: profile.runtimeBoundary.runtimeScope,
     runtimeMode: profile.runtimeBoundary.successorRuntimeMode,
     activationMode: profile.runtimeBoundary.activationMode,
@@ -941,10 +1188,20 @@ function buildRuntimeArtifacts(parsed) {
     segmentCount: runtimeManifest.segmentCount,
     emittedSegmentCount: runtimeManifest.emittedSegmentCount,
     evictedSegmentCount: runtimeManifest.evictedSegmentCount,
+    writerPublicationReceiptCount: runtimeManifest.writerPublicationReceiptCount,
+    readerEvidenceReceiptCount: runtimeManifest.readerEvidenceReceiptCount,
     storageBudgetBytes: profile.continuousMeasurementRetention.storageBudgetBytes,
     segmentsDirectoryName: profile.outputContract.segmentsDirectoryName,
     firstSegmentId: runtimeManifest.segments[0].segmentId,
     firstSegmentManifestPath: runtimeManifest.segments[0].segmentManifestRelativePath,
+    firstPublicationReceiptPath: path.join(
+      outputDirectory,
+      runtimeManifest.segments[0].writerPublicationReceiptRelativePath
+    ),
+    firstReaderEvidenceReceiptPath: path.join(
+      outputDirectory,
+      runtimeManifest.segments[0].readerEvidenceReceiptRelativePath
+    ),
     firstEvictionReceiptPath:
       retentionManifest.evictionReceiptRelativePaths[0]
         ? path.join(outputDirectory, retentionManifest.evictionReceiptRelativePaths[0])
@@ -984,7 +1241,10 @@ if (require.main === module) {
 module.exports = {
   buildRuntimeArtifacts,
   expectedEvictionReceiptSchema,
+  expectedHandshakeManifestSchema,
   expectedLongArtifactSchema,
+  expectedPublishedReadableReceiptSchema,
+  expectedReaderEvidenceReceiptSchema,
   expectedReceiptSchema,
   expectedRetentionManifestSchema,
   expectedRuntimeManifestSchema,

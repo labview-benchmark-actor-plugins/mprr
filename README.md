@@ -739,8 +739,14 @@ implemented branch in that runtime roadmap is now
 proves the runtime emits three `10-second` successor segments, preserves
 explicit `fresh` versus `carried-forward` benchmark state on the retained
 short artifacts, and evicts the oldest sealed segment under a governed byte
-budget with one retained eviction receipt. The next branch in that roadmap is
-`feature/successor-runtime-handshake-and-reader-receipts`.
+budget with one retained eviction receipt. The next implemented branch in that
+runtime roadmap is now
+`npm run review:capture:self-test:successor-runtime-handshake-reader-receipts`,
+which proves the real successor self-test runtime retains published-readable
+writer receipts plus per-segment reader read-position evidence under the
+governed `4-phase` handshake and updates the retained segment manifests to
+`published-readable`. The next branch in that roadmap is
+`feature/successor-runtime-packet-derived-image-reader`.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one
