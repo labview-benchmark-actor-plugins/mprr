@@ -730,6 +730,8 @@ ring-buffer-side mutation.
     selection, and fail-closed missing or drifted corpus handling
 
 11. `feature/windows-zero-copy-packet-harness-rate-profiles`
+    Status:
+    Implemented
     Objective:
     add governed rate profiles so the harness can exercise steady, burst,
     jittered, boundary-crossing, reclaim-pressure, asymmetric short-vs-long,
@@ -752,6 +754,27 @@ ring-buffer-side mutation.
     steady-state rate adherence, burst windows, jitter bounds, asymmetric
     short-vs-long rates, the `100 GB` remaining near-full transition, and the
     real-`E:` full recovery classification
+    Implemented surfaces:
+    `package.json`,
+    `scripts/runReviewCaptureWindowsZeroCopyPacketHarnessGenerator.js`,
+    `scripts/runReviewCaptureWindowsZeroCopyPacketHarnessRateProfiles.js`,
+    `scripts/runReviewCaptureWindowsZeroCopyPacketHarnessRealEStorageProfiles.js`,
+    `tools/review-capture-windows-zero-copy-packet-harness-generator/Program.cs`,
+    `tests/unit/runReviewCaptureWindowsZeroCopyPacketHarnessRateProfilesScript.test.ts`, and
+    `tests/unit/runReviewCaptureWindowsZeroCopyPacketHarnessRealEStorageProfilesScript.test.ts`
+    Retained artifacts:
+    `rate-profile-config.json`,
+    `packet-harness-schedule.json`,
+    `packet-harness-manifest.json`,
+    `windows-zero-copy-packet-harness-rate-profile-receipt-set.json`, and
+    `windows-zero-copy-packet-harness-real-e-storage-receipt-set.json`
+    Note:
+    this branch closes `MPRR-REQ-118` by retaining governed steady, burst,
+    jittered, boundary-crossing, reclaim-pressure, asymmetric short-vs-long,
+    and delegated storage-pressure profile receipts. `MPRR-REQ-120` remains
+    the next explicit gate until the default real-`E:` threshold and
+    benchmark drill are promoted from the bounded validation path to one
+    retained authoritative run against the governed `E:\MPRR` target.
 
 12. `feature/windows-zero-copy-ring-consumes-packet-harness`
     Objective:

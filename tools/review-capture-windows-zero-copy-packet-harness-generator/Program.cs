@@ -31,12 +31,13 @@ internal sealed record CliOptions
     public string PayloadCorpusId { get; init; } = "generated-synthetic-v1";
     public string? PayloadCorpusRoot { get; init; }
     public string PayloadSourceMode { get; init; } = "generated-synthetic";
+    public string? ProfileConfigPath { get; init; }
     public string RateProfileId { get; init; } = "steady";
 
     public static string GetUsage()
         => string.Join(
             Environment.NewLine,
-            "Usage: dotnet ReviewCaptureWindowsZeroCopyPacketHarnessGenerator.dll --output-dir <path> --attempt-id <id> --scenario <id> [--block-duration-milliseconds <n>] [--payload-source-mode <generated-synthetic|prerecorded-playback>] [--payload-corpus-id <id>] [--payload-corpus-root <path>] [--rate-profile-id <id>] [--help]",
+            "Usage: dotnet ReviewCaptureWindowsZeroCopyPacketHarnessGenerator.dll --output-dir <path> --attempt-id <id> --scenario <id> [--block-duration-milliseconds <n>] [--payload-source-mode <generated-synthetic|prerecorded-playback>] [--payload-corpus-id <id>] [--payload-corpus-root <path>] [--profile-config-path <path>] [--rate-profile-id <id>] [--help]",
             string.Empty,
             "Retain one governed Windows zero-copy packet-harness generation scenario with source-short.tdms, source-long.tdms, one schedule artifact, and one harness manifest.");
 
@@ -84,6 +85,9 @@ internal sealed record CliOptions
                     break;
                 case "--payload-source-mode":
                     parsed = parsed with { PayloadSourceMode = RequireValue("--payload-source-mode") };
+                    break;
+                case "--profile-config-path":
+                    parsed = parsed with { ProfileConfigPath = Path.GetFullPath(RequireValue("--profile-config-path")) };
                     break;
                 case "--rate-profile-id":
                     parsed = parsed with { RateProfileId = RequireValue("--rate-profile-id") };
@@ -141,10 +145,11 @@ internal static class PacketHarnessGenerator
     {
         var scenario = ScenarioDefinition.Resolve(options.ScenarioId);
         Directory.CreateDirectory(options.OutputDirectory);
+        var rateProfile = RateProfileConfiguration.Load(options.ProfileConfigPath, options.RateProfileId, scenario);
 
         var scheduleId = $"{scenario.ScenarioId}-schedule-v1";
         var blockDurationTicks = checked((ulong)options.BlockDurationMilliseconds * TicksPerMillisecond);
-        var frameBuild = BuildFrames(options, scenario, options.BlockDurationMilliseconds, blockDurationTicks);
+        var frameBuild = BuildFrames(options, scenario, rateProfile, options.BlockDurationMilliseconds, blockDurationTicks);
         var frames = frameBuild.Frames;
         var shortSpecs = BuildShortPacketSpecs(frames);
         var longSpecs = BuildLongPacketSpecs(frames);
@@ -155,11 +160,12 @@ internal static class PacketHarnessGenerator
         var shortWrite = writer.WritePackets(shortPacketPath, DualPacketStreamId.ShortPacket, shortSpecs);
         var longWrite = writer.WritePackets(longPacketPath, DualPacketStreamId.LongPacket, longSpecs);
 
-        var schedule = BuildScheduleArtifact(options, scenario, scheduleId, blockDurationTicks, frames, shortWrite, longWrite);
+        var rateProfileSummary = BuildRateProfileSummary(rateProfile, frameBuild, shortWrite, longWrite);
+        var schedule = BuildScheduleArtifact(options, scenario, scheduleId, blockDurationTicks, frames, shortWrite, longWrite, rateProfileSummary);
         var schedulePath = Path.Combine(options.OutputDirectory, "packet-harness-schedule.json");
         WriteJson(schedulePath, schedule);
 
-        var manifest = BuildManifestArtifact(options, scheduleId, shortWrite, longWrite, frameBuild);
+        var manifest = BuildManifestArtifact(options, scheduleId, shortWrite, longWrite, frameBuild, rateProfileSummary);
         var manifestPath = Path.Combine(options.OutputDirectory, "packet-harness-manifest.json");
         WriteJson(manifestPath, manifest);
 
@@ -175,6 +181,7 @@ internal static class PacketHarnessGenerator
                 : "non-authoritative",
             PayloadCorpusId = options.PayloadCorpusId,
             PayloadSourceMode = frameBuild.PayloadSourceMode,
+            ProfileConfigPath = options.ProfileConfigPath,
             RateProfileId = options.RateProfileId,
             BlockDurationMilliseconds = options.BlockDurationMilliseconds,
             PacketSchemaId = DualPacketTransportSchema.Current.ToString(),
@@ -188,6 +195,7 @@ internal static class PacketHarnessGenerator
             ExpectedLongPacketCount = longWrite.Packets.Length,
             ExpectedShortPacketBytes = shortWrite.Packets.Sum(static packet => (long)packet.PacketSpanBytes),
             ExpectedLongPacketBytes = longWrite.Packets.Sum(static packet => (long)packet.PacketSpanBytes),
+            RateProfileSummary = rateProfileSummary,
             TriggerPlacements = schedule.TriggerPlacements
         };
         var receiptPath = Path.Combine(options.OutputDirectory, "windows-zero-copy-packet-harness-generator-receipt.json");
@@ -201,41 +209,53 @@ internal static class PacketHarnessGenerator
     private static FrameBuildResult BuildFrames(
         CliOptions options,
         ScenarioDefinition scenario,
+        RateProfileConfiguration rateProfile,
         int blockDurationMilliseconds,
         ulong blockDurationTicks)
         => string.Equals(options.PayloadSourceMode, "prerecorded-playback", StringComparison.Ordinal)
-            ? BuildPlaybackFrames(options, scenario, blockDurationMilliseconds, blockDurationTicks)
-            : BuildGeneratedFrames(options, scenario, blockDurationMilliseconds, blockDurationTicks);
+            ? BuildPlaybackFrames(options, scenario, rateProfile, blockDurationMilliseconds, blockDurationTicks)
+            : BuildGeneratedFrames(options, scenario, rateProfile, blockDurationMilliseconds, blockDurationTicks);
 
     private static FrameBuildResult BuildGeneratedFrames(
         CliOptions options,
         ScenarioDefinition scenario,
+        RateProfileConfiguration rateProfile,
         int blockDurationMilliseconds,
         ulong blockDurationTicks)
     {
         var frames = new List<HarnessFrame>(scenario.FramePlacements.Length);
         ulong frameId = 1;
         ulong payloadDescriptorId = 10_000;
-        foreach (var placement in scenario.FramePlacements)
+        for (var index = 0; index < scenario.FramePlacements.Length; index += 1)
         {
+            var placement = scenario.FramePlacements[index];
+            var adjustedPlacement = ApplyRateProfileToPlacement(placement, index, rateProfile, blockDurationMilliseconds);
             var relativeMilliseconds = checked(placement.BlockId * blockDurationMilliseconds + placement.OffsetMilliseconds);
-            var timingTicks64 = checked((ulong)placement.BlockId * blockDurationTicks)
-                + checked((ulong)placement.OffsetMilliseconds * TicksPerMillisecond);
+            var adjustedRelativeMilliseconds = checked(adjustedPlacement.BlockId * blockDurationMilliseconds + adjustedPlacement.OffsetMilliseconds);
+            var timingTicks64 = checked((ulong)adjustedPlacement.BlockId * blockDurationTicks)
+                + checked((ulong)adjustedPlacement.OffsetMilliseconds * TicksPerMillisecond);
             frames.Add(new HarnessFrame
             {
                 FrameId = frameId++,
                 PayloadDescriptorId = payloadDescriptorId++,
-                LogicalBlockId = placement.BlockId,
-                RelativeMilliseconds = relativeMilliseconds,
-                OffsetMilliseconds = placement.OffsetMilliseconds,
+                LogicalBlockId = adjustedPlacement.BlockId,
+                RelativeMilliseconds = adjustedRelativeMilliseconds,
+                OffsetMilliseconds = adjustedPlacement.OffsetMilliseconds,
+                BaseRelativeMilliseconds = relativeMilliseconds,
+                TimingAdjustmentMilliseconds = adjustedPlacement.OffsetMilliseconds - placement.OffsetMilliseconds,
                 TimingTicks64 = timingTicks64,
                 TriggerEventId = placement.TriggerEventId,
                 TriggerText = placement.TriggerEventId is null
                     ? null
                     : $"{scenario.ScenarioId}-{placement.TriggerEventId}",
-                FramePayload = BuildSyntheticFramePayload(scenario.ScenarioId, placement.BlockId, placement.OffsetMilliseconds)
+                FramePayload = ApplyPayloadPadding(
+                    BuildSyntheticFramePayload(scenario.ScenarioId, adjustedPlacement.BlockId, adjustedPlacement.OffsetMilliseconds),
+                    rateProfile,
+                    $"{scenario.ScenarioId}|{index}")
             });
         }
+
+        ValidateFrameOrdering(frames, scenario, rateProfile);
 
         return new FrameBuildResult
         {
@@ -248,6 +268,7 @@ internal static class PacketHarnessGenerator
     private static FrameBuildResult BuildPlaybackFrames(
         CliOptions options,
         ScenarioDefinition scenario,
+        RateProfileConfiguration rateProfile,
         int blockDurationMilliseconds,
         ulong blockDurationTicks)
     {
@@ -255,24 +276,41 @@ internal static class PacketHarnessGenerator
         var frames = new List<HarnessFrame>(selection.Frames.Length);
         ulong frameId = 1;
         ulong payloadDescriptorId = 10_000;
-        foreach (var frameDefinition in selection.Frames)
+        for (var index = 0; index < selection.Frames.Length; index += 1)
         {
+            var frameDefinition = selection.Frames[index];
+            var adjustedPlacement = ApplyRateProfileToPlacement(
+                new FramePlacement(
+                    frameDefinition.ExpectedLogicalBlockId,
+                    frameDefinition.ExpectedOffsetMilliseconds,
+                    frameDefinition.ExpectedTriggerEventId),
+                index,
+                rateProfile,
+                blockDurationMilliseconds);
             var relativeMilliseconds = checked(frameDefinition.ExpectedLogicalBlockId * blockDurationMilliseconds + frameDefinition.ExpectedOffsetMilliseconds);
-            var timingTicks64 = checked((ulong)frameDefinition.ExpectedLogicalBlockId * blockDurationTicks)
-                + checked((ulong)frameDefinition.ExpectedOffsetMilliseconds * TicksPerMillisecond);
+            var adjustedRelativeMilliseconds = checked(adjustedPlacement.BlockId * blockDurationMilliseconds + adjustedPlacement.OffsetMilliseconds);
+            var timingTicks64 = checked((ulong)adjustedPlacement.BlockId * blockDurationTicks)
+                + checked((ulong)adjustedPlacement.OffsetMilliseconds * TicksPerMillisecond);
             frames.Add(new HarnessFrame
             {
                 FrameId = frameId++,
                 PayloadDescriptorId = payloadDescriptorId++,
-                LogicalBlockId = frameDefinition.ExpectedLogicalBlockId,
-                RelativeMilliseconds = relativeMilliseconds,
-                OffsetMilliseconds = frameDefinition.ExpectedOffsetMilliseconds,
+                LogicalBlockId = adjustedPlacement.BlockId,
+                RelativeMilliseconds = adjustedRelativeMilliseconds,
+                OffsetMilliseconds = adjustedPlacement.OffsetMilliseconds,
+                BaseRelativeMilliseconds = relativeMilliseconds,
+                TimingAdjustmentMilliseconds = adjustedPlacement.OffsetMilliseconds - frameDefinition.ExpectedOffsetMilliseconds,
                 TimingTicks64 = timingTicks64,
                 TriggerEventId = frameDefinition.ExpectedTriggerEventId,
                 TriggerText = frameDefinition.TriggerText,
-                FramePayload = frameDefinition.PayloadData
+                FramePayload = ApplyPayloadPadding(
+                    frameDefinition.PayloadData,
+                    rateProfile,
+                    $"{selection.CorpusId}|{scenario.ScenarioId}|{frameDefinition.FrameOrdinal}")
             });
         }
+
+        ValidateFrameOrdering(frames, scenario, rateProfile);
 
         return new FrameBuildResult
         {
@@ -458,6 +496,89 @@ internal static class PacketHarnessGenerator
     private static string ComputeSha256(byte[] data)
         => Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant();
 
+    private static FramePlacement ApplyRateProfileToPlacement(
+        FramePlacement placement,
+        int frameIndex,
+        RateProfileConfiguration rateProfile,
+        int blockDurationMilliseconds)
+    {
+        var timingAdjustment = rateProfile.GetTimingAdjustment(frameIndex);
+        var adjustedOffset = checked(placement.OffsetMilliseconds + timingAdjustment);
+        if (adjustedOffset < 0 || adjustedOffset >= blockDurationMilliseconds)
+        {
+            throw new InvalidOperationException(
+                $"Rate profile '{rateProfile.ProfileName}' adjusted frame {frameIndex + 1} outside the governed block duration.");
+        }
+
+        return placement with { OffsetMilliseconds = adjustedOffset };
+    }
+
+    private static byte[] ApplyPayloadPadding(
+        byte[] payload,
+        RateProfileConfiguration rateProfile,
+        string fillerSeed)
+    {
+        if (rateProfile.PayloadPaddingBytes <= payload.Length)
+        {
+            return payload;
+        }
+
+        var padded = new byte[rateProfile.PayloadPaddingBytes];
+        Buffer.BlockCopy(payload, 0, padded, 0, payload.Length);
+        var filler = Encoding.UTF8.GetBytes($"|rate-profile={rateProfile.ProfileName}|{fillerSeed}|");
+        for (var cursor = payload.Length; cursor < padded.Length; cursor += filler.Length)
+        {
+            var copyLength = Math.Min(filler.Length, padded.Length - cursor);
+            Buffer.BlockCopy(filler, 0, padded, cursor, copyLength);
+        }
+
+        return padded;
+    }
+
+    private static void ValidateFrameOrdering(
+        IReadOnlyList<HarnessFrame> frames,
+        ScenarioDefinition scenario,
+        RateProfileConfiguration rateProfile)
+    {
+        for (var index = 1; index < frames.Count; index += 1)
+        {
+            if (frames[index].TimingTicks64 <= frames[index - 1].TimingTicks64)
+            {
+                throw new InvalidOperationException(
+                    $"Rate profile '{rateProfile.ProfileName}' broke chronological frame ordering for scenario '{scenario.ScenarioId}'.");
+            }
+        }
+    }
+
+    private static RateProfileSummary BuildRateProfileSummary(
+        RateProfileConfiguration rateProfile,
+        FrameBuildResult frameBuild,
+        DualPacketStreamWriteResult shortWrite,
+        DualPacketStreamWriteResult longWrite)
+    {
+        var firstTick = shortWrite.Packets.Concat(longWrite.Packets).Min(static packet => packet.TimingTicks64);
+        var lastTick = shortWrite.Packets.Concat(longWrite.Packets).Max(static packet => packet.TimingTicks64);
+        var realizedWindowMilliseconds = Math.Max(1.0d, (lastTick - firstTick) / (double)TicksPerMillisecond);
+        var shortPacketBytes = shortWrite.Packets.Sum(static packet => (double)packet.PacketSpanBytes);
+        var longPacketBytes = longWrite.Packets.Sum(static packet => (double)packet.PacketSpanBytes);
+        return new RateProfileSummary
+        {
+            ProfileName = rateProfile.ProfileName,
+            ProfileClass = rateProfile.ProfileClass,
+            Description = rateProfile.Description,
+            ProfileConfigPath = rateProfile.ProfileConfigPath,
+            PayloadPaddingBytes = rateProfile.PayloadPaddingBytes,
+            TimingAdjustmentsMilliseconds = frameBuild.Frames.Select(static frame => frame.TimingAdjustmentMilliseconds).ToArray(),
+            AppliedFrameCount = frameBuild.Frames.Length,
+            MinimumTimingAdjustmentMilliseconds = frameBuild.Frames.Min(static frame => frame.TimingAdjustmentMilliseconds),
+            MaximumTimingAdjustmentMilliseconds = frameBuild.Frames.Max(static frame => frame.TimingAdjustmentMilliseconds),
+            MaxAbsoluteTimingAdjustmentMilliseconds = frameBuild.Frames.Max(static frame => Math.Abs(frame.TimingAdjustmentMilliseconds)),
+            RealizedWindowMilliseconds = realizedWindowMilliseconds,
+            RealizedShortPacketByteRateBytesPerSecond = shortPacketBytes * 1_000.0d / realizedWindowMilliseconds,
+            RealizedLongPacketByteRateBytesPerSecond = longPacketBytes * 1_000.0d / realizedWindowMilliseconds
+        };
+    }
+
     private static DualPacketSpec[] BuildShortPacketSpecs(IReadOnlyList<HarnessFrame> frames)
     {
         var packets = new List<DualPacketSpec>(frames.Count * 3);
@@ -555,7 +676,8 @@ internal static class PacketHarnessGenerator
         ulong blockDurationTicks,
         IReadOnlyList<HarnessFrame> frames,
         DualPacketStreamWriteResult shortWrite,
-        DualPacketStreamWriteResult longWrite)
+        DualPacketStreamWriteResult longWrite,
+        RateProfileSummary rateProfileSummary)
     {
         var triggerPlacements = shortWrite.Packets
             .Where(packet => packet.PacketKind == DualPacketKind.GovernedTrigger)
@@ -609,7 +731,8 @@ internal static class PacketHarnessGenerator
             GoverningRequirement = "MPRR-REQ-116",
             GoverningAdr = "ADR-0032",
             TriggerWindowClass = scenario.TriggerWindowClass,
-            SyntheticFrameCount = frames.Count
+            SyntheticFrameCount = frames.Count,
+            RateProfileSummary = rateProfileSummary
         };
     }
 
@@ -637,7 +760,8 @@ internal static class PacketHarnessGenerator
         string scheduleId,
         DualPacketStreamWriteResult shortWrite,
         DualPacketStreamWriteResult longWrite,
-        FrameBuildResult frameBuild)
+        FrameBuildResult frameBuild,
+        RateProfileSummary rateProfileSummary)
         => new()
         {
             SchemaVersion = "mprr-windows-zero-copy-packet-harness-manifest-v1",
@@ -657,7 +781,8 @@ internal static class PacketHarnessGenerator
                 LongPacketSourcePath = "source-long.tdms",
                 SchedulePath = "packet-harness-schedule.json"
             },
-            PlaybackCorpus = frameBuild.PlaybackCorpus
+            PlaybackCorpus = frameBuild.PlaybackCorpus,
+            RateProfileSummary = rateProfileSummary
         };
 
     private static void WriteJson<TValue>(string filePath, TValue value)
@@ -749,10 +874,119 @@ internal sealed record HarnessFrame
     public required long LogicalBlockId { get; init; }
     public required long RelativeMilliseconds { get; init; }
     public required int OffsetMilliseconds { get; init; }
+    public required long BaseRelativeMilliseconds { get; init; }
+    public required int TimingAdjustmentMilliseconds { get; init; }
     public required ulong TimingTicks64 { get; init; }
     public string? TriggerEventId { get; init; }
     public string? TriggerText { get; init; }
     public required byte[] FramePayload { get; init; }
+}
+
+internal sealed record RateProfileConfiguration
+{
+    public required string ProfileName { get; init; }
+    public required string ProfileClass { get; init; }
+    public required string Description { get; init; }
+    public string? ProfileConfigPath { get; init; }
+    public required int PayloadPaddingBytes { get; init; }
+    public required int[] TimingAdjustmentsMilliseconds { get; init; }
+
+    public int GetTimingAdjustment(int frameIndex)
+        => frameIndex < TimingAdjustmentsMilliseconds.Length
+            ? TimingAdjustmentsMilliseconds[frameIndex]
+            : 0;
+
+    public static RateProfileConfiguration Load(
+        string? profileConfigPath,
+        string rateProfileId,
+        ScenarioDefinition scenario)
+    {
+        if (string.IsNullOrWhiteSpace(profileConfigPath))
+        {
+            return new RateProfileConfiguration
+            {
+                ProfileName = rateProfileId,
+                ProfileClass = "packet-rate",
+                Description = "Default governed steady packet-harness profile.",
+                ProfileConfigPath = null,
+                PayloadPaddingBytes = 0,
+                TimingAdjustmentsMilliseconds = Enumerable.Repeat(0, scenario.FramePlacements.Length).ToArray()
+            };
+        }
+
+        if (!File.Exists(profileConfigPath))
+        {
+            throw new InvalidOperationException(
+                $"Missing rate profile config path: {profileConfigPath}");
+        }
+
+        var config = JsonSerializer.Deserialize<RateProfileConfigurationFile>(
+            File.ReadAllText(profileConfigPath),
+            JsonOptions.Value)
+            ?? throw new InvalidOperationException(
+                $"Failed to deserialize rate profile config at {profileConfigPath}.");
+
+        if (!string.Equals(config.SchemaVersion, "mprr-windows-zero-copy-packet-harness-rate-profile-v1", StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"Unsupported rate profile config schema '{config.SchemaVersion}' at {profileConfigPath}.");
+        }
+
+        if (!string.Equals(config.ProfileName, rateProfileId, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"Rate profile config '{config.ProfileName}' does not match requested rate profile '{rateProfileId}'.");
+        }
+
+        if (config.PayloadPaddingBytes < 0)
+        {
+            throw new InvalidOperationException(
+                $"Rate profile '{config.ProfileName}' payload padding must be >= 0.");
+        }
+
+        if (config.TimingAdjustmentsMilliseconds.Length != scenario.FramePlacements.Length)
+        {
+            throw new InvalidOperationException(
+                $"Rate profile '{config.ProfileName}' timing adjustments length {config.TimingAdjustmentsMilliseconds.Length} does not match governed frame count {scenario.FramePlacements.Length}.");
+        }
+
+        return new RateProfileConfiguration
+        {
+            ProfileName = config.ProfileName,
+            ProfileClass = config.ProfileClass,
+            Description = config.Description,
+            ProfileConfigPath = profileConfigPath,
+            PayloadPaddingBytes = config.PayloadPaddingBytes,
+            TimingAdjustmentsMilliseconds = config.TimingAdjustmentsMilliseconds
+        };
+    }
+}
+
+internal sealed record RateProfileConfigurationFile
+{
+    public required string SchemaVersion { get; init; }
+    public required string ProfileName { get; init; }
+    public required string ProfileClass { get; init; }
+    public required string Description { get; init; }
+    public required int PayloadPaddingBytes { get; init; }
+    public required int[] TimingAdjustmentsMilliseconds { get; init; }
+}
+
+internal sealed record RateProfileSummary
+{
+    public required string ProfileName { get; init; }
+    public required string ProfileClass { get; init; }
+    public required string Description { get; init; }
+    public string? ProfileConfigPath { get; init; }
+    public required int PayloadPaddingBytes { get; init; }
+    public required int[] TimingAdjustmentsMilliseconds { get; init; }
+    public required int AppliedFrameCount { get; init; }
+    public required int MinimumTimingAdjustmentMilliseconds { get; init; }
+    public required int MaximumTimingAdjustmentMilliseconds { get; init; }
+    public required int MaxAbsoluteTimingAdjustmentMilliseconds { get; init; }
+    public required double RealizedWindowMilliseconds { get; init; }
+    public required double RealizedShortPacketByteRateBytesPerSecond { get; init; }
+    public required double RealizedLongPacketByteRateBytesPerSecond { get; init; }
 }
 
 internal sealed record FrameBuildResult
@@ -847,6 +1081,7 @@ internal sealed record PacketHarnessGeneratorReceipt
     public required string AuthoritativeOutcome { get; init; }
     public required string PayloadCorpusId { get; init; }
     public required string PayloadSourceMode { get; init; }
+    public string? ProfileConfigPath { get; init; }
     public required string RateProfileId { get; init; }
     public required int BlockDurationMilliseconds { get; init; }
     public required string PacketSchemaId { get; init; }
@@ -860,6 +1095,7 @@ internal sealed record PacketHarnessGeneratorReceipt
     public required int ExpectedLongPacketCount { get; init; }
     public required long ExpectedShortPacketBytes { get; init; }
     public required long ExpectedLongPacketBytes { get; init; }
+    public required RateProfileSummary RateProfileSummary { get; init; }
     public required TriggerPlacement[] TriggerPlacements { get; init; }
     public string? ReceiptPath { get; init; }
 
@@ -873,6 +1109,7 @@ internal sealed record PacketHarnessGeneratorReceipt
         authoritativeOutcome = AuthoritativeOutcome,
         payloadCorpusId = PayloadCorpusId,
         payloadSourceMode = PayloadSourceMode,
+        profileConfigPath = ProfileConfigPath,
         rateProfileId = RateProfileId,
         blockDurationMilliseconds = BlockDurationMilliseconds,
         packetSchemaId = PacketSchemaId,
@@ -886,6 +1123,7 @@ internal sealed record PacketHarnessGeneratorReceipt
         expectedLongPacketCount = ExpectedLongPacketCount,
         expectedShortPacketBytes = ExpectedShortPacketBytes,
         expectedLongPacketBytes = ExpectedLongPacketBytes,
+        rateProfileSummary = RateProfileSummary,
         triggerPlacementCount = TriggerPlacements.Length,
         receiptPath = ReceiptPath
     };
@@ -910,6 +1148,7 @@ internal sealed record PacketHarnessScheduleArtifact
     public required string GoverningAdr { get; init; }
     public required string TriggerWindowClass { get; init; }
     public required int SyntheticFrameCount { get; init; }
+    public required RateProfileSummary RateProfileSummary { get; init; }
 }
 
 internal sealed record PacketHarnessManifestArtifact
@@ -927,6 +1166,7 @@ internal sealed record PacketHarnessManifestArtifact
     public required long ExpectedLongPacketBytes { get; init; }
     public required PlannedArtifacts PlannedArtifacts { get; init; }
     public PlaybackCorpusSummary? PlaybackCorpus { get; init; }
+    public required RateProfileSummary RateProfileSummary { get; init; }
 }
 
 internal sealed record TimingBase

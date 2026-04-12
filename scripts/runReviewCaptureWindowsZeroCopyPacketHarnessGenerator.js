@@ -58,6 +58,7 @@ function parseArgs(argv) {
     payloadCorpusId: defaultPayloadCorpusId,
     payloadCorpusRoot: null,
     payloadSourceMode: defaultPayloadSourceMode,
+    profileConfigPath: null,
     rateProfileId: defaultRateProfileId
   };
 
@@ -129,6 +130,10 @@ function parseArgs(argv) {
       }
 
       parsed.payloadSourceMode = payloadSourceMode;
+      continue;
+    }
+    if (current === '--profile-config-path') {
+      parsed.profileConfigPath = path.resolve(requireValue('--profile-config-path'));
       continue;
     }
     if (current === '--rate-profile-id') {
@@ -225,6 +230,9 @@ function runGeneratorScenario(parsed, rootAttemptId, outputDirectory, scenarioId
     '--rate-profile-id',
     parsed.rateProfileId
   ];
+  if (parsed.profileConfigPath) {
+    commandArgs.push('--profile-config-path', parsed.profileConfigPath);
+  }
   if (parsed.payloadCorpusRoot) {
     commandArgs.push('--payload-corpus-root', parsed.payloadCorpusRoot);
   }
@@ -293,6 +301,7 @@ function main(argv = process.argv.slice(2), deps = {}) {
       : 'non-authoritative',
     payloadCorpusId: parsed.payloadCorpusId,
     payloadSourceMode: parsed.payloadSourceMode,
+    profileConfigPath: parsed.profileConfigPath,
     rateProfileId: parsed.rateProfileId,
     governedScenarioIds: parsed.scenarios,
     scenarioResults,
