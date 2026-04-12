@@ -884,12 +884,13 @@ The real-VM guest-preparation automation verification package is anchored to
 The successor-schema deterministic agent-feedback verification package is
 anchored to `ADR-0021`, `ADR-0031`, `ADR-0032`, and `ADR-0041`.
 
-- `TEST-UNIT-116`: review
-  `docs/architecture/adr/ADR-0041-successor-schema-paired-sealed-segments-and-deterministic-agent-feedback.md`,
-  `docs/architecture/roadmaps/successor-schema-feedback-roadmap.md`, and
-  `docs/requirements/srs.md` and prove the package keeps governed transport
-  schema `1.0` frozen while defining successor experimental mode plus the
-  split between authoritative core and diagnostic overlays
+- `TEST-UNIT-116`: run
+  `tests/unit/loadSuccessorFeedbackSchemaProfileScript.test.ts`,
+  `tests/unit/runReviewCaptureSuccessorSchemaContractScript.test.ts`, and
+  `tests/unit/mprrTransportDocs.test.ts` and prove the package keeps governed
+  transport schema `1.0` frozen while defining one explicit-opt-in successor
+  experimental mode plus the split between authoritative core and diagnostic
+  overlays
 - `TEST-UNIT-117`: review the same package and prove the successor first slice
   uses paired sealed short and long segments under one shared segment identity,
   one `10-second` target duration, packet timestamp as the primary external

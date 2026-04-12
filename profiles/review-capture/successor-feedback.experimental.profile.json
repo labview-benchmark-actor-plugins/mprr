@@ -1,0 +1,45 @@
+{
+  "schemaVersion": "mprr-successor-feedback-schema-profile-v1",
+  "profileId": "successor-feedback-experimental-v1",
+  "profileDescription": "Explicit opt-in successor schema profile for deterministic packet-derived agent feedback.",
+  "transportSchemaBoundary": {
+    "currentFrozenTransportSchemaId": "1.0",
+    "defaultActiveSchemaId": "1.0",
+    "successorExperimentalSchemaId": "successor-feedback-experimental-v1",
+    "currentPacketFamilyStatus": "frozen",
+    "allowInPlaceCurrentSchemaMutation": false,
+    "defaultDualWriteEnabled": false
+  },
+  "activationPolicy": {
+    "activationMode": "explicit-opt-in-only",
+    "defaultRuntimeMode": "governed-v1",
+    "successorRuntimeMode": "successor-experimental",
+    "requiresExplicitProfileSelection": true,
+    "activationInputs": {
+      "profileFlag": "--successor-schema-profile",
+      "profileEnvVar": "MPRR_SUCCESSOR_SCHEMA_PROFILE"
+    }
+  },
+  "authoritySurface": {
+    "authoritativeCore": [
+      "successor-short-packet-family",
+      "successor-long-packet-family",
+      "shared-successor-timing-source",
+      "paired-sealed-publication-boundary",
+      "packet-to-image-lookup",
+      "sealed-segment-writer-reader-handshake"
+    ],
+    "diagnosticOverlays": [
+      "benchmark-overlay",
+      "graphs",
+      "future-dashboard-consumer"
+    ]
+  },
+  "migrationBoundary": {
+    "productionDefaultMode": "governed-v1",
+    "successorModeAvailability": "experimental-only",
+    "defaultReplayAuthorityRemainsCurrentSchema": true,
+    "supportsDefaultDualWrite": false,
+    "requiresDedicatedSuccessorArtifacts": true
+  }
+}

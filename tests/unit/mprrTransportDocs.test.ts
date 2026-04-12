@@ -1103,11 +1103,14 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedSuccessorSchemaFeedbackAdr).toContain(
       'paired sealed short and long segments'
     );
+    expect(normalizedSuccessorSchemaFeedbackAdr).toContain('explicit opt-in activation');
     expect(normalizedSuccessorSchemaFeedbackAdr).toContain('byte-equivalent');
     expect(normalizedSuccessorSchemaFeedbackAdr).toContain('payload-size field');
     expect(normalizedSuccessorSchemaFeedbackAdr).toContain(
       'screenshot fallback proof per sealed segment'
     );
+    expect(normalizedSuccessorSchemaFeedbackRoadmap).toContain('Implemented on `develop`');
+    expect(normalizedSuccessorSchemaFeedbackRoadmap).toContain('explicit-opt-in experimental-mode');
     expect(normalizedRealVmStopwatchTimingSealVisibilityRoadmap).toContain(
       'feature/real-vm-stopwatch-timing-validation-contract'
     );
@@ -1721,6 +1724,8 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('runReviewCaptureWindowsZeroCopyPacketHarnessPlaybackCorpusScript.test.ts');
     expect(testPlan).toContain('runReviewCaptureWindowsZeroCopyPacketHarnessRateProfilesScript.test.ts');
     expect(testPlan).toContain('runReviewCaptureWindowsZeroCopyPacketHarnessRealEStorageProfilesScript.test.ts');
+    expect(testPlan).toContain('loadSuccessorFeedbackSchemaProfileScript.test.ts');
+    expect(testPlan).toContain('runReviewCaptureSuccessorSchemaContractScript.test.ts');
     expect(normalizedTestPlan).toContain('prerecorded playback corpora');
     expect(normalizedTestPlan).toContain('asymmetric-short-vs-long');
     expect(normalizedTestPlan).toContain('real-E-near-full');
@@ -1733,6 +1738,7 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedTestPlan).toContain('labview-icon-editor');
     expect(normalizedTestPlan).toContain('docker-provider-unavailable');
     expect(normalizedTestPlan).toContain('successor experimental mode');
+    expect(normalizedTestPlan).toContain('explicit-opt-in');
     expect(normalizedTestPlan).toContain('paired sealed short and long segments');
     expect(normalizedTestPlan).toContain('packet-derived image');
     expect(normalizedTestPlan).toContain('payload-size field');
