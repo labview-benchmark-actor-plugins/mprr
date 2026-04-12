@@ -906,9 +906,14 @@ anchored to `ADR-0021`, `ADR-0031`, `ADR-0032`, and `ADR-0041`.
   summary plus payload event detail, one authoritative long-packet header
   payload-size field, in-band synchronization-pattern placement, and
   byte-equivalent packet-derived image reconstruction from long-packet payload
-- `TEST-UNIT-119`: review the same package and prove the first successor
-  benchmark overlay is Windows-host plus governed active capture-volume only,
-  sampled at `1 Hz`, with explicit `fresh` versus `carried-forward` semantics
+- `TEST-UNIT-119`: run
+  `tests/unit/loadSuccessorFeedbackBenchmarkOverlayRetentionProfileScript.test.ts`,
+  `tests/unit/runReviewCaptureSuccessorBenchmarkOverlayRetentionContractScript.test.ts`,
+  and `tests/unit/mprrTransportDocs.test.ts` and prove the first successor
+  benchmark overlay is limited to Windows-host CPU and RAM plus governed
+  active capture-volume metrics, sampled at `1 Hz`, retains explicit `fresh`
+  versus `carried-forward` semantics, and binds continuous measurement to
+  time-based segmentation plus storage-budget-based eviction
 - `TEST-UNIT-120`: review the same package and prove the synchronization-pattern
   remains an in-band governed packet family, appears between short frame pairs
   and after every long packet, and is kept separate from sealed publication

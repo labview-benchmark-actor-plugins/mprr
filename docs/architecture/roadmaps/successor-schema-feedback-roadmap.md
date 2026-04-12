@@ -116,6 +116,8 @@ can:
    placement across the short and long streams.
 
 4. `feature/successor-schema-benchmark-overlay-and-retention`
+   Status:
+   Implemented on `develop`.
    Requirements:
    `MPRR-REQ-158`
    Goal:
@@ -127,6 +129,18 @@ can:
    explicit `fresh` versus `carried-forward` semantics, Windows-host plus
    governed active capture-volume authority, and one explicit storage-budget
    retention rule.
+   Current retained slice:
+   `profiles/review-capture/successor-feedback.benchmark-overlay-retention.profile.json`,
+   `scripts/loadSuccessorFeedbackBenchmarkOverlayRetentionProfile.js`,
+   `scripts/runReviewCaptureSuccessorBenchmarkOverlayRetentionContract.js`,
+   `tests/unit/loadSuccessorFeedbackBenchmarkOverlayRetentionProfileScript.test.ts`,
+   and
+   `tests/unit/runReviewCaptureSuccessorBenchmarkOverlayRetentionContractScript.test.ts`
+   now retain the first `1 Hz` benchmark overlay contract, authority limited
+   to Windows-host CPU and RAM plus the governed active capture-volume,
+   explicit `fresh` versus `carried-forward` semantics, and the continuous
+   measurement retention rule of time-based segmentation plus
+   storage-budget-based eviction.
 
 5. `feature/successor-schema-sealed-publication-handshake`
    Requirements:
