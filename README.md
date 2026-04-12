@@ -559,6 +559,17 @@ current raw artifact names and transport schema `1.0`, classifies
 authoritative versus non-authoritative export outcome instead of omitting the
 files, and does not yet promise `consolidated.tdms` for large real-attempt
 long-packet streams.
+The next portability correction now lives in
+`docs/architecture/adr/ADR-0038-real-attempt-streaming-post-seal-consolidation-for-portable-replay.md`
+and
+`docs/architecture/roadmaps/real-attempt-streaming-consolidation-roadmap.md`.
+That follow-on slice keeps the raw replay family as the minimum replay
+boundary, but it adds one governed plan for a streaming-safe real-attempt
+`consolidated.tdms` path so large `long.tdms` inputs do not depend on the
+current in-memory `DualPacketStreamReader`. It also makes the next boundary
+explicit: real stop and cleanup lanes should eventually classify portable
+replay as authoritative, non-authoritative, failed, or deferred instead of
+silently skipping it.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one

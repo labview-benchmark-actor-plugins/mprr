@@ -781,6 +781,26 @@
   when an otherwise-authoritative cleanup cannot retain one authoritative raw
   dual-packet export boundary, while retaining the export receipt and artifact
   paths when the export succeeds
+- `TEST-UNIT-102`: run
+  `tests/unit/runReviewCaptureRealAttemptStreamingConsolidationScript.test.ts`
+  and prove one real-attempt streaming consolidator emits `consolidated.tdms`,
+  `dual-packet-consolidation-receipt.json`, and
+  `dual-packet-verification-receipt.json` from retained raw replay artifacts
+  without loading the entire real-attempt `long.tdms` input into memory at once
+- `TEST-UNIT-103`: run
+  `tests/unit/reviewCaptureRealAttemptStreamingConsolidatorDotnet.test.ts`
+  and prove the bounded-memory reader path validates packet headers, footers,
+  CRC32C, SHA-256, manifest coherence, correlation completeness, skew or drift
+  classifications, and retains input-size plus peak-working-set evidence for
+  non-authoritative, failed, or deferred portability outcomes
+- `TEST-UNIT-104`: run
+  `tests/unit/runWindowsHostCaptureProcedureLaneScript.test.ts`,
+  `tests/unit/runVirtualBoxVmGuestCaptureProcedureLaneScript.test.ts`, and
+  `tests/unit/runVirtualBoxVmGuestReadyFromZeroProcedureLaneScript.test.ts`
+  and prove the real stop and cleanup receipts retain post-seal consolidation
+  outcome and artifact paths, preserve the raw replay family as the minimum
+  replay boundary, classify deferred portability explicitly, and publish one
+  visible real-attempt `post-seal-consolidation` phase with progress and ETA
 
 The Windows-first rolling-block verification package is anchored to
 `ADR-0031`, `ADR-0032`, and the roadmap at
@@ -789,3 +809,5 @@ The real VM operator-control-first verification package is anchored to
 `ADR-0018`, `ADR-0019`, `ADR-0033`, `ADR-0034`, `ADR-0035`, and `ADR-0036`.
 The real-attempt raw dual-packet export verification package is anchored to
 `ADR-0023` and `ADR-0037`.
+The real-attempt streaming consolidation verification package is anchored to
+`ADR-0029`, `ADR-0037`, and `ADR-0038`.
