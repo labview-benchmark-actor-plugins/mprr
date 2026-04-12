@@ -1,0 +1,234 @@
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+
+import { describe, expect, it, vi } from 'vitest';
+
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const {
+  runVirtualBoxVmGuestPreparationDesktopFallbackActuator
+} = require('../../scripts/runVirtualBoxVmGuestPreparationDesktopFallbackActuator.js');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const {
+  runVirtualBoxVmGuestPreparationProcedureLane
+} = require('../../scripts/runVirtualBoxVmGuestPreparationProcedureLane.js');
+
+function buildGuestPreparationProfile(
+  profilePath = '/tmp/vihs-vm-guest-preparation-procedure-profile.json'
+) {
+  return {
+    profilePath,
+    procedureId: 'vi-history-suite.virtualbox-vm-guest-preparation',
+    procedureLabel: 'VIHS VirtualBox VM guest preparation',
+    procedureKind: 'virtualbox-vm-guest-preparation',
+    description: 'vm guest preparation lane',
+    fixtureId: 'vi-history-suite',
+    fixtureProfilePath: '/tmp/vihs-fixture-profile.json',
+    fixture: {
+      fixtureId: 'vi-history-suite',
+      fixtureRepoSlug: 'svelderrainruiz/vi-history-suite'
+    },
+    fixtureArtifactRoots: {
+      vmGuestPreparationAttemptRoot: '/tmp/vm-review-capture/guest-preparation-attempts'
+    },
+    attemptIdPrefix: 'vihs-vm-guest-preparation',
+    defaults: {
+      vmProfileId: 'ubuntu-24.04-lts-desktop-amd64',
+      vmName: 'vi-history-suite-ubuntu-24.04.4',
+      waitTimeoutMs: 7200000,
+      pollIntervalMs: 15000,
+      installTimeoutMs: 1800000
+    },
+    guestPreparation: {
+      guestPlatformId: 'virtualbox-ubuntu-24.04.4-desktop',
+      vmProfileId: 'ubuntu-24.04-lts-desktop-amd64',
+      vmName: 'vi-history-suite-ubuntu-24.04.4',
+      installedExtensionId: 'svelderrainruiz.vi-history-suite',
+      readinessReceiptSchema: 'virtualbox-vm-guest-ready-receipt-v1',
+      extensionMarketplaceItemName: 'svelderrainruiz.vi-history-suite',
+      extensionMarketplaceUrl:
+        'https://marketplace.visualstudio.com/items?itemName=svelderrainruiz.vi-history-suite',
+      readyProcedureProfilePath:
+        '/tmp/virtualbox-vm-guest-review-capture.procedure-profile.json',
+      codeInstallChannel: 'snap-classic'
+    },
+    operatorWorkflow: {
+      canonicalLiveTarget: 'windows-primary-laptop-screen',
+      operatorObservationSurface: 'secondary-monitor',
+      requiresSecondaryMonitorForObservation: true
+    }
+  };
+}
+
+function buildKickoffReceipt(overrides: Record<string, unknown> = {}) {
+  return {
+    schemaVersion: 'virtualbox-vm-guest-kickoff-procedure-lane-v1',
+    authorityStatus: 'authoritative',
+    kickoffStatus: 'launched',
+    attemptId: 'vihs-vm-guest-kickoff-smoke',
+    vmProfileId: 'ubuntu-24.04-lts-desktop-amd64',
+    vmName: 'vi-history-suite-ubuntu-24.04.4',
+    files: {
+      receiptPath: '/tmp/virtualbox-vm-guest-kickoff-receipt.json'
+    },
+    ...overrides
+  };
+}
+
+describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => {
+  it('retains one governed desktop fallback proof package and dispatches the terminal shortcut', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-prep-fallback-'));
+
+    const receipt = runVirtualBoxVmGuestPreparationDesktopFallbackActuator(
+      {
+        vmName: 'vi-history-suite-ubuntu-24.04.4',
+        outputDirectory: tempRoot
+      },
+      {
+        moveWindowToPrimaryImpl: () => ({
+          Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
+          Id: 7777
+        }),
+        capturePrimaryMonitorScreenshotImpl: (_vmName: string, outputPath: string) => ({
+          OutputPath: outputPath,
+          CaptureSurface: 'primary-monitor',
+          ScreenPrimary: true
+        }),
+        sendHostKeysImpl: (_vmName: string, keys: string) => ({
+          Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
+          Keys: keys
+        })
+      }
+    );
+
+    expect(receipt.status).toBe('completed');
+    expect(receipt.actorPath).toBe('desktop-replay');
+    expect(receipt.shortcutKeys).toBe('^%t');
+    expect(receipt.actions.map((entry: { stepId: string }) => entry.stepId)).toEqual([
+      'normalize-window-to-primary',
+      'capture-pre-fallback-screenshot',
+      'open-terminal-shortcut',
+      'capture-post-fallback-screenshot'
+    ]);
+    expect(receipt.actions[2]).toMatchObject({
+      actionKind: 'keyboard-shortcut',
+      status: 'completed',
+      result: {
+        Keys: '^%t'
+      }
+    });
+    expect(fs.existsSync(receipt.files.receiptPath)).toBe(true);
+    expect(fs.existsSync(receipt.files.actionLedgerPath)).toBe(true);
+  });
+
+  it('lets the preparation lane continue through the governed desktop fallback path before guest-ready becomes authoritative', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-prep-lane-fallback-'));
+    const guestPasswordFile = path.join(tempRoot, 'vihs-password.txt');
+    fs.writeFileSync(guestPasswordFile, 'secret\n', 'utf8');
+
+    let guestProbeCount = 0;
+    const sendHostKeysImpl = vi.fn((_vmName: string, keys: string) => ({
+      Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
+      Keys: keys
+    }));
+    const runVBoxManageImpl = vi.fn((_command: string, args: string[]) => {
+      if (args[0] === 'showvminfo') {
+        return {
+          status: 0,
+          stdout: 'name="vi-history-suite-ubuntu-24.04.4"\nVMState="running"\n',
+          stderr: ''
+        };
+      }
+      if (args[0] === 'guestcontrol' && args[2] === 'run') {
+        guestProbeCount += 1;
+        if (guestProbeCount <= 2) {
+          return {
+            status: 1,
+            stdout: '',
+            stderr: 'The guest execution service is not ready (yet)'
+          };
+        }
+        return {
+          status: 0,
+          stdout: [
+            '__MPRR_BASE_READY__=yes',
+            '__MPRR_VBOXADD__=yes',
+            '__MPRR_CODE__=yes',
+            '__MPRR_EXTENSION_DIR__=/home/vihs/.vscode/extensions/svelderrainruiz.vi-history-suite'
+          ].join('\n'),
+          stderr: ''
+        };
+      }
+      return {
+        status: 0,
+        stdout: '',
+        stderr: ''
+      };
+    });
+
+    const receipt = runVirtualBoxVmGuestPreparationProcedureLane(
+      {
+        procedureProfilePath: '/tmp/vihs-vm-guest-preparation-procedure-profile.json',
+        outputRoot: tempRoot,
+        guestPasswordFile,
+        kickoffReceiptPath: '/tmp/virtualbox-vm-guest-kickoff-receipt.json'
+      },
+      {
+        now: new Date('2026-04-12T19:00:00.000Z'),
+        loadProcedureProfileImpl: () => buildGuestPreparationProfile(),
+        loadKickoffReceiptImpl: () => buildKickoffReceipt(),
+        resolveVBoxManageCommandImpl: () => 'VBoxManage.exe',
+        translateAnyPathToWindowsImpl: (value: string) => value.replace(/\//g, '\\'),
+        runVBoxManageImpl,
+        moveWindowToPrimaryImpl: () => ({
+          Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
+          Id: 8888
+        }),
+        capturePrimaryMonitorScreenshotImpl: (_vmName: string, outputPath: string) => ({
+          OutputPath: outputPath,
+          CaptureSurface: 'primary-monitor',
+          ScreenPrimary: true
+        }),
+        sendHostKeysImpl,
+        runVirtualBoxVmGuestReadyProbeImpl: () => ({
+          files: {
+            receiptPath: path.join(tempRoot, 'guest-ready', 'virtualbox-vm-guest-ready-receipt.json')
+          },
+          authorityStatus: 'authoritative',
+          vmProfileId: 'ubuntu-24.04-lts-desktop-amd64',
+          vmName: 'vi-history-suite-ubuntu-24.04.4',
+          guestPlatformId: 'virtualbox-ubuntu-24.04.4-desktop',
+          installedExtensionId: 'svelderrainruiz.vi-history-suite',
+          capturedAt: '2026-04-12T19:04:00.000Z'
+        }),
+        sleepImpl: () => {}
+      }
+    );
+
+    expect(receipt.authorityStatus).toBe('authoritative');
+    expect(receipt.desktopFallbackReceipt).toMatchObject({
+      status: 'completed',
+      actorPath: 'desktop-replay',
+      shortcutKeys: '^%t'
+    });
+    expect(receipt.preparationActions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          actorPath: 'desktop-replay',
+          stepId: 'desktop-fallback-open-terminal',
+          status: 'completed'
+        })
+      ])
+    );
+    expect(receipt.pollAttempts[0]).toMatchObject({
+      actorPath: 'guest-control',
+      guestControlStatus: 'failed'
+    });
+    expect(sendHostKeysImpl).toHaveBeenCalledWith(
+      'vi-history-suite-ubuntu-24.04.4',
+      '^%t',
+      expect.anything()
+    );
+    expect(fs.existsSync(receipt.files.desktopFallbackReceiptPath)).toBe(true);
+  });
+});

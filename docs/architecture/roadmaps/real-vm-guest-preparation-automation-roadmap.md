@@ -56,6 +56,8 @@ should be able to:
    entry as the intended path.
 
 2. `feature/real-vm-guest-preparation-desktop-fallback-actuator`
+   Status:
+   Implemented on `develop`.
    Requirements:
    `MPRR-REQ-149`
    `MPRR-REQ-154`
@@ -114,5 +116,5 @@ should be able to:
 - The governed repo target is intentionally explicit. For this fixture, the
   target installed-user surface is not “any repo with any VI,” it is the real
   `labview-icon-editor` right-click surface the operator asked to verify.
-- With branch 1 implemented, the next open branch is
-  `feature/real-vm-guest-preparation-desktop-fallback-actuator`.
+- With branches 1 and 2 implemented, the next open branch is
+  `feature/real-vm-guest-preparation-docker-readiness-gate`.

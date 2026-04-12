@@ -26,6 +26,9 @@ const {
   resolveVirtualBoxVmCommand
 } = require('./virtualBoxHostInterop.js');
 const {
+  runVirtualBoxVmGuestPreparationDesktopFallbackActuator
+} = require('./runVirtualBoxVmGuestPreparationDesktopFallbackActuator.js');
+const {
   buildInitialVmLiveProgressState,
   pushLiveProgressEvent,
   setCurrentPhase,
@@ -46,10 +49,13 @@ const {
 const receiptFileName = 'virtualbox-vm-guest-preparation-receipt.json';
 const dependencyContractFileName = 'guest-preparation-dependency-contract.json';
 const privilegedHelperReceiptFileName = 'guest-preparation-privileged-helper-receipt.json';
+const desktopFallbackReceiptFileName = 'guest-preparation-desktop-fallback-receipt.json';
+const desktopFallbackActionLedgerFileName = 'guest-preparation-desktop-fallback-action-ledger.jsonl';
 const defaultWaitTimeoutMs = 7200000;
 const defaultPollIntervalMs = 15000;
 const defaultInstallTimeoutMs = 1800000;
 const defaultRestartSettleMs = 8000;
+const desktopFallbackGuestControlFailureThreshold = 2;
 const kickoffReceiptSchemaVersion = 'virtualbox-vm-guest-kickoff-procedure-lane-v1';
 
 function usage() {
@@ -175,6 +181,16 @@ function writeText(filePath, value, deps = {}) {
   const writeFileSyncImpl = deps.writeFileSyncImpl ?? fs.writeFileSync;
   mkdirSyncImpl(path.dirname(filePath), { recursive: true });
   writeFileSyncImpl(filePath, String(value ?? ''), 'utf8');
+}
+
+function readJsonIfExists(filePath, deps = {}) {
+  const existsSyncImpl = deps.existsSyncImpl ?? fs.existsSync;
+  const readFileSyncImpl = deps.readFileSyncImpl ?? fs.readFileSync;
+  if (!filePath || !existsSyncImpl(filePath)) {
+    return null;
+  }
+
+  return JSON.parse(String(readFileSyncImpl(filePath, 'utf8')));
 }
 
 function sleepMs(milliseconds) {
@@ -737,6 +753,16 @@ function summarizeLifecycleEvent(capturedAt, vmState, event, extra = {}) {
   };
 }
 
+function summarizePreparationAction(stepId, actorPath, status, capturedAt, details = {}) {
+  return {
+    stepId,
+    actorPath,
+    status,
+    capturedAt,
+    ...details
+  };
+}
+
 function ensureGuestPreparationWorkspace(
   options,
   vboxManageCommand,
@@ -963,6 +989,10 @@ function resolveEffectiveOptions(parsed, deps = {}) {
       receiptPath: path.join(outputDirectory, receiptFileName),
       dependencyContractPath: path.join(outputDirectory, dependencyContractFileName),
       privilegedHelperReceiptPath: path.join(outputDirectory, privilegedHelperReceiptFileName),
+      desktopFallbackReceiptPath: path.join(outputDirectory, desktopFallbackReceiptFileName),
+      desktopFallbackActionLedgerPath: path.join(outputDirectory, desktopFallbackActionLedgerFileName),
+      desktopFallbackPreScreenshotPath: path.join(outputDirectory, 'guest-preparation-desktop-fallback-pre.png'),
+      desktopFallbackPostScreenshotPath: path.join(outputDirectory, 'guest-preparation-desktop-fallback-post.png'),
       pollStdoutPath: path.join(outputDirectory, 'guest-preparation-poll.stdout.log'),
       pollStderrPath: path.join(outputDirectory, 'guest-preparation-poll.stderr.log'),
       bootstrapStdoutPath: path.join(outputDirectory, 'guest-preparation-bootstrap.stdout.log'),
@@ -982,6 +1012,9 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
   const runVBoxManageImpl = deps.runVBoxManageImpl ?? runVBoxManageCommand;
   const runVirtualBoxVmGuestReadyProbeImpl =
     deps.runVirtualBoxVmGuestReadyProbeImpl ?? runVirtualBoxVmGuestReadyProbe;
+  const runVirtualBoxVmGuestPreparationDesktopFallbackActuatorImpl =
+    deps.runVirtualBoxVmGuestPreparationDesktopFallbackActuatorImpl ??
+    runVirtualBoxVmGuestPreparationDesktopFallbackActuator;
   const sleepImpl = deps.sleepImpl ?? sleepMs;
   const nowMsImpl = deps.nowMsImpl ?? Date.now;
   const captureTimestampImpl =
@@ -989,6 +1022,7 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
 
   const expected = options.procedureProfile.guestPreparation;
   const pollAttempts = [];
+  const preparationActions = [];
   const nonAuthoritativeReasons = [];
   const kickoffSummary = summarizeKickoffReceipt(options.kickoffReceipt);
   const operatorControlSummary = summarizeOperatorControlSession(options.operatorControl, deps);
@@ -1062,6 +1096,9 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
   let installResult = null;
   let dependencyContract = null;
   let privilegedHelperReceipt = null;
+  let desktopFallbackReceipt = null;
+  let desktopFallbackAttempted = false;
+  let guestControlFailureCount = 0;
   let lastVmState = null;
   let restartRecoveryAttemptsSinceRunning = 0;
   const vmLifecycleEvents = [];
@@ -1263,6 +1300,7 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
 
       if (guestProbeResult.status === 0) {
         lastProbeSummary = parseGuestProbeStdout(guestProbeResult.stdout, expected.installedExtensionId);
+        guestControlFailureCount = 0;
         const waitProgressPercent = Math.max(
           10,
           Math.min(
@@ -1273,14 +1311,31 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
             ) + 10
           )
         );
+        const probeCapturedAt = captureTimestampImpl();
         pollAttempts.push({
-          capturedAt: captureTimestampImpl(),
+          capturedAt: probeCapturedAt,
+          actorPath: 'guest-control',
           guestControlStatus: 'passed',
           baseReady: lastProbeSummary.baseReady,
           guestAdditionsInstalled: lastProbeSummary.guestAdditionsInstalled,
           codeCommandAvailable: lastProbeSummary.codeCommandAvailable,
           extensionInstalled: lastProbeSummary.extensionInstalled
         });
+        preparationActions.push(
+          summarizePreparationAction(
+            `guest-control-probe-${pollAttempts.length}`,
+            'guest-control',
+            'passed',
+            probeCapturedAt,
+            {
+              guestControlStatus: 'passed',
+              baseReady: lastProbeSummary.baseReady,
+              guestAdditionsInstalled: lastProbeSummary.guestAdditionsInstalled,
+              codeCommandAvailable: lastProbeSummary.codeCommandAvailable,
+              extensionInstalled: lastProbeSummary.extensionInstalled
+            }
+          )
+        );
         updatePreparationLiveProgress(
           options.progressStatePath,
           options,
@@ -1384,6 +1439,20 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
           writeText(options.files.bootstrapStdoutPath, baseBootstrapResult.stdout, deps);
           writeText(options.files.bootstrapStderrPath, baseBootstrapResult.stderr, deps);
           baseBootstrapAttempted = true;
+          preparationActions.push(
+            summarizePreparationAction(
+              'guest-base-bootstrap',
+              'guest-control',
+              baseBootstrapResult.status === 0 ? 'completed' : 'failed',
+              captureTimestampImpl(),
+              {
+                detail:
+                  baseBootstrapResult.status === 0
+                    ? 'Base readiness bootstrap completed through guest-control.'
+                    : 'Base readiness bootstrap failed through guest-control.'
+              }
+            )
+          );
           throwIfOperatorControlInterrupted(options.operatorControl, deps, 'preparation');
           if (baseBootstrapResult.status !== 0) {
             throw new Error(
@@ -1416,11 +1485,27 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
           continue;
         }
       } else {
+        guestControlFailureCount += 1;
+        const failureCapturedAt = captureTimestampImpl();
         pollAttempts.push({
-          capturedAt: captureTimestampImpl(),
+          capturedAt: failureCapturedAt,
+          actorPath: 'guest-control',
           guestControlStatus: 'failed',
           errorSummary: guestProbeResult.stderr.trim() || guestProbeResult.stdout.trim() || 'unknown error'
         });
+        preparationActions.push(
+          summarizePreparationAction(
+            `guest-control-probe-${pollAttempts.length}`,
+            'guest-control',
+            'failed',
+            failureCapturedAt,
+            {
+              guestControlStatus: 'failed',
+              errorSummary:
+                guestProbeResult.stderr.trim() || guestProbeResult.stdout.trim() || 'unknown error'
+            }
+          )
+        );
         updatePreparationLiveProgress(
           options.progressStatePath,
           options,
@@ -1450,6 +1535,131 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
           },
           deps
         );
+
+        if (
+          !desktopFallbackAttempted &&
+          guestControlFailureCount >= desktopFallbackGuestControlFailureThreshold &&
+          (vmInfo?.VMState ?? lastVmState) === 'running'
+        ) {
+          desktopFallbackAttempted = true;
+          updatePreparationLiveProgress(
+            options.progressStatePath,
+            options,
+            (state) => {
+              state.summary =
+                'Guest-control is still unavailable. Running the governed desktop fallback on the visible VM surface.';
+              setCurrentPhase(state, {
+                id: 'preparation',
+                label: 'Preparation',
+                status: 'running',
+                detail:
+                  'Guest-control is still unavailable while the VM is running. MPRR is attempting the governed desktop-replay fallback.',
+                progressPercent: 20
+              });
+              upsertStage(state, 'preparation', {
+                label: 'Preparation',
+                status: 'running',
+                detail:
+                  'Attempting the governed desktop-replay fallback while guest-control remains unavailable.',
+                progressPercent: 20
+              });
+              setOperatorAction(
+                state,
+                'wait',
+                'Wait while MPRR drives the governed desktop fallback on the visible VM surface.'
+              );
+              return state;
+            },
+            deps,
+            'Desktop fallback actuator started.'
+          );
+
+          let desktopFallbackError = null;
+          try {
+            desktopFallbackReceipt = runVirtualBoxVmGuestPreparationDesktopFallbackActuatorImpl(
+              {
+                vmName: options.vmName,
+                outputDirectory: options.outputDirectory,
+                shortcutKeys: '^%t',
+                triggerCondition: `running-vm-after-${guestControlFailureCount}-guest-control-failures`,
+                assertContinueImpl: () =>
+                  throwIfOperatorControlInterrupted(
+                    options.operatorControl,
+                    deps,
+                    'preparation-desktop-fallback'
+                  )
+              },
+              deps
+            );
+          } catch (error) {
+            desktopFallbackError = error;
+          } finally {
+            desktopFallbackReceipt =
+              readJsonIfExists(options.files.desktopFallbackReceiptPath, deps) ?? desktopFallbackReceipt;
+          }
+
+          if (desktopFallbackReceipt) {
+            preparationActions.push(
+              summarizePreparationAction(
+                'desktop-fallback-open-terminal',
+                'desktop-replay',
+                desktopFallbackReceipt.status,
+                desktopFallbackReceipt.completedAt ?? desktopFallbackReceipt.startedAt ?? failureCapturedAt,
+                {
+                  receiptPath: options.files.desktopFallbackReceiptPath,
+                  actionLedgerPath: options.files.desktopFallbackActionLedgerPath,
+                  triggerCondition: desktopFallbackReceipt.triggerCondition ?? null,
+                  shortcutKeys: desktopFallbackReceipt.shortcutKeys ?? '^%t',
+                  failureReason: desktopFallbackReceipt.failureReason ?? null
+                }
+              )
+            );
+          }
+
+          if (desktopFallbackError) {
+            throw desktopFallbackError;
+          }
+
+          if (!desktopFallbackReceipt || desktopFallbackReceipt.status !== 'completed') {
+            throw new Error(
+              desktopFallbackReceipt?.failureReason ??
+                'guest-preparation-desktop-fallback-did-not-complete'
+            );
+          }
+
+          updatePreparationLiveProgress(
+            options.progressStatePath,
+            options,
+            (state) => {
+              state.summary =
+                'Desktop fallback completed. Rechecking guest-control readiness.';
+              setCurrentPhase(state, {
+                id: 'preparation',
+                label: 'Preparation',
+                status: 'running',
+                detail:
+                  'Desktop fallback completed. Rechecking guest-control readiness and continuing the governed preparation lane.',
+                progressPercent: 24
+              });
+              upsertStage(state, 'preparation', {
+                label: 'Preparation',
+                status: 'running',
+                detail:
+                  'Desktop fallback completed. Rechecking guest-control readiness.',
+                progressPercent: 24
+              });
+              setOperatorAction(
+                state,
+                'wait',
+                'Wait while MPRR rechecks guest-control readiness after the governed desktop fallback.'
+              );
+              return state;
+            },
+            deps,
+            'Desktop fallback actuator completed.'
+          );
+          continue;
+        }
       }
 
       throwIfOperatorControlInterrupted(options.operatorControl, deps, 'preparation');
@@ -1530,6 +1740,20 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
       );
       writeText(options.files.installStdoutPath, installResult.stdout, deps);
       writeText(options.files.installStderrPath, installResult.stderr, deps);
+      preparationActions.push(
+        summarizePreparationAction(
+          'guest-dependency-install',
+          'guest-control',
+          installResult.status === 0 ? 'completed' : 'failed',
+          captureTimestampImpl(),
+          {
+            detail:
+              installResult.status === 0
+                ? 'Dependency contract install completed through guest-control.'
+                : 'Dependency contract install failed through guest-control.'
+          }
+        )
+      );
       const installEvidence = parseMachineReadableOutput(installResult.stdout);
       dependencyContract = buildGuestPreparationDependencyContract(
         installEvidence,
@@ -1596,6 +1820,17 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
     } else {
       writeText(options.files.installStdoutPath, '__MPRR_GUEST_PREPARATION_SKIPPED__=already-prepared\n', deps);
       writeText(options.files.installStderrPath, '', deps);
+      preparationActions.push(
+        summarizePreparationAction(
+          'guest-dependency-install',
+          'guest-control',
+          'skipped',
+          captureTimestampImpl(),
+          {
+            detail: 'Guest-control probe already reported the governed dependency contract as satisfied.'
+          }
+        )
+      );
     }
 
     throwIfOperatorControlInterrupted(options.operatorControl, deps, 'preparation');
@@ -1665,6 +1900,10 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
         receiptPath: options.files.receiptPath,
         dependencyContractPath: options.files.dependencyContractPath,
         privilegedHelperReceiptPath: options.files.privilegedHelperReceiptPath,
+        desktopFallbackReceiptPath: options.files.desktopFallbackReceiptPath,
+        desktopFallbackActionLedgerPath: options.files.desktopFallbackActionLedgerPath,
+        desktopFallbackPreScreenshotPath: options.files.desktopFallbackPreScreenshotPath,
+        desktopFallbackPostScreenshotPath: options.files.desktopFallbackPostScreenshotPath,
         vmInfoPath: options.files.vmInfoPath,
         pollStdoutPath: options.files.pollStdoutPath,
         pollStderrPath: options.files.pollStderrPath,
@@ -1688,6 +1927,7 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
       },
       checks,
       pollAttempts,
+      preparationActions,
       vmLifecycleEvents,
       restartRecoveryActions,
       kickoff: kickoffSummary,
@@ -1695,6 +1935,7 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
       preProvisionSummary: lastProbeSummary,
       dependencyContract,
       privilegedHelperReceipt,
+      desktopFallbackReceipt,
       guestReadyReceipt: summarizeGuestReadyReceipt(guestReadyReceipt),
       nonAuthoritativeReasons: [],
       cleanup: null,
@@ -1752,6 +1993,10 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
         receiptPath: options.files.receiptPath,
         dependencyContractPath: options.files.dependencyContractPath,
         privilegedHelperReceiptPath: options.files.privilegedHelperReceiptPath,
+        desktopFallbackReceiptPath: options.files.desktopFallbackReceiptPath,
+        desktopFallbackActionLedgerPath: options.files.desktopFallbackActionLedgerPath,
+        desktopFallbackPreScreenshotPath: options.files.desktopFallbackPreScreenshotPath,
+        desktopFallbackPostScreenshotPath: options.files.desktopFallbackPostScreenshotPath,
         vmInfoPath: options.files.vmInfoPath,
         pollStdoutPath: options.files.pollStdoutPath,
         pollStderrPath: options.files.pollStderrPath,
@@ -1775,6 +2020,7 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
       },
       checks,
       pollAttempts,
+      preparationActions,
       vmLifecycleEvents,
       restartRecoveryActions,
       kickoff: kickoffSummary,
@@ -1782,6 +2028,7 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
       preProvisionSummary: lastProbeSummary,
       dependencyContract,
       privilegedHelperReceipt,
+      desktopFallbackReceipt,
       guestReadyReceipt: guestReadyReceipt ? summarizeGuestReadyReceipt(guestReadyReceipt) : null,
       nonAuthoritativeReasons,
       cleanup: {
