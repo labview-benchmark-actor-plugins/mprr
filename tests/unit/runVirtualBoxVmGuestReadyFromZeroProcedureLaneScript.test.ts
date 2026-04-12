@@ -64,6 +64,38 @@ function buildReadyFromZeroProfile(
 }
 
 function buildOperatorControlGateDeps(tempRoot: string) {
+  const writeLiveSelfTestFiles = () => {
+    const liveSelfTestDirectory = path.join(tempRoot, 'lower-layer-live-self-test');
+    fs.mkdirSync(liveSelfTestDirectory, { recursive: true });
+    fs.writeFileSync(
+      path.join(liveSelfTestDirectory, 'live-fiducial-receipt.json'),
+      `${JSON.stringify({ receiptStatus: 'completed' }, null, 2)}\n`,
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(liveSelfTestDirectory, 'live-stopwatch-receipt.json'),
+      `${JSON.stringify({ receiptStatus: 'completed' }, null, 2)}\n`,
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(liveSelfTestDirectory, 'live-self-test-gate.json'),
+      `${JSON.stringify(
+        {
+          gateStatus: 'authoritative',
+          priorRetainedProofPolicy: 'diagnostic-only-for-real-vm-lane',
+          preKickoffSequence: [
+            { id: 'operator-control-start-accepted', status: 'completed' },
+            { id: 'live-fiducial', status: 'completed' },
+            { id: 'live-stopwatch', status: 'completed' },
+            { id: 'zero-lineage-kickoff', status: 'pending' }
+          ]
+        },
+        null,
+        2
+      )}\n`,
+      'utf8'
+    );
+  };
   return {
     startVmAttemptOperatorControlSurfaceImpl: vi.fn((options: Record<string, unknown>) => {
       fs.mkdirSync(path.dirname(options.statePath as string), { recursive: true });
@@ -92,7 +124,63 @@ function buildOperatorControlGateDeps(tempRoot: string) {
         countdownSeconds: 5
       };
     }),
-    waitForVmOperatorStartAcceptanceImpl: vi.fn()
+    waitForVmOperatorStartAcceptanceImpl: vi.fn(),
+    runVmLiveSelfTestSequenceImpl: vi.fn(() => {
+      writeLiveSelfTestFiles();
+      return {
+        liveSelfTestDirectory: path.join(tempRoot, 'lower-layer-live-self-test'),
+        liveFiducialReceiptPath: path.join(
+          tempRoot,
+          'lower-layer-live-self-test',
+          'live-fiducial-receipt.json'
+        ),
+        liveStopwatchReceiptPath: path.join(
+          tempRoot,
+          'lower-layer-live-self-test',
+          'live-stopwatch-receipt.json'
+        ),
+        liveSelfTestGateReceiptPath: path.join(
+          tempRoot,
+          'lower-layer-live-self-test',
+          'live-self-test-gate.json'
+        ),
+        gateStatus: 'authoritative',
+        priorRetainedProofPolicy: 'diagnostic-only-for-real-vm-lane',
+        preKickoffSequence: [
+          { id: 'operator-control-start-accepted', status: 'completed' },
+          { id: 'live-fiducial', status: 'completed' },
+          { id: 'live-stopwatch', status: 'completed' },
+          { id: 'zero-lineage-kickoff', status: 'pending' }
+        ]
+      };
+    }),
+    evaluateVmLiveSelfTestGateImpl: vi.fn(() => {
+      fs.writeFileSync(
+        path.join(tempRoot, 'lower-layer-live-self-test', 'live-self-test-gate.json'),
+        `${JSON.stringify(
+          {
+            gateStatus: 'authoritative',
+            priorRetainedProofPolicy: 'diagnostic-only-for-real-vm-lane',
+            preKickoffSequence: [
+              { id: 'operator-control-start-accepted', status: 'completed' },
+              { id: 'live-fiducial', status: 'completed' },
+              { id: 'live-stopwatch', status: 'completed' },
+              { id: 'zero-lineage-kickoff', status: 'pending' }
+            ],
+            blockingReasons: [],
+            nextAdvisedAction: 'allow-zero-lineage-kickoff'
+          },
+          null,
+          2
+        )}\n`,
+        'utf8'
+      );
+      return {
+        gateStatus: 'authoritative',
+        blockingReasons: [],
+        nextAdvisedAction: 'allow-zero-lineage-kickoff'
+      };
+    })
   };
 }
 
@@ -123,10 +211,22 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
       stopRequestPath: expect.stringContaining('/operator-control/requests/stop-request.json'),
       abortRequestPath: expect.stringContaining('/operator-control/requests/abort-request.json')
     });
+    expect(options.liveSelfTestPaths).toMatchObject({
+      liveFiducialReceiptPath: expect.stringContaining(
+        '/lower-layer-live-self-test/live-fiducial-receipt.json'
+      ),
+      liveStopwatchReceiptPath: expect.stringContaining(
+        '/lower-layer-live-self-test/live-stopwatch-receipt.json'
+      ),
+      liveSelfTestGateReceiptPath: expect.stringContaining(
+        '/lower-layer-live-self-test/live-self-test-gate.json'
+      )
+    });
   });
 
   it('launches the VM operator-control surface and requires start acceptance before kickoff begins', async () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-ready-from-zero-gate-'));
+    const attemptRoot = path.join(tempRoot, 'vihs-vm-guest-ready-from-zero-gate');
     const events: string[] = [];
     const startVmAttemptOperatorControlSurfaceImpl = vi.fn((options: Record<string, unknown>) => {
       events.push('surface-started');
@@ -159,6 +259,144 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
     const waitForVmOperatorStartAcceptanceImpl = vi.fn(() => {
       events.push('start-accepted');
     });
+    const initializeVmLiveSelfTestContractImpl = vi.fn(() => {
+      events.push('contract-retained');
+      const liveSelfTestDirectory = path.join(attemptRoot, 'lower-layer-live-self-test');
+      fs.mkdirSync(liveSelfTestDirectory, { recursive: true });
+      fs.writeFileSync(
+        path.join(liveSelfTestDirectory, 'live-fiducial-receipt.json'),
+        `${JSON.stringify({ receiptStatus: 'pending' }, null, 2)}\n`,
+        'utf8'
+      );
+      fs.writeFileSync(
+        path.join(liveSelfTestDirectory, 'live-stopwatch-receipt.json'),
+        `${JSON.stringify({ receiptStatus: 'pending' }, null, 2)}\n`,
+        'utf8'
+      );
+      fs.writeFileSync(
+        path.join(liveSelfTestDirectory, 'live-self-test-gate.json'),
+        `${JSON.stringify(
+          {
+            gateStatus: 'pending-live-attempt-proof',
+            priorRetainedProofPolicy: 'diagnostic-only-for-real-vm-lane',
+            preKickoffSequence: []
+          },
+          null,
+          2
+        )}\n`,
+        'utf8'
+      );
+      return {
+        paths: {
+          liveSelfTestDirectory: path.join(attemptRoot, 'lower-layer-live-self-test'),
+          liveFiducialReceiptPath: path.join(
+            attemptRoot,
+            'lower-layer-live-self-test',
+            'live-fiducial-receipt.json'
+          ),
+          liveStopwatchReceiptPath: path.join(
+            attemptRoot,
+            'lower-layer-live-self-test',
+            'live-stopwatch-receipt.json'
+          ),
+          liveSelfTestGateReceiptPath: path.join(
+            attemptRoot,
+            'lower-layer-live-self-test',
+            'live-self-test-gate.json'
+          )
+        },
+        gateReceipt: {
+          gateStatus: 'pending-live-attempt-proof',
+          priorRetainedProofPolicy: 'diagnostic-only-for-real-vm-lane',
+          preKickoffSequence: []
+        }
+      };
+    });
+    const runVmLiveSelfTestSequenceImpl = vi.fn(() => {
+      events.push('sequence-completed');
+      const liveSelfTestDirectory = path.join(attemptRoot, 'lower-layer-live-self-test');
+      fs.writeFileSync(
+        path.join(liveSelfTestDirectory, 'live-fiducial-receipt.json'),
+        `${JSON.stringify({ receiptStatus: 'completed' }, null, 2)}\n`,
+        'utf8'
+      );
+      fs.writeFileSync(
+        path.join(liveSelfTestDirectory, 'live-stopwatch-receipt.json'),
+        `${JSON.stringify({ receiptStatus: 'completed' }, null, 2)}\n`,
+        'utf8'
+      );
+      fs.writeFileSync(
+        path.join(liveSelfTestDirectory, 'live-self-test-gate.json'),
+        `${JSON.stringify(
+          {
+            gateStatus: 'authoritative',
+            priorRetainedProofPolicy: 'diagnostic-only-for-real-vm-lane',
+            preKickoffSequence: [
+              { id: 'operator-control-start-accepted', status: 'completed' },
+              { id: 'live-fiducial', status: 'completed' },
+              { id: 'live-stopwatch', status: 'completed' },
+              { id: 'zero-lineage-kickoff', status: 'pending' }
+            ]
+          },
+          null,
+          2
+        )}\n`,
+        'utf8'
+      );
+      return {
+        liveSelfTestDirectory: path.join(attemptRoot, 'lower-layer-live-self-test'),
+        liveFiducialReceiptPath: path.join(
+          attemptRoot,
+          'lower-layer-live-self-test',
+          'live-fiducial-receipt.json'
+        ),
+        liveStopwatchReceiptPath: path.join(
+          attemptRoot,
+          'lower-layer-live-self-test',
+          'live-stopwatch-receipt.json'
+        ),
+        liveSelfTestGateReceiptPath: path.join(
+          attemptRoot,
+          'lower-layer-live-self-test',
+          'live-self-test-gate.json'
+        ),
+        gateStatus: 'pending-live-attempt-proof',
+        priorRetainedProofPolicy: 'diagnostic-only-for-real-vm-lane',
+        preKickoffSequence: [
+          { id: 'operator-control-start-accepted', status: 'completed' },
+          { id: 'live-fiducial', status: 'completed' },
+          { id: 'live-stopwatch', status: 'completed' },
+          { id: 'zero-lineage-kickoff', status: 'pending' }
+        ]
+      };
+    });
+    const evaluateVmLiveSelfTestGateImpl = vi.fn(() => {
+      fs.writeFileSync(
+        path.join(attemptRoot, 'lower-layer-live-self-test', 'live-self-test-gate.json'),
+        `${JSON.stringify(
+          {
+            gateStatus: 'authoritative',
+            priorRetainedProofPolicy: 'diagnostic-only-for-real-vm-lane',
+            preKickoffSequence: [
+              { id: 'operator-control-start-accepted', status: 'completed' },
+              { id: 'live-fiducial', status: 'completed' },
+              { id: 'live-stopwatch', status: 'completed' },
+              { id: 'zero-lineage-kickoff', status: 'pending' }
+            ],
+            blockingReasons: [],
+            nextAdvisedAction: 'allow-zero-lineage-kickoff'
+          },
+          null,
+          2
+        )}\n`,
+        'utf8'
+      );
+      return {
+        gateStatus: 'authoritative',
+        blockingReasons: [],
+        nextAdvisedAction: 'allow-zero-lineage-kickoff'
+      };
+    });
     const runVirtualBoxVmGuestKickoffProcedureLaneImpl = vi.fn(async (options: Record<string, unknown>) => {
       events.push('kickoff-started');
       return {
@@ -185,6 +423,9 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
         loadProcedureProfileImpl: () => buildReadyFromZeroProfile(),
         startVmAttemptOperatorControlSurfaceImpl,
         waitForVmOperatorStartAcceptanceImpl,
+        initializeVmLiveSelfTestContractImpl,
+        runVmLiveSelfTestSequenceImpl,
+        evaluateVmLiveSelfTestGateImpl,
         runVirtualBoxVmGuestKickoffProcedureLaneImpl,
         runVirtualBoxVmGuestPreparationProcedureLaneImpl: vi.fn(() => ({
           files: { receiptPath: path.join(tempRoot, 'prep', 'prep-receipt.json') },
@@ -206,12 +447,28 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
       }
     );
 
-    expect(events).toEqual(['surface-started', 'start-accepted', 'kickoff-started']);
+    expect(events).toEqual([
+      'surface-started',
+      'start-accepted',
+      'contract-retained',
+      'sequence-completed',
+      'kickoff-started'
+    ]);
     expect(startVmAttemptOperatorControlSurfaceImpl).toHaveBeenCalledTimes(1);
     expect(waitForVmOperatorStartAcceptanceImpl).toHaveBeenCalledTimes(1);
+    expect(initializeVmLiveSelfTestContractImpl).toHaveBeenCalledTimes(1);
+    expect(runVmLiveSelfTestSequenceImpl).toHaveBeenCalledTimes(1);
+    expect(evaluateVmLiveSelfTestGateImpl).toHaveBeenCalledTimes(1);
     expect(runVirtualBoxVmGuestKickoffProcedureLaneImpl).toHaveBeenCalledTimes(1);
     expect(receipt.operatorControl).toMatchObject({
       statePath: expect.stringContaining('/operator-control/vm-operator-control-state.json')
+    });
+    expect(receipt.lowerLayerLiveSelfTest).toMatchObject({
+      liveSelfTestGateReceiptPath: expect.stringContaining(
+        '/lower-layer-live-self-test/live-self-test-gate.json'
+      ),
+      gateStatus: 'authoritative',
+      priorRetainedProofPolicy: 'diagnostic-only-for-real-vm-lane'
     });
   });
 

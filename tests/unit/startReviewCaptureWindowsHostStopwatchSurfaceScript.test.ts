@@ -13,23 +13,62 @@ const scriptPath = path.resolve(
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const script = require(scriptPath) as {
   assemblyPath: string;
+  defaultSurfaceMetadataPath: string;
   buildLaunchCommand: (windowsAssemblyPath: string) => string;
   buildSurfaceExecutable: (
     spawnImpl?: typeof vi.fn,
     existsImpl?: (path: string) => boolean
   ) => string;
+  resetSurfaceMetadataFile: (
+    metadataPath?: string,
+    deps?: {
+      existsSyncImpl?: (candidate: string) => boolean;
+      rmSyncImpl?: (candidate: string, options?: { force?: boolean }) => void;
+    }
+  ) => {
+    metadataPath: string;
+    existedBeforeLaunch: boolean;
+    removedBeforeLaunch: boolean;
+  };
+  startReviewCaptureWindowsHostStopwatchSurface: (deps?: {
+    buildSurfaceExecutableImpl?: () => string;
+    resetSurfaceMetadataFileImpl?: () => {
+      metadataPath: string;
+      existedBeforeLaunch: boolean;
+      removedBeforeLaunch: boolean;
+    };
+    toWindowsPathImpl?: (linuxPath: string) => string;
+    spawnImpl?: typeof vi.fn;
+  }) => {
+    schemaVersion: string;
+    launchedAtUtc: string;
+    processId: number;
+    metadataPath: string;
+    metadataReset: {
+      metadataPath: string;
+      existedBeforeLaunch: boolean;
+      removedBeforeLaunch: boolean;
+    };
+  };
   main: (deps?: {
     buildSurfaceExecutableImpl?: () => string;
+    resetSurfaceMetadataFileImpl?: () => {
+      metadataPath: string;
+      existedBeforeLaunch: boolean;
+      removedBeforeLaunch: boolean;
+    };
     toWindowsPathImpl?: (linuxPath: string) => string;
     spawnImpl?: typeof vi.fn;
     stdout?: { write: (text: string) => void };
-  }) => void;
+  }) => {
+    processId: number;
+  };
 };
 
 describe('startReviewCaptureWindowsHostStopwatchSurface script', () => {
   it('stops an older governed stopwatch window before launching a fresh one', () => {
     expect(script.buildLaunchCommand('C:\\tmp\\ReviewCaptureStopwatchSurface.dll')).toBe(
-      "$existing = Get-Process dotnet -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq 'VIHS Review Capture Stopwatch' }; if ($existing) { $existing | Stop-Process -Force; Start-Sleep -Milliseconds 250 }; Start-Process -FilePath 'dotnet' -ArgumentList @('C:\\tmp\\ReviewCaptureStopwatchSurface.dll')"
+      "$existing = Get-Process dotnet -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq 'VIHS Review Capture Stopwatch' }; if ($existing) { $existing | Stop-Process -Force; Start-Sleep -Milliseconds 250 }; $process = Start-Process -FilePath 'dotnet' -ArgumentList @('C:\\tmp\\ReviewCaptureStopwatchSurface.dll') -PassThru; [pscustomobject]@{   processId = $process.Id;   metadataPath = '/mnt/e/VI History Suite/review-capture-stopwatch-surface/surface-metadata.json'; } | ConvertTo-Json -Compress"
     );
   });
 
@@ -48,12 +87,22 @@ describe('startReviewCaptureWindowsHostStopwatchSurface script', () => {
     expect(existsImpl).toHaveBeenCalledWith(script.assemblyPath);
   });
 
-  it('launches the built assembly through Windows dotnet with Start-Process', () => {
-    const spawnImpl = vi.fn(() => ({ status: 0, stdout: '', stderr: '' }));
+  it('launches the built assembly through Windows dotnet with Start-Process and retains one session payload', () => {
+    const spawnImpl = vi.fn(() => ({
+      status: 0,
+      stdout: JSON.stringify({ processId: 4242, metadataPath: script.defaultSurfaceMetadataPath }),
+      stderr: ''
+    }));
+    const resetSurfaceMetadataFileImpl = vi.fn(() => ({
+      metadataPath: script.defaultSurfaceMetadataPath,
+      existedBeforeLaunch: true,
+      removedBeforeLaunch: true
+    }));
     const stdout = { write: vi.fn() };
 
-    script.main({
+    const result = script.main({
       buildSurfaceExecutableImpl: () => '/tmp/ReviewCaptureStopwatchSurface.dll',
+      resetSurfaceMetadataFileImpl,
       toWindowsPathImpl: () => 'C:\\tmp\\ReviewCaptureStopwatchSurface.dll',
       spawnImpl,
       stdout
@@ -64,10 +113,20 @@ describe('startReviewCaptureWindowsHostStopwatchSurface script', () => {
       [
         '-NoProfile',
         '-Command',
-        "$existing = Get-Process dotnet -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq 'VIHS Review Capture Stopwatch' }; if ($existing) { $existing | Stop-Process -Force; Start-Sleep -Milliseconds 250 }; Start-Process -FilePath 'dotnet' -ArgumentList @('C:\\tmp\\ReviewCaptureStopwatchSurface.dll')"
+        "$existing = Get-Process dotnet -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq 'VIHS Review Capture Stopwatch' }; if ($existing) { $existing | Stop-Process -Force; Start-Sleep -Milliseconds 250 }; $process = Start-Process -FilePath 'dotnet' -ArgumentList @('C:\\tmp\\ReviewCaptureStopwatchSurface.dll') -PassThru; [pscustomobject]@{   processId = $process.Id;   metadataPath = '/mnt/e/VI History Suite/review-capture-stopwatch-surface/surface-metadata.json'; } | ConvertTo-Json -Compress"
       ],
       expect.objectContaining({ cwd: '/mnt/c', shell: false })
     );
+    expect(resetSurfaceMetadataFileImpl).toHaveBeenCalledWith(
+      script.defaultSurfaceMetadataPath,
+      expect.any(Object)
+    );
+    expect(result.processId).toBe(4242);
+    expect(result.metadataReset).toEqual({
+      metadataPath: script.defaultSurfaceMetadataPath,
+      existedBeforeLaunch: true,
+      removedBeforeLaunch: true
+    });
     expect(stdout.write).toHaveBeenCalledWith(
       '[review-capture-stopwatch-surface] launched on the Windows primary monitor.\n'
     );

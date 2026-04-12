@@ -43,6 +43,7 @@ describe('vmOperatorControlState helper', () => {
       surfaceDirectory: '/tmp/vihs-attempt/operator-control/surface',
       requestDirectory: '/tmp/vihs-attempt/operator-control/requests',
       statePath: '/tmp/vihs-attempt/operator-control/vm-operator-control-state.json',
+      actionJournalPath: '/tmp/vihs-attempt/operator-control/vm-operator-control-action-journal.jsonl',
       surfaceSessionReceiptPath:
         '/tmp/vihs-attempt/operator-control/surface/vm-operator-control-surface-session.json',
       startRequestPath: '/tmp/vihs-attempt/operator-control/requests/start-request.json',
@@ -97,7 +98,10 @@ describe('vmOperatorControlState helper', () => {
     );
     expect(JSON.parse(fs.readFileSync(statePath, 'utf8'))).toMatchObject({
       controlSessionState: 'countdown-running',
-      summary: 'Countdown running.'
+      summary: 'Countdown running.',
+      files: {
+        actionJournalPath: expect.stringContaining('/operator-control/vm-operator-control-action-journal.jsonl')
+      }
     });
   });
 
@@ -120,9 +124,22 @@ describe('vmOperatorControlState helper', () => {
     expect(consumed).toMatchObject({
       requestType: 'stop',
       sourceControlId: 'off-target-stop-control',
-      requestPath
+      requestPath,
+      actionJournalPath: path.join(
+        tempRoot,
+        'operator-control',
+        'vm-operator-control-action-journal.jsonl'
+      )
     });
     expect(fs.existsSync(requestPath)).toBe(false);
+    expect(
+      String(
+        fs.readFileSync(
+          path.join(tempRoot, 'operator-control', 'vm-operator-control-action-journal.jsonl'),
+          'utf8'
+        )
+      )
+    ).toContain('"requestType":"stop"');
     expect(script.consumeOperatorControlRequest(requestPath)).toBeNull();
   });
 });
