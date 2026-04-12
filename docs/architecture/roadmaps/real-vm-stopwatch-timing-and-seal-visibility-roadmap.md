@@ -60,6 +60,17 @@ actually complete.
    Exit criteria:
    The real VM lane fails closed for too-short stopwatch windows, over-budget
    stopwatch windows, or non-authoritative timing-validation outcomes.
+   Current retained slice:
+   `scripts/vmLiveStopwatchTimingValidation.js`,
+   `scripts/vmLiveSelfTestState.js`,
+   `scripts/runVirtualBoxVmGuestReadyFromZeroProcedureLane.js`,
+   `tests/unit/runVirtualBoxVmGuestReadyFromZeroStopwatchTimingValidationScript.test.ts`,
+   and
+   `tests/unit/runVirtualBoxVmGuestReadyFromZeroStopwatchTimingBudgetGateScript.test.ts`
+   now retain one authoritative same-attempt timing-validation receipt before
+   kickoff is allowed and fail closed when the observed stopwatch window is
+   shorter than `10` seconds, exceeds `15` seconds, or the same-attempt packet
+   comparison is non-authoritative.
 
 3. `feature/real-vm-stop-seal-live-progress-visibility`
    Requirements:
@@ -92,3 +103,5 @@ actually complete.
   lane; this is not a return to `vi-history-suite` owning the lower layer.
 - The stop-path visibility correction is about the operator-facing live
   progress surface, not about adding more terminal-only status text.
+- The next implementation branch on this roadmap is now
+  `feature/real-vm-stop-seal-live-progress-visibility`.

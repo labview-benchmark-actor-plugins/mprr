@@ -265,10 +265,16 @@ function summarizeVmLiveSelfTestContract(contractOrPaths, deps = {}) {
     gateStatus: gateReceipt?.gateStatus ?? null,
     priorRetainedProofPolicy: gateReceipt?.priorRetainedProofPolicy ?? null,
     timingValidationStatus: stopwatchTimingValidationReceipt?.receiptStatus ?? null,
+    timingValidationAuthorityStatus:
+      stopwatchTimingValidationReceipt?.validationOutcome?.authorityStatus ?? null,
     timingValidationEnforcementStatus:
       stopwatchTimingValidationReceipt?.enforcementStatus ?? null,
     timingValidationWindowSeconds:
       stopwatchTimingValidationReceipt?.visibilityWindowSeconds ?? null,
+    timingValidationObservedWindowMilliseconds:
+      stopwatchTimingValidationReceipt?.observedWindowMilliseconds ?? null,
+    timingValidationBlockingReasons:
+      stopwatchTimingValidationReceipt?.blockingReasons ?? [],
     preKickoffSequence: gateReceipt?.preKickoffSequence ?? []
   };
 }
@@ -391,7 +397,12 @@ function evaluateVmLiveSelfTestGate(paths, options = {}, deps = {}) {
   const nowIso = (deps.now ?? new Date()).toISOString();
   const fiducialReceipt = readJsonIfExists(paths.liveFiducialReceiptPath, deps);
   const stopwatchReceipt = readJsonIfExists(paths.liveStopwatchReceiptPath, deps);
+  const stopwatchTimingValidationReceipt = readJsonIfExists(
+    paths.liveStopwatchTimingValidationReceiptPath,
+    deps
+  );
   const gateReceipt = readJsonIfExists(paths.liveSelfTestGateReceiptPath, deps) ?? {};
+  const existsSyncImpl = deps.existsSyncImpl ?? fs.existsSync;
   const startAcceptedAtEpoch = options.startAcceptedAtUtc
     ? Date.parse(options.startAcceptedAtUtc)
     : Number.NaN;
@@ -400,6 +411,15 @@ function evaluateVmLiveSelfTestGate(paths, options = {}, deps = {}) {
   );
   const stopwatchCompletedAtEpoch = Date.parse(
     stopwatchReceipt?.completedAtUtc ?? stopwatchReceipt?.metadataUpdatedAtUtc ?? ''
+  );
+  const minimumVisibleMilliseconds = Number(
+    stopwatchTimingValidationReceipt?.visibilityWindowSeconds?.minimumVisibleSeconds
+  ) * 1000;
+  const maximumVisibleMilliseconds = Number(
+    stopwatchTimingValidationReceipt?.visibilityWindowSeconds?.maximumVisibleSeconds
+  ) * 1000;
+  const observedWindowMilliseconds = Number(
+    stopwatchTimingValidationReceipt?.observedWindowMilliseconds
   );
   const blockingReasons = [];
 
@@ -430,6 +450,38 @@ function evaluateVmLiveSelfTestGate(paths, options = {}, deps = {}) {
   ) {
     blockingReasons.push('live-stopwatch-did-not-follow-live-fiducial');
   }
+  if (
+    stopwatchTimingValidationReceipt?.receiptStatus !== 'authoritative'
+    || stopwatchTimingValidationReceipt?.validationOutcome?.authorityStatus !== 'authoritative'
+  ) {
+    blockingReasons.push('live-stopwatch-timing-validation-not-authoritative');
+  }
+  if (!Number.isFinite(observedWindowMilliseconds)) {
+    blockingReasons.push('live-stopwatch-observed-window-missing');
+  } else {
+    if (
+      Number.isFinite(minimumVisibleMilliseconds)
+      && observedWindowMilliseconds < minimumVisibleMilliseconds
+    ) {
+      blockingReasons.push('live-stopwatch-visible-window-shorter-than-minimum');
+    }
+    if (
+      Number.isFinite(maximumVisibleMilliseconds)
+      && observedWindowMilliseconds > maximumVisibleMilliseconds
+    ) {
+      blockingReasons.push('live-stopwatch-visible-window-exceeded-maximum');
+    }
+  }
+  const evidencePaths = stopwatchTimingValidationReceipt?.evidencePaths ?? {};
+  for (const [evidenceId, evidencePath] of Object.entries({
+    imageDerivedStopwatchProgressionPath: evidencePaths.imageDerivedStopwatchProgressionPath,
+    shortPacketTimingEvidencePath: evidencePaths.shortPacketTimingEvidencePath,
+    longPacketTimingEvidencePath: evidencePaths.longPacketTimingEvidencePath
+  })) {
+    if (!evidencePath || !existsSyncImpl(evidencePath)) {
+      blockingReasons.push(`${evidenceId}-missing`);
+    }
+  }
 
   const nextAdvisedAction =
     blockingReasons.length === 0
@@ -440,7 +492,13 @@ function evaluateVmLiveSelfTestGate(paths, options = {}, deps = {}) {
     evaluatedAtUtc: nowIso,
     gateStatus: blockingReasons.length === 0 ? 'authoritative' : 'blocked',
     nextAdvisedAction,
-    blockingReasons
+    blockingReasons,
+    timingValidationStatus: stopwatchTimingValidationReceipt?.receiptStatus ?? null,
+    timingValidationAuthorityStatus:
+      stopwatchTimingValidationReceipt?.validationOutcome?.authorityStatus ?? null,
+    timingValidationObservedWindowMilliseconds: Number.isFinite(observedWindowMilliseconds)
+      ? observedWindowMilliseconds
+      : null
   };
   writeJson(paths.liveSelfTestGateReceiptPath, updatedGateReceipt, deps);
   return updatedGateReceipt;

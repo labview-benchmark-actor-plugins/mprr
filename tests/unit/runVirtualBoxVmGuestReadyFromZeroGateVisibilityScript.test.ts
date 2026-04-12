@@ -174,6 +174,82 @@ describe('runVirtualBoxVmGuestReadyFromZero gate visibility', () => {
               : '2026-04-11T08:00:07.250Z'
           }
         })),
+        retainVmLiveStopwatchTimingValidationImpl: vi.fn((options: Record<string, unknown>) => {
+          const receiptPath = path.join(
+            tempRoot,
+            attemptId,
+            'lower-layer-live-self-test',
+            'stopwatch-timing-validation',
+            'live-stopwatch-timing-validation-receipt.json'
+          );
+          fs.mkdirSync(path.dirname(receiptPath), { recursive: true });
+          fs.writeFileSync(
+            receiptPath,
+            `${JSON.stringify(
+              {
+                receiptStatus: 'authoritative',
+                enforcementStatus: 'fail-closed-before-kickoff',
+                observedWindowMilliseconds: 12000,
+                validationOutcome: {
+                  authorityStatus: 'authoritative'
+                },
+                evidencePaths: {
+                  imageDerivedStopwatchProgressionPath: path.join(
+                    tempRoot,
+                    attemptId,
+                    'lower-layer-live-self-test',
+                    'stopwatch-timing-validation',
+                    'image-derived-stopwatch-progression.json'
+                  ),
+                  shortPacketTimingEvidencePath: path.join(
+                    tempRoot,
+                    attemptId,
+                    'lower-layer-live-self-test',
+                    'stopwatch-timing-validation',
+                    'short-packet-timing-evidence.json'
+                  ),
+                  longPacketTimingEvidencePath: path.join(
+                    tempRoot,
+                    attemptId,
+                    'lower-layer-live-self-test',
+                    'stopwatch-timing-validation',
+                    'long-packet-timing-evidence.json'
+                  )
+                },
+                blockingReasons: []
+              },
+              null,
+              2
+            )}\n`,
+            'utf8'
+          );
+          for (const evidencePath of [
+            path.join(
+              tempRoot,
+              attemptId,
+              'lower-layer-live-self-test',
+              'stopwatch-timing-validation',
+              'image-derived-stopwatch-progression.json'
+            ),
+            path.join(
+              tempRoot,
+              attemptId,
+              'lower-layer-live-self-test',
+              'stopwatch-timing-validation',
+              'short-packet-timing-evidence.json'
+            ),
+            path.join(
+              tempRoot,
+              attemptId,
+              'lower-layer-live-self-test',
+              'stopwatch-timing-validation',
+              'long-packet-timing-evidence.json'
+            )
+          ]) {
+            fs.writeFileSync(evidencePath, '{}\n', 'utf8');
+          }
+          return JSON.parse(fs.readFileSync(receiptPath, 'utf8'));
+        }),
         stopWindowsProcessImpl: vi.fn(() => ({ attempted: true, status: 'terminated' })),
         runVirtualBoxVmGuestKickoffProcedureLaneImpl: kickoffImpl,
         runVirtualBoxVmGuestPreparationProcedureLaneImpl: vi.fn(() => ({

@@ -220,6 +220,81 @@ describe('runVirtualBoxVmGuestReadyFromZero live self-test contract', () => {
             processId
           };
         }),
+        retainVmLiveStopwatchTimingValidationImpl: vi.fn((options: Record<string, unknown>) => {
+          const receiptPath = path.join(
+            attemptRoot,
+            'lower-layer-live-self-test',
+            'stopwatch-timing-validation',
+            'live-stopwatch-timing-validation-receipt.json'
+          );
+          fs.mkdirSync(path.dirname(receiptPath), { recursive: true });
+          fs.writeFileSync(
+            receiptPath,
+            `${JSON.stringify(
+              {
+                receiptStatus: 'authoritative',
+                enforcementStatus: 'fail-closed-before-kickoff',
+                observedWindowMilliseconds: 12000,
+                visibilityWindowSeconds: {
+                  minimumVisibleSeconds: 10,
+                  targetVisibleSeconds: 12,
+                  maximumVisibleSeconds: 15
+                },
+                validationOutcome: {
+                  authorityStatus: 'authoritative',
+                  reason: 'authoritative-same-attempt-stopwatch-timing-validation-retained'
+                },
+                evidencePaths: {
+                  imageDerivedStopwatchProgressionPath: path.join(
+                    attemptRoot,
+                    'lower-layer-live-self-test',
+                    'stopwatch-timing-validation',
+                    'image-derived-stopwatch-progression.json'
+                  ),
+                  shortPacketTimingEvidencePath: path.join(
+                    attemptRoot,
+                    'lower-layer-live-self-test',
+                    'stopwatch-timing-validation',
+                    'short-packet-timing-evidence.json'
+                  ),
+                  longPacketTimingEvidencePath: path.join(
+                    attemptRoot,
+                    'lower-layer-live-self-test',
+                    'stopwatch-timing-validation',
+                    'long-packet-timing-evidence.json'
+                  )
+                },
+                blockingReasons: []
+              },
+              null,
+              2
+            )}\n`,
+            'utf8'
+          );
+          for (const evidencePath of [
+            path.join(
+              attemptRoot,
+              'lower-layer-live-self-test',
+              'stopwatch-timing-validation',
+              'image-derived-stopwatch-progression.json'
+            ),
+            path.join(
+              attemptRoot,
+              'lower-layer-live-self-test',
+              'stopwatch-timing-validation',
+              'short-packet-timing-evidence.json'
+            ),
+            path.join(
+              attemptRoot,
+              'lower-layer-live-self-test',
+              'stopwatch-timing-validation',
+              'long-packet-timing-evidence.json'
+            )
+          ]) {
+            fs.writeFileSync(evidencePath, '{}\n', 'utf8');
+          }
+          return JSON.parse(fs.readFileSync(receiptPath, 'utf8'));
+        }),
         runVirtualBoxVmGuestKickoffProcedureLaneImpl: vi.fn(async () => {
           events.push('kickoff-started');
           return {
@@ -296,15 +371,17 @@ describe('runVirtualBoxVmGuestReadyFromZero live self-test contract', () => {
     expect(receipt.lowerLayerLiveSelfTest).toEqual(liveSelfTestSummary);
     expect(liveSelfTestSummary.gateStatus).toBe('authoritative');
     expect(liveSelfTestSummary.priorRetainedProofPolicy).toBe('diagnostic-only-for-real-vm-lane');
-    expect(liveSelfTestSummary.timingValidationStatus).toBe('pending-follow-on-validation');
+    expect(liveSelfTestSummary.timingValidationStatus).toBe('authoritative');
+    expect(liveSelfTestSummary.timingValidationAuthorityStatus).toBe('authoritative');
     expect(liveSelfTestSummary.timingValidationEnforcementStatus).toBe(
-      'contract-only-until-follow-on-gate'
+      'fail-closed-before-kickoff'
     );
     expect(liveSelfTestSummary.timingValidationWindowSeconds).toEqual({
       minimumVisibleSeconds: 10,
       targetVisibleSeconds: 12,
       maximumVisibleSeconds: 15
     });
+    expect(liveSelfTestSummary.timingValidationObservedWindowMilliseconds).toBe(12000);
     expect(liveSelfTestSummary.preKickoffSequence).toEqual([
       expect.objectContaining({
         id: 'operator-control-start-accepted',
