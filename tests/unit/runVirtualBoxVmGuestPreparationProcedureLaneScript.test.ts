@@ -184,7 +184,30 @@ describe('runVirtualBoxVmGuestPreparationProcedureLane script', () => {
         if (String(script).includes('__MPRR_GUEST_PREPARED__=yes')) {
           return {
             status: 0,
-            stdout: '__MPRR_GUEST_PREPARED__=yes\n',
+            stdout: [
+              '__MPRR_PRIVILEGED_HELPER_ID__=vihs-guest-preparation-sudo-v1',
+              '__MPRR_SECRET_SOURCE_GUEST_PATH__=/home/vihs/.mprr-vm-guest-preparation/vihs-password.txt',
+              '__MPRR_VISIBLE_PASSWORD_ENTRY_INTENDED__=no',
+              '__MPRR_GUEST_SHELL_HISTORY_CLEAR_ON_EXIT__=yes',
+              '__MPRR_GIT__=yes',
+              '__MPRR_GIT_VERSION__=git version 2.43.0',
+              '__MPRR_CODE__=yes',
+              '__MPRR_CODE_VERSION__=1.99.0',
+              '__MPRR_EXTENSION__=yes',
+              '__MPRR_EXTENSION_ID__=svelderrainruiz.vi-history-suite',
+              '__MPRR_EXTENSION_ENTRY__=svelderrainruiz.vi-history-suite@0.0.1',
+              '__MPRR_DOCKER_CLI__=yes',
+              '__MPRR_DOCKER_CLI_VERSION__=Docker version 27.0.0',
+              '__MPRR_DOCKER_DAEMON__=yes',
+              '__MPRR_DOCKER_DAEMON_STATUS__=active',
+              '__MPRR_DOCKER_GROUP__=yes',
+              '__MPRR_DOCKER_GROUP_NAME__=docker',
+              '__MPRR_DOCKER_GROUP_MEMBERS__=vihs',
+              '__MPRR_VSCODE_CONTEXT_REFRESH__=yes',
+              '__MPRR_VSCODE_CONTEXT_REFRESH_MODE__=sudo-user-group',
+              '__MPRR_DEPENDENCY_CONTRACT__=yes',
+              '__MPRR_GUEST_PREPARED__=yes'
+            ].join('\n'),
             stderr: ''
           };
         }
@@ -263,6 +286,8 @@ describe('runVirtualBoxVmGuestPreparationProcedureLane script', () => {
 
     expect(receipt.authorityStatus).toBe('authoritative');
     expect(receipt.preparationStatus).toBe('prepared');
+    expect(receipt.dependencyContract.contractStatus).toBe('passed');
+    expect(receipt.privilegedHelperReceipt.status).toBe('passed');
     expect(receipt.packageSource.installSource).toBe('marketplace');
     expect(receipt.packageSource.marketplaceItemName).toBe('svelderrainruiz.vi-history-suite');
     expect(receipt.kickoff.attemptId).toBe('vihs-vm-guest-kickoff-smoke');
@@ -272,6 +297,12 @@ describe('runVirtualBoxVmGuestPreparationProcedureLane script', () => {
     expect(fs.existsSync(path.join(receipt.outputDirectory, 'guest-preparation-bootstrap.stdout.log'))).toBe(
       true
     );
+    expect(fs.existsSync(path.join(receipt.outputDirectory, 'guest-preparation-dependency-contract.json'))).toBe(
+      true
+    );
+    expect(
+      fs.existsSync(path.join(receipt.outputDirectory, 'guest-preparation-privileged-helper-receipt.json'))
+    ).toBe(true);
     expect(runVBoxManageImpl).toHaveBeenCalledWith(
       'VBoxManage.exe',
       expect.arrayContaining([
