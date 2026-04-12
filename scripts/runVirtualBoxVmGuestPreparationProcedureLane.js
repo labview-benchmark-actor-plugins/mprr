@@ -51,6 +51,7 @@ const dependencyContractFileName = 'guest-preparation-dependency-contract.json';
 const privilegedHelperReceiptFileName = 'guest-preparation-privileged-helper-receipt.json';
 const desktopFallbackReceiptFileName = 'guest-preparation-desktop-fallback-receipt.json';
 const desktopFallbackActionLedgerFileName = 'guest-preparation-desktop-fallback-action-ledger.jsonl';
+const dockerReadinessReceiptFileName = 'guest-preparation-docker-readiness-receipt.json';
 const defaultWaitTimeoutMs = 7200000;
 const defaultPollIntervalMs = 15000;
 const defaultInstallTimeoutMs = 1800000;
@@ -340,6 +341,72 @@ function buildGuestPreparationScript(
   ].join('\n');
 }
 
+function buildGuestPreparationDockerReadinessScript(passwordFilePath, codeInstallChannel) {
+  const codeInstallMode = String(codeInstallChannel ?? 'snap-classic');
+  if (codeInstallMode !== 'snap-classic') {
+    throw new Error(`Unsupported code install channel: ${codeInstallMode}.`);
+  }
+
+  const passwordFileQuoted = shellQuote(passwordFilePath);
+
+  return [
+    'set -euo pipefail',
+    'export HISTFILE=/dev/null',
+    'if [ -d /snap/bin ]; then export PATH="$PATH:/snap/bin"; fi',
+    `pw=${passwordFileQuoted}`,
+    'current_user=$(id -un)',
+    'test -f "$pw"',
+    'sudo_run() { sudo -S -p "" "$@" < "$pw"; }',
+    'clear_history() {',
+    '  history -c >/dev/null 2>&1 || true',
+    '  history -w >/dev/null 2>&1 || true',
+    '  rm -f "$HOME/.bash_history" "$HOME/.zsh_history" >/dev/null 2>&1 || true',
+    '}',
+    'sanitize_output() { tr "\\n" " " | sed "s/[[:space:]]\\+/ /g; s/^ //; s/ $//"; }',
+    'trap clear_history EXIT',
+    'daemon_status=$(systemctl is-active docker 2>/dev/null || true)',
+    'daemon_active=no',
+    'if [ "$daemon_status" = "active" ]; then',
+    '  daemon_active=yes',
+    'fi',
+    'effective_guest_user_docker=no',
+    'effective_guest_user_docker_server_version=""',
+    'effective_guest_user_docker_output=""',
+    'user_probe_log=$(mktemp)',
+    'if sudo_run -u "$current_user" -g docker bash -lc \'if [ -d /snap/bin ]; then export PATH="$PATH:/snap/bin"; fi; docker info --format "{{.ServerVersion}}"\' >"$user_probe_log" 2>&1; then',
+    '  effective_guest_user_docker=yes',
+    '  effective_guest_user_docker_server_version=$(sanitize_output < "$user_probe_log")',
+    '  effective_guest_user_docker_output="$effective_guest_user_docker_server_version"',
+    'else',
+    '  effective_guest_user_docker_output=$(sanitize_output < "$user_probe_log")',
+    'fi',
+    'rm -f "$user_probe_log"',
+    'vscode_docker_context=no',
+    'docker_provider_classification=docker-provider-unavailable',
+    'vscode_docker_context_output=""',
+    'vscode_probe_log=$(mktemp)',
+    'if sudo_run -u "$current_user" -g docker bash -lc \'if [ -d /snap/bin ]; then export PATH="$PATH:/snap/bin"; fi; code --version >/dev/null 2>&1 && docker info --format "{{.ServerVersion}}"\' >"$vscode_probe_log" 2>&1; then',
+    '  vscode_docker_context=yes',
+    '  docker_provider_classification=docker-provider-ready',
+    '  vscode_docker_context_output=$(sanitize_output < "$vscode_probe_log")',
+    'else',
+    '  vscode_docker_context_output=$(sanitize_output < "$vscode_probe_log")',
+    'fi',
+    'rm -f "$vscode_probe_log"',
+    'printf "__MPRR_DOCKER_READINESS__=yes\\n"',
+    'printf "__MPRR_DOCKER_DAEMON_ACTIVE__=%s\\n" "$daemon_active"',
+    'printf "__MPRR_DOCKER_DAEMON_STATUS__=%s\\n" "$daemon_status"',
+    'printf "__MPRR_EFFECTIVE_GUEST_USER_DOCKER__=%s\\n" "$effective_guest_user_docker"',
+    'printf "__MPRR_EFFECTIVE_GUEST_USER_DOCKER_SERVER_VERSION__=%s\\n" "$effective_guest_user_docker_server_version"',
+    'printf "__MPRR_EFFECTIVE_GUEST_USER_DOCKER_OUTPUT__=%s\\n" "$effective_guest_user_docker_output"',
+    'printf "__MPRR_VSCODE_DOCKER_CONTEXT__=%s\\n" "$vscode_docker_context"',
+    'printf "__MPRR_VSCODE_DOCKER_CONTEXT_OUTPUT__=%s\\n" "$vscode_docker_context_output"',
+    'printf "__MPRR_DOCKER_PROVIDER_CLASSIFICATION__=%s\\n" "$docker_provider_classification"',
+    'printf "__MPRR_VSCODE_CONTEXT_REFRESH_MODE__=sudo-user-group\\n"',
+    'rm -f "$pw"'
+  ].join('\n');
+}
+
 function buildGuestBasePreparationBootstrapScript(passwordFilePath) {
   const passwordFileQuoted = shellQuote(passwordFilePath);
 
@@ -551,6 +618,62 @@ function buildGuestPreparationPrivilegedHelperReceipt(
     visiblePasswordEntryIntended: !noVisiblePasswordEntry ? true : false,
     guestShellHistoryCleared: historyCleared,
     failureReasons
+  };
+}
+
+function buildGuestPreparationDockerReadinessReceipt(parsedOutput, options, expected, capturedAt) {
+  const daemonActivePassed =
+    parsedOutput.__MPRR_DOCKER_DAEMON_ACTIVE__ === 'yes' &&
+    parsedOutput.__MPRR_DOCKER_DAEMON_STATUS__ === 'active';
+  const effectiveGuestUserDockerPassed =
+    parsedOutput.__MPRR_EFFECTIVE_GUEST_USER_DOCKER__ === 'yes';
+  const vscodeDockerContextPassed =
+    parsedOutput.__MPRR_VSCODE_DOCKER_CONTEXT__ === 'yes';
+  const dockerProviderClassification =
+    parsedOutput.__MPRR_DOCKER_PROVIDER_CLASSIFICATION__ ?? 'docker-provider-unavailable';
+  const dockerProviderClassificationPassed =
+    dockerProviderClassification !== 'docker-provider-unavailable';
+
+  const failedChecks = [];
+  if (!daemonActivePassed) {
+    failedChecks.push('docker-daemon');
+  }
+  if (!effectiveGuestUserDockerPassed) {
+    failedChecks.push('effective-guest-user-docker');
+  }
+  if (!vscodeDockerContextPassed) {
+    failedChecks.push('vscode-docker-context');
+  }
+  if (!dockerProviderClassificationPassed) {
+    failedChecks.push('docker-provider-classification');
+  }
+
+  return {
+    schemaVersion: 'virtualbox-vm-guest-preparation-docker-readiness-receipt-v1',
+    capturedAt,
+    status: failedChecks.length === 0 ? 'passed' : 'failed',
+    actorPath: 'guest-control',
+    guestUser: options.guestUser,
+    codeInstallChannel: expected.codeInstallChannel,
+    dockerProviderClassification,
+    failedChecks,
+    checks: {
+      dockerDaemon: buildDependencyStatus(daemonActivePassed, {
+        serviceStatus: parsedOutput.__MPRR_DOCKER_DAEMON_STATUS__ ?? null
+      }),
+      effectiveGuestUserDocker: buildDependencyStatus(effectiveGuestUserDockerPassed, {
+        serverVersion:
+          parsedOutput.__MPRR_EFFECTIVE_GUEST_USER_DOCKER_SERVER_VERSION__ ?? null,
+        output: parsedOutput.__MPRR_EFFECTIVE_GUEST_USER_DOCKER_OUTPUT__ ?? null
+      }),
+      vscodeExecutionContextDocker: buildDependencyStatus(vscodeDockerContextPassed, {
+        refreshMode: parsedOutput.__MPRR_VSCODE_CONTEXT_REFRESH_MODE__ ?? null,
+        output: parsedOutput.__MPRR_VSCODE_DOCKER_CONTEXT_OUTPUT__ ?? null
+      }),
+      dockerProviderClassification: buildDependencyStatus(dockerProviderClassificationPassed, {
+        classification: dockerProviderClassification
+      })
+    }
   };
 }
 
@@ -991,6 +1114,7 @@ function resolveEffectiveOptions(parsed, deps = {}) {
       privilegedHelperReceiptPath: path.join(outputDirectory, privilegedHelperReceiptFileName),
       desktopFallbackReceiptPath: path.join(outputDirectory, desktopFallbackReceiptFileName),
       desktopFallbackActionLedgerPath: path.join(outputDirectory, desktopFallbackActionLedgerFileName),
+      dockerReadinessReceiptPath: path.join(outputDirectory, dockerReadinessReceiptFileName),
       desktopFallbackPreScreenshotPath: path.join(outputDirectory, 'guest-preparation-desktop-fallback-pre.png'),
       desktopFallbackPostScreenshotPath: path.join(outputDirectory, 'guest-preparation-desktop-fallback-post.png'),
       pollStdoutPath: path.join(outputDirectory, 'guest-preparation-poll.stdout.log'),
@@ -999,6 +1123,8 @@ function resolveEffectiveOptions(parsed, deps = {}) {
       bootstrapStderrPath: path.join(outputDirectory, 'guest-preparation-bootstrap.stderr.log'),
       installStdoutPath: path.join(outputDirectory, 'guest-preparation-install.stdout.log'),
       installStderrPath: path.join(outputDirectory, 'guest-preparation-install.stderr.log'),
+      dockerReadinessStdoutPath: path.join(outputDirectory, 'guest-preparation-docker-readiness.stdout.log'),
+      dockerReadinessStderrPath: path.join(outputDirectory, 'guest-preparation-docker-readiness.stderr.log'),
       vmInfoPath: path.join(outputDirectory, 'virtualbox-showvminfo-machinereadable.txt')
     }
   };
@@ -1096,6 +1222,8 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
   let installResult = null;
   let dependencyContract = null;
   let privilegedHelperReceipt = null;
+  let dockerReadinessResult = null;
+  let dockerReadinessReceipt = null;
   let desktopFallbackReceipt = null;
   let desktopFallbackAttempted = false;
   let guestControlFailureCount = 0;
@@ -1786,37 +1914,6 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
           `guest-preparation-privileged-helper-failed: ${privilegedHelperReceipt.failureReasons.join(', ') || 'unknown error'}`
         );
       }
-      updatePreparationLiveProgress(
-        options.progressStatePath,
-        options,
-        (state) => {
-          state.summary =
-            'Guest dependency contract is satisfied. Running the authoritative guest-ready probe.';
-          setCurrentPhase(state, {
-            id: 'guest-ready',
-            label: 'Guest-ready proof',
-            status: 'running',
-            detail:
-              'Guest dependency contract is satisfied. Running the authoritative guest-ready probe.',
-            progressPercent: 94
-          });
-          upsertStage(state, 'preparation', {
-            label: 'Preparation',
-            status: 'completed',
-            detail: 'Guest dependency contract satisfied.',
-            progressPercent: 100
-          });
-          upsertStage(state, 'guest-ready', {
-            label: 'Guest-ready proof',
-            status: 'running',
-            detail: 'Running the authoritative guest-ready probe.',
-            progressPercent: 94
-          });
-          return state;
-        },
-        deps,
-        'Guest provisioning completed.'
-      );
     } else {
       writeText(options.files.installStdoutPath, '__MPRR_GUEST_PREPARATION_SKIPPED__=already-prepared\n', deps);
       writeText(options.files.installStderrPath, '', deps);
@@ -1832,6 +1929,135 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
         )
       );
     }
+
+    throwIfOperatorControlInterrupted(options.operatorControl, deps, 'preparation');
+    updatePreparationLiveProgress(
+      options.progressStatePath,
+      options,
+      (state) => {
+        state.summary =
+          'Guest dependency contract is satisfied. Verifying governed Docker readiness in the same VS Code execution context.';
+        setCurrentPhase(state, {
+          id: 'preparation',
+          label: 'Preparation',
+          status: 'running',
+          detail:
+            'Verifying Docker daemon reachability and the governed VS Code Docker context before guest-ready proof.',
+          progressPercent: 92
+        });
+        upsertStage(state, 'preparation', {
+          label: 'Preparation',
+          status: 'running',
+          detail:
+            'Verifying Docker daemon reachability and the governed VS Code Docker context before guest-ready proof.',
+          progressPercent: 92
+        });
+        upsertStage(state, 'guest-ready', {
+          label: 'Guest-ready proof',
+          status: 'pending',
+          detail: 'Waiting for the Docker readiness gate to pass.'
+        });
+        return state;
+      },
+      deps,
+      'Docker readiness verification started.'
+    );
+    baseBootstrapWorkspace = ensureGuestPreparationWorkspace(
+      options,
+      vboxManageCommand,
+      guestPasswordFileWindows,
+      guestTempDirectory,
+      runVBoxManageImpl,
+      deps
+    );
+    guestPasswordFileGuestPath = baseBootstrapWorkspace.guestPasswordFileGuestPath;
+    dockerReadinessResult = runVBoxManageImpl(
+      vboxManageCommand,
+      [
+        'guestcontrol',
+        options.vmName,
+        'run',
+        '--exe=/usr/bin/env',
+        `--username=${options.guestUser}`,
+        `--passwordfile=${guestPasswordFileWindows}`,
+        '--wait-stdout',
+        '--wait-stderr',
+        `--timeout=${String(options.installTimeoutMs)}`,
+        '--',
+        'bash',
+        '-lc',
+        buildGuestPreparationDockerReadinessScript(
+          guestPasswordFileGuestPath,
+          expected.codeInstallChannel
+        )
+      ],
+      deps
+    );
+    writeText(options.files.dockerReadinessStdoutPath, dockerReadinessResult.stdout, deps);
+    writeText(options.files.dockerReadinessStderrPath, dockerReadinessResult.stderr, deps);
+    preparationActions.push(
+      summarizePreparationAction(
+        'guest-docker-readiness',
+        'guest-control',
+        dockerReadinessResult.status === 0 ? 'completed' : 'failed',
+        captureTimestampImpl(),
+        {
+          detail:
+            dockerReadinessResult.status === 0
+              ? 'Docker readiness gate completed through guest-control.'
+              : 'Docker readiness gate failed through guest-control.'
+        }
+      )
+    );
+    dockerReadinessReceipt = buildGuestPreparationDockerReadinessReceipt(
+      parseMachineReadableOutput(dockerReadinessResult.stdout),
+      options,
+      expected,
+      captureTimestampImpl()
+    );
+    writeJson(options.files.dockerReadinessReceiptPath, dockerReadinessReceipt, deps);
+    throwIfOperatorControlInterrupted(options.operatorControl, deps, 'preparation');
+    if (dockerReadinessResult.status !== 0) {
+      throw new Error(
+        `guest-docker-readiness-probe-failed: ${dockerReadinessResult.stderr.trim() || dockerReadinessResult.stdout.trim() || 'unknown error'}`
+      );
+    }
+    if (dockerReadinessReceipt.status !== 'passed') {
+      throw new Error(
+        `guest-docker-readiness-gate-failed: ${dockerReadinessReceipt.failedChecks.join(', ') || 'unknown error'}`
+      );
+    }
+    updatePreparationLiveProgress(
+      options.progressStatePath,
+      options,
+      (state) => {
+        state.summary =
+          'Guest dependency contract and Docker readiness are satisfied. Running the authoritative guest-ready probe.';
+        setCurrentPhase(state, {
+          id: 'guest-ready',
+          label: 'Guest-ready proof',
+          status: 'running',
+          detail:
+            'Guest dependency contract and Docker readiness are satisfied. Running the authoritative guest-ready probe.',
+          progressPercent: 94
+        });
+        upsertStage(state, 'preparation', {
+          label: 'Preparation',
+          status: 'completed',
+          detail: 'Guest dependency contract and Docker readiness satisfied.',
+          progressPercent: 100
+        });
+        upsertStage(state, 'guest-ready', {
+          label: 'Guest-ready proof',
+          status: 'running',
+          detail: 'Running the authoritative guest-ready probe.',
+          progressPercent: 94
+        });
+        return state;
+      },
+      deps,
+      'Docker readiness gate passed.'
+    );
 
     throwIfOperatorControlInterrupted(options.operatorControl, deps, 'preparation');
     guestReadyReceipt = runVirtualBoxVmGuestReadyProbeImpl(
@@ -1900,6 +2126,7 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
         receiptPath: options.files.receiptPath,
         dependencyContractPath: options.files.dependencyContractPath,
         privilegedHelperReceiptPath: options.files.privilegedHelperReceiptPath,
+        dockerReadinessReceiptPath: options.files.dockerReadinessReceiptPath,
         desktopFallbackReceiptPath: options.files.desktopFallbackReceiptPath,
         desktopFallbackActionLedgerPath: options.files.desktopFallbackActionLedgerPath,
         desktopFallbackPreScreenshotPath: options.files.desktopFallbackPreScreenshotPath,
@@ -1910,7 +2137,9 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
         bootstrapStdoutPath: options.files.bootstrapStdoutPath,
         bootstrapStderrPath: options.files.bootstrapStderrPath,
         installStdoutPath: options.files.installStdoutPath,
-        installStderrPath: options.files.installStderrPath
+        installStderrPath: options.files.installStderrPath,
+        dockerReadinessStdoutPath: options.files.dockerReadinessStdoutPath,
+        dockerReadinessStderrPath: options.files.dockerReadinessStderrPath
       },
       packageSource: {
         installSource: 'marketplace',
@@ -1935,12 +2164,14 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
       preProvisionSummary: lastProbeSummary,
       dependencyContract,
       privilegedHelperReceipt,
+      dockerReadinessReceipt,
       desktopFallbackReceipt,
       guestReadyReceipt: summarizeGuestReadyReceipt(guestReadyReceipt),
       nonAuthoritativeReasons: [],
       cleanup: null,
       baseBootstrapResult: summarizeVBoxResult(baseBootstrapResult),
-      installResult: summarizeVBoxResult(installResult)
+      installResult: summarizeVBoxResult(installResult),
+      dockerReadinessResult: summarizeVBoxResult(dockerReadinessResult)
     };
     writeJson(options.files.receiptPath, receipt, deps);
     return receipt;
@@ -1993,6 +2224,7 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
         receiptPath: options.files.receiptPath,
         dependencyContractPath: options.files.dependencyContractPath,
         privilegedHelperReceiptPath: options.files.privilegedHelperReceiptPath,
+        dockerReadinessReceiptPath: options.files.dockerReadinessReceiptPath,
         desktopFallbackReceiptPath: options.files.desktopFallbackReceiptPath,
         desktopFallbackActionLedgerPath: options.files.desktopFallbackActionLedgerPath,
         desktopFallbackPreScreenshotPath: options.files.desktopFallbackPreScreenshotPath,
@@ -2003,7 +2235,9 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
         bootstrapStdoutPath: options.files.bootstrapStdoutPath,
         bootstrapStderrPath: options.files.bootstrapStderrPath,
         installStdoutPath: options.files.installStdoutPath,
-        installStderrPath: options.files.installStderrPath
+        installStderrPath: options.files.installStderrPath,
+        dockerReadinessStdoutPath: options.files.dockerReadinessStdoutPath,
+        dockerReadinessStderrPath: options.files.dockerReadinessStderrPath
       },
       packageSource: {
         installSource: 'marketplace',
@@ -2028,6 +2262,7 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
       preProvisionSummary: lastProbeSummary,
       dependencyContract,
       privilegedHelperReceipt,
+      dockerReadinessReceipt,
       desktopFallbackReceipt,
       guestReadyReceipt: guestReadyReceipt ? summarizeGuestReadyReceipt(guestReadyReceipt) : null,
       nonAuthoritativeReasons,
@@ -2036,7 +2271,8 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
         destroyResult
       },
       baseBootstrapResult: summarizeVBoxResult(baseBootstrapResult),
-      installResult: summarizeVBoxResult(installResult)
+      installResult: summarizeVBoxResult(installResult),
+      dockerReadinessResult: summarizeVBoxResult(dockerReadinessResult)
     };
     updatePreparationLiveProgress(
       options.progressStatePath,
@@ -2160,6 +2396,8 @@ if (require.main === module) {
 module.exports = {
   buildGuestBasePreparationBootstrapScript,
   buildGuestPreparationDependencyContract,
+  buildGuestPreparationDockerReadinessReceipt,
+  buildGuestPreparationDockerReadinessScript,
   buildGuestPreparationPrivilegedHelperReceipt,
   buildGuestPreparationScript,
   ensureGuestPreparationWorkspace,

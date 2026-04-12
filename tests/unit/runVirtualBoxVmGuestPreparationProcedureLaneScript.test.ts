@@ -76,6 +76,21 @@ function buildKickoffReceipt(overrides: Record<string, unknown> = {}) {
   };
 }
 
+function buildDockerReadinessSuccessStdout() {
+  return [
+    '__MPRR_DOCKER_READINESS__=yes',
+    '__MPRR_DOCKER_DAEMON_ACTIVE__=yes',
+    '__MPRR_DOCKER_DAEMON_STATUS__=active',
+    '__MPRR_EFFECTIVE_GUEST_USER_DOCKER__=yes',
+    '__MPRR_EFFECTIVE_GUEST_USER_DOCKER_SERVER_VERSION__=27.0.0',
+    '__MPRR_EFFECTIVE_GUEST_USER_DOCKER_OUTPUT__=27.0.0',
+    '__MPRR_VSCODE_DOCKER_CONTEXT__=yes',
+    '__MPRR_VSCODE_DOCKER_CONTEXT_OUTPUT__=27.0.0',
+    '__MPRR_DOCKER_PROVIDER_CLASSIFICATION__=docker-provider-ready',
+    '__MPRR_VSCODE_CONTEXT_REFRESH_MODE__=sudo-user-group'
+  ].join('\n');
+}
+
 describe('runVirtualBoxVmGuestPreparationProcedureLane script', () => {
   it('parses the explicit guest preparation arguments and resolves the governed defaults', () => {
     const parsed = parseArgs([
@@ -211,6 +226,13 @@ describe('runVirtualBoxVmGuestPreparationProcedureLane script', () => {
             stderr: ''
           };
         }
+        if (String(script).includes('__MPRR_DOCKER_READINESS__=yes')) {
+          return {
+            status: 0,
+            stdout: buildDockerReadinessSuccessStdout(),
+            stderr: ''
+          };
+        }
 
         guestProbeCount += 1;
         if (guestProbeCount === 1) {
@@ -288,6 +310,7 @@ describe('runVirtualBoxVmGuestPreparationProcedureLane script', () => {
     expect(receipt.preparationStatus).toBe('prepared');
     expect(receipt.dependencyContract.contractStatus).toBe('passed');
     expect(receipt.privilegedHelperReceipt.status).toBe('passed');
+    expect(receipt.dockerReadinessReceipt.status).toBe('passed');
     expect(receipt.packageSource.installSource).toBe('marketplace');
     expect(receipt.packageSource.marketplaceItemName).toBe('svelderrainruiz.vi-history-suite');
     expect(receipt.kickoff.attemptId).toBe('vihs-vm-guest-kickoff-smoke');
@@ -396,6 +419,14 @@ describe('runVirtualBoxVmGuestPreparationProcedureLane script', () => {
         return { status: 0, stdout: '', stderr: '' };
       }
       if (args[0] === 'guestcontrol' && args[2] === 'run') {
+        const script = String(args[args.length - 1] ?? '');
+        if (script.includes('__MPRR_DOCKER_READINESS__=yes')) {
+          return {
+            status: 0,
+            stdout: buildDockerReadinessSuccessStdout(),
+            stderr: ''
+          };
+        }
         guestProbeCount += 1;
         if (guestProbeCount === 1) {
           return {

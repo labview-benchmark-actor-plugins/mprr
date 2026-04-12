@@ -90,6 +90,21 @@ function buildInstallSuccessStdout() {
   ].join('\n');
 }
 
+function buildDockerReadinessSuccessStdout() {
+  return [
+    '__MPRR_DOCKER_READINESS__=yes',
+    '__MPRR_DOCKER_DAEMON_ACTIVE__=yes',
+    '__MPRR_DOCKER_DAEMON_STATUS__=active',
+    '__MPRR_EFFECTIVE_GUEST_USER_DOCKER__=yes',
+    '__MPRR_EFFECTIVE_GUEST_USER_DOCKER_SERVER_VERSION__=27.0.0',
+    '__MPRR_EFFECTIVE_GUEST_USER_DOCKER_OUTPUT__=27.0.0',
+    '__MPRR_VSCODE_DOCKER_CONTEXT__=yes',
+    '__MPRR_VSCODE_DOCKER_CONTEXT_OUTPUT__=27.0.0',
+    '__MPRR_DOCKER_PROVIDER_CLASSIFICATION__=docker-provider-ready',
+    '__MPRR_VSCODE_CONTEXT_REFRESH_MODE__=sudo-user-group'
+  ].join('\n');
+}
+
 describe('runVirtualBoxVmGuestPreparationDependencyContract script', () => {
   it('builds the governed dependency contract into the guest preparation script', () => {
     const script = buildGuestPreparationScript(
@@ -140,6 +155,13 @@ describe('runVirtualBoxVmGuestPreparationDependencyContract script', () => {
           return {
             status: 0,
             stdout: buildInstallSuccessStdout(),
+            stderr: ''
+          };
+        }
+        if (script.includes('__MPRR_DOCKER_READINESS__=yes')) {
+          return {
+            status: 0,
+            stdout: buildDockerReadinessSuccessStdout(),
             stderr: ''
           };
         }
@@ -211,12 +233,14 @@ describe('runVirtualBoxVmGuestPreparationDependencyContract script', () => {
 
     expect(receipt.authorityStatus).toBe('authoritative');
     expect(receipt.dependencyContract.contractStatus).toBe('passed');
+    expect(receipt.dockerReadinessReceipt.status).toBe('passed');
     expect(receipt.dependencyContract.dependencies.git.status).toBe('passed');
     expect(receipt.dependencyContract.dependencies.dockerDaemon.status).toBe('passed');
     expect(receipt.dependencyContract.dependencies.vscodeExecutionContextRefresh.status).toBe(
       'passed'
     );
     expect(fs.existsSync(receipt.files.dependencyContractPath)).toBe(true);
+    expect(fs.existsSync(receipt.files.dockerReadinessReceiptPath)).toBe(true);
     const retained = JSON.parse(fs.readFileSync(receipt.files.dependencyContractPath, 'utf8'));
     expect(retained.contractStatus).toBe('passed');
     expect(retained.dependencies.marketplaceExtension.status).toBe('passed');

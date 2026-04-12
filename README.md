@@ -647,9 +647,18 @@ automation is running. The first implementation branch is now landed in
 `guest-preparation-dependency-contract.json` and
 `guest-preparation-privileged-helper-receipt.json`, installs the governed
 dependency contract through the guest-control path, and fails closed if that
-contract is not satisfied. The next branch in that roadmap is the governed
-desktop-fallback actuator for the desktop-visible-but-guest-control-
-unavailable state.
+contract is not satisfied. The governed desktop-fallback actuator is now
+landed too through
+`scripts/runVirtualBoxVmGuestPreparationDesktopFallbackActuator.js`, so the
+lane can continue when the desktop is visible but guest-control is still
+unavailable while still yielding to operator `Stop` or `Abort`. The Docker
+readiness gate is now landed in
+`scripts/runVirtualBoxVmGuestPreparationProcedureLane.js` as well:
+preparation retains `guest-preparation-docker-readiness-receipt.json`, proves
+daemon reachability plus one Docker-reachable VS Code execution context, and
+fails closed when that same-context proof still classifies
+`docker-provider-unavailable`. The next branch in that roadmap is the
+governed repo target and right-click proof.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one
