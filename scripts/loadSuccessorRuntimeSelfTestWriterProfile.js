@@ -58,6 +58,7 @@ function normalizeSuccessorRuntimeSelfTestWriterProfile(payload, profilePath) {
   const outputContract = payload.outputContract ?? {};
   const segmentFoundation = payload.segmentFoundation ?? {};
   const continuousMeasurementRetention = payload.continuousMeasurementRetention ?? {};
+  const sealedPublicationHandshakeRuntime = payload.sealedPublicationHandshakeRuntime ?? {};
 
   return {
     profilePath,
@@ -111,6 +112,10 @@ function normalizeSuccessorRuntimeSelfTestWriterProfile(payload, profilePath) {
         outputContract.retentionManifestFileName,
         'outputContract.retentionManifestFileName'
       ),
+      handshakeManifestFileName: requireNonEmptyString(
+        outputContract.handshakeManifestFileName,
+        'outputContract.handshakeManifestFileName'
+      ),
       receiptFileName: requireNonEmptyString(
         outputContract.receiptFileName,
         'outputContract.receiptFileName'
@@ -130,6 +135,14 @@ function normalizeSuccessorRuntimeSelfTestWriterProfile(payload, profilePath) {
       evictionReceiptsDirectoryName: requireNonEmptyString(
         outputContract.evictionReceiptsDirectoryName,
         'outputContract.evictionReceiptsDirectoryName'
+      ),
+      writerPublicationReceiptsDirectoryName: requireNonEmptyString(
+        outputContract.writerPublicationReceiptsDirectoryName,
+        'outputContract.writerPublicationReceiptsDirectoryName'
+      ),
+      readerEvidenceReceiptsDirectoryName: requireNonEmptyString(
+        outputContract.readerEvidenceReceiptsDirectoryName,
+        'outputContract.readerEvidenceReceiptsDirectoryName'
       )
     },
     segmentFoundation: {
@@ -199,6 +212,28 @@ function normalizeSuccessorRuntimeSelfTestWriterProfile(payload, profilePath) {
         continuousMeasurementRetention.requiresEvictionReceipt,
         'continuousMeasurementRetention.requiresEvictionReceipt'
       )
+    },
+    sealedPublicationHandshakeRuntime: {
+      publishedReadableState: requireNonEmptyString(
+        sealedPublicationHandshakeRuntime.publishedReadableState,
+        'sealedPublicationHandshakeRuntime.publishedReadableState'
+      ),
+      writerReceiptType: requireNonEmptyString(
+        sealedPublicationHandshakeRuntime.writerReceiptType,
+        'sealedPublicationHandshakeRuntime.writerReceiptType'
+      ),
+      readerEvidenceType: requireNonEmptyString(
+        sealedPublicationHandshakeRuntime.readerEvidenceType,
+        'sealedPublicationHandshakeRuntime.readerEvidenceType'
+      ),
+      readerConsumerId: requireNonEmptyString(
+        sealedPublicationHandshakeRuntime.readerConsumerId,
+        'sealedPublicationHandshakeRuntime.readerConsumerId'
+      ),
+      requiresPerSegmentReadEvidence: requireBoolean(
+        sealedPublicationHandshakeRuntime.requiresPerSegmentReadEvidence,
+        'sealedPublicationHandshakeRuntime.requiresPerSegmentReadEvidence'
+      )
     }
   };
 }
@@ -230,7 +265,10 @@ function summarizeSuccessorRuntimeSelfTestWriterProfile(profile) {
     initialSegmentCount: profile.segmentFoundation.initialSegmentCount,
     storageBudgetBytes: profile.continuousMeasurementRetention.storageBudgetBytes,
     minimumRetainedSegmentCount:
-      profile.continuousMeasurementRetention.minimumRetainedSegmentCount
+      profile.continuousMeasurementRetention.minimumRetainedSegmentCount,
+    publishedReadableState:
+      profile.sealedPublicationHandshakeRuntime.publishedReadableState,
+    readerEvidenceType: profile.sealedPublicationHandshakeRuntime.readerEvidenceType
   };
 }
 

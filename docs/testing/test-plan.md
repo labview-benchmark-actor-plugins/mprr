@@ -964,7 +964,8 @@ The successor-runtime implementation verification package is anchored to
   and `tests/unit/mprrTransportDocs.test.ts` and prove the real successor
   runtime retains published-readable receipts plus reader acknowledgement or
   read-position receipts for real paired sealed segments at the first
-  `4-phase` writer-or-reader handshake boundary
+  `4-phase` writer-or-reader handshake boundary, with the retained segment
+  manifests updated to `published-readable`
 - `TEST-UNIT-126`: run
   `tests/unit/runReviewCaptureSuccessorRuntimePacketDerivedImageReaderScript.test.ts`
   and `tests/unit/mprrTransportDocs.test.ts` and prove the successor reader
