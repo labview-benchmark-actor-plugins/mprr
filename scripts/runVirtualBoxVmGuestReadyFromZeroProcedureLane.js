@@ -73,6 +73,9 @@ const {
   runSuccessorFixtureShadowSegmentEmission
 } = require('./runReviewCaptureSuccessorFixtureShadowSegmentEmission.js');
 const {
+  runSuccessorFixtureShadowAgentFeedbackReader
+} = require('./runReviewCaptureSuccessorFixtureShadowAgentFeedbackReader.js');
+const {
   classifyZeroLineagePoisonedReceipt
 } = require('./zeroLineagePoisonedReceiptClassifier.js');
 
@@ -81,7 +84,7 @@ const receiptFileName = 'virtualbox-vm-guest-ready-from-zero-receipt.json';
 function usage() {
   return [
     'Usage:',
-    '  node scripts/runVirtualBoxVmGuestReadyFromZeroProcedureLane.js --procedure-profile <path> [--attempt-id <id>] [--output-root <path>] [--target-fps <integer>] [--guest-password-file <path>] [--seed-port <integer>] [--wait-timeout-ms <integer>] [--poll-interval-ms <integer>] [--install-timeout-ms <integer>] [--successor-shadow-profile <path>] [--json]',
+    '  node scripts/runVirtualBoxVmGuestReadyFromZeroProcedureLane.js --procedure-profile <path> [--attempt-id <id>] [--output-root <path>] [--target-fps <integer>] [--guest-password-file <path>] [--seed-port <integer>] [--wait-timeout-ms <integer>] [--poll-interval-ms <integer>] [--install-timeout-ms <integer>] [--successor-shadow-profile <path>] [--successor-shadow-reader-profile <path>] [--json]',
     '',
     'Run one zero-lineage VirtualBox VM guest ready lane that creates a fresh governed VM shell, prepares the guest with VS Code plus the published Marketplace extension, and retains one combined authoritative guest-ready receipt or one poisoned receipt with cleanup lineage.'
   ].join('\n');
@@ -132,7 +135,8 @@ function parseArgs(argv) {
     waitTimeoutMs: null,
     pollIntervalMs: null,
     installTimeoutMs: null,
-    successorShadowProfile: null
+    successorShadowProfile: null,
+    successorShadowReaderProfile: null
   };
 
   for (let index = 0; index < argv.length; index += 1) {
@@ -183,6 +187,12 @@ function parseArgs(argv) {
     }
     if (argument === '--successor-shadow-profile') {
       parsed.successorShadowProfile = path.resolve(requireValue(argument, argv[++index]));
+      continue;
+    }
+    if (argument === '--successor-shadow-reader-profile') {
+      parsed.successorShadowReaderProfile = path.resolve(
+        requireValue(argument, argv[++index])
+      );
       continue;
     }
     throw new Error(`Unknown argument: ${argument}`);
@@ -270,6 +280,13 @@ function resolveEffectiveOptions(parsed, deps = {}) {
         ? path.resolve(process.env.MPRR_SUCCESSOR_SHADOW_PROFILE)
         : null
     );
+  const successorShadowReaderProfilePath =
+    parsed.successorShadowReaderProfile
+    ?? (
+      process.env.MPRR_SUCCESSOR_SHADOW_READER_PROFILE
+        ? path.resolve(process.env.MPRR_SUCCESSOR_SHADOW_READER_PROFILE)
+        : null
+    );
 
   return {
     helpRequested: parsed.helpRequested,
@@ -288,6 +305,7 @@ function resolveEffectiveOptions(parsed, deps = {}) {
     pollIntervalMs: parsed.pollIntervalMs ?? procedureProfile.defaults.pollIntervalMs,
     installTimeoutMs: parsed.installTimeoutMs ?? procedureProfile.defaults.installTimeoutMs,
     successorShadowProfilePath,
+    successorShadowReaderProfilePath,
     operatorControlPaths:
       procedureProfile.operatorWorkflow.operatorControl?.requireStartGateBeforeKickoff
         ? buildVmOperatorControlPaths(outputDirectory)
@@ -1370,6 +1388,9 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
   const runSuccessorFixtureShadowSegmentEmissionImpl =
     deps.runReviewCaptureSuccessorFixtureShadowSegmentEmissionImpl
     ?? runSuccessorFixtureShadowSegmentEmission;
+  const runSuccessorFixtureShadowAgentFeedbackReaderImpl =
+    deps.runReviewCaptureSuccessorFixtureShadowAgentFeedbackReaderImpl
+    ?? runSuccessorFixtureShadowAgentFeedbackReader;
 
   const receipt = {
     schemaVersion: 'virtualbox-vm-guest-ready-from-zero-procedure-lane-v1',
@@ -1393,6 +1414,7 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
     operatorControl: null,
     lowerLayerLiveSelfTest: null,
     successorShadow: null,
+    successorShadowAgentFeedback: null,
     kickoff: null,
     preparation: null,
     guestReadyReceipt: null,
@@ -1582,6 +1604,46 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
             captureActivationPhase: 'capture-live'
           },
           reason: shadowError instanceof Error ? shadowError.message : String(shadowError)
+        };
+      }
+    }
+
+    if (
+      receipt.successorShadow?.authoritativeOutcome === 'authoritative'
+      && options.successorShadowReaderProfilePath
+    ) {
+      try {
+        receipt.successorShadowAgentFeedback =
+          runSuccessorFixtureShadowAgentFeedbackReaderImpl(
+            {
+              attemptId: options.attemptId,
+              attemptRoot: receipt.successorShadow.attemptRoot,
+              profilePath: options.successorShadowReaderProfilePath,
+              shadowReceipt: receipt.successorShadow
+            },
+            deps
+          );
+      } catch (shadowReaderError) {
+        receipt.successorShadowAgentFeedback = {
+          schemaVersion:
+            'mprr-successor-fixture-shadow-agent-feedback-reader-receipt-v1',
+          generatedAtUtc: (deps.now ?? new Date()).toISOString(),
+          authoritativeOutcome: 'non-authoritative',
+          attemptId: options.attemptId,
+          attemptRoot: receipt.successorShadow.attemptRoot ?? null,
+          shadowDirectory: receipt.successorShadow.shadowDirectory ?? null,
+          governingRequirements: ['MPRR-REQ-169'],
+          governingAdrs: ['ADR-0043'],
+          feedbackClassification: {
+            classification: 'advisory-agent-feedback',
+            advisorySurface: 'agent-or-operator-assistance',
+            authoritativeCaptureTruth: false,
+            preserveAuthorityFloor: true
+          },
+          reason:
+            shadowReaderError instanceof Error
+              ? shadowReaderError.message
+              : String(shadowReaderError)
         };
       }
     }

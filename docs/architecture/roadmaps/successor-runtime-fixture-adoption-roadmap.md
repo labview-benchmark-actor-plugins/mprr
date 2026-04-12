@@ -79,7 +79,7 @@ that can:
 
 3. `feature/successor-fixture-shadow-agent-feedback-reader`
    Status:
-   Planned.
+   Implemented.
    Requirements:
    `MPRR-REQ-169`
    Goal:
@@ -89,6 +89,11 @@ that can:
    segment, reconstructs one byte-equivalent packet-derived image from
    long-packet payload, cross-checks it against one same-segment screenshot
    fallback, and classifies the result as advisory agent feedback.
+   Implemented in:
+   `profiles/review-capture/successor-fixture-shadow.agent-feedback-reader.profile.json`,
+   `scripts/loadSuccessorFixtureShadowAgentFeedbackReaderProfile.js`,
+   `scripts/runReviewCaptureSuccessorFixtureShadowAgentFeedbackReader.js`, and
+   `scripts/runVirtualBoxVmGuestReadyFromZeroProcedureLane.js`.
 
 4. `feature/successor-fixture-shadow-authority-floor-and-gate`
    Status:

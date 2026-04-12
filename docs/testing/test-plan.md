@@ -999,12 +999,15 @@ The successor-runtime implementation verification package is anchored to
   real attempt root with shared `segmentId`, published-readable receipts, the
   governed `10-second` target, and one same-segment screenshot fallback proof
   per retained shadow segment
-- `TEST-UNIT-130`: run `tests/unit/mprrTransportDocs.test.ts` and prove the
-  first downstream shadow reader is planned to resolve real fixture packet
-  timestamps to published-readable successor shadow segments, reconstruct
-  byte-equivalent packet-derived images, cross-check them against same-segment
-  screenshot fallback proof, and classify the result as advisory agent or
-  operator assistance
+- `TEST-UNIT-130`: run
+  `tests/unit/loadSuccessorFixtureShadowAgentFeedbackReaderProfileScript.test.ts`,
+  `tests/unit/runReviewCaptureSuccessorFixtureShadowAgentFeedbackReaderScript.test.ts`,
+  `tests/unit/runVirtualBoxVmGuestReadyFromZeroProcedureLaneScript.test.ts`,
+  and `tests/unit/mprrTransportDocs.test.ts` and prove the first downstream
+  shadow reader resolves real fixture packet timestamps to published-readable
+  successor shadow segments, reconstructs byte-equivalent packet-derived
+  images, cross-checks them against same-segment screenshot fallback proof,
+  and classifies the result as advisory agent or operator assistance
 - `TEST-UNIT-131`: run `tests/unit/mprrTransportDocs.test.ts` and prove the
   downstream shadow adoption package preserves the current governed capture,
   raw replay family, and stop-path authority as the required floor while
