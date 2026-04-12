@@ -269,13 +269,16 @@ Its first three implementation slices now live in
 `scripts/vmLiveStopwatchTimingValidation.js`,
 `scripts/runVirtualBoxVmGuestReadyFromZeroProcedureLane.js`,
 `scripts/runVirtualBoxVmGuestPreparationProcedureLane.js`, and
-`scripts/stopVmAttemptOperatorEventRecorder.js`. The real VM lane now retains
-one authoritative same-attempt stopwatch timing-validation receipt, fails
-closed before kickoff when that receipt is too short, over budget, or
-non-authoritative, and keeps the visible stop path in explicit sealing and
-cleanup with wait-budget detail and ETA until review-capture sealing,
-operator-event transport sealing, and cleanup actually finish. The remaining
-slice on that roadmap is the end-to-end stopwatch and stop-visibility proof.
+`scripts/stopVmAttemptOperatorEventRecorder.js`. The completed follow-on proof
+slice now lives in
+`scripts/runVirtualBoxVmGuestReadyFromZeroStopwatchSealProof.js`. The real VM
+lane now retains one authoritative same-attempt stopwatch timing-validation
+receipt, fails closed before kickoff when that receipt is too short, over
+budget, or non-authoritative, keeps the visible stop path in explicit sealing
+and cleanup with wait-budget detail and ETA until review-capture sealing,
+operator-event transport sealing, and cleanup actually finish, and now
+retains one combined proof receipt through
+`npm run fixture:vihs:proof:real-vm-stopwatch-seal`.
 The first zero-lineage kickoff step for that guest lane now lives at
 `procedures/vi-history-suite/virtualbox-vm-guest-kickoff.procedure-profile.json`,
 loaded by `scripts/loadProcedureProfile.js` and executed by
@@ -524,13 +527,16 @@ Its first three slices are now retained in
 `scripts/vmLiveStopwatchTimingValidation.js`,
 `scripts/runVirtualBoxVmGuestReadyFromZeroProcedureLane.js`,
 `scripts/runVirtualBoxVmGuestPreparationProcedureLane.js`, and
-`scripts/stopVmAttemptOperatorEventRecorder.js`. The real VM lane now retains
-one authoritative same-attempt stopwatch timing-validation receipt, compares
-image-derived stopwatch progression against same-attempt short-packet and
-long-packet timing evidence, fails closed before kickoff when that receipt is
-too short, over budget, or non-authoritative, and keeps the visible live
-progress surface in explicit sealing and cleanup after `Stop`. The remaining
-follow-on slice is the end-to-end stopwatch and stop-visibility proof.
+`scripts/stopVmAttemptOperatorEventRecorder.js`. The completed follow-on proof
+slice now lives in
+`scripts/runVirtualBoxVmGuestReadyFromZeroStopwatchSealProof.js`. The real VM
+lane now retains one authoritative same-attempt stopwatch timing-validation
+receipt, compares image-derived stopwatch progression against same-attempt
+short-packet and long-packet timing evidence, fails closed before kickoff
+when that receipt is too short, over budget, or non-authoritative, keeps the
+visible live progress surface in explicit sealing and cleanup after `Stop`,
+and now retains one combined proof receipt through
+`npm run fixture:vihs:proof:real-vm-stopwatch-seal`.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one
@@ -757,6 +763,7 @@ npm run review:capture:live-progress:host -- --attempt-id <id> --state-path <pat
 npm run review:capture:vm-operator-control:host -- --attempt-id <id> --state-path <path> --start-request-path <path> --stop-request-path <path> --abort-request-path <path> --json
 npm run fixture:vihs:procedure:vm-guest-kickoff -- --json
 npm run fixture:vihs:procedure:vm-guest-ready -- --json
+npm run fixture:vihs:proof:real-vm-stopwatch-seal -- --attempt-id <id> --json
 npm run fixture:vihs:procedure:vm-guest-ready-probe -- --json
 npm run fixture:vihs:procedure:vm-guest-ready-probe -- --destroy-on-non-authoritative --json
 npm run fixture:vihs:procedure:vm-guest-ready-probe -- --vm-name <name> --json

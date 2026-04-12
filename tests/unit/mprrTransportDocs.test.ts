@@ -426,6 +426,7 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain('svelderrainruiz.vi-history-suite');
     expect(readme).toContain('fixture:vihs:procedure:vm-guest-kickoff');
     expect(readme).toContain('fixture:vihs:procedure:vm-guest-ready');
+    expect(readme).toContain('fixture:vihs:proof:real-vm-stopwatch-seal');
     expect(readme).toContain('fixture:vihs:procedure:vm-guest-ready-probe');
     expect(readme).toContain('review:capture:live-progress:host');
     expect(readme).toContain('destroy-on-non-authoritative');
@@ -1012,6 +1013,9 @@ describe('MPRR transport docs alignment', () => {
     );
     expect(normalizedRealVmStopwatchTimingSealVisibilityRoadmap).toContain(
       'feature/real-vm-stop-seal-live-progress-visibility'
+    );
+    expect(normalizedRealVmStopwatchTimingSealVisibilityRoadmap).toContain(
+      'feature/real-vm-stopwatch-seal-proof'
     );
     expect(normalizedRealVmOperatorControlReadyAdr).toContain(
       'vm-operator-control-surface-crash.json'
