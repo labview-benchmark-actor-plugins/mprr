@@ -937,11 +937,13 @@ The successor-runtime implementation verification package is anchored to
   the governed 10-second sealed feedback target for this machine's
   characterized capability
 - `TEST-UNIT-122`: run
-  `tests/unit/runReviewCaptureSuccessorRuntimeWriterFoundationScript.test.ts`
+  `tests/unit/loadSuccessorRuntimeSelfTestWriterProfileScript.test.ts`,
+  `tests/unit/runReviewCaptureSuccessorRuntimeWriterFoundationScript.test.ts`,
   and `tests/unit/mprrTransportDocs.test.ts` and prove the first actual
   successor runtime starts only on the governed self-test surface, remains
   explicit opt-in experimental mode, emits paired sealed successor segments,
-  and leaves governed transport schema `1.0` unchanged and non-default
+  retains one runtime manifest plus one authoritative receipt, and leaves
+  governed transport schema `1.0` unchanged and non-default
 - `TEST-UNIT-123`: run
   `tests/unit/runReviewCaptureSuccessorRuntimePacketFamilyEmissionScript.test.ts`
   and `tests/unit/mprrTransportDocs.test.ts` and prove the successor self-test

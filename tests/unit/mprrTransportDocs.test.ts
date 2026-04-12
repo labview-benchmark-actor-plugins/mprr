@@ -1159,6 +1159,9 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedSuccessorRuntimeImplementationRoadmap).toContain(
       'feature/successor-runtime-self-test-proof'
     );
+    expect(normalizedSuccessorRuntimeImplementationRoadmap).toContain(
+      'Implemented on `develop`'
+    );
     expect(normalizedRealVmStopwatchTimingSealVisibilityRoadmap).toContain(
       'feature/real-vm-stopwatch-timing-validation-contract'
     );
@@ -1807,6 +1810,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('runReviewCaptureSuccessorSealedPublicationHandshakeContractScript.test.ts');
     expect(testPlan).toContain('loadSuccessorFeedbackAgentFeedbackReaderProofProfileScript.test.ts');
     expect(testPlan).toContain('runReviewCaptureSuccessorAgentFeedbackReaderProofScript.test.ts');
+    expect(testPlan).toContain('loadSuccessorRuntimeSelfTestWriterProfileScript.test.ts');
     expect(testPlan).toContain('runReviewCaptureSuccessorRuntimeWriterFoundationScript.test.ts');
     expect(testPlan).toContain('runReviewCaptureSuccessorRuntimePacketFamilyEmissionScript.test.ts');
     expect(testPlan).toContain('runReviewCaptureSuccessorRuntimeRetentionEvictionScript.test.ts');

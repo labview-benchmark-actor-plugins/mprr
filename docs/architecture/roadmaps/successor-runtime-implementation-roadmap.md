@@ -44,7 +44,7 @@ runtime that can:
 
 1. `feature/successor-runtime-self-test-writer-foundation`
    Status:
-   Planned.
+   Implemented on `develop`.
    Requirements:
    `MPRR-REQ-161`
    Goal:
@@ -55,6 +55,16 @@ runtime that can:
    The self-test runtime can emit real successor segment roots beneath one
    governed self-test surface, retain one runtime manifest, and keep governed
    transport schema `1.0` untouched and non-default.
+   Current retained slice:
+   `profiles/review-capture/successor-runtime.self-test-writer.profile.json`,
+   `scripts/loadSuccessorRuntimeSelfTestWriterProfile.js`,
+   `scripts/runReviewCaptureSuccessorRuntimeSelfTestWriter.js`,
+   `tests/unit/loadSuccessorRuntimeSelfTestWriterProfileScript.test.ts`, and
+   `tests/unit/runReviewCaptureSuccessorRuntimeWriterFoundationScript.test.ts`
+   now retain one explicit-opt-in successor runtime self-test writer that emits
+   one paired sealed successor segment root, one runtime manifest, and one
+   authoritative receipt without mutating governed transport schema `1.0` or
+   becoming the default runtime.
 
 2. `feature/successor-runtime-packet-family-emission`
    Status:

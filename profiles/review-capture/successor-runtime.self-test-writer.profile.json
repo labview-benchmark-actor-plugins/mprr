@@ -1,0 +1,34 @@
+{
+  "schemaVersion": "mprr-successor-runtime-self-test-writer-profile-v1",
+  "profileId": "successor-runtime-self-test-writer-v1",
+  "profileDescription": "Explicit opt-in successor runtime self-test writer foundation for paired sealed successor segment emission.",
+  "runtimeBoundary": {
+    "runtimeScope": "governed-self-test-only",
+    "activationMode": "explicit-opt-in-only",
+    "defaultRuntimeMode": "governed-v1",
+    "successorRuntimeMode": "successor-experimental",
+    "governedTransportSchemaId": "1.0",
+    "successorExperimentalSchemaId": "successor-feedback-experimental-v1",
+    "mutatesGovernedTransportSchemaInPlace": false
+  },
+  "outputContract": {
+    "outputRoot": "/mnt/e/MPRR/review-capture-self-test-surface/successor-runtime-self-test",
+    "attemptIdPrefix": "mprr-successor-runtime-self-test",
+    "runtimeManifestFileName": "successor-runtime-manifest.json",
+    "receiptFileName": "successor-runtime-self-test-receipt.json",
+    "retainedProfileFileName": "successor-runtime-self-test-writer-profile.json",
+    "segmentsDirectoryName": "segments",
+    "segmentDirectoryPrefix": "segment-"
+  },
+  "segmentFoundation": {
+    "publicationMode": "sealed-only",
+    "targetSegmentDurationSeconds": 10,
+    "maxFeedbackLagSeconds": 10,
+    "sharedSegmentIdentityField": "segmentId",
+    "shortArtifactFileName": "successor-short.tdms",
+    "longArtifactFileName": "successor-long.tdms",
+    "segmentManifestFileName": "successor-segment-manifest.json",
+    "initialSegmentCount": 1,
+    "packetFamilyEmissionStatus": "foundation-only"
+  }
+}

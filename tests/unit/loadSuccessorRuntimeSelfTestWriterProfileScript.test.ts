@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const {
+  defaultSuccessorRuntimeSelfTestWriterProfilePath,
+  loadSuccessorRuntimeSelfTestWriterProfile,
+  summarizeSuccessorRuntimeSelfTestWriterProfile
+} = require('../../scripts/loadSuccessorRuntimeSelfTestWriterProfile.js');
+
+describe('loadSuccessorRuntimeSelfTestWriterProfile helper', () => {
+  it('loads the governed successor runtime self-test writer profile', () => {
+    const profile = loadSuccessorRuntimeSelfTestWriterProfile();
+
+    expect(profile.profilePath).toBe(defaultSuccessorRuntimeSelfTestWriterProfilePath);
+    expect(profile.profileId).toBe('successor-runtime-self-test-writer-v1');
+    expect(profile.runtimeBoundary).toEqual({
+      runtimeScope: 'governed-self-test-only',
+      activationMode: 'explicit-opt-in-only',
+      defaultRuntimeMode: 'governed-v1',
+      successorRuntimeMode: 'successor-experimental',
+      governedTransportSchemaId: '1.0',
+      successorExperimentalSchemaId: 'successor-feedback-experimental-v1',
+      mutatesGovernedTransportSchemaInPlace: false
+    });
+    expect(profile.outputContract).toEqual({
+      outputRoot: '/mnt/e/MPRR/review-capture-self-test-surface/successor-runtime-self-test',
+      attemptIdPrefix: 'mprr-successor-runtime-self-test',
+      runtimeManifestFileName: 'successor-runtime-manifest.json',
+      receiptFileName: 'successor-runtime-self-test-receipt.json',
+      retainedProfileFileName: 'successor-runtime-self-test-writer-profile.json',
+      segmentsDirectoryName: 'segments',
+      segmentDirectoryPrefix: 'segment-'
+    });
+    expect(profile.segmentFoundation).toEqual({
+      publicationMode: 'sealed-only',
+      targetSegmentDurationSeconds: 10,
+      maxFeedbackLagSeconds: 10,
+      sharedSegmentIdentityField: 'segmentId',
+      shortArtifactFileName: 'successor-short.tdms',
+      longArtifactFileName: 'successor-long.tdms',
+      segmentManifestFileName: 'successor-segment-manifest.json',
+      initialSegmentCount: 1,
+      packetFamilyEmissionStatus: 'foundation-only'
+    });
+  });
+
+  it('summarizes the governed successor runtime writer boundary', () => {
+    const summary = summarizeSuccessorRuntimeSelfTestWriterProfile(
+      loadSuccessorRuntimeSelfTestWriterProfile()
+    );
+
+    expect(summary).toEqual({
+      profileId: 'successor-runtime-self-test-writer-v1',
+      profilePath: defaultSuccessorRuntimeSelfTestWriterProfilePath,
+      runtimeScope: 'governed-self-test-only',
+      activationMode: 'explicit-opt-in-only',
+      successorRuntimeMode: 'successor-experimental',
+      governedTransportSchemaId: '1.0',
+      successorExperimentalSchemaId: 'successor-feedback-experimental-v1',
+      outputRoot: '/mnt/e/MPRR/review-capture-self-test-surface/successor-runtime-self-test',
+      attemptIdPrefix: 'mprr-successor-runtime-self-test',
+      publicationMode: 'sealed-only',
+      targetSegmentDurationSeconds: 10,
+      initialSegmentCount: 1
+    });
+  });
+});

@@ -720,6 +720,15 @@ published-readable receipts plus reader acknowledgement or read-position
 receipts, and requires one machine-characterized fail-closed proof if actual
 sealed feedback exceeds the governed `10-second` budget. It is still not the
 dashboard UI and it still does not authorize real fixture-lane adoption yet.
+The first implemented branch in that runtime roadmap is now
+`npm run review:capture:self-test:successor-runtime-writer`, which retains one
+explicit-opt-in successor runtime self-test writer foundation from
+`profiles/review-capture/successor-runtime.self-test-writer.profile.json` and
+`scripts/runReviewCaptureSuccessorRuntimeSelfTestWriter.js`. That branch emits
+one paired sealed successor segment root beneath the governed self-test
+surface, retains one runtime manifest plus one authoritative receipt, and
+keeps governed transport schema `1.0` unchanged and non-default. The next
+branch in that roadmap is `feature/successor-runtime-packet-family-emission`.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one
