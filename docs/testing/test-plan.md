@@ -972,7 +972,8 @@ The successor-runtime implementation verification package is anchored to
   resolves packet timestamp to one real published-readable paired segment,
   reconstructs one byte-equivalent packet-derived image from long-packet
   payload, and cross-checks it against one same-segment screenshot fallback
-  proof retained by the self-test runtime
+  proof retained by the self-test runtime on the real retained successor
+  artifacts
 - `TEST-UNIT-127`: run
   `tests/unit/runReviewCaptureSuccessorRuntimeSelfTestProofScript.test.ts` and
   `tests/unit/mprrTransportDocs.test.ts` and prove the runtime self-test proof

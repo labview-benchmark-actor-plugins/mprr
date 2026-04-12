@@ -35,6 +35,8 @@ const expectedReaderEvidenceReceiptSchema =
   'mprr-successor-runtime-reader-evidence-receipt-v1';
 const expectedShortArtifactSchema = 'mprr-successor-runtime-short-artifact-v1';
 const expectedLongArtifactSchema = 'mprr-successor-runtime-long-artifact-v1';
+const samplePngBase64 =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+bY7sAAAAASUVORK5CYII=';
 
 function getUsage() {
   return [
@@ -283,8 +285,8 @@ function buildLongArtifact(packetFamiliesProfile, attemptId, segmentId, segmentO
   const baseTime = new Date('2026-04-12T00:00:00.000Z');
   const payloadSizeField = packetFamiliesProfile.longPacketFamily.headerPayloadSizeField;
   const segmentBaseOffsetMilliseconds = (segmentOrdinal - 1) * segmentDurationSeconds * 1000;
-  const payloadOne = Buffer.from(`successor-segment-${segmentOrdinal}-frame-0001-image`, 'utf8');
-  const payloadTwo = Buffer.from(`successor-segment-${segmentOrdinal}-frame-0002-image`, 'utf8');
+  const payloadOne = Buffer.from(samplePngBase64, 'base64');
+  const payloadTwo = Buffer.from(samplePngBase64, 'base64');
 
   return {
     schemaVersion: expectedLongArtifactSchema,
@@ -360,6 +362,23 @@ function writePacketArtifacts(
   return {
     shortArtifact,
     longArtifact
+  };
+}
+
+function writeSegmentScreenshotFallback(
+  screenshotFallbackPath,
+  longArtifact,
+  packetFamiliesProfile
+) {
+  const firstLongPacket = longArtifact.packets.find(
+    (packet) => packet.packetKind === packetFamiliesProfile.longPacketFamily.packetKind
+  );
+  const payloadBuffer = Buffer.from(firstLongPacket.payloadBytesBase64, 'base64');
+  fs.mkdirSync(path.dirname(screenshotFallbackPath), { recursive: true });
+  fs.writeFileSync(screenshotFallbackPath, payloadBuffer);
+  return {
+    screenshotFallbackPacketTimestamp: firstLongPacket.packetTimestamp,
+    screenshotFallbackPayloadByteCount: payloadBuffer.byteLength
   };
 }
 
@@ -668,6 +687,10 @@ function retainSegment(
     segmentDirectory,
     profile.segmentFoundation.longArtifactFileName
   );
+  const screenshotFallbackPath = path.join(
+    segmentDirectory,
+    profile.segmentFoundation.segmentScreenshotFallbackFileName
+  );
   const segmentManifestPath = path.join(
     segmentDirectory,
     profile.segmentFoundation.segmentManifestFileName
@@ -690,6 +713,11 @@ function retainSegment(
     packetFamiliesProfile,
     benchmarkOverlayProfile
   );
+  const screenshotFallback = writeSegmentScreenshotFallback(
+    screenshotFallbackPath,
+    emittedArtifacts.longArtifact,
+    packetFamiliesProfile
+  );
 
   const frameStartPackets = emittedArtifacts.shortArtifact.packets.filter(
     (packet) => packet.packetKind === packetFamiliesProfile.shortPacketFamily.frameStart.packetKind
@@ -704,10 +732,13 @@ function retainSegment(
     packetFamilyEmissionStatus: emittedArtifacts.shortArtifact.packetFamilyEmissionStatus,
     shortArtifactRelativePath: path.relative(outputDirectory, shortArtifactPath),
     longArtifactRelativePath: path.relative(outputDirectory, longArtifactPath),
+    screenshotFallbackRelativePath: path.relative(outputDirectory, screenshotFallbackPath),
     sharedSegmentIdentityField: profile.segmentFoundation.sharedSegmentIdentityField,
     targetSegmentDurationSeconds: profile.segmentFoundation.targetSegmentDurationSeconds,
     segmentStartTimestamp: frameStartPackets[0].packetTimestamp,
     segmentEndTimestamp: frameStartPackets[frameStartPackets.length - 1].packetTimestamp,
+    screenshotFallbackPacketTimestamp: screenshotFallback.screenshotFallbackPacketTimestamp,
+    screenshotFallbackPayloadByteCount: screenshotFallback.screenshotFallbackPayloadByteCount,
     benchmarkFreshnessField: 'samplingStatus',
     benchmarkFreshnessStates: frameStartPackets.map((packet) => packet.payload.samplingStatus),
     shortPacketCount: emittedArtifacts.shortArtifact.packetCount,
@@ -736,6 +767,8 @@ function retainSegment(
     longPacketCount: segmentManifest.longPacketCount,
     shortArtifactRelativePath: segmentManifest.shortArtifactRelativePath,
     longArtifactRelativePath: segmentManifest.longArtifactRelativePath,
+    screenshotFallbackRelativePath: segmentManifest.screenshotFallbackRelativePath,
+    screenshotFallbackPacketTimestamp: segmentManifest.screenshotFallbackPacketTimestamp,
     segmentManifestRelativePath: path.relative(outputDirectory, segmentManifestPath),
     benchmarkFreshnessStates: segmentManifest.benchmarkFreshnessStates,
     segmentSizeBytes: segmentManifest.segmentSizeBytes
@@ -1153,6 +1186,8 @@ function buildRuntimeArtifacts(parsed) {
       longPacketCount: segment.longPacketCount,
       shortArtifactRelativePath: segment.shortArtifactRelativePath,
       longArtifactRelativePath: segment.longArtifactRelativePath,
+      screenshotFallbackRelativePath: segment.screenshotFallbackRelativePath,
+      screenshotFallbackPacketTimestamp: segment.screenshotFallbackPacketTimestamp,
       segmentManifestRelativePath: segment.segmentManifestRelativePath,
       writerPublicationReceiptRelativePath: segment.writerPublicationReceiptRelativePath,
       readerEvidenceReceiptRelativePath: segment.readerEvidenceReceiptRelativePath,

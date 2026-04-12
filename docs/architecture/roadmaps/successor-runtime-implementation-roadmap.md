@@ -134,7 +134,7 @@ runtime that can:
 
 5. `feature/successor-runtime-packet-derived-image-reader`
    Status:
-   Planned.
+   Implemented on develop.
    Requirements:
    `MPRR-REQ-165`
    Goal:
@@ -144,6 +144,16 @@ runtime that can:
    paired segment, reconstruct a byte-equivalent image from long-packet
    payload, and cross-check it against one same-segment screenshot fallback
    proof.
+   Current retained slice:
+   [runReviewCaptureSuccessorRuntimeSelfTestWriter.js](../../../../scripts/runReviewCaptureSuccessorRuntimeSelfTestWriter.js),
+   [runReviewCaptureSuccessorRuntimePacketDerivedImageReader.js](../../../../scripts/runReviewCaptureSuccessorRuntimePacketDerivedImageReader.js),
+   and
+   [runReviewCaptureSuccessorRuntimePacketDerivedImageReaderScript.test.ts](../../../../tests/unit/runReviewCaptureSuccessorRuntimePacketDerivedImageReaderScript.test.ts)
+   now retain one same-segment screenshot fallback per retained successor
+   segment, resolve one real packet timestamp against the retained
+   published-readable long artifacts, reconstruct one byte-equivalent image
+   from the real long-packet payload bytes, and retain the packet-derived
+   image cross-check proof beside the self-test runtime artifacts.
 
 6. `feature/successor-runtime-self-test-proof`
    Status:

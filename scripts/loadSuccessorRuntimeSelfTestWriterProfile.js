@@ -170,6 +170,10 @@ function normalizeSuccessorRuntimeSelfTestWriterProfile(payload, profilePath) {
         segmentFoundation.longArtifactFileName,
         'segmentFoundation.longArtifactFileName'
       ),
+      segmentScreenshotFallbackFileName: requireNonEmptyString(
+        segmentFoundation.segmentScreenshotFallbackFileName,
+        'segmentFoundation.segmentScreenshotFallbackFileName'
+      ),
       segmentManifestFileName: requireNonEmptyString(
         segmentFoundation.segmentManifestFileName,
         'segmentFoundation.segmentManifestFileName'
