@@ -62,7 +62,7 @@ that can:
 
 2. `feature/successor-fixture-shadow-segment-emission`
    Status:
-   Planned.
+   Implemented.
    Requirements:
    `MPRR-REQ-168`
    Goal:
@@ -72,6 +72,10 @@ that can:
    After `capture-live`, the real VM lane emits successor shadow paired sealed
    segments with shared `segmentId`, published-readable receipts, governed
    `10-second` target duration, and same-segment screenshot fallback proof.
+   Implemented in:
+   `profiles/review-capture/successor-fixture-shadow.segment-emission.profile.json`,
+   `scripts/runReviewCaptureSuccessorFixtureShadowSegmentEmission.js`, and
+   `scripts/runVirtualBoxVmGuestReadyFromZeroProcedureLane.js`.
 
 3. `feature/successor-fixture-shadow-agent-feedback-reader`
    Status:

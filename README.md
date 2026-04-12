@@ -771,6 +771,13 @@ retains one machine-readable successor shadow boundary under one real-attempt-
 root-shaped fixture layout, keeps the public lane explicit-opt-in only, and
 preserves the current governed capture plus raw replay family as the authority
 floor.
+The next implemented branch in that roadmap is now
+`npm run review:capture:self-test:successor-fixture-shadow-segment-emission`,
+which emits one real paired sealed successor shadow segment beneath the same
+real attempt root, retains the shared `segmentId` plus published-readable and
+reader-evidence receipts, and wires that explicit-opt-in shadow emission into
+`runVirtualBoxVmGuestReadyFromZeroProcedureLane.js` immediately after
+`capture-live`.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one

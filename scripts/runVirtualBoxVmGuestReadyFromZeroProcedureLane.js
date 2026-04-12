@@ -70,6 +70,9 @@ const {
   assertLiveProgressSurfaceHealthy
 } = require('./startVmAttemptLiveProgressSurface.js');
 const {
+  runSuccessorFixtureShadowSegmentEmission
+} = require('./runReviewCaptureSuccessorFixtureShadowSegmentEmission.js');
+const {
   classifyZeroLineagePoisonedReceipt
 } = require('./zeroLineagePoisonedReceiptClassifier.js');
 
@@ -78,7 +81,7 @@ const receiptFileName = 'virtualbox-vm-guest-ready-from-zero-receipt.json';
 function usage() {
   return [
     'Usage:',
-    '  node scripts/runVirtualBoxVmGuestReadyFromZeroProcedureLane.js --procedure-profile <path> [--attempt-id <id>] [--output-root <path>] [--target-fps <integer>] [--guest-password-file <path>] [--seed-port <integer>] [--wait-timeout-ms <integer>] [--poll-interval-ms <integer>] [--install-timeout-ms <integer>] [--json]',
+    '  node scripts/runVirtualBoxVmGuestReadyFromZeroProcedureLane.js --procedure-profile <path> [--attempt-id <id>] [--output-root <path>] [--target-fps <integer>] [--guest-password-file <path>] [--seed-port <integer>] [--wait-timeout-ms <integer>] [--poll-interval-ms <integer>] [--install-timeout-ms <integer>] [--successor-shadow-profile <path>] [--json]',
     '',
     'Run one zero-lineage VirtualBox VM guest ready lane that creates a fresh governed VM shell, prepares the guest with VS Code plus the published Marketplace extension, and retains one combined authoritative guest-ready receipt or one poisoned receipt with cleanup lineage.'
   ].join('\n');
@@ -128,7 +131,8 @@ function parseArgs(argv) {
     seedPort: null,
     waitTimeoutMs: null,
     pollIntervalMs: null,
-    installTimeoutMs: null
+    installTimeoutMs: null,
+    successorShadowProfile: null
   };
 
   for (let index = 0; index < argv.length; index += 1) {
@@ -175,6 +179,10 @@ function parseArgs(argv) {
     }
     if (argument === '--install-timeout-ms') {
       parsed.installTimeoutMs = parseInteger(argument, argv[++index], 1);
+      continue;
+    }
+    if (argument === '--successor-shadow-profile') {
+      parsed.successorShadowProfile = path.resolve(requireValue(argument, argv[++index]));
       continue;
     }
     throw new Error(`Unknown argument: ${argument}`);
@@ -255,6 +263,13 @@ function resolveEffectiveOptions(parsed, deps = {}) {
     `${procedureProfile.attemptIdPrefix}-${formatUtcPathTimestamp(now)}`;
   const outputRoot = parsed.outputRoot ?? procedureProfile.fixtureArtifactRoots.vmGuestReadyReceiptRoot;
   const outputDirectory = path.join(outputRoot, sanitizePathSegment(attemptId));
+  const successorShadowProfilePath =
+    parsed.successorShadowProfile
+    ?? (
+      process.env.MPRR_SUCCESSOR_SHADOW_PROFILE
+        ? path.resolve(process.env.MPRR_SUCCESSOR_SHADOW_PROFILE)
+        : null
+    );
 
   return {
     helpRequested: parsed.helpRequested,
@@ -272,6 +287,7 @@ function resolveEffectiveOptions(parsed, deps = {}) {
     waitTimeoutMs: parsed.waitTimeoutMs ?? procedureProfile.defaults.waitTimeoutMs,
     pollIntervalMs: parsed.pollIntervalMs ?? procedureProfile.defaults.pollIntervalMs,
     installTimeoutMs: parsed.installTimeoutMs ?? procedureProfile.defaults.installTimeoutMs,
+    successorShadowProfilePath,
     operatorControlPaths:
       procedureProfile.operatorWorkflow.operatorControl?.requireStartGateBeforeKickoff
         ? buildVmOperatorControlPaths(outputDirectory)
@@ -1351,6 +1367,9 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
     deps.runVirtualBoxVmGuestKickoffProcedureLaneImpl ?? runVirtualBoxVmGuestKickoffProcedureLane;
   const runPreparationImpl =
     deps.runVirtualBoxVmGuestPreparationProcedureLaneImpl ?? runVirtualBoxVmGuestPreparationProcedureLane;
+  const runSuccessorFixtureShadowSegmentEmissionImpl =
+    deps.runReviewCaptureSuccessorFixtureShadowSegmentEmissionImpl
+    ?? runSuccessorFixtureShadowSegmentEmission;
 
   const receipt = {
     schemaVersion: 'virtualbox-vm-guest-ready-from-zero-procedure-lane-v1',
@@ -1373,6 +1392,7 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
     outputDirectory: options.outputDirectory,
     operatorControl: null,
     lowerLayerLiveSelfTest: null,
+    successorShadow: null,
     kickoff: null,
     preparation: null,
     guestReadyReceipt: null,
@@ -1525,6 +1545,45 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
       throw new Error(
         `kickoff-not-authoritative: ${(kickoffReceipt.nonAuthoritativeReasons ?? []).join('; ') || 'unknown'}`
       );
+    }
+
+    if (options.successorShadowProfilePath) {
+      try {
+        const shadowAttemptRoot =
+          kickoffReceipt.reviewCapture?.outputDirectory
+          ?? kickoffReceipt.outputDirectory
+          ?? null;
+        if (!shadowAttemptRoot) {
+          throw new Error('successor-shadow-attempt-root-missing-after-capture-live');
+        }
+        receipt.successorShadow = runSuccessorFixtureShadowSegmentEmissionImpl(
+          {
+            attemptId: options.attemptId,
+            attemptRoot: shadowAttemptRoot,
+            profilePath: options.successorShadowProfilePath
+          },
+          deps
+        );
+      } catch (shadowError) {
+        receipt.successorShadow = {
+          schemaVersion: 'mprr-successor-fixture-shadow-segment-emission-receipt-v1',
+          generatedAtUtc: (deps.now ?? new Date()).toISOString(),
+          authoritativeOutcome: 'non-authoritative',
+          attemptId: options.attemptId,
+          attemptRoot:
+            kickoffReceipt.reviewCapture?.outputDirectory ?? kickoffReceipt.outputDirectory ?? null,
+          shadowDirectory: null,
+          governingRequirements: ['MPRR-REQ-168'],
+          governingAdrs: ['ADR-0043'],
+          fixtureLaneBoundary: {
+            laneId: 'virtualbox-vm-guest-ready-from-zero',
+            procedureKind: 'virtualbox-vm-guest-ready-from-zero',
+            shadowActivationMode: 'explicit-opt-in-only',
+            captureActivationPhase: 'capture-live'
+          },
+          reason: shadowError instanceof Error ? shadowError.message : String(shadowError)
+        };
+      }
     }
 
     const preparationReceipt = runPreparationImpl(

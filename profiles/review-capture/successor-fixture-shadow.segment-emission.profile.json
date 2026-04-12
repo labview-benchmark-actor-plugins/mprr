@@ -1,0 +1,56 @@
+{
+  "schemaVersion": "mprr-successor-runtime-self-test-writer-profile-v1",
+  "profileId": "successor-fixture-shadow-segment-emission-v1",
+  "profileDescription": "Explicit opt-in successor shadow segment emission profile for the real VM guest-ready-from-zero fixture lane.",
+  "runtimeBoundary": {
+    "runtimeScope": "fixture-shadow-advisory",
+    "activationMode": "explicit-opt-in-only",
+    "defaultRuntimeMode": "governed-v1",
+    "successorRuntimeMode": "successor-experimental",
+    "governedTransportSchemaId": "1.0",
+    "successorExperimentalSchemaId": "successor-feedback-experimental-v1",
+    "mutatesGovernedTransportSchemaInPlace": false
+  },
+  "outputContract": {
+    "outputRoot": "/mnt/e/VI History Suite/vm-review-capture/guest-kickoff-attempts",
+    "attemptIdPrefix": "vihs-successor-shadow-segment-emission",
+    "runtimeManifestFileName": "successor-fixture-shadow-runtime-manifest.json",
+    "retentionManifestFileName": "successor-fixture-shadow-retention-manifest.json",
+    "handshakeManifestFileName": "successor-fixture-shadow-handshake-manifest.json",
+    "receiptFileName": "successor-fixture-shadow-runtime-receipt.json",
+    "retainedProfileFileName": "successor-fixture-shadow-segment-emission-profile.json",
+    "segmentsDirectoryName": "segments",
+    "segmentDirectoryPrefix": "segment-",
+    "evictionReceiptsDirectoryName": "eviction-receipts",
+    "writerPublicationReceiptsDirectoryName": "writer-publication-receipts",
+    "readerEvidenceReceiptsDirectoryName": "reader-evidence-receipts"
+  },
+  "segmentFoundation": {
+    "publicationMode": "sealed-only",
+    "targetSegmentDurationSeconds": 10,
+    "maxFeedbackLagSeconds": 10,
+    "sharedSegmentIdentityField": "segmentId",
+    "shortArtifactFileName": "successor-short.tdms",
+    "longArtifactFileName": "successor-long.tdms",
+    "segmentScreenshotFallbackFileName": "successor-shadow-segment-screenshot-fallback.png",
+    "segmentManifestFileName": "successor-shadow-segment-manifest.json",
+    "initialSegmentCount": 1,
+    "packetFamilyEmissionStatus": "packet-families-emitted"
+  },
+  "continuousMeasurementRetention": {
+    "segmentationMode": "time-based",
+    "evictionMode": "storage-budget-based",
+    "storageBudgetScope": "successor-artifact-root",
+    "evictionPolicy": "delete-oldest-sealed-segment-first",
+    "storageBudgetBytes": 104857600,
+    "minimumRetainedSegmentCount": 1,
+    "requiresEvictionReceipt": true
+  },
+  "sealedPublicationHandshakeRuntime": {
+    "publishedReadableState": "published-readable",
+    "writerReceiptType": "published-readable-receipt",
+    "readerEvidenceType": "read-position",
+    "readerConsumerId": "successor-fixture-shadow-reader-v1",
+    "requiresPerSegmentReadEvidence": true
+  }
+}

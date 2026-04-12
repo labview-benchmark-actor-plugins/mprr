@@ -990,11 +990,15 @@ The successor-runtime implementation verification package is anchored to
   contract beneath the same attempt root, and does so without mutating
   governed transport schema `1.0` or replacing the current raw replay family
   as the authority floor
-- `TEST-UNIT-129`: run `tests/unit/mprrTransportDocs.test.ts` and prove the
-  downstream shadow path is planned to emit paired sealed successor short and
-  long artifacts under the same real attempt root with shared `segmentId`,
-  published-readable receipts, the governed `10-second` target, and one
-  same-segment screenshot fallback proof per retained shadow segment
+- `TEST-UNIT-129`: run
+  `tests/unit/loadSuccessorFixtureShadowSegmentEmissionProfileScript.test.ts`,
+  `tests/unit/runReviewCaptureSuccessorFixtureShadowSegmentEmissionScript.test.ts`,
+  `tests/unit/runVirtualBoxVmGuestReadyFromZeroProcedureLaneScript.test.ts`,
+  and `tests/unit/mprrTransportDocs.test.ts` and prove the downstream shadow
+  path emits paired sealed successor short and long artifacts under the same
+  real attempt root with shared `segmentId`, published-readable receipts, the
+  governed `10-second` target, and one same-segment screenshot fallback proof
+  per retained shadow segment
 - `TEST-UNIT-130`: run `tests/unit/mprrTransportDocs.test.ts` and prove the
   first downstream shadow reader is planned to resolve real fixture packet
   timestamps to published-readable successor shadow segments, reconstruct
