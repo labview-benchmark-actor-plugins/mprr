@@ -29,15 +29,11 @@ internal sealed record CliOptions
     public bool HelpRequested { get; init; }
     public string SurfaceMetadataPath { get; init; } = string.Empty;
     public string GroundTruthLedgerPath { get; init; } = string.Empty;
+    public string PacketHarnessManifestPath { get; init; } = string.Empty;
     public string OutputDirectory { get; init; } = string.Empty;
     public string AttemptId { get; init; } = string.Empty;
-    public string ScenarioId { get; init; } = ProofScenarioDefinition.WarmupCurrentPlusNextId;
     public string RecoveryFixtureMode { get; init; } = RecoveryFixtureModes.None;
     public int ConfiguredCapacityBytes { get; init; } = 58_000;
-    public int BlockDurationMilliseconds { get; init; } = 45_000;
-    public int PacketCount { get; init; } = 12;
-    public int PacketSpacingMilliseconds { get; init; } = 40;
-    public int PacketPayloadBytes { get; init; } = 6_144;
     public int PersistenceDelayMilliseconds { get; init; }
     public int PersistenceHoldUntilActiveBlockId { get; init; } = -1;
     public bool PressureHarnessEnabled { get; init; }
@@ -45,9 +41,9 @@ internal sealed record CliOptions
     public static string GetUsage()
         => string.Join(
             Environment.NewLine,
-            "Usage: dotnet ReviewCaptureWindowsZeroCopyRing.dll --surface-metadata-path <path> --ground-truth-ledger-path <path> --output-dir <path> --attempt-id <id> [--scenario <id>] [--recovery-fixture-mode <none|mixed>] [--configured-capacity-bytes <n>] [--block-duration-milliseconds <n>] [--packet-count <n>] [--packet-spacing-milliseconds <n>] [--packet-payload-bytes <n>] [--persistence-delay-milliseconds <n>] [--persistence-hold-until-active-block-id <n>] [--pressure-harness-enabled] [--help]",
+            "Usage: dotnet ReviewCaptureWindowsZeroCopyRing.dll --surface-metadata-path <path> --ground-truth-ledger-path <path> --packet-harness-manifest-path <path> --output-dir <path> --attempt-id <id> [--recovery-fixture-mode <none|mixed>] [--configured-capacity-bytes <n>] [--persistence-delay-milliseconds <n>] [--persistence-hold-until-active-block-id <n>] [--pressure-harness-enabled] [--help]",
             string.Empty,
-            "Retain one Windows-hosted short-packet zero-copy ring proof with governed lifecycle scenarios, logical block descriptors, current-plus-next pinning, staged block artifacts, persistence-journal receipts, pressure classification, and recovery classification.");
+            "Retain one Windows-hosted short-packet zero-copy ring proof from retained packet-harness inputs with governed lifecycle scenarios, logical block descriptors, current-plus-next pinning, staged block artifacts, persistence-journal receipts, pressure classification, and recovery classification.");
 
     public static CliOptions Parse(string[] args)
     {
@@ -79,32 +75,20 @@ internal sealed record CliOptions
                 case "--ground-truth-ledger-path":
                     parsed = parsed with { GroundTruthLedgerPath = Path.GetFullPath(RequireValue("--ground-truth-ledger-path")) };
                     break;
+                case "--packet-harness-manifest-path":
+                    parsed = parsed with { PacketHarnessManifestPath = Path.GetFullPath(RequireValue("--packet-harness-manifest-path")) };
+                    break;
                 case "--output-dir":
                     parsed = parsed with { OutputDirectory = Path.GetFullPath(RequireValue("--output-dir")) };
                     break;
                 case "--attempt-id":
                     parsed = parsed with { AttemptId = RequireValue("--attempt-id") };
                     break;
-                case "--scenario":
-                    parsed = parsed with { ScenarioId = RequireValue("--scenario") };
-                    break;
                 case "--recovery-fixture-mode":
                     parsed = parsed with { RecoveryFixtureMode = RecoveryFixtureModes.Normalize(RequireValue("--recovery-fixture-mode")) };
                     break;
                 case "--configured-capacity-bytes":
                     parsed = parsed with { ConfiguredCapacityBytes = int.Parse(RequireValue("--configured-capacity-bytes")) };
-                    break;
-                case "--block-duration-milliseconds":
-                    parsed = parsed with { BlockDurationMilliseconds = int.Parse(RequireValue("--block-duration-milliseconds")) };
-                    break;
-                case "--packet-count":
-                    parsed = parsed with { PacketCount = int.Parse(RequireValue("--packet-count")) };
-                    break;
-                case "--packet-spacing-milliseconds":
-                    parsed = parsed with { PacketSpacingMilliseconds = int.Parse(RequireValue("--packet-spacing-milliseconds")) };
-                    break;
-                case "--packet-payload-bytes":
-                    parsed = parsed with { PacketPayloadBytes = int.Parse(RequireValue("--packet-payload-bytes")) };
                     break;
                 case "--persistence-delay-milliseconds":
                     parsed = parsed with { PersistenceDelayMilliseconds = int.Parse(RequireValue("--persistence-delay-milliseconds")) };
@@ -132,6 +116,7 @@ internal sealed record CliOptions
 
         if (string.IsNullOrWhiteSpace(parsed.SurfaceMetadataPath)
             || string.IsNullOrWhiteSpace(parsed.GroundTruthLedgerPath)
+            || string.IsNullOrWhiteSpace(parsed.PacketHarnessManifestPath)
             || string.IsNullOrWhiteSpace(parsed.OutputDirectory)
             || string.IsNullOrWhiteSpace(parsed.AttemptId))
         {
@@ -148,31 +133,14 @@ internal sealed record CliOptions
             throw new ArgumentException($"Ground-truth ledger path does not exist: {parsed.GroundTruthLedgerPath}.");
         }
 
+        if (!File.Exists(parsed.PacketHarnessManifestPath))
+        {
+            throw new ArgumentException($"Packet-harness manifest path does not exist: {parsed.PacketHarnessManifestPath}.");
+        }
+
         if (parsed.ConfiguredCapacityBytes < 4_096)
         {
             throw new ArgumentException($"Configured capacity bytes must be >= 4096, got {parsed.ConfiguredCapacityBytes}.");
-        }
-
-        if (parsed.BlockDurationMilliseconds < 10)
-        {
-            throw new ArgumentException(
-                $"Block duration milliseconds must be >= 10, got {parsed.BlockDurationMilliseconds}.");
-        }
-
-        if (parsed.PacketCount < 10)
-        {
-            throw new ArgumentException($"Packet count must be >= 10, got {parsed.PacketCount}.");
-        }
-
-        if (parsed.PacketSpacingMilliseconds < 1)
-        {
-            throw new ArgumentException(
-                $"Packet spacing milliseconds must be >= 1, got {parsed.PacketSpacingMilliseconds}.");
-        }
-
-        if (parsed.PacketPayloadBytes < 1_024)
-        {
-            throw new ArgumentException($"Packet payload bytes must be >= 1024, got {parsed.PacketPayloadBytes}.");
         }
 
         if (parsed.PersistenceDelayMilliseconds < 0)
@@ -216,67 +184,179 @@ internal sealed record ProofScenarioDefinition
     public required string ScenarioId { get; init; }
     public required string Description { get; init; }
     public required int TriggerPacketIndex { get; init; }
-    public required int MinimumPacketCount { get; init; }
+    public required long ExpectedCurrentBlockId { get; init; }
+    public required long ExpectedReservedNextBlockId { get; init; }
     public required bool RequiresSteadyState { get; init; }
     public required bool RequiresBoundaryTriggerPlacement { get; init; }
 
-    public long ExpectedCurrentBlockId
-        => TriggerPacketIndex / WindowsZeroCopyShortRingProof.PacketsPerLogicalBlock;
-
-    public long ExpectedReservedNextBlockId
-        => ExpectedCurrentBlockId + 1;
-
-    public static ProofScenarioDefinition Resolve(string scenarioId, int packetCount)
+    public static ProofScenarioDefinition Resolve(PacketHarnessScheduleInput schedule, DualPacketRecord[] shortPackets)
     {
-        var scenario = scenarioId switch
+        var triggerIndexes = shortPackets
+            .Select(
+                (packet, index) => new
+                {
+                    packet.PacketKind,
+                    Index = index
+                })
+            .Where(entry => entry.PacketKind == DualPacketKind.GovernedTrigger)
+            .Select(entry => entry.Index)
+            .ToArray();
+        if (triggerIndexes.Length != 1)
         {
-            WarmupCurrentPlusNextId => new ProofScenarioDefinition
-            {
-                ScenarioId = WarmupCurrentPlusNextId,
-                Description = "Trigger during warm-up before the three-block horizon is fully populated.",
-                TriggerPacketIndex = 1,
-                MinimumPacketCount = 12,
-                RequiresSteadyState = false,
-                RequiresBoundaryTriggerPlacement = false
-            },
-            SteadyStateCurrentPlusNextId => new ProofScenarioDefinition
-            {
-                ScenarioId = SteadyStateCurrentPlusNextId,
-                Description = "Trigger in steady state after the three-block horizon is fully populated.",
-                TriggerPacketIndex = 7,
-                MinimumPacketCount = 15,
-                RequiresSteadyState = true,
-                RequiresBoundaryTriggerPlacement = false
-            },
-            LateSteadyStateCurrentPlusNextId => new ProofScenarioDefinition
-            {
-                ScenarioId = LateSteadyStateCurrentPlusNextId,
-                Description = "Trigger late in steady state so current-plus-next persistence overlaps a pressured bounded-memory horizon.",
-                TriggerPacketIndex = 16,
-                MinimumPacketCount = 30,
-                RequiresSteadyState = true,
-                RequiresBoundaryTriggerPlacement = false
-            },
-            BoundaryCrossingCurrentPlusNextId => new ProofScenarioDefinition
-            {
-                ScenarioId = BoundaryCrossingCurrentPlusNextId,
-                Description = "Trigger at the end of one steady-state block so the reserved-next block must attach across the rollover boundary.",
-                TriggerPacketIndex = 8,
-                MinimumPacketCount = 15,
-                RequiresSteadyState = true,
-                RequiresBoundaryTriggerPlacement = true
-            },
-            _ => throw new ArgumentException(
-                $"Unsupported proof scenario '{scenarioId}'. Supported scenarios: {WarmupCurrentPlusNextId}, {SteadyStateCurrentPlusNextId}, {LateSteadyStateCurrentPlusNextId}, {BoundaryCrossingCurrentPlusNextId}.")
-        };
-
-        if (packetCount < scenario.MinimumPacketCount)
-        {
-            throw new ArgumentException(
-                $"Scenario '{scenario.ScenarioId}' requires packet-count >= {scenario.MinimumPacketCount}, got {packetCount}.");
+            throw new InvalidOperationException(
+                $"Packet-harness schedule '{schedule.ScheduleId}' must retain exactly one governed trigger packet; found {triggerIndexes.Length}.");
         }
 
-        return scenario;
+        if (schedule.TriggerPlacements.Length != 1)
+        {
+            throw new InvalidOperationException(
+                $"Packet-harness schedule '{schedule.ScheduleId}' must retain exactly one trigger placement; found {schedule.TriggerPlacements.Length}.");
+        }
+
+        var triggerPlacement = schedule.TriggerPlacements[0];
+        var requiresSteadyState = !string.Equals(schedule.TriggerWindowClass, "warmup", StringComparison.Ordinal);
+        return new ProofScenarioDefinition
+        {
+            ScenarioId = schedule.ScenarioId,
+            Description = schedule.ScenarioDescription,
+            TriggerPacketIndex = triggerIndexes[0],
+            ExpectedCurrentBlockId = triggerPlacement.LogicalBlockId,
+            ExpectedReservedNextBlockId = triggerPlacement.LogicalBlockId + 1,
+            RequiresSteadyState = requiresSteadyState,
+            RequiresBoundaryTriggerPlacement = string.Equals(
+                schedule.ScenarioId,
+                BoundaryCrossingCurrentPlusNextId,
+                StringComparison.Ordinal)
+        };
+    }
+}
+
+internal sealed record PacketHarnessTriggerPlacement
+{
+    public required string EventId { get; init; }
+    public required long LogicalBlockId { get; init; }
+    public required long RelativeMilliseconds { get; init; }
+    public required ulong TimingTicks64 { get; init; }
+}
+
+internal sealed record PacketHarnessScheduleInput
+{
+    public required string SchemaVersion { get; init; }
+    public required string ScheduleId { get; init; }
+    public required string ScenarioId { get; init; }
+    public required string ScenarioDescription { get; init; }
+    public required int BlockDurationMilliseconds { get; init; }
+    public required string TriggerWindowClass { get; init; }
+    public required PacketHarnessTriggerPlacement[] TriggerPlacements { get; init; }
+    public required string ShortPacketSourcePath { get; init; }
+    public required string LongPacketSourcePath { get; init; }
+
+    public static PacketHarnessScheduleInput Load(string schedulePath)
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText(schedulePath));
+        var root = document.RootElement;
+        var triggerPlacements = root
+            .GetProperty("triggerPlacements")
+            .EnumerateArray()
+            .Select(
+                element => new PacketHarnessTriggerPlacement
+                {
+                    EventId = element.GetProperty("eventId").GetString() ?? string.Empty,
+                    LogicalBlockId = element.GetProperty("logicalBlockId").GetInt64(),
+                    RelativeMilliseconds = element.GetProperty("relativeMilliseconds").GetInt64(),
+                    TimingTicks64 = element.GetProperty("timingTicks64").GetUInt64()
+                })
+            .ToArray();
+        var sourceArtifactHints = root.GetProperty("sourceArtifactHints");
+        return new PacketHarnessScheduleInput
+        {
+            SchemaVersion = root.GetProperty("schemaVersion").GetString() ?? string.Empty,
+            ScheduleId = root.GetProperty("scheduleId").GetString() ?? string.Empty,
+            ScenarioId = root.GetProperty("scenarioId").GetString() ?? string.Empty,
+            ScenarioDescription = root.GetProperty("scenarioDescription").GetString() ?? string.Empty,
+            BlockDurationMilliseconds = root.GetProperty("blockDurationMilliseconds").GetInt32(),
+            TriggerWindowClass = root.GetProperty("triggerWindowClass").GetString() ?? string.Empty,
+            TriggerPlacements = triggerPlacements,
+            ShortPacketSourcePath = sourceArtifactHints.GetProperty("shortPacketSourcePath").GetString() ?? string.Empty,
+            LongPacketSourcePath = sourceArtifactHints.GetProperty("longPacketSourcePath").GetString() ?? string.Empty
+        };
+    }
+}
+
+internal sealed record PacketHarnessManifestInput
+{
+    public required string SchemaVersion { get; init; }
+    public required string AttemptId { get; init; }
+    public required string ScenarioId { get; init; }
+    public required string ScheduleId { get; init; }
+    public required string PayloadCorpusId { get; init; }
+    public required string PayloadSourceMode { get; init; }
+    public required string RateProfileId { get; init; }
+    public required string ShortPacketSourcePath { get; init; }
+    public required string LongPacketSourcePath { get; init; }
+    public required string SchedulePath { get; init; }
+
+    public static PacketHarnessManifestInput Load(string manifestPath)
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText(manifestPath));
+        var root = document.RootElement;
+        var plannedArtifacts = root.GetProperty("plannedArtifacts");
+        return new PacketHarnessManifestInput
+        {
+            SchemaVersion = root.GetProperty("schemaVersion").GetString() ?? string.Empty,
+            AttemptId = root.GetProperty("attemptId").GetString() ?? string.Empty,
+            ScenarioId = root.GetProperty("scenarioId").GetString() ?? string.Empty,
+            ScheduleId = root.GetProperty("scheduleId").GetString() ?? string.Empty,
+            PayloadCorpusId = root.GetProperty("payloadCorpusId").GetString() ?? string.Empty,
+            PayloadSourceMode = root.GetProperty("payloadSourceMode").GetString() ?? string.Empty,
+            RateProfileId = root.GetProperty("rateProfileId").GetString() ?? string.Empty,
+            ShortPacketSourcePath = plannedArtifacts.GetProperty("shortPacketSourcePath").GetString() ?? string.Empty,
+            LongPacketSourcePath = plannedArtifacts.GetProperty("longPacketSourcePath").GetString() ?? string.Empty,
+            SchedulePath = plannedArtifacts.GetProperty("schedulePath").GetString() ?? string.Empty
+        };
+    }
+}
+
+internal sealed record PacketHarnessInputBundle
+{
+    public required string ManifestPath { get; init; }
+    public required string SchedulePath { get; init; }
+    public required string SourceShortPath { get; init; }
+    public required string SourceLongPath { get; init; }
+    public required PacketHarnessManifestInput Manifest { get; init; }
+    public required PacketHarnessScheduleInput Schedule { get; init; }
+
+    public static PacketHarnessInputBundle Load(string manifestPath)
+    {
+        var fullManifestPath = Path.GetFullPath(manifestPath);
+        var manifest = PacketHarnessManifestInput.Load(fullManifestPath);
+        var manifestDirectory = Path.GetDirectoryName(fullManifestPath)
+            ?? throw new InvalidOperationException($"Unable to resolve manifest directory for {fullManifestPath}.");
+        var schedulePath = Path.GetFullPath(Path.Combine(manifestDirectory, manifest.SchedulePath));
+        if (!File.Exists(schedulePath))
+        {
+            throw new InvalidOperationException(
+                $"Packet-harness schedule '{schedulePath}' referenced by '{fullManifestPath}' does not exist.");
+        }
+
+        var schedule = PacketHarnessScheduleInput.Load(schedulePath);
+        var sourceShortPath = Path.GetFullPath(Path.Combine(manifestDirectory, manifest.ShortPacketSourcePath));
+        var sourceLongPath = Path.GetFullPath(Path.Combine(manifestDirectory, manifest.LongPacketSourcePath));
+        if (!File.Exists(sourceShortPath) || !File.Exists(sourceLongPath))
+        {
+            throw new InvalidOperationException(
+                $"Packet-harness sources referenced by '{fullManifestPath}' are incomplete: short='{sourceShortPath}', long='{sourceLongPath}'.");
+        }
+
+        return new PacketHarnessInputBundle
+        {
+            ManifestPath = fullManifestPath,
+            SchedulePath = schedulePath,
+            SourceShortPath = sourceShortPath,
+            SourceLongPath = sourceLongPath,
+            Manifest = manifest,
+            Schedule = schedule
+        };
     }
 }
 
@@ -304,7 +384,6 @@ internal static class WindowsZeroCopyShortRingProof
     {
         var metadata = SelfTestSurfaceMetadata.Load(options.SurfaceMetadataPath);
         var ledger = SelfTestGroundTruthLedger.Load(options.GroundTruthLedgerPath);
-        var scenario = ProofScenarioDefinition.Resolve(options.ScenarioId, options.PacketCount);
         if (!string.Equals(metadata.SchemaVersion, ExpectedSurfaceSchema, StringComparison.Ordinal))
         {
             throw new InvalidOperationException(
@@ -320,9 +399,11 @@ internal static class WindowsZeroCopyShortRingProof
         Directory.CreateDirectory(options.OutputDirectory);
         var shortPacketDirectory = Path.Combine(options.OutputDirectory, "short-packet");
         var shortPacketBlockDirectory = Path.Combine(shortPacketDirectory, "blocks");
+        var harnessInputDirectory = Path.Combine(options.OutputDirectory, "packet-harness-inputs");
         var controlDirectory = Path.Combine(options.OutputDirectory, "control");
         Directory.CreateDirectory(shortPacketDirectory);
         Directory.CreateDirectory(shortPacketBlockDirectory);
+        Directory.CreateDirectory(harnessInputDirectory);
         Directory.CreateDirectory(controlDirectory);
 
         var configPath = Path.Combine(options.OutputDirectory, "ring-buffer-config.json");
@@ -338,25 +419,16 @@ internal static class WindowsZeroCopyShortRingProof
         var sourceShortPacketPath = Path.Combine(shortPacketDirectory, "source-short.tdms");
         var receiptPath = Path.Combine(options.OutputDirectory, "windows-zero-copy-short-ring-receipt.json");
 
-        var packetSpacingTicks = ConvertMillisecondsToTicks(options.PacketSpacingMilliseconds);
-        var blockDurationTicks = ConvertMillisecondsToTicks(options.BlockDurationMilliseconds);
-
-        var packets = BuildSyntheticShortPackets(options, metadata, ledger, packetSpacingTicks, scenario);
-        var writer = new DualPacketStreamWriter();
-        var writeResult = writer.WritePackets(sourceShortPacketPath, DualPacketStreamId.ShortPacket, packets.Select(entry => entry.Spec).ToArray());
+        var harnessInputs = StageHarnessInputs(options.PacketHarnessManifestPath, harnessInputDirectory);
+        var blockDurationTicks = ConvertMillisecondsToTicks(harnessInputs.Schedule.BlockDurationMilliseconds);
+        File.Copy(harnessInputs.SourceShortPath, sourceShortPacketPath, overwrite: true);
         var sourceShortPacketBytes = File.ReadAllBytes(sourceShortPacketPath);
-        var packetBuffers = packets
-            .Select((entry, index) =>
-            {
-                var packetRecord = writeResult.Packets[index];
-                var packetStart = checked((int)packetRecord.PacketByteOffset);
-                var packetLength = checked((int)packetRecord.PacketSpanBytes);
-                return entry with
-                {
-                    PacketBytes = sourceShortPacketBytes.AsSpan(packetStart, packetLength).ToArray()
-                };
-            })
-            .ToArray();
+        var reader = new DualPacketStreamReader();
+        var shortRead = reader.ReadPackets(sourceShortPacketPath);
+        var packetBuffers = BuildHarnessShortPackets(shortRead, sourceShortPacketBytes);
+        var scenario = ProofScenarioDefinition.Resolve(harnessInputs.Schedule, shortRead.Packets);
+        var packetSpacingMilliseconds = EstimateAveragePacketSpacingMilliseconds(packetBuffers);
+        var packetPayloadBytes = packetBuffers.Length == 0 ? 0 : packetBuffers.Max(packet => packet.PacketBytes.Length);
 
         var requiredThreeBlockCapacityBytes = ComputeRequiredThreeBlockCapacityBytes(packetBuffers, blockDurationTicks);
         var alignedCapacityBytes = WindowsPlaceholderMappedRing.GetAlignedCapacityBytes(options.ConfiguredCapacityBytes);
@@ -368,6 +440,13 @@ internal static class WindowsZeroCopyShortRingProof
 
         using var ring = WindowsPlaceholderMappedRing.Create(options.ConfiguredCapacityBytes);
         var aliasCheckPassed = ring.VerifyAliasing();
+        var finalPacketSpacingTicks = packetBuffers
+            .Zip(packetBuffers.Skip(1), (left, right) => checked((long)right.LogicalTick64 - (long)left.LogicalTick64))
+            .LastOrDefault(delta => delta > 0);
+        if (finalPacketSpacingTicks <= 0)
+        {
+            finalPacketSpacingTicks = ConvertMillisecondsToTicks(1);
+        }
 
         var config = new WindowsZeroCopyRingConfig
         {
@@ -377,15 +456,15 @@ internal static class WindowsZeroCopyShortRingProof
             SurfaceId = metadata.SurfaceId,
             GroundTruthSchemaVersion = ledger.SchemaVersion,
             GoverningDefaultBlockDurationMilliseconds = GovernedDefaultBlockDurationMilliseconds,
-            ConfiguredBlockDurationMilliseconds = options.BlockDurationMilliseconds,
+            ConfiguredBlockDurationMilliseconds = harnessInputs.Schedule.BlockDurationMilliseconds,
             BlockDurationTicks = blockDurationTicks,
             ConfiguredCapacityBytes = options.ConfiguredCapacityBytes,
             RequiredThreeBlockCapacityBytes = requiredThreeBlockCapacityBytes,
             AlignedCapacityBytes = ring.CapacityBytes,
             AllocationGranularityBytes = ring.AllocationGranularityBytes,
             PacketCount = packetBuffers.Length,
-            PacketSpacingMilliseconds = options.PacketSpacingMilliseconds,
-            PacketPayloadBytes = options.PacketPayloadBytes,
+            PacketSpacingMilliseconds = packetSpacingMilliseconds,
+            PacketPayloadBytes = packetPayloadBytes,
             PersistenceDelayMilliseconds = options.PersistenceDelayMilliseconds,
             PersistenceHoldUntilActiveBlockId = options.PersistenceHoldUntilActiveBlockId,
             PressureHarnessEnabled = options.PressureHarnessEnabled,
@@ -395,7 +474,14 @@ internal static class WindowsZeroCopyShortRingProof
             ControlMappingMode = "pagefile-backed-single-view",
             TimingSource = "synthetic-monotonic-stopwatch-derived",
             WaitPrimitive = "WaitOnAddress",
-            ExportBoundary = "beneath-current-dual-packet-path"
+            ExportBoundary = "beneath-current-dual-packet-path",
+            PacketHarnessManifestPath = Path.GetRelativePath(options.OutputDirectory, harnessInputs.ManifestPath).Replace('\\', '/'),
+            PacketHarnessSchedulePath = Path.GetRelativePath(options.OutputDirectory, harnessInputs.SchedulePath).Replace('\\', '/'),
+            PacketHarnessSourceShortPath = Path.GetRelativePath(options.OutputDirectory, harnessInputs.SourceShortPath).Replace('\\', '/'),
+            PacketHarnessSourceLongPath = Path.GetRelativePath(options.OutputDirectory, harnessInputs.SourceLongPath).Replace('\\', '/'),
+            PacketHarnessPayloadSourceMode = harnessInputs.Manifest.PayloadSourceMode,
+            PacketHarnessPayloadCorpusId = harnessInputs.Manifest.PayloadCorpusId,
+            PacketHarnessRateProfileId = harnessInputs.Manifest.RateProfileId
         };
         WriteJson(configPath, config);
 
@@ -434,7 +520,7 @@ internal static class WindowsZeroCopyShortRingProof
             {
                 state.AdvanceBlocksToTick(packet.LogicalTick64, ring.HeadPublished);
                 state.ObserveReclaimPressureThreat(ring.HeadPublished, ring.TailConsumed);
-                if (packet.PacketIndex == scenario.TriggerPacketIndex)
+                if (packet.Spec.PacketKind == DualPacketKind.GovernedTrigger)
                 {
                     state.TriggerSyntheticEvent(packet);
                 }
@@ -445,7 +531,7 @@ internal static class WindowsZeroCopyShortRingProof
             }
 
             state.FinalizeActiveBlock(
-                checked(packetBuffers[^1].LogicalTick64 + (ulong)packetSpacingTicks),
+                checked(packetBuffers[^1].LogicalTick64 + (ulong)finalPacketSpacingTicks),
                 ring.HeadPublished);
         }
         finally
@@ -479,7 +565,7 @@ internal static class WindowsZeroCopyShortRingProof
 
         var blockVariationPercentObserved = state.ComputeBoundaryVariationPercent(blockDurationTicks);
         var blockClockSummary = state.BuildBlockClockSummary(
-            options,
+            harnessInputs.Schedule.BlockDurationMilliseconds,
             blockVariationPercentObserved,
             GovernedDefaultBlockDurationMilliseconds);
         WriteJson(blockClockSummaryPath, blockClockSummary);
@@ -501,6 +587,7 @@ internal static class WindowsZeroCopyShortRingProof
 
         var receipt = state.BuildReceipt(
             options,
+            harnessInputs,
             ring,
             aliasCheckPassed,
             configPath,
@@ -1554,57 +1641,68 @@ internal static class WindowsZeroCopyShortRingProof
         return inspection;
     }
 
-    private static SyntheticShortPacket[] BuildSyntheticShortPackets(
-        CliOptions options,
-        SelfTestSurfaceMetadata metadata,
-        SelfTestGroundTruthLedger ledger,
-        long packetSpacingTicks,
-        ProofScenarioDefinition scenario)
+    private static PacketHarnessInputBundle StageHarnessInputs(string manifestPath, string harnessInputDirectory)
     {
-        var packets = new List<SyntheticShortPacket>(options.PacketCount);
-        for (var index = 0; index < options.PacketCount; index += 1)
-        {
-            var packetKind = index == scenario.TriggerPacketIndex
-                ? DualPacketKind.GovernedTrigger
-                : DualPacketKind.OperatorAnnotation;
-            var logicalTick64 = checked((ulong)(index * packetSpacingTicks));
-            var payloadDescriptorId = checked((ulong)(10_000 + index));
-            var blockHint = index / PacketsPerLogicalBlock;
-            var fillerLength = Math.Max(512, options.PacketPayloadBytes - 256);
-            var repeated = new string((char)('A' + (index % 26)), fillerLength);
-            var text = string.Join(
-                "|",
-                $"attempt={options.AttemptId}",
-                $"surface={metadata.SurfaceId}",
-                $"ledger={ledger.SchemaVersion}",
-                $"packet={index + 1}",
-                $"blockHint={blockHint}",
-                $"kind={DualPacketNames.GetPacketKindName(packetKind)}",
-                $"filler={repeated}");
-            var payload = DualPacketPayloadCodec.EncodeTextPayload(
-                checked((uint)(index + 1)),
-                packetKind == DualPacketKind.GovernedTrigger ? 0x47u : 0x41u,
-                0,
-                text);
-            packets.Add(new SyntheticShortPacket
-            {
-                PacketIndex = index,
-                LogicalTick64 = logicalTick64,
-                Spec = new DualPacketSpec
+        Directory.CreateDirectory(harnessInputDirectory);
+        var bundle = PacketHarnessInputBundle.Load(manifestPath);
+        var stagedManifestPath = Path.Combine(harnessInputDirectory, Path.GetFileName(bundle.ManifestPath));
+        var stagedSchedulePath = Path.Combine(harnessInputDirectory, Path.GetFileName(bundle.SchedulePath));
+        var stagedSourceShortPath = Path.Combine(harnessInputDirectory, Path.GetFileName(bundle.SourceShortPath));
+        var stagedSourceLongPath = Path.Combine(harnessInputDirectory, Path.GetFileName(bundle.SourceLongPath));
+        File.Copy(bundle.ManifestPath, stagedManifestPath, overwrite: true);
+        File.Copy(bundle.SchedulePath, stagedSchedulePath, overwrite: true);
+        File.Copy(bundle.SourceShortPath, stagedSourceShortPath, overwrite: true);
+        File.Copy(bundle.SourceLongPath, stagedSourceLongPath, overwrite: true);
+        return PacketHarnessInputBundle.Load(stagedManifestPath);
+    }
+
+    private static SyntheticShortPacket[] BuildHarnessShortPackets(
+        DualPacketStreamReadResult readResult,
+        byte[] sourceShortPacketBytes)
+        => readResult.Packets
+            .Select(
+                (packetRecord, index) =>
                 {
-                    StreamId = DualPacketStreamId.ShortPacket,
-                    PacketKind = packetKind,
-                    Flags = 0,
-                    WriterLocalSequence = checked((ulong)(index + 1)),
-                    TimingTicks64 = logicalTick64,
-                    FrameId = 0,
-                    PayloadDescriptorId = payloadDescriptorId,
-                    Payload = payload
-                }
-            });
+                    var packetStart = checked((int)packetRecord.PacketByteOffset);
+                    var packetLength = checked((int)packetRecord.PacketSpanBytes);
+                    return new SyntheticShortPacket
+                    {
+                        PacketIndex = index,
+                        LogicalTick64 = packetRecord.TimingTicks64,
+                        Spec = new DualPacketSpec
+                        {
+                            StreamId = packetRecord.StreamId,
+                            PacketKind = packetRecord.PacketKind,
+                            Flags = packetRecord.Flags,
+                            WriterLocalSequence = packetRecord.WriterLocalSequence,
+                            TimingTicks64 = packetRecord.TimingTicks64,
+                            FrameId = packetRecord.FrameId,
+                            PayloadDescriptorId = packetRecord.PayloadDescriptorId,
+                            Payload = packetRecord.Payload
+                        },
+                        PacketBytes = sourceShortPacketBytes.AsSpan(packetStart, packetLength).ToArray()
+                    };
+                })
+            .ToArray();
+
+    private static int EstimateAveragePacketSpacingMilliseconds(IReadOnlyList<SyntheticShortPacket> packetBuffers)
+    {
+        if (packetBuffers.Count < 2)
+        {
+            return 0;
         }
 
-        return packets.ToArray();
+        var deltas = packetBuffers
+            .Zip(packetBuffers.Skip(1), (left, right) => checked((long)right.LogicalTick64 - (long)left.LogicalTick64))
+            .Where(delta => delta > 0)
+            .ToArray();
+        if (deltas.Length == 0)
+        {
+            return 0;
+        }
+
+        var averageTicks = deltas.Average(static delta => delta);
+        return checked((int)Math.Round(averageTicks * 1000.0 / Stopwatch.Frequency));
     }
 
     private static long ConvertMillisecondsToTicks(int milliseconds)
@@ -2267,6 +2365,7 @@ internal sealed class ProofState
 
     public WindowsZeroCopyShortRingReceipt BuildReceipt(
         CliOptions options,
+        PacketHarnessInputBundle harnessInputs,
         WindowsPlaceholderMappedRing ring,
         bool aliasCheckPassed,
         string configPath,
@@ -2306,7 +2405,7 @@ internal sealed class ProofState
             WaitPrimitive = "WaitOnAddress",
             ExportBoundary = "beneath-current-dual-packet-path",
             GoverningDefaultBlockDurationMilliseconds = governingDefaultBlockDurationMilliseconds,
-            ConfiguredBlockDurationMilliseconds = options.BlockDurationMilliseconds,
+            ConfiguredBlockDurationMilliseconds = harnessInputs.Schedule.BlockDurationMilliseconds,
             ConfiguredCapacityBytes = options.ConfiguredCapacityBytes,
             AlignedCapacityBytes = ring.CapacityBytes,
             AllocationGranularityBytes = ring.AllocationGranularityBytes,
@@ -2337,6 +2436,16 @@ internal sealed class ProofState
             PressureClassificationPath = Path.GetRelativePath(OutputDirectory, pressureClassificationPath).Replace('\\', '/'),
             RecoveryClassificationPath = Path.GetRelativePath(OutputDirectory, recoveryClassificationPath).Replace('\\', '/'),
             SourceShortPacketPath = Path.GetRelativePath(OutputDirectory, sourceShortPacketPath).Replace('\\', '/'),
+            PacketHarnessSummary = new WindowsZeroCopyPacketHarnessSummary
+            {
+                ManifestPath = Path.GetRelativePath(OutputDirectory, harnessInputs.ManifestPath).Replace('\\', '/'),
+                SchedulePath = Path.GetRelativePath(OutputDirectory, harnessInputs.SchedulePath).Replace('\\', '/'),
+                SourceShortPacketPath = Path.GetRelativePath(OutputDirectory, harnessInputs.SourceShortPath).Replace('\\', '/'),
+                SourceLongPacketPath = Path.GetRelativePath(OutputDirectory, harnessInputs.SourceLongPath).Replace('\\', '/'),
+                PayloadSourceMode = harnessInputs.Manifest.PayloadSourceMode,
+                PayloadCorpusId = harnessInputs.Manifest.PayloadCorpusId,
+                RateProfileId = harnessInputs.Manifest.RateProfileId
+            },
             ReceiptPath = Path.GetRelativePath(OutputDirectory, receiptPath).Replace('\\', '/'),
             PressureSummary = new WindowsZeroCopyPressureSummary
             {
@@ -2426,6 +2535,16 @@ internal sealed class ProofState
                 PressureClassificationPath = "control/pressure-classification.json",
                 RecoveryClassificationPath = "control/recovery-classification.json",
                 SourceShortPacketPath = "short-packet/source-short.tdms",
+                PacketHarnessSummary = new WindowsZeroCopyPacketHarnessSummary
+                {
+                    ManifestPath = Path.GetRelativePath(OutputDirectory, harnessInputs.ManifestPath).Replace('\\', '/'),
+                    SchedulePath = Path.GetRelativePath(OutputDirectory, harnessInputs.SchedulePath).Replace('\\', '/'),
+                    SourceShortPacketPath = Path.GetRelativePath(OutputDirectory, harnessInputs.SourceShortPath).Replace('\\', '/'),
+                    SourceLongPacketPath = Path.GetRelativePath(OutputDirectory, harnessInputs.SourceLongPath).Replace('\\', '/'),
+                    PayloadSourceMode = harnessInputs.Manifest.PayloadSourceMode,
+                    PayloadCorpusId = harnessInputs.Manifest.PayloadCorpusId,
+                    RateProfileId = harnessInputs.Manifest.RateProfileId
+                },
                 PressureSummary = new WindowsZeroCopyPressureSummary
                 {
                     ClassificationOutcome = pressureClassification.ClassificationOutcome,
@@ -2465,7 +2584,7 @@ internal sealed class ProofState
     }
 
     public WindowsZeroCopyBlockClockSummary BuildBlockClockSummary(
-        CliOptions options,
+        int configuredBlockDurationMilliseconds,
         double blockBoundaryVariationPercent,
         int governingDefaultBlockDurationMilliseconds)
         => new()
@@ -2475,7 +2594,7 @@ internal sealed class ProofState
             ScenarioId = Scenario.ScenarioId,
             ScenarioDescription = Scenario.Description,
             GoverningDefaultBlockDurationMilliseconds = governingDefaultBlockDurationMilliseconds,
-            ConfiguredBlockDurationMilliseconds = options.BlockDurationMilliseconds,
+            ConfiguredBlockDurationMilliseconds = configuredBlockDurationMilliseconds,
             BlockDurationTicks = BlockDurationTicks,
             TriggerPacketIndex = Scenario.TriggerPacketIndex,
             TriggerBlockId = TriggerBlockId,
@@ -3197,6 +3316,13 @@ internal sealed record WindowsZeroCopyRingConfig
     public string TimingSource { get; init; } = string.Empty;
     public string WaitPrimitive { get; init; } = string.Empty;
     public string ExportBoundary { get; init; } = string.Empty;
+    public string PacketHarnessManifestPath { get; init; } = string.Empty;
+    public string PacketHarnessSchedulePath { get; init; } = string.Empty;
+    public string PacketHarnessSourceShortPath { get; init; } = string.Empty;
+    public string PacketHarnessSourceLongPath { get; init; } = string.Empty;
+    public string PacketHarnessPayloadSourceMode { get; init; } = string.Empty;
+    public string PacketHarnessPayloadCorpusId { get; init; } = string.Empty;
+    public string PacketHarnessRateProfileId { get; init; } = string.Empty;
 }
 
 internal sealed record WindowsZeroCopyShortRingReceipt
@@ -3245,6 +3371,7 @@ internal sealed record WindowsZeroCopyShortRingReceipt
     public string PressureClassificationPath { get; init; } = string.Empty;
     public string RecoveryClassificationPath { get; init; } = string.Empty;
     public string SourceShortPacketPath { get; init; } = string.Empty;
+    public WindowsZeroCopyPacketHarnessSummary PacketHarnessSummary { get; init; } = new();
     public string ReceiptPath { get; init; } = string.Empty;
     public WindowsZeroCopyPressureSummary PressureSummary { get; init; } = new();
     public WindowsZeroCopyRecoveryClassificationSummary RecoveryClassificationSummary { get; init; } = new();
@@ -3281,10 +3408,22 @@ internal sealed record WindowsZeroCopyShortRingConsoleSummary
     public string PressureClassificationPath { get; init; } = string.Empty;
     public string RecoveryClassificationPath { get; init; } = string.Empty;
     public string SourceShortPacketPath { get; init; } = string.Empty;
+    public WindowsZeroCopyPacketHarnessSummary PacketHarnessSummary { get; init; } = new();
     public WindowsZeroCopyPressureSummary PressureSummary { get; init; } = new();
     public WindowsZeroCopyRecoveryClassificationSummary RecoveryClassificationSummary { get; init; } = new();
     public WindowsZeroCopyDualPacketBridgeSummary DualPacketBridgeSummary { get; init; } = new();
     public string[] BlockArtifactPaths { get; init; } = Array.Empty<string>();
+}
+
+internal sealed record WindowsZeroCopyPacketHarnessSummary
+{
+    public string ManifestPath { get; init; } = string.Empty;
+    public string SchedulePath { get; init; } = string.Empty;
+    public string SourceShortPacketPath { get; init; } = string.Empty;
+    public string SourceLongPacketPath { get; init; } = string.Empty;
+    public string PayloadSourceMode { get; init; } = string.Empty;
+    public string PayloadCorpusId { get; init; } = string.Empty;
+    public string RateProfileId { get; init; } = string.Empty;
 }
 
 internal sealed record WindowsZeroCopyPressureSummary

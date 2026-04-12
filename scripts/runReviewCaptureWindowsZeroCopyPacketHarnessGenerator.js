@@ -38,7 +38,7 @@ const governedScenarioIds = [
 
 function getUsage() {
   return [
-    'Usage: node scripts/runReviewCaptureWindowsZeroCopyPacketHarnessGenerator.js [--output-dir <path>] [--attempt-id <id>] [--scenario <id>] [--block-duration-milliseconds <n>] [--payload-source-mode <id>] [--payload-corpus-id <id>] [--payload-corpus-root <path>] [--rate-profile-id <id>] [--json] [--help]',
+    'Usage: node scripts/runReviewCaptureWindowsZeroCopyPacketHarnessGenerator.js [--output-dir <path>] [--attempt-id <id>] [--scenario <id>] [--compatibility-plan-path <path>] [--block-duration-milliseconds <n>] [--payload-source-mode <id>] [--payload-corpus-id <id>] [--payload-corpus-root <path>] [--profile-config-path <path>] [--rate-profile-id <id>] [--json] [--help]',
     '',
     'Retain governed packet-harness source-short.tdms, source-long.tdms, schedule, and manifest artifacts for the Windows zero-copy packet-harness generator scenarios.',
     '',
@@ -54,6 +54,7 @@ function parseArgs(argv) {
     outputDirectory: null,
     attemptId: null,
     scenarios: [],
+    compatibilityPlanPath: null,
     blockDurationMilliseconds: defaultBlockDurationMilliseconds,
     payloadCorpusId: defaultPayloadCorpusId,
     payloadCorpusRoot: null,
@@ -106,6 +107,10 @@ function parseArgs(argv) {
       }
       continue;
     }
+    if (current === '--compatibility-plan-path') {
+      parsed.compatibilityPlanPath = path.resolve(requireValue('--compatibility-plan-path'));
+      continue;
+    }
     if (current === '--block-duration-milliseconds') {
       parsed.blockDurationMilliseconds = Number.parseInt(
         requireValue('--block-duration-milliseconds'),
@@ -148,9 +153,19 @@ function parseArgs(argv) {
     parsed.scenarios = [...governedScenarioIds];
   }
 
-  if (!Number.isInteger(parsed.blockDurationMilliseconds) || parsed.blockDurationMilliseconds < 1_000) {
+  if (parsed.compatibilityPlanPath && parsed.scenarios.length > 1) {
     throw new Error(
-      `Block duration milliseconds must be an integer >= 1000, got ${parsed.blockDurationMilliseconds}.\n\n${getUsage()}`
+      `--compatibility-plan-path cannot be combined with multiple scenarios.\n\n${getUsage()}`
+    );
+  }
+
+  const minimumBlockDurationMilliseconds = parsed.compatibilityPlanPath ? 10 : 1_000;
+  if (
+    !Number.isInteger(parsed.blockDurationMilliseconds) ||
+    parsed.blockDurationMilliseconds < minimumBlockDurationMilliseconds
+  ) {
+    throw new Error(
+      `Block duration milliseconds must be an integer >= ${minimumBlockDurationMilliseconds}, got ${parsed.blockDurationMilliseconds}.\n\n${getUsage()}`
     );
   }
 
@@ -220,7 +235,7 @@ function runGeneratorScenario(parsed, rootAttemptId, outputDirectory, scenarioId
     '--attempt-id',
     scenarioAttemptId,
     '--scenario',
-    scenarioId,
+    parsed.compatibilityPlanPath ? 'compatibility-plan' : scenarioId,
     '--block-duration-milliseconds',
     String(parsed.blockDurationMilliseconds),
     '--payload-corpus-id',
@@ -230,6 +245,9 @@ function runGeneratorScenario(parsed, rootAttemptId, outputDirectory, scenarioId
     '--rate-profile-id',
     parsed.rateProfileId
   ];
+  if (parsed.compatibilityPlanPath) {
+    commandArgs.push('--compatibility-plan-path', parsed.compatibilityPlanPath);
+  }
   if (parsed.profileConfigPath) {
     commandArgs.push('--profile-config-path', parsed.profileConfigPath);
   }

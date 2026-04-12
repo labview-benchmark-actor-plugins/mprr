@@ -634,11 +634,15 @@
   `real-E-near-full`, and `real-E-full` profile evidence without mutating the
   public packet contracts
 - `TEST-UNIT-080`: run
-  `tests/unit/runReviewCaptureWindowsZeroCopyRingConsumesHarnessScript.test.ts`
+  `tests/unit/runReviewCaptureWindowsZeroCopyRingConsumesHarnessScript.test.ts`,
+  `tests/unit/reviewCaptureWindowsZeroCopyShortRingDotnet.test.ts`, and
+  `tests/unit/runReviewCaptureWindowsZeroCopyPressureProfilesScript.test.ts`
   and prove the zero-copy ring proof tool consumes retained packet-harness
-  output instead of synthesizing packet schedules internally while preserving
-  the current governed dual-packet export boundary ahead of the later live
-  long-packet pressure proof
+  output instead of synthesizing packet schedules internally, preserves the
+  governed dual-packet export boundary, keeps the public short-ring runner
+  authoritative through the legacy-compatibility harness provisioner, and
+  preserves pressure-package compatibility ahead of the later live long-packet
+  pressure proof
 - `TEST-UNIT-081`: run
   `tests/unit/runReviewCaptureWindowsZeroCopyPacketHarnessRealEStorageProfilesScript.test.ts`
   and prove the harness can drive governed `real-E-near-full` and

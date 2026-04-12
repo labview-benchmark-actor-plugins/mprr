@@ -27,6 +27,7 @@ internal sealed record CliOptions
     public string OutputDirectory { get; init; } = string.Empty;
     public string AttemptId { get; init; } = string.Empty;
     public string ScenarioId { get; init; } = string.Empty;
+    public string? CompatibilityPlanPath { get; init; }
     public int BlockDurationMilliseconds { get; init; } = 45_000;
     public string PayloadCorpusId { get; init; } = "generated-synthetic-v1";
     public string? PayloadCorpusRoot { get; init; }
@@ -37,7 +38,7 @@ internal sealed record CliOptions
     public static string GetUsage()
         => string.Join(
             Environment.NewLine,
-            "Usage: dotnet ReviewCaptureWindowsZeroCopyPacketHarnessGenerator.dll --output-dir <path> --attempt-id <id> --scenario <id> [--block-duration-milliseconds <n>] [--payload-source-mode <generated-synthetic|prerecorded-playback>] [--payload-corpus-id <id>] [--payload-corpus-root <path>] [--profile-config-path <path>] [--rate-profile-id <id>] [--help]",
+            "Usage: dotnet ReviewCaptureWindowsZeroCopyPacketHarnessGenerator.dll --output-dir <path> --attempt-id <id> --scenario <id> [--compatibility-plan-path <path>] [--block-duration-milliseconds <n>] [--payload-source-mode <generated-synthetic|prerecorded-playback>] [--payload-corpus-id <id>] [--payload-corpus-root <path>] [--profile-config-path <path>] [--rate-profile-id <id>] [--help]",
             string.Empty,
             "Retain one governed Windows zero-copy packet-harness generation scenario with source-short.tdms, source-long.tdms, one schedule artifact, and one harness manifest.");
 
@@ -74,6 +75,9 @@ internal sealed record CliOptions
                 case "--scenario":
                     parsed = parsed with { ScenarioId = RequireValue("--scenario") };
                     break;
+                case "--compatibility-plan-path":
+                    parsed = parsed with { CompatibilityPlanPath = Path.GetFullPath(RequireValue("--compatibility-plan-path")) };
+                    break;
                 case "--block-duration-milliseconds":
                     parsed = parsed with { BlockDurationMilliseconds = int.Parse(RequireValue("--block-duration-milliseconds")) };
                     break;
@@ -109,10 +113,11 @@ internal sealed record CliOptions
             throw new ArgumentException($"Missing one or more required arguments.{Environment.NewLine}{Environment.NewLine}{GetUsage()}");
         }
 
-        if (parsed.BlockDurationMilliseconds < 1_000)
+        var minimumBlockDurationMilliseconds = string.IsNullOrWhiteSpace(parsed.CompatibilityPlanPath) ? 1_000 : 10;
+        if (parsed.BlockDurationMilliseconds < minimumBlockDurationMilliseconds)
         {
             throw new ArgumentException(
-                $"Block duration milliseconds must be >= 1000, got {parsed.BlockDurationMilliseconds}.");
+                $"Block duration milliseconds must be >= {minimumBlockDurationMilliseconds}, got {parsed.BlockDurationMilliseconds}.");
         }
 
         if (!string.Equals(parsed.PayloadSourceMode, "generated-synthetic", StringComparison.Ordinal)
@@ -129,6 +134,13 @@ internal sealed record CliOptions
                 $"--payload-corpus-root is required for payload source mode '{parsed.PayloadSourceMode}'.");
         }
 
+        if (!string.IsNullOrWhiteSpace(parsed.CompatibilityPlanPath)
+            && !File.Exists(parsed.CompatibilityPlanPath))
+        {
+            throw new ArgumentException(
+                $"Compatibility plan path does not exist: {parsed.CompatibilityPlanPath}.");
+        }
+
         return parsed;
     }
 }
@@ -143,7 +155,9 @@ internal static class PacketHarnessGenerator
 
     public static PacketHarnessGeneratorReceipt Run(CliOptions options)
     {
-        var scenario = ScenarioDefinition.Resolve(options.ScenarioId);
+        var scenario = string.IsNullOrWhiteSpace(options.CompatibilityPlanPath)
+            ? ScenarioDefinition.Resolve(options.ScenarioId)
+            : CompatibilityPlan.Load(options.CompatibilityPlanPath!);
         Directory.CreateDirectory(options.OutputDirectory);
         var rateProfile = RateProfileConfiguration.Load(options.ProfileConfigPath, options.RateProfileId, scenario);
 
@@ -165,7 +179,7 @@ internal static class PacketHarnessGenerator
         var schedulePath = Path.Combine(options.OutputDirectory, "packet-harness-schedule.json");
         WriteJson(schedulePath, schedule);
 
-        var manifest = BuildManifestArtifact(options, scheduleId, shortWrite, longWrite, frameBuild, rateProfileSummary);
+        var manifest = BuildManifestArtifact(options, scenario, scheduleId, shortWrite, longWrite, frameBuild, rateProfileSummary);
         var manifestPath = Path.Combine(options.OutputDirectory, "packet-harness-manifest.json");
         WriteJson(manifestPath, manifest);
 
@@ -174,7 +188,7 @@ internal static class PacketHarnessGenerator
             SchemaVersion = "mprr-windows-zero-copy-packet-harness-generator-receipt-v1",
             GeneratedAtUtc = DateTimeOffset.UtcNow.ToString("o"),
             AttemptId = options.AttemptId,
-            ScenarioId = options.ScenarioId,
+            ScenarioId = scenario.ScenarioId,
             OutputDirectory = options.OutputDirectory,
             AuthoritativeOutcome = shortWrite.Packets.Length > 0 && longWrite.Packets.Length > 0
                 ? "authoritative"
@@ -245,6 +259,7 @@ internal static class PacketHarnessGenerator
                 TimingAdjustmentMilliseconds = adjustedPlacement.OffsetMilliseconds - placement.OffsetMilliseconds,
                 TimingTicks64 = timingTicks64,
                 TriggerEventId = placement.TriggerEventId,
+                AnnotationPayloadBytes = placement.AnnotationPayloadBytes,
                 TriggerText = placement.TriggerEventId is null
                     ? null
                     : $"{scenario.ScenarioId}-{placement.TriggerEventId}",
@@ -302,6 +317,7 @@ internal static class PacketHarnessGenerator
                 TimingAdjustmentMilliseconds = adjustedPlacement.OffsetMilliseconds - frameDefinition.ExpectedOffsetMilliseconds,
                 TimingTicks64 = timingTicks64,
                 TriggerEventId = frameDefinition.ExpectedTriggerEventId,
+                AnnotationPayloadBytes = 0,
                 TriggerText = frameDefinition.TriggerText,
                 FramePayload = ApplyPayloadPadding(
                     frameDefinition.PayloadData,
@@ -581,7 +597,7 @@ internal static class PacketHarnessGenerator
 
     private static DualPacketSpec[] BuildShortPacketSpecs(IReadOnlyList<HarnessFrame> frames)
     {
-        var packets = new List<DualPacketSpec>(frames.Count * 3);
+        var packets = new List<DualPacketSpec>(frames.Count * 4);
         ulong sequence = 1;
         foreach (var frame in frames)
         {
@@ -600,6 +616,26 @@ internal static class PacketHarnessGenerator
                     PixelFormatRgba8888,
                     BytesPerPixel)
             });
+
+            if (frame.AnnotationPayloadBytes > 0)
+            {
+                var filler = new string('A', frame.AnnotationPayloadBytes);
+                packets.Add(new DualPacketSpec
+                {
+                    StreamId = DualPacketStreamId.ShortPacket,
+                    PacketKind = DualPacketKind.OperatorAnnotation,
+                    Flags = 0,
+                    WriterLocalSequence = sequence++,
+                    TimingTicks64 = frame.TimingTicks64,
+                    FrameId = frame.FrameId,
+                    PayloadDescriptorId = frame.PayloadDescriptorId,
+                    Payload = DualPacketPayloadCodec.EncodeTextPayload(
+                        checked((uint)frame.FrameId),
+                        0x41u,
+                        frame.FrameId,
+                        $"compat-annotation|frame={frame.FrameId}|{filler}")
+                });
+            }
 
             if (frame.TriggerEventId is not null && frame.TriggerText is not null)
             {
@@ -708,7 +744,7 @@ internal static class PacketHarnessGenerator
         {
             SchemaVersion = "mprr-windows-zero-copy-packet-harness-schedule-v1",
             ScheduleId = scheduleId,
-            ScenarioId = options.ScenarioId,
+            ScenarioId = scenario.ScenarioId,
             ScenarioDescription = scenario.Description,
             BlockDurationMilliseconds = options.BlockDurationMilliseconds,
             TimingBase = new TimingBase
@@ -757,6 +793,7 @@ internal static class PacketHarnessGenerator
 
     private static PacketHarnessManifestArtifact BuildManifestArtifact(
         CliOptions options,
+        ScenarioDefinition scenario,
         string scheduleId,
         DualPacketStreamWriteResult shortWrite,
         DualPacketStreamWriteResult longWrite,
@@ -766,7 +803,7 @@ internal static class PacketHarnessGenerator
         {
             SchemaVersion = "mprr-windows-zero-copy-packet-harness-manifest-v1",
             AttemptId = options.AttemptId,
-            ScenarioId = options.ScenarioId,
+            ScenarioId = scenario.ScenarioId,
             ScheduleId = scheduleId,
             PayloadCorpusId = options.PayloadCorpusId,
             RateProfileId = options.RateProfileId,
@@ -865,7 +902,52 @@ internal sealed record ScenarioDefinition
                 $"Unsupported scenario '{scenarioId}'. Supported scenarios: {string.Join(", ", All.Keys.OrderBy(static key => key, StringComparer.Ordinal))}.");
 }
 
-internal sealed record FramePlacement(long BlockId, int OffsetMilliseconds, string? TriggerEventId);
+internal sealed record FramePlacement(long BlockId, int OffsetMilliseconds, string? TriggerEventId, int AnnotationPayloadBytes = 0);
+
+internal sealed record CompatibilityPlan
+{
+    public const string ExpectedSchemaVersion = "mprr-windows-zero-copy-packet-harness-compatibility-plan-v1";
+
+    public static ScenarioDefinition Load(string planPath)
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText(planPath));
+        var root = document.RootElement;
+        var schemaVersion = root.GetProperty("schemaVersion").GetString() ?? string.Empty;
+        if (!string.Equals(schemaVersion, ExpectedSchemaVersion, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"Unsupported compatibility plan schema '{schemaVersion}'. Expected '{ExpectedSchemaVersion}'.");
+        }
+
+        var framePlacements = root
+            .GetProperty("framePlacements")
+            .EnumerateArray()
+            .Select(
+                element => new FramePlacement(
+                    element.GetProperty("blockId").GetInt64(),
+                    element.GetProperty("offsetMilliseconds").GetInt32(),
+                    element.TryGetProperty("triggerEventId", out var triggerProperty) && triggerProperty.ValueKind != JsonValueKind.Null
+                        ? triggerProperty.GetString()
+                        : null,
+                    element.TryGetProperty("annotationPayloadBytes", out var annotationProperty)
+                        ? annotationProperty.GetInt32()
+                        : 0))
+            .ToArray();
+
+        if (framePlacements.Length == 0)
+        {
+            throw new InvalidOperationException("Compatibility plan must retain at least one frame placement.");
+        }
+
+        return new ScenarioDefinition
+        {
+            ScenarioId = root.GetProperty("scenarioId").GetString() ?? string.Empty,
+            Description = root.GetProperty("description").GetString() ?? string.Empty,
+            TriggerWindowClass = root.GetProperty("triggerWindowClass").GetString() ?? string.Empty,
+            FramePlacements = framePlacements
+        };
+    }
+}
 
 internal sealed record HarnessFrame
 {
@@ -878,6 +960,7 @@ internal sealed record HarnessFrame
     public required int TimingAdjustmentMilliseconds { get; init; }
     public required ulong TimingTicks64 { get; init; }
     public string? TriggerEventId { get; init; }
+    public required int AnnotationPayloadBytes { get; init; }
     public string? TriggerText { get; init; }
     public required byte[] FramePayload { get; init; }
 }

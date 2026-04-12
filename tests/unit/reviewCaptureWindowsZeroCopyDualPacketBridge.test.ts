@@ -24,6 +24,13 @@ const assemblyPath = path.resolve(
   'net8.0-windows',
   'ReviewCaptureWindowsZeroCopyRing.dll'
 );
+const generatorScriptPath = path.resolve(
+  __dirname,
+  '..',
+  '..',
+  'scripts',
+  'runReviewCaptureWindowsZeroCopyPacketHarnessGenerator.js'
+);
 
 function writeJson(filePath: string, value: unknown) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
@@ -61,6 +68,7 @@ describe('ReviewCaptureWindowsZeroCopyRing dual-packet bridge', () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-windows-zero-copy-dual-packet-bridge-'));
     const surfaceMetadataPath = path.join(tempRoot, 'surface-metadata.json');
     const groundTruthLedgerPath = path.join(tempRoot, 'ground-truth-ledger.json');
+    const harnessOutputDirectory = path.join(tempRoot, 'packet-harness');
     const outputDirectory = path.join(tempRoot, 'output');
 
     writeJson(surfaceMetadataPath, {
@@ -79,22 +87,44 @@ describe('ReviewCaptureWindowsZeroCopyRing dual-packet bridge', () => {
     expect(build.status, build.stderr || build.stdout).toBe(0);
     expect(fs.existsSync(assemblyPath)).toBe(true);
 
+    const generator = spawnSync(
+      'node',
+      [
+        generatorScriptPath,
+        '--output-dir',
+        harnessOutputDirectory,
+        '--attempt-id',
+        'mprr-windows-zero-copy-dual-packet-bridge-harness',
+        '--scenario',
+        'steady-state-current-plus-next',
+        '--json'
+      ],
+      {
+        cwd: tempRoot,
+        encoding: 'utf8',
+        shell: false
+      }
+    );
+    expect(generator.status, generator.stderr || generator.stdout).toBe(0);
+    const generatorReceiptSet = JSON.parse(generator.stdout) as Record<string, unknown>;
+    const scenarioResult = (generatorReceiptSet.scenarioResults as Array<Record<string, unknown>>)[0];
+    const packetHarnessManifestPath = path.join(
+      String(scenarioResult.outputDirectory),
+      String(scenarioResult.manifestPath)
+    );
+
     const command = `& dotnet ${[
       quotePowerShell(toWindowsPath(assemblyPath)),
       quotePowerShell('--surface-metadata-path'),
       quotePowerShell(toWindowsPath(surfaceMetadataPath)),
       quotePowerShell('--ground-truth-ledger-path'),
       quotePowerShell(toWindowsPath(groundTruthLedgerPath)),
+      quotePowerShell('--packet-harness-manifest-path'),
+      quotePowerShell(toWindowsPath(packetHarnessManifestPath)),
       quotePowerShell('--output-dir'),
       quotePowerShell(toWindowsPath(outputDirectory)),
       quotePowerShell('--attempt-id'),
-      quotePowerShell('mprr-windows-zero-copy-dual-packet-bridge-smoke'),
-      quotePowerShell('--block-duration-milliseconds'),
-      quotePowerShell('120'),
-      quotePowerShell('--packet-count'),
-      quotePowerShell('15'),
-      quotePowerShell('--scenario'),
-      quotePowerShell('steady-state-current-plus-next')
+      quotePowerShell('mprr-windows-zero-copy-dual-packet-bridge-smoke')
     ].join(' ')}`;
 
     const result = runPowerShell(command);

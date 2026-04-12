@@ -6,6 +6,11 @@ const { spawnSync } = require('node:child_process');
 
 const repoRoot = path.resolve(path.dirname(fs.realpathSync.native(__filename)), '..');
 const selfTestSurfaceScript = path.join(repoRoot, 'scripts', 'startReviewCaptureSelfTestSurface.js');
+const packetHarnessGeneratorScript = path.join(
+  repoRoot,
+  'scripts',
+  'runReviewCaptureWindowsZeroCopyPacketHarnessGenerator.js'
+);
 const projectPath = path.join(
   repoRoot,
   'tools',
@@ -29,7 +34,7 @@ const defaultOutputRoot = '/mnt/e/MPRR/review-capture-self-test-surface/windows-
 
 function usage() {
   return [
-    'Usage: node scripts/runReviewCaptureWindowsZeroCopyShortRing.js [--surface-metadata-path <path>] [--ground-truth-ledger-path <path>] [--output-dir <path>] [--attempt-id <id>] [--scenario <id>] [--recovery-fixture-mode <none|mixed>] [--configured-capacity-bytes <n>] [--block-duration-milliseconds <n>] [--packet-count <n>] [--packet-spacing-milliseconds <n>] [--packet-payload-bytes <n>] [--persistence-delay-milliseconds <n>] [--persistence-hold-until-active-block-id <n>] [--pressure-harness-enabled] [--json] [--help]',
+    'Usage: node scripts/runReviewCaptureWindowsZeroCopyShortRing.js [--surface-metadata-path <path>] [--ground-truth-ledger-path <path>] [--packet-harness-manifest-path <path>] [--input-provisioning-mode <generator-cli|legacy-compatibility>] [--payload-source-mode <generated-synthetic|prerecorded-playback>] [--payload-corpus-id <id>] [--payload-corpus-root <path>] [--rate-profile-id <id>] [--output-dir <path>] [--attempt-id <id>] [--scenario <id>] [--recovery-fixture-mode <none|mixed>] [--configured-capacity-bytes <n>] [--block-duration-milliseconds <n>] [--packet-count <n>] [--packet-spacing-milliseconds <n>] [--packet-payload-bytes <n>] [--persistence-delay-milliseconds <n>] [--persistence-hold-until-active-block-id <n>] [--pressure-harness-enabled] [--json] [--help]',
     '',
     'Retain one Windows-hosted short-packet zero-copy ring proof with governed lifecycle scenarios, logical block descriptors, current-plus-next pinning, staged spool artifacts, persistence-journal receipts, recovery classification, replay-oriented action-log retention, and the governed dual-packet export bridge.'
   ].join('\n');
@@ -41,6 +46,12 @@ function parseArgs(argv) {
     json: false,
     surfaceMetadataPath: defaultMetadataPath,
     groundTruthLedgerPath: defaultGroundTruthLedgerPath,
+    packetHarnessManifestPath: null,
+    inputProvisioningMode: 'legacy-compatibility',
+    payloadSourceMode: 'generated-synthetic',
+    payloadCorpusId: 'generated-synthetic-v1',
+    payloadCorpusRoot: null,
+    rateProfileId: 'steady',
     outputDirectory: null,
     attemptId: null,
     scenarioId: 'warmup-current-plus-next',
@@ -81,6 +92,30 @@ function parseArgs(argv) {
     }
     if (current === '--ground-truth-ledger-path') {
       parsed.groundTruthLedgerPath = path.resolve(requireValue('--ground-truth-ledger-path'));
+      continue;
+    }
+    if (current === '--packet-harness-manifest-path') {
+      parsed.packetHarnessManifestPath = path.resolve(requireValue('--packet-harness-manifest-path'));
+      continue;
+    }
+    if (current === '--input-provisioning-mode') {
+      parsed.inputProvisioningMode = requireValue('--input-provisioning-mode');
+      continue;
+    }
+    if (current === '--payload-source-mode') {
+      parsed.payloadSourceMode = requireValue('--payload-source-mode');
+      continue;
+    }
+    if (current === '--payload-corpus-id') {
+      parsed.payloadCorpusId = requireValue('--payload-corpus-id');
+      continue;
+    }
+    if (current === '--payload-corpus-root') {
+      parsed.payloadCorpusRoot = path.resolve(requireValue('--payload-corpus-root'));
+      continue;
+    }
+    if (current === '--rate-profile-id') {
+      parsed.rateProfileId = requireValue('--rate-profile-id');
       continue;
     }
     if (current === '--output-dir') {
@@ -220,6 +255,158 @@ function ensureSurfaceArtifacts(parsed, deps = {}) {
   return { launchedSurface: true };
 }
 
+function writeJson(filePath, value) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.writeFileSync(filePath, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
+}
+
+function readJson(filePath) {
+  return JSON.parse(fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, ''));
+}
+
+function stageProvidedHarnessInputs(packetHarnessManifestPath, harnessInputDirectory) {
+  const manifest = readJson(packetHarnessManifestPath);
+  const manifestDirectory = path.dirname(packetHarnessManifestPath);
+  const schedulePath = path.resolve(manifestDirectory, manifest.plannedArtifacts.schedulePath);
+  const sourceShortPath = path.resolve(manifestDirectory, manifest.plannedArtifacts.shortPacketSourcePath);
+  const sourceLongPath = path.resolve(manifestDirectory, manifest.plannedArtifacts.longPacketSourcePath);
+  const stagedManifestPath = path.join(harnessInputDirectory, path.basename(packetHarnessManifestPath));
+  const stagedSchedulePath = path.join(harnessInputDirectory, path.basename(schedulePath));
+  const stagedShortPath = path.join(harnessInputDirectory, path.basename(sourceShortPath));
+  const stagedLongPath = path.join(harnessInputDirectory, path.basename(sourceLongPath));
+  fs.mkdirSync(harnessInputDirectory, { recursive: true });
+  fs.copyFileSync(packetHarnessManifestPath, stagedManifestPath);
+  fs.copyFileSync(schedulePath, stagedSchedulePath);
+  fs.copyFileSync(sourceShortPath, stagedShortPath);
+  fs.copyFileSync(sourceLongPath, stagedLongPath);
+  return {
+    packetHarnessManifestPath: stagedManifestPath,
+    provisioningMode: 'retained-harness-inputs'
+  };
+}
+
+function buildLegacyCompatibilityPlan(parsed) {
+  const scenarioMetadata = {
+    'warmup-current-plus-next': {
+      description: 'Legacy compatibility warm-up proof inputs.',
+      triggerWindowClass: 'warmup',
+      triggerPacketIndex: 1
+    },
+    'steady-state-current-plus-next': {
+      description: 'Legacy compatibility steady-state proof inputs.',
+      triggerWindowClass: 'steady-state',
+      triggerPacketIndex: 7
+    },
+    'late-steady-state-current-plus-next': {
+      description: 'Legacy compatibility late steady-state proof inputs.',
+      triggerWindowClass: 'late-steady-state',
+      triggerPacketIndex: 16
+    },
+    'boundary-crossing-current-plus-next': {
+      description: 'Legacy compatibility boundary-crossing proof inputs.',
+      triggerWindowClass: 'boundary-crossing',
+      triggerPacketIndex: 8
+    }
+  }[parsed.scenarioId];
+
+  if (!scenarioMetadata) {
+    throw new Error(`Unsupported legacy compatibility scenario: ${parsed.scenarioId}.`);
+  }
+
+  if (parsed.packetCount <= scenarioMetadata.triggerPacketIndex) {
+    throw new Error(
+      `Legacy compatibility scenario ${parsed.scenarioId} requires packetCount > ${scenarioMetadata.triggerPacketIndex}, got ${parsed.packetCount}.`
+    );
+  }
+
+  return {
+    schemaVersion: 'mprr-windows-zero-copy-packet-harness-compatibility-plan-v1',
+    scenarioId: parsed.scenarioId,
+    description: scenarioMetadata.description,
+    triggerWindowClass: scenarioMetadata.triggerWindowClass,
+    framePlacements: Array.from({ length: parsed.packetCount }, (_, index) => ({
+      blockId: Math.floor(index / 3),
+      offsetMilliseconds: (index % 3) * parsed.packetSpacingMilliseconds,
+      triggerEventId:
+        index === scenarioMetadata.triggerPacketIndex ? `${parsed.scenarioId}-compat-trigger` : null,
+      annotationPayloadBytes: parsed.packetPayloadBytes
+    }))
+  };
+}
+
+function preparePacketHarnessInputs(parsed, attemptId, outputDirectory, deps = {}) {
+  const spawnImpl = deps.spawnImpl ?? spawnSync;
+  const harnessInputDirectory = path.join(outputDirectory, 'packet-harness-inputs');
+  if (parsed.packetHarnessManifestPath) {
+    return stageProvidedHarnessInputs(parsed.packetHarnessManifestPath, harnessInputDirectory);
+  }
+
+  if (!['generator-cli', 'legacy-compatibility'].includes(parsed.inputProvisioningMode)) {
+    throw new Error(`Unsupported input provisioning mode: ${parsed.inputProvisioningMode}.`);
+  }
+
+  fs.mkdirSync(harnessInputDirectory, { recursive: true });
+  const generatorArgs = [
+    packetHarnessGeneratorScript,
+    '--output-dir',
+    harnessInputDirectory,
+    '--attempt-id',
+    `${attemptId}-packet-harness`,
+    '--scenario',
+    parsed.scenarioId,
+    '--block-duration-milliseconds',
+    String(parsed.blockDurationMilliseconds),
+    '--payload-source-mode',
+    parsed.payloadSourceMode,
+    '--payload-corpus-id',
+    parsed.payloadCorpusId,
+    '--rate-profile-id',
+    parsed.rateProfileId,
+    '--json'
+  ];
+
+  if (parsed.payloadCorpusRoot) {
+    generatorArgs.push('--payload-corpus-root', parsed.payloadCorpusRoot);
+  }
+
+  if (parsed.inputProvisioningMode === 'legacy-compatibility') {
+    const compatibilityPlanPath = path.join(harnessInputDirectory, 'compatibility-plan.json');
+    writeJson(compatibilityPlanPath, buildLegacyCompatibilityPlan(parsed));
+    generatorArgs.push('--compatibility-plan-path', compatibilityPlanPath);
+  }
+
+  const result = spawnImpl('node', generatorArgs, {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    shell: false
+  });
+
+  if ((result.status ?? 1) !== 0) {
+    const stderr = String(result.stderr ?? '').trim();
+    const stdout = String(result.stdout ?? '').trim();
+    throw new Error(
+      stderr || stdout || 'Failed to provision packet-harness inputs for the Windows zero-copy proof.'
+    );
+  }
+
+  const receiptSet = JSON.parse(String(result.stdout ?? '').trim());
+  const scenarioResults = Array.isArray(receiptSet.scenarioResults) ? receiptSet.scenarioResults : [];
+  if (scenarioResults.length !== 1) {
+    throw new Error(
+      `Expected exactly one packet-harness scenario result for ${parsed.scenarioId}, found ${scenarioResults.length}.`
+    );
+  }
+
+  const scenarioResult = scenarioResults[0];
+  return {
+    packetHarnessManifestPath: path.join(
+      String(scenarioResult.outputDirectory),
+      String(scenarioResult.manifestPath)
+    ),
+    provisioningMode: parsed.inputProvisioningMode
+  };
+}
+
 function buildExecutable(spawnImpl = spawnSync, existsImpl = fs.existsSync) {
   const result = spawnImpl('dotnet', ['build', projectPath, '-nologo'], {
     cwd: repoRoot,
@@ -271,6 +458,7 @@ function normalizeProofSummary(rawSummary) {
     pressureClassificationPath: rawSummary.PressureClassificationPath,
     recoveryClassificationPath: rawSummary.RecoveryClassificationPath,
     sourceShortPacketPath: rawSummary.SourceShortPacketPath,
+    packetHarnessSummary: rawSummary.PacketHarnessSummary ?? null,
     pressureSummary: rawSummary.PressureSummary ?? null,
     recoveryClassificationSummary: rawSummary.RecoveryClassificationSummary ?? null,
     dualPacketBridgeSummary: rawSummary.DualPacketBridgeSummary ?? null,
@@ -285,34 +473,33 @@ function runWindowsProof(parsed, attemptId, outputDirectory, deps = {}) {
   const toWindowsPathImpl = deps.toWindowsPathImpl ?? ((linuxPath) => toWindowsPath(linuxPath, deps.spawnImpl));
   const spawnImpl = deps.spawnImpl ?? spawnSync;
   const builtAssemblyPath = buildExecutableImpl();
+  const packetHarnessInputs = (deps.preparePacketHarnessInputsImpl ?? preparePacketHarnessInputs)(
+    parsed,
+    attemptId,
+    outputDirectory,
+    deps
+  );
 
   const windowsAssemblyPath = toWindowsPathImpl(builtAssemblyPath);
   const windowsSurfaceMetadataPath = toWindowsPathImpl(parsed.surfaceMetadataPath);
   const windowsGroundTruthLedgerPath = toWindowsPathImpl(parsed.groundTruthLedgerPath);
+  const windowsPacketHarnessManifestPath = toWindowsPathImpl(packetHarnessInputs.packetHarnessManifestPath);
   const windowsOutputDirectory = toWindowsPathImpl(outputDirectory);
   const windowsArgs = [
     '--surface-metadata-path',
     windowsSurfaceMetadataPath,
     '--ground-truth-ledger-path',
     windowsGroundTruthLedgerPath,
+    '--packet-harness-manifest-path',
+    windowsPacketHarnessManifestPath,
     '--output-dir',
     windowsOutputDirectory,
     '--attempt-id',
     attemptId,
-    '--scenario',
-    parsed.scenarioId,
     '--recovery-fixture-mode',
     parsed.recoveryFixtureMode,
     '--configured-capacity-bytes',
     String(parsed.configuredCapacityBytes),
-    '--block-duration-milliseconds',
-    String(parsed.blockDurationMilliseconds),
-    '--packet-count',
-    String(parsed.packetCount),
-    '--packet-spacing-milliseconds',
-    String(parsed.packetSpacingMilliseconds),
-    '--packet-payload-bytes',
-    String(parsed.packetPayloadBytes),
     '--persistence-delay-milliseconds',
     String(parsed.persistenceDelayMilliseconds),
     '--persistence-hold-until-active-block-id',
@@ -341,7 +528,10 @@ function runWindowsProof(parsed, attemptId, outputDirectory, deps = {}) {
     );
   }
 
-  return normalizeProofSummary(JSON.parse(String(result.stdout ?? '').trim()));
+  return {
+    ...normalizeProofSummary(JSON.parse(String(result.stdout ?? '').trim())),
+    packetHarnessProvisioningMode: packetHarnessInputs.provisioningMode
+  };
 }
 
 function main(argv = process.argv.slice(2), deps = {}) {
@@ -394,6 +584,7 @@ module.exports = {
   ensureSurfaceArtifacts,
   main,
   parseArgs,
+  preparePacketHarnessInputs,
   projectPath,
   resolveAttemptId,
   resolveOutputDirectory,

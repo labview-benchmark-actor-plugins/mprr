@@ -611,7 +611,19 @@ That branch closes `MPRR-REQ-118`. The stricter `MPRR-REQ-120` promotion is
 still reserved for one explicit authoritative run against the governed
 `E:\MPRR\review-capture-self-test-surface\packet-harness-storage-pressure`
 target using the default `100 GB` remaining threshold and the governed
-`150 MB/s` benchmark profile.
+`150 MB/s` benchmark profile. The next implemented branch keeps the public
+entry point at `npm run review:capture:self-test:windows-zero-copy-short-ring`
+but moves the ring proof tool fully behind the packet-harness boundary. The
+ring executable now consumes one staged `packet-harness-manifest.json`,
+`packet-harness-schedule.json`, `source-short.tdms`, and `source-long.tdms`
+instead of synthesizing packet schedules internally. The default public
+short-ring proof remains authoritative by provisioning a governed
+legacy-compatibility harness plan through the generator CLI, while direct
+governed generator manifests remain lighter non-authoritative proof surfaces
+that still verify manifest consumption, export-lineage preservation, and
+pressure-package compatibility. That branch closes `MPRR-REQ-119`. The next
+remaining lower-layer gate is still `MPRR-REQ-111`, which needs one real live
+long-packet pressure proof beneath the same bounded-memory substrate.
 
 ## Agent-Operated Workflow
 
