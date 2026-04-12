@@ -603,6 +603,15 @@ command `npm run fixture:vihs:proof:real-attempt-streaming-consolidation`.
 It packages the preserved raw replay boundary, the portable replay outcome,
 and the ready-from-zero visibility evidence into one retained portability
 proof receipt under the attempt root.
+The next live-operator trust correction now lives in
+`docs/architecture/adr/ADR-0039-real-vm-live-progress-surface-hard-gate-and-published-binary-boundary.md`
+and
+`docs/architecture/roadmaps/real-vm-live-progress-surface-hard-gate-roadmap.md`.
+That slice responds to the real attempt where Windows application control
+blocked `ReviewCaptureLiveProgressSurface.dll` from the repo-local debug
+output while the lane still continued. The governed follow-on is now split
+into four branches: fail-closed live-progress gating, blocked-launch evidence,
+published Windows binary launch boundary, and proof or gate-promotion.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one
