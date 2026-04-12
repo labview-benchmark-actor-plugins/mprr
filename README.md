@@ -687,6 +687,12 @@ retains the governed frame-start general payload capability, frame-end header
 event summary plus authoritative payload event detail, long-packet header
 payload-size field, byte-equivalent packet-derived image reconstruction
 boundary, and in-band synchronization-pattern placement for both streams.
+The next implemented branch in that roadmap is now
+`npm run review:capture:self-test:successor-benchmark-overlay-retention-contract`,
+which retains the first `1 Hz` benchmark overlay contract, authority limited
+to Windows-host CPU and RAM plus the governed active capture-volume, explicit
+`fresh` versus `carried-forward` semantics, and time-based segmentation plus
+storage-budget-based eviction for continuous measurement retention.
 The first roadmap stops at the capture or storage substrate and deterministic
 agent-feedback reader path; the dashboard remains a planned consumer rather
 than part of the first implementation slice.

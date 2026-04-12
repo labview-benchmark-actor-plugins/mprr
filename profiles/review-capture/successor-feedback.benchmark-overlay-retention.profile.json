@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "mprr-successor-feedback-benchmark-overlay-retention-profile-v1",
+  "profileId": "successor-feedback-benchmark-overlay-retention-v1",
+  "profileDescription": "Governed benchmark-overlay and retention contract for successor continuous measurement.",
+  "benchmarkOverlay": {
+    "sampleCadenceHz": 1,
+    "authoritySources": [
+      "windows-host-cpu",
+      "windows-host-ram",
+      "active-capture-volume-active-time",
+      "active-capture-volume-transfer-rate",
+      "active-capture-volume-available-storage"
+    ],
+    "freshnessSemantics": {
+      "measuredState": "fresh",
+      "propagatedState": "carried-forward",
+      "requiresExplicitStateTag": true
+    }
+  },
+  "retentionPolicy": {
+    "segmentationMode": "time-based",
+    "segmentDurationSeconds": 10,
+    "evictionMode": "storage-budget-based",
+    "storageBudgetScope": "successor-artifact-root",
+    "evictionPolicy": "delete-oldest-sealed-segment-first",
+    "requiresRetentionReceipt": true
+  }
+}
