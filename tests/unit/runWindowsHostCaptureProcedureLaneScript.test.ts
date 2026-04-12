@@ -287,6 +287,17 @@ describe('runWindowsHostCaptureProcedureLane script', () => {
           shortPacketAnalysisSummaryPath: 'short-packet-analysis-summary.json',
           shortPacketCount: 491,
           longPacketCount: 243
+        }),
+        runReviewCaptureRealAttemptStreamingConsolidationImpl: () => ({
+          attempted: true,
+          status: 'completed',
+          portabilityOutcome: 'authoritative',
+          mergeAuthorityClass: 'authoritative-merge',
+          verificationOutcome: 'authoritative',
+          consolidatedArtifactPath: path.join(outputDirectory, 'consolidated.tdms'),
+          consolidationReceiptPath: 'dual-packet-consolidation-receipt.json',
+          verificationReceiptPath: 'dual-packet-verification-receipt.json',
+          reason: null
         })
       }
     );
@@ -323,6 +334,15 @@ describe('runWindowsHostCaptureProcedureLane script', () => {
         shortPacketAnalysisSummaryPath: 'short-packet-analysis-summary.json',
         shortPacketCount: 491,
         longPacketCount: 243
+      },
+      postSealConsolidation: {
+        portabilityOutcome: 'authoritative',
+        status: 'completed',
+        mergeAuthorityClass: 'authoritative-merge',
+        verificationOutcome: 'authoritative',
+        consolidationReceiptPath: 'dual-packet-consolidation-receipt.json',
+        verificationReceiptPath: 'dual-packet-verification-receipt.json',
+        consolidatedArtifactPath: 'consolidated.tdms'
       }
     });
 
@@ -341,7 +361,83 @@ describe('runWindowsHostCaptureProcedureLane script', () => {
     );
     expect(receipt.files.shortPacketPath).toBe(path.join(outputDirectory, 'short.tdms'));
     expect(receipt.files.longPacketPath).toBe(path.join(outputDirectory, 'long.tdms'));
+    expect(receipt.files.postSealConsolidationReceiptPath).toBe(
+      path.join(outputDirectory, 'dual-packet-consolidation-receipt.json')
+    );
+    expect(receipt.files.postSealVerificationReceiptPath).toBe(
+      path.join(outputDirectory, 'dual-packet-verification-receipt.json')
+    );
+    expect(receipt.files.consolidatedPacketPath).toBe(path.join(outputDirectory, 'consolidated.tdms'));
     expect(fs.existsSync(receipt.files.receiptPath)).toBe(true);
+  });
+
+  it('classifies deferred portability explicitly when the raw replay boundary is not authoritative', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-windows-host-capture-deferred-'));
+    const outputDirectory = path.join(tempRoot, 'attempt-output');
+    const sessionReceiptPath = path.join(
+      tempRoot,
+      'sessions',
+      'vihs-windows-host-capture-deferred-session.json'
+    );
+    fs.mkdirSync(path.dirname(sessionReceiptPath), { recursive: true });
+    fs.writeFileSync(
+      sessionReceiptPath,
+      `${JSON.stringify({
+        operatorEventRecorder: {
+          sessionReceiptPath: path.join(outputDirectory, 'operator-event-recorder-session.json')
+        }
+      })}\n`,
+      'utf8'
+    );
+
+    const receipt = runWindowsHostCaptureProcedureLane(
+      {
+        procedureProfilePath: '/tmp/vihs-windows-host-capture-procedure-profile.json',
+        phase: 'stop',
+        sessionReceiptPath
+      },
+      {
+        loadProcedureProfileImpl: () => buildHostCaptureProfile(),
+        stopVmAttemptReviewCaptureImpl: () => ({
+          attemptId: 'vihs-windows-host-capture-deferred',
+          outputDirectory,
+          manifestPath: path.join(outputDirectory, 'run-manifest.json'),
+          videoPath: path.join(outputDirectory, 'review-capture.mp4'),
+          frameCount: 20,
+          authorityStatus: 'authoritative',
+          finalStatus: 'sealed'
+        }),
+        stopVmAttemptOperatorEventRecorderImpl: () => ({
+          authorityStatus: 'authoritative',
+          status: 'sealed',
+          shutdownStatus: 'clean',
+          files: {
+            finalReceiptPath: path.join(
+              outputDirectory,
+              'operator-event-recorder',
+              'operator-event-recorder-final.json'
+            )
+          }
+        }),
+        runReviewCaptureRealAttemptDualPacketExportImpl: () => ({
+          status: 'completed',
+          authoritativeOutcome: 'non-authoritative',
+          reason: 'source-attempt-non-authoritative'
+        })
+      }
+    );
+
+    expect(receipt.authorityStatus).toBe('non-authoritative');
+    expect(receipt.postSealConsolidation).toMatchObject({
+      portabilityOutcome: 'deferred',
+      status: 'deferred',
+      reason: 'raw-replay-boundary-non-authoritative',
+      mergeAuthorityClass: 'deferred-portability',
+      verificationOutcome: 'deferred'
+    });
+    expect(receipt.files.postSealConsolidationReceiptPath).toBeNull();
+    expect(receipt.files.postSealVerificationReceiptPath).toBeNull();
+    expect(receipt.files.consolidatedPacketPath).toBeNull();
   });
 
   it('fails closed on unsupported procedure phases', () => {

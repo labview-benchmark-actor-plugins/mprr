@@ -366,6 +366,46 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane stop seal visibility', 
           shortPacketCount: 203,
           longPacketCount: 100
         })),
+        runReviewCaptureRealAttemptStreamingConsolidationImpl: vi.fn((options: Record<string, unknown>) => {
+          updateVmLiveProgressState(options.statePath as string, (state: any) => {
+            state.summary = 'Post-seal consolidation: verifying bounded-memory portable replay eta<=3s (S)';
+            state.overallStatus = 'running';
+            state.currentPhase = {
+              id: 'post-seal-consolidation',
+              label: 'Post-seal consolidation',
+              status: 'running',
+              detail: 'verifying bounded-memory portable replay eta<=3s (S)',
+              progressPercent: 88
+            };
+            const stage = state.stages.find((entry: any) => entry.id === 'post-seal-consolidation');
+            if (stage) {
+              stage.status = 'running';
+              stage.detail = 'verifying bounded-memory portable replay eta<=3s (S)';
+              stage.progressPercent = 88;
+            }
+            return state;
+          });
+          updateVmLiveProgressState(options.statePath as string, (state: any) => {
+            const stage = state.stages.find((entry: any) => entry.id === 'post-seal-consolidation');
+            if (stage) {
+              stage.status = 'completed';
+              stage.detail = 'Merge status: verified. ETA 0s. Portability outcome: authoritative.';
+              stage.progressPercent = 100;
+            }
+            return state;
+          });
+          return {
+            attempted: true,
+            status: 'completed',
+            portabilityOutcome: 'authoritative',
+            mergeAuthorityClass: 'authoritative-merge',
+            verificationOutcome: 'authoritative',
+            consolidatedArtifactPath: path.join(tempRoot, 'kickoff-output', 'consolidated.tdms'),
+            consolidationReceiptPath: 'dual-packet-consolidation-receipt.json',
+            verificationReceiptPath: 'dual-packet-verification-receipt.json',
+            reason: null
+          };
+        }),
         killImpl: vi.fn()
       }
     );
@@ -381,6 +421,7 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane stop seal visibility', 
     expect(progressState.currentPhase.label).toBe('Stop and cleanup complete');
     expect(progressState.currentPhase.status).toBe('completed');
     expect(progressState.currentPhase.detail).toContain('Review-capture sealing');
+    expect(progressState.currentPhase.detail).toContain('portable replay completed authoritatively');
     expect(progressState.operatorAction.status).toBe('complete');
     expect(
       progressState.stages.find((stage: any) => stage.id === 'review-capture-stop')?.status
@@ -388,6 +429,12 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane stop seal visibility', 
     expect(
       progressState.stages.find((stage: any) => stage.id === 'operator-event-recorder-stop')?.status
     ).toBe('completed');
+    expect(
+      progressState.stages.find((stage: any) => stage.id === 'post-seal-consolidation')?.status
+    ).toBe('completed');
+    expect(
+      progressState.stages.find((stage: any) => stage.id === 'post-seal-consolidation')?.detail
+    ).toContain('Portability outcome: authoritative');
     expect(progressState.stages.find((stage: any) => stage.id === 'cleanup')?.status).toBe(
       'completed'
     );

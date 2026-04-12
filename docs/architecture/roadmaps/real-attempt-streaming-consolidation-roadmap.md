@@ -93,7 +93,18 @@ replace `short.tdms` or `long.tdms` as the primary retained evidence.
    paths, and the visible post-stop progress surface reports real-attempt
    post-seal consolidation phase, progress, and ETA honestly.
    Current retained slice:
-   Not yet implemented.
+   Implemented in
+   `scripts/runWindowsHostCaptureProcedureLane.js`,
+   `scripts/runVirtualBoxVmGuestCaptureProcedureLane.js`,
+   `scripts/runVirtualBoxVmGuestReadyFromZeroProcedureLane.js`,
+   `scripts/runReviewCaptureRealAttemptStreamingConsolidation.js`,
+   `tests/unit/runWindowsHostCaptureProcedureLaneScript.test.ts`,
+   `tests/unit/runVirtualBoxVmGuestCaptureProcedureLaneScript.test.ts`, and
+   `tests/unit/runVirtualBoxVmGuestReadyFromZeroStopSealVisibilityScript.test.ts`.
+   The real stop and cleanup receipts now retain explicit portability outcome
+   and artifact paths, raw replay remains the authority floor, deferred
+   portability is explicit instead of silent, and the visible progress surface
+   publishes the real-attempt `post-seal-consolidation` phase honestly.
 
 5. `feature/real-attempt-streaming-consolidation-proof`
    Requirements:
@@ -106,7 +117,7 @@ replace `short.tdms` or `long.tdms` as the primary retained evidence.
    authoritative, non-authoritative, failed, or deferred while preserving the
    raw replay boundary.
    Current retained slice:
-   Not yet implemented.
+   Not yet implemented. This is now the next branch.
 
 ## Notes
 

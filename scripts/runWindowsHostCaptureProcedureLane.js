@@ -16,6 +16,10 @@ const {
   runReviewCaptureRealAttemptDualPacketExport
 } = require('./runReviewCaptureRealAttemptDualPacketExport.js');
 const {
+  buildDeferredPortabilityResult,
+  runReviewCaptureRealAttemptStreamingConsolidation
+} = require('./runReviewCaptureRealAttemptStreamingConsolidation.js');
+const {
   enforceFixtureSelfTestGate,
   summarizeFixtureSelfTestGate
 } = require('./enforceFixtureSelfTestGate.js');
@@ -321,6 +325,11 @@ function runWindowsHostCaptureProcedureLane(parsed, deps = {}) {
     deps.stopVmAttemptOperatorEventRecorderImpl ?? stopVmAttemptOperatorEventRecorder;
   const runReviewCaptureRealAttemptDualPacketExportImpl =
     deps.runReviewCaptureRealAttemptDualPacketExportImpl ?? runReviewCaptureRealAttemptDualPacketExport;
+  const runReviewCaptureRealAttemptStreamingConsolidationImpl =
+    deps.runReviewCaptureRealAttemptStreamingConsolidationImpl
+      ?? runReviewCaptureRealAttemptStreamingConsolidation;
+  const buildDeferredPortabilityResultImpl =
+    deps.buildDeferredPortabilityResultImpl ?? buildDeferredPortabilityResult;
   const captureSessionReceipt = readJson(options.sessionReceiptPath, deps);
   const operatorEventRecorderSessionPath =
     captureSessionReceipt.operatorEventRecorder?.sessionReceiptPath ??
@@ -358,6 +367,49 @@ function runWindowsHostCaptureProcedureLane(parsed, deps = {}) {
         deps
       )
     : null;
+  const postSealConsolidation = dualPacketExportReceipt?.authoritativeOutcome === 'authoritative'
+    && finalReceipt.outputDirectory
+    ? (() => {
+        try {
+          return runReviewCaptureRealAttemptStreamingConsolidationImpl(
+            {
+              inputDirectory: finalReceipt.outputDirectory,
+              outputDirectory: finalReceipt.outputDirectory,
+              attemptId: finalReceipt.attemptId,
+              statePath: null
+            },
+            deps
+          );
+        } catch (error) {
+          return {
+            attempted: true,
+            status: 'error',
+            attemptId: finalReceipt.attemptId,
+            inputDirectory: finalReceipt.outputDirectory,
+            outputDirectory: finalReceipt.outputDirectory,
+            statePath: null,
+            portabilityOutcome: 'failed',
+            reason: error instanceof Error ? error.message : String(error),
+            mergeAuthorityClass: 'failed-merge',
+            verificationOutcome: 'failed',
+            consolidatedArtifactPath: null,
+            consolidationReceiptPath: null,
+            verificationReceiptPath: null
+          };
+        }
+      })()
+    : buildDeferredPortabilityResultImpl(
+        {
+          attemptId: finalReceipt.attemptId,
+          inputDirectory: finalReceipt.outputDirectory,
+          outputDirectory: finalReceipt.outputDirectory,
+          statePath: null
+        },
+        dualPacketExportReceipt
+          ? 'raw-replay-boundary-non-authoritative'
+          : 'raw-replay-boundary-unavailable',
+        deps
+      );
   const receiptPath = path.join(finalReceipt.outputDirectory, stopProcedureReceiptFileName);
   const authorityStatus = combineAuthorityStatuses(
     finalReceipt.authorityStatus ?? null,
@@ -397,7 +449,16 @@ function runWindowsHostCaptureProcedureLane(parsed, deps = {}) {
       shortPacketPath:
         dualPacketExportReceipt ? path.join(finalReceipt.outputDirectory, 'short.tdms') : null,
       longPacketPath:
-        dualPacketExportReceipt ? path.join(finalReceipt.outputDirectory, 'long.tdms') : null
+        dualPacketExportReceipt ? path.join(finalReceipt.outputDirectory, 'long.tdms') : null,
+      postSealConsolidationReceiptPath:
+        postSealConsolidation?.consolidationReceiptPath
+          ? path.join(finalReceipt.outputDirectory, postSealConsolidation.consolidationReceiptPath)
+          : null,
+      postSealVerificationReceiptPath:
+        postSealConsolidation?.verificationReceiptPath
+          ? path.join(finalReceipt.outputDirectory, postSealConsolidation.verificationReceiptPath)
+          : null,
+      consolidatedPacketPath: postSealConsolidation?.consolidatedArtifactPath ?? null
     },
     operatorWorkflow: options.procedureProfile.operatorWorkflow,
     lowerLayerSelfTestGate: null,
@@ -451,7 +512,19 @@ function runWindowsHostCaptureProcedureLane(parsed, deps = {}) {
           shortPacketCount: dualPacketExportReceipt.shortPacketCount ?? null,
           longPacketCount: dualPacketExportReceipt.longPacketCount ?? null
         }
-      : null
+      : null,
+    postSealConsolidation: {
+      portabilityOutcome: postSealConsolidation.portabilityOutcome,
+      status: postSealConsolidation.status,
+      reason: postSealConsolidation.reason ?? null,
+      mergeAuthorityClass: postSealConsolidation.mergeAuthorityClass ?? null,
+      verificationOutcome: postSealConsolidation.verificationOutcome ?? null,
+      consolidationReceiptPath: postSealConsolidation.consolidationReceiptPath ?? null,
+      verificationReceiptPath: postSealConsolidation.verificationReceiptPath ?? null,
+      consolidatedArtifactPath: postSealConsolidation.consolidatedArtifactPath
+        ? path.basename(postSealConsolidation.consolidatedArtifactPath)
+        : null
+    }
   };
 
   writeJson(receiptPath, procedureReceipt, deps);
