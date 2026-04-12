@@ -313,6 +313,26 @@ function summarizePreparationReceipt(receipt) {
   };
 }
 
+function findOperatorControlDispositionReason(candidates = []) {
+  const values = Array.isArray(candidates) ? candidates : [candidates];
+  return values.find(
+    (value) =>
+      typeof value === 'string'
+      && (
+        value.startsWith('operator-control-stop-requested')
+        || value.startsWith('operator-control-abort-requested')
+      )
+  ) ?? null;
+}
+
+function isOperatorControlStopReason(reason) {
+  return typeof reason === 'string' && reason.startsWith('operator-control-stop-requested');
+}
+
+function isOperatorControlAbortReason(reason) {
+  return typeof reason === 'string' && reason.startsWith('operator-control-abort-requested');
+}
+
 function summarizeOperatorControlSession(sessionReceipt, deps = {}) {
   if (!sessionReceipt) {
     return null;
@@ -1131,6 +1151,62 @@ function cleanupKickoffSupportingRuntime(kickoffReceipt, reason, deps = {}) {
   };
 }
 
+function retainStopSealLiveProgressCompletion(
+  progressStatePath,
+  attemptId,
+  procedureLabel,
+  outputDirectory,
+  cleanupSummary,
+  deps = {}
+) {
+  if (!progressStatePath) {
+    return null;
+  }
+
+  return updateVmLiveProgressState(
+    progressStatePath,
+    (state) => {
+      state.overallStatus = 'stopped';
+      state.summary =
+        'Operator stop acknowledged. Review-capture sealing, operator-event transport sealing, and cleanup completed.';
+      setCurrentPhase(state, {
+        id: 'stop-seal-complete',
+        label: 'Stop and cleanup complete',
+        status: 'completed',
+        detail: cleanupSummary,
+        progressPercent: 100
+      });
+      upsertStage(state, 'cleanup', {
+        label: 'Cleanup',
+        status: 'completed',
+        detail: cleanupSummary,
+        progressPercent: 100
+      });
+      setOperatorAction(
+        state,
+        'complete',
+        'Stop handling is complete. Start a fresh zero-lineage attempt when ready.'
+      );
+      pushLiveProgressEvent(
+        state,
+        'Operator stop acknowledged. Sealing and cleanup completed.',
+        'info'
+      );
+      return state;
+    },
+    {
+      initialState: buildInitialVmLiveProgressState({
+        attemptId,
+        laneId: 'virtualbox-vm-guest-ready-from-zero',
+        procedureLabel,
+        windowTitle: `MPRR Live Progress · ${attemptId}`,
+        outputDirectory
+      })
+    },
+    deps
+  );
+}
+
 async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, deps = {}) {
   const options = resolveEffectiveOptions(parsedOptions, deps);
   const runKickoffImpl =
@@ -1302,6 +1378,12 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
     receipt.kickoff = summarizeKickoffReceipt(kickoffReceipt);
     receipt.operatorControl = receipt.operatorControl ?? kickoffReceipt.operatorControl ?? null;
     if (kickoffReceipt.authorityStatus !== 'authoritative') {
+      const operatorDisposition = findOperatorControlDispositionReason(
+        kickoffReceipt.nonAuthoritativeReasons ?? []
+      );
+      if (operatorDisposition) {
+        throw new Error(operatorDisposition);
+      }
       throw new Error(
         `kickoff-not-authoritative: ${(kickoffReceipt.nonAuthoritativeReasons ?? []).join('; ') || 'unknown'}`
       );
@@ -1321,6 +1403,12 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
     receipt.preparation = summarizePreparationReceipt(preparationReceipt);
     receipt.guestReadyReceipt = preparationReceipt.guestReadyReceipt ?? null;
     if (preparationReceipt.authorityStatus !== 'authoritative') {
+      const operatorDisposition = findOperatorControlDispositionReason(
+        preparationReceipt.nonAuthoritativeReasons ?? []
+      );
+      if (operatorDisposition) {
+        throw new Error(operatorDisposition);
+      }
       throw new Error(
         `preparation-not-authoritative: ${(preparationReceipt.nonAuthoritativeReasons ?? []).join('; ') || 'unknown'}`
       );
@@ -1403,7 +1491,7 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
     const reason = error instanceof Error ? error.message : String(error);
     receipt.nonAuthoritativeReasons.push(reason);
     if (receipt.operatorControl?.statePath) {
-      if (reason.startsWith('operator-control-stop-requested')) {
+      if (isOperatorControlStopReason(reason)) {
         finalizeVmOperatorControlSession(
           receipt.operatorControl,
           'sealed',
@@ -1417,7 +1505,7 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
           },
           deps
         );
-      } else if (reason.startsWith('operator-control-abort-requested')) {
+      } else if (isOperatorControlAbortReason(reason)) {
         finalizeVmOperatorControlSession(
           receipt.operatorControl,
           'aborted',
@@ -1451,45 +1539,59 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
       receipt.operatorControl = summarizeOperatorControlSession(receipt.operatorControl, deps);
     }
     if (kickoffReceipt?.progressSurface?.statePath) {
-      updateVmLiveProgressState(
-        kickoffReceipt.progressSurface.statePath,
-        (state) => {
-          state.overallStatus = 'poisoned';
-          state.summary = `Zero-lineage guest-ready control plane poisoned: ${reason}`;
-          setCurrentPhase(state, {
-            id: 'guest-ready-failed',
-            label: 'Guest-ready failed',
-            status: 'failed',
-            detail: reason,
-            progressPercent: 100
-          });
-          upsertStage(state, 'cleanup', {
-            label: 'Cleanup',
-            status: receipt.supportingRuntimeCleanup ? 'completed' : 'pending',
-            detail: receipt.supportingRuntimeCleanup
-              ? 'Supporting kickoff runtime cleanup finished.'
-              : 'Cleanup was not needed because kickoff never became authoritative.',
-            progressPercent: receipt.supportingRuntimeCleanup ? 100 : 0
-          });
-          setOperatorAction(
-            state,
-            'blocked',
-            'The zero-lineage guest-ready control plane poisoned. Start a fresh attempt instead of reusing this lineage.'
-          );
-          pushLiveProgressEvent(state, `Zero-lineage guest-ready control plane poisoned: ${reason}`, 'error');
-          return state;
-        },
-        {
-          initialState: buildInitialVmLiveProgressState({
-            attemptId: options.attemptId,
-            laneId: 'virtualbox-vm-guest-ready-from-zero',
-            procedureLabel: options.procedureProfile.procedureLabel,
-            windowTitle: `MPRR Live Progress · ${options.attemptId}`,
-            outputDirectory: options.outputDirectory
-          })
-        },
-        deps
-      );
+      if (isOperatorControlStopReason(reason)) {
+        const cleanupSummary = receipt.supportingRuntimeCleanup
+          ? 'Review-capture sealing, operator-event transport sealing, and supporting runtime cleanup finished after operator stop.'
+          : 'Operator stop was acknowledged before supporting runtime cleanup was needed.';
+        retainStopSealLiveProgressCompletion(
+          kickoffReceipt.progressSurface.statePath,
+          options.attemptId,
+          options.procedureProfile.procedureLabel,
+          options.outputDirectory,
+          cleanupSummary,
+          deps
+        );
+      } else {
+        updateVmLiveProgressState(
+          kickoffReceipt.progressSurface.statePath,
+          (state) => {
+            state.overallStatus = 'poisoned';
+            state.summary = `Zero-lineage guest-ready control plane poisoned: ${reason}`;
+            setCurrentPhase(state, {
+              id: 'guest-ready-failed',
+              label: 'Guest-ready failed',
+              status: 'failed',
+              detail: reason,
+              progressPercent: 100
+            });
+            upsertStage(state, 'cleanup', {
+              label: 'Cleanup',
+              status: receipt.supportingRuntimeCleanup ? 'completed' : 'pending',
+              detail: receipt.supportingRuntimeCleanup
+                ? 'Supporting kickoff runtime cleanup finished.'
+                : 'Cleanup was not needed because kickoff never became authoritative.',
+              progressPercent: receipt.supportingRuntimeCleanup ? 100 : 0
+            });
+            setOperatorAction(
+              state,
+              'blocked',
+              'The zero-lineage guest-ready control plane poisoned. Start a fresh attempt instead of reusing this lineage.'
+            );
+            pushLiveProgressEvent(state, `Zero-lineage guest-ready control plane poisoned: ${reason}`, 'error');
+            return state;
+          },
+          {
+            initialState: buildInitialVmLiveProgressState({
+              attemptId: options.attemptId,
+              laneId: 'virtualbox-vm-guest-ready-from-zero',
+              procedureLabel: options.procedureProfile.procedureLabel,
+              windowTitle: `MPRR Live Progress · ${options.attemptId}`,
+              outputDirectory: options.outputDirectory
+            })
+          },
+          deps
+        );
+      }
     }
     receipt.poisonedAttemptClassification = classifyZeroLineagePoisonedReceipt(
       {

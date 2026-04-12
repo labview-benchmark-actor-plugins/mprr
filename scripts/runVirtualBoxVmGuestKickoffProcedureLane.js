@@ -1008,6 +1008,10 @@ function buildLowerLayerGateOperatorSummary(fixtureSelfTestGateReceipt) {
   };
 }
 
+function isOperatorControlStopReason(reason) {
+  return typeof reason === 'string' && reason.startsWith('operator-control-stop-requested');
+}
+
 function summarizeOperatorControlSession(operatorControl, deps = {}) {
   if (!operatorControl?.statePath) {
     return null;
@@ -1031,6 +1035,45 @@ function summarizeOperatorControlSession(operatorControl, deps = {}) {
     preKickoffSequence: state?.preKickoffSequence ?? [],
     lowerLayerLiveSelfTest: state?.lowerLayerLiveSelfTest ?? null
   };
+}
+
+function retainStopSealLiveProgressCompletion(options, cleanup, deps = {}) {
+  return updateKickoffLiveProgress(
+    options,
+    (state) => {
+      state.overallStatus = 'stopped';
+      state.summary =
+        'Operator stop acknowledged. Review-capture sealing, operator-event transport sealing, and cleanup completed.';
+      setCurrentPhase(state, {
+        id: 'stop-seal-complete',
+        label: 'Stop and cleanup complete',
+        status: 'completed',
+        detail:
+          'Review-capture sealing, operator-event transport sealing, and poisoned-lineage cleanup completed after operator stop.',
+        progressPercent: 100
+      });
+      upsertStage(state, 'cleanup', {
+        label: 'Cleanup',
+        status: 'completed',
+        detail: `Cleanup finished with VM lineage status ${cleanup.destroyVmLineage?.status ?? 'unknown'}.`,
+        progressPercent: 100
+      });
+      upsertStage(state, 'kickoff', {
+        label: 'Kickoff',
+        status: 'completed',
+        detail: 'Operator stop requested during kickoff. The attempt was sealed and cleaned up.',
+        progressPercent: 100
+      });
+      setOperatorAction(
+        state,
+        'complete',
+        'Stop handling is complete. Start a fresh zero-lineage attempt when ready.'
+      );
+      return state;
+    },
+    deps,
+    'Operator stop acknowledged. Sealing and cleanup completed.'
+  );
 }
 
 function updateOperatorControlState(operatorControl, updater, deps = {}) {
@@ -2258,41 +2301,45 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
         };
     receipt.cleanup = cleanup;
     receipt.completedAt = (deps.now ?? new Date()).toISOString();
-    updateKickoffLiveProgress(
-      options,
-      (state) => {
-        upsertStage(state, 'cleanup', {
-          label: 'Cleanup',
-          status: 'completed',
-          detail: `Cleanup finished with VM lineage status ${cleanup.destroyVmLineage?.status ?? 'unknown'}.`,
-          progressPercent: 100
-        });
-        upsertStage(state, 'kickoff', {
-          label: 'Kickoff',
-          status: 'failed',
-          detail: nonAuthoritativeReason,
-          progressPercent: 100
-        });
-        state.overallStatus = 'poisoned';
-        state.summary = `Kickoff failed: ${nonAuthoritativeReason}`;
-        setCurrentPhase(state, {
-          id: 'kickoff-failed',
-          label: 'Kickoff failed',
-          status: 'failed',
-          detail: nonAuthoritativeReason,
-          progressPercent: 100
-        });
-        setOperatorAction(
-          state,
-          'blocked',
-          'The kickoff attempt poisoned and its VM lineage was destroyed. Start a fresh zero-lineage attempt instead of reusing this lineage.'
-        );
-        return state;
-      },
-      deps,
-      `Kickoff poisoned: ${nonAuthoritativeReason}`,
-      'error'
-    );
+    if (isOperatorControlStopReason(nonAuthoritativeReason)) {
+      retainStopSealLiveProgressCompletion(options, cleanup, deps);
+    } else {
+      updateKickoffLiveProgress(
+        options,
+        (state) => {
+          upsertStage(state, 'cleanup', {
+            label: 'Cleanup',
+            status: 'completed',
+            detail: `Cleanup finished with VM lineage status ${cleanup.destroyVmLineage?.status ?? 'unknown'}.`,
+            progressPercent: 100
+          });
+          upsertStage(state, 'kickoff', {
+            label: 'Kickoff',
+            status: 'failed',
+            detail: nonAuthoritativeReason,
+            progressPercent: 100
+          });
+          state.overallStatus = 'poisoned';
+          state.summary = `Kickoff failed: ${nonAuthoritativeReason}`;
+          setCurrentPhase(state, {
+            id: 'kickoff-failed',
+            label: 'Kickoff failed',
+            status: 'failed',
+            detail: nonAuthoritativeReason,
+            progressPercent: 100
+          });
+          setOperatorAction(
+            state,
+            'blocked',
+            'The kickoff attempt poisoned and its VM lineage was destroyed. Start a fresh zero-lineage attempt instead of reusing this lineage.'
+          );
+          return state;
+        },
+        deps,
+        `Kickoff poisoned: ${nonAuthoritativeReason}`,
+        'error'
+      );
+    }
     receipt.poisonedAttemptClassification = classifyZeroLineagePoisonedReceipt(
       {
         lane: 'kickoff',

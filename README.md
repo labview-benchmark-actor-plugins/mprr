@@ -264,15 +264,18 @@ second upper budget before kickoff, and it also requires the visible
 `MPRR Live Progress` surface to stay explicitly in sealing and cleanup after
 operator `Stop` until review-capture sealing, operator-event transport
 sealing, and cleanup are actually complete.
-The first implementation slice of that follow-on work now lives in
+Its first three implementation slices now live in
 `scripts/vmLiveSelfTestState.js`,
-`scripts/runVirtualBoxVmGuestReadyFromZeroProcedureLane.js`, and
-`tests/unit/vmLiveSelfTestStateScript.test.ts`. It retains one pending
-attempt-scoped stopwatch timing-validation receipt family plus same-attempt
-image-derived, short-packet, and long-packet evidence paths under
-`lower-layer-live-self-test/stopwatch-timing-validation/`, while leaving the
-authoritative fail-closed timing gate and the stronger post-stop live-progress
-visibility as the next branches.
+`scripts/vmLiveStopwatchTimingValidation.js`,
+`scripts/runVirtualBoxVmGuestReadyFromZeroProcedureLane.js`,
+`scripts/runVirtualBoxVmGuestPreparationProcedureLane.js`, and
+`scripts/stopVmAttemptOperatorEventRecorder.js`. The real VM lane now retains
+one authoritative same-attempt stopwatch timing-validation receipt, fails
+closed before kickoff when that receipt is too short, over budget, or
+non-authoritative, and keeps the visible stop path in explicit sealing and
+cleanup with wait-budget detail and ETA until review-capture sealing,
+operator-event transport sealing, and cleanup actually finish. The remaining
+slice on that roadmap is the end-to-end stopwatch and stop-visibility proof.
 The first zero-lineage kickoff step for that guest lane now lives at
 `procedures/vi-history-suite/virtualbox-vm-guest-kickoff.procedure-profile.json`,
 loaded by `scripts/loadProcedureProfile.js` and executed by
@@ -516,14 +519,18 @@ The next follow-on roadmap for that same real VM trust boundary now lives in
 `docs/architecture/adr/ADR-0036-real-vm-stopwatch-timing-validation-and-post-stop-seal-visibility.md`
 and
 `docs/architecture/roadmaps/real-vm-stopwatch-timing-and-seal-visibility-roadmap.md`.
-Its first two slices are now retained in `scripts/vmLiveSelfTestState.js`,
-`scripts/vmLiveStopwatchTimingValidation.js`, and
-`scripts/runVirtualBoxVmGuestReadyFromZeroProcedureLane.js`. The real VM lane
-now retains one authoritative same-attempt stopwatch timing-validation receipt,
-compares image-derived stopwatch progression against same-attempt short-packet
-and long-packet timing evidence, and fails closed before kickoff when that
-receipt is too short, over budget, or non-authoritative. The remaining follow-
-on slice is the missing operator-visible sealing progress after `Stop`.
+Its first three slices are now retained in
+`scripts/vmLiveSelfTestState.js`,
+`scripts/vmLiveStopwatchTimingValidation.js`,
+`scripts/runVirtualBoxVmGuestReadyFromZeroProcedureLane.js`,
+`scripts/runVirtualBoxVmGuestPreparationProcedureLane.js`, and
+`scripts/stopVmAttemptOperatorEventRecorder.js`. The real VM lane now retains
+one authoritative same-attempt stopwatch timing-validation receipt, compares
+image-derived stopwatch progression against same-attempt short-packet and
+long-packet timing evidence, fails closed before kickoff when that receipt is
+too short, over budget, or non-authoritative, and keeps the visible live
+progress surface in explicit sealing and cleanup after `Stop`. The remaining
+follow-on slice is the end-to-end stopwatch and stop-visibility proof.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one

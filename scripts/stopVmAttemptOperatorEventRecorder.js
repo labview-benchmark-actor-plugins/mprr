@@ -187,6 +187,42 @@ function sleepMs(milliseconds) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
 }
 
+function buildWaitBudgetBar(elapsedMs, totalMs, width = 20) {
+  const safeTotalMs = Math.max(1, Number.isFinite(totalMs) ? totalMs : 1);
+  const ratio = Math.min(1, Math.max(0, elapsedMs / safeTotalMs));
+  const filled = Math.round(ratio * width);
+  return `[${'#'.repeat(filled)}${'-'.repeat(Math.max(0, width - filled))}]`;
+}
+
+function deriveOperatorRecorderStopDetail(elapsedMs, waitMs, processState) {
+  const safeElapsedMs = Math.max(0, elapsedMs);
+  const safeWaitMs = Math.max(1, waitMs);
+  const remainingMs = Math.max(0, safeWaitMs - safeElapsedMs);
+  const etaSeconds = Math.ceil(remainingMs / 1000);
+  return `awaiting-recorder-exit eta<=${etaSeconds}s${processState ? ` (${processState})` : ''}`;
+}
+
+function writeOperatorRecorderStopProgress(
+  progressOutput,
+  session,
+  elapsedMs,
+  waitMs,
+  processState
+) {
+  if (!progressOutput || typeof progressOutput.write !== 'function') {
+    return;
+  }
+
+  const safeElapsedMs = Math.max(0, elapsedMs);
+  const safeWaitMs = Math.max(0, waitMs);
+  const remainingMs = Math.max(0, safeWaitMs - safeElapsedMs);
+  const etaSeconds = Math.ceil(remainingMs / 1000);
+  const bar = buildWaitBudgetBar(safeElapsedMs, Math.max(1, safeWaitMs));
+  progressOutput.write(
+    `[operator-event-recorder-stop-progress] ${bar} attempt=${session.attemptId} elapsed=${(safeElapsedMs / 1000).toFixed(1)}s eta<=${etaSeconds}s stage=awaiting-recorder-exit${processState ? ` processState=${processState}` : ''}\n`
+  );
+}
+
 function buildTransportRecorderAssembly(deps = {}) {
   const spawnSyncImpl = deps.spawnSyncImpl ?? spawnSync;
   const existsSyncImpl = deps.existsSyncImpl ?? fs.existsSync;
@@ -289,6 +325,7 @@ function updateOperatorRecorderProgressState(
   status,
   detail,
   deadlineAt,
+  progressPercent,
   deps = {},
   eventMessage = null
 ) {
@@ -305,7 +342,7 @@ function updateOperatorRecorderProgressState(
         label: 'Operator-event transport sealing',
         status,
         detail,
-        progressPercent: status === 'completed' ? 100 : 0
+        progressPercent
       });
       setOperatorAction(
         state,
@@ -316,7 +353,7 @@ function updateOperatorRecorderProgressState(
         label: 'Operator-event transport sealing',
         status,
         detail,
-        progressPercent: status === 'completed' ? 100 : 0,
+        progressPercent,
         deadlineAt: deadlineAt ?? null,
         failureClass:
           status === 'failed' ? 'operator-event-recorder-stop-failed' : null
@@ -361,16 +398,23 @@ function stopVmAttemptOperatorEventRecorder(options, deps = {}) {
     requestedAt: new Date().toISOString(),
     reason: options.reason
   });
+  const progressOutput = options.progressOutput ?? null;
+  const nowMsImpl = deps.nowMsImpl ?? Date.now;
+  const sleepImpl = deps.sleepImpl ?? sleepMs;
+  const progressIntervalMs = Number.isFinite(options.progressIntervalMs)
+    ? Math.max(250, options.progressIntervalMs)
+    : 1000;
   const progressStatePath = options.progressStatePath ?? session.liveProgressStatePath ?? null;
-  const stopRequestedAtMs = Date.now();
+  const stopRequestedAtMs = nowMsImpl();
   const deadline = stopRequestedAtMs + options.waitMs;
   const deadlineAt = new Date(deadline).toISOString();
   updateOperatorRecorderProgressState(
     progressStatePath,
     session,
     'running',
-    'Stop requested and waiting for the detached recorder process to exit.',
+    deriveOperatorRecorderStopDetail(0, options.waitMs, null),
     deadlineAt,
+    0,
     deps,
     'Operator-event recorder stop requested.'
   );
@@ -379,9 +423,35 @@ function stopVmAttemptOperatorEventRecorder(options, deps = {}) {
   const getProcessStateImpl = deps.getProcessStateImpl ?? getProcessState;
   let shutdownStatus = 'clean';
   let shutdownProcessState = getProcessStateImpl(session.processId, deps);
-  while (isProcessRunningImpl(session.processId, deps) && Date.now() <= deadline) {
+  let nextProgressAtMs = stopRequestedAtMs;
+  while (isProcessRunningImpl(session.processId, deps) && nowMsImpl() <= deadline) {
     shutdownProcessState = getProcessStateImpl(session.processId, deps);
-    sleepMs(250);
+    const currentMs = nowMsImpl();
+    const elapsedMs = currentMs - stopRequestedAtMs;
+    const progressPercent = Math.max(
+      0,
+      Math.min(99, Math.round((Math.max(0, elapsedMs) / Math.max(1, options.waitMs)) * 100))
+    );
+    if (progressOutput && currentMs >= nextProgressAtMs) {
+      writeOperatorRecorderStopProgress(
+        progressOutput,
+        session,
+        elapsedMs,
+        options.waitMs,
+        shutdownProcessState
+      );
+      nextProgressAtMs = currentMs + progressIntervalMs;
+    }
+    updateOperatorRecorderProgressState(
+      progressStatePath,
+      session,
+      'running',
+      deriveOperatorRecorderStopDetail(elapsedMs, options.waitMs, shutdownProcessState),
+      deadlineAt,
+      progressPercent,
+      deps
+    );
+    sleepImpl(250);
   }
 
   if (isProcessRunningImpl(session.processId, deps)) {
@@ -486,6 +556,7 @@ function stopVmAttemptOperatorEventRecorder(options, deps = {}) {
       ? `Classifier and transport sealed with ${transportSummary?.packetCount ?? 0} packets.`
       : `Recorder stop remained ${authorityStatus}.`,
     deadlineAt,
+    100,
     deps,
     `Operator-event recorder finalized with ${authorityStatus} authority.`
   );

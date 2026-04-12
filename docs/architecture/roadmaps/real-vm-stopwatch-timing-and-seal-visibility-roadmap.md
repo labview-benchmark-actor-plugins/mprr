@@ -82,6 +82,17 @@ actually complete.
    After `Stop`, the live progress surface shows review-capture sealing,
    operator-event transport sealing, cleanup progress, and ETA instead of
    collapsing early into one final poisoned summary.
+   Current retained slice:
+   `scripts/stopVmAttemptOperatorEventRecorder.js`,
+   `scripts/runVirtualBoxVmGuestPreparationProcedureLane.js`,
+   `scripts/runVirtualBoxVmGuestReadyFromZeroProcedureLane.js`,
+   `scripts/runVirtualBoxVmGuestKickoffProcedureLane.js`,
+   `tests/unit/vmAttemptOperatorEventRecorderScripts.test.ts`, and
+   `tests/unit/runVirtualBoxVmGuestReadyFromZeroStopSealVisibilityScript.test.ts`
+   now retain active operator-event recorder wait-budget progress plus ETA,
+   classify operator stop separately from generic kickoff or preparation
+   failure, and keep the public real-VM live progress surface in explicit
+   sealing and cleanup until the stop path really finishes.
 
 4. `feature/real-vm-stopwatch-seal-proof`
    Requirements:
@@ -104,4 +115,4 @@ actually complete.
 - The stop-path visibility correction is about the operator-facing live
   progress surface, not about adding more terminal-only status text.
 - The next implementation branch on this roadmap is now
-  `feature/real-vm-stop-seal-live-progress-visibility`.
+  `feature/real-vm-stopwatch-seal-proof`.
