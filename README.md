@@ -659,6 +659,18 @@ daemon reachability plus one Docker-reachable VS Code execution context, and
 fails closed when that same-context proof still classifies
 `docker-provider-unavailable`. The next branch in that roadmap is the
 governed repo target and right-click proof.
+The next proposed successor feedback package now lives in
+`docs/architecture/adr/ADR-0041-successor-schema-paired-sealed-segments-and-deterministic-agent-feedback.md`
+and `docs/architecture/roadmaps/successor-schema-feedback-roadmap.md`. That
+package does not reopen governed transport schema `1.0`; it defines one
+successor experimental-mode path for deterministic packet-derived agent
+feedback with paired sealed short and long segments, one `10-second` sealed
+publication target, one in-band synchronization-pattern family, one `1 Hz`
+Windows-host-plus-capture-volume benchmark overlay, packet timestamp as the
+primary lookup key, and screenshot fallback proof once per sealed segment.
+The first roadmap stops at the capture or storage substrate and deterministic
+agent-feedback reader path; the dashboard remains a planned consumer rather
+than part of the first implementation slice.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one
