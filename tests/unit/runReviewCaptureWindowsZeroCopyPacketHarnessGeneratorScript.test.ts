@@ -67,6 +67,8 @@ describe('runReviewCaptureWindowsZeroCopyPacketHarnessGenerator script', () => {
           schedulePath: 'packet-harness-schedule.json',
           manifestPath: 'packet-harness-manifest.json',
           payloadCorpusId: 'generated-synthetic-v1',
+          payloadSourceMode: 'generated-synthetic',
+          verifiedPlaybackFileCount: 0,
           rateProfileId: 'steady'
         });
 
@@ -102,6 +104,7 @@ describe('runReviewCaptureWindowsZeroCopyPacketHarnessGenerator script', () => {
           payloadCorpusId: 'generated-synthetic-v1',
           rateProfileId: 'steady',
           payloadSourceMode: 'generated-synthetic',
+          playbackCorpus: null,
           plannedArtifacts: {
             shortPacketSourcePath: 'source-short.tdms',
             longPacketSourcePath: 'source-long.tdms',

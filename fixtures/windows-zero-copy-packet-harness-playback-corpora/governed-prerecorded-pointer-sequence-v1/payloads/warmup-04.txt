@@ -1,0 +1,2 @@
+warmup frame 04 prerecorded release stabilization sample
+cursor=(171,118) buttons=none context=warmup post-trigger settle

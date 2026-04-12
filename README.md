@@ -593,8 +593,14 @@ which emits real `source-short.tdms`, `source-long.tdms`,
 `packet-harness-schedule.json`, and `packet-harness-manifest.json` for
 `warmup-current-plus-next`, `steady-state-current-plus-next`,
 `late-steady-state-current-plus-next`, and
-`boundary-crossing-current-plus-next` before the later playback-corpus branch
-adds prerecorded sources.
+`boundary-crossing-current-plus-next`. The next implemented branch is
+`npm run review:capture:self-test:windows-zero-copy-packet-harness-playback-corpus`,
+which switches the same governed generator path onto the repo corpus root at
+`fixtures/windows-zero-copy-packet-harness-playback-corpora/governed-prerecorded-pointer-sequence-v1`,
+retains the prerecorded corpus verification facts inside
+`packet-harness-manifest.json`, and fails closed when the referenced corpus is
+missing, byte-drifted, hash-drifted, or not fully described by
+`corpus-manifest.json`.
 
 ## Agent-Operated Workflow
 

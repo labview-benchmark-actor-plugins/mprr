@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using ViHistorySuite.ReviewCaptureTransport;
@@ -28,12 +29,14 @@ internal sealed record CliOptions
     public string ScenarioId { get; init; } = string.Empty;
     public int BlockDurationMilliseconds { get; init; } = 45_000;
     public string PayloadCorpusId { get; init; } = "generated-synthetic-v1";
+    public string? PayloadCorpusRoot { get; init; }
+    public string PayloadSourceMode { get; init; } = "generated-synthetic";
     public string RateProfileId { get; init; } = "steady";
 
     public static string GetUsage()
         => string.Join(
             Environment.NewLine,
-            "Usage: dotnet ReviewCaptureWindowsZeroCopyPacketHarnessGenerator.dll --output-dir <path> --attempt-id <id> --scenario <id> [--block-duration-milliseconds <n>] [--payload-corpus-id <id>] [--rate-profile-id <id>] [--help]",
+            "Usage: dotnet ReviewCaptureWindowsZeroCopyPacketHarnessGenerator.dll --output-dir <path> --attempt-id <id> --scenario <id> [--block-duration-milliseconds <n>] [--payload-source-mode <generated-synthetic|prerecorded-playback>] [--payload-corpus-id <id>] [--payload-corpus-root <path>] [--rate-profile-id <id>] [--help]",
             string.Empty,
             "Retain one governed Windows zero-copy packet-harness generation scenario with source-short.tdms, source-long.tdms, one schedule artifact, and one harness manifest.");
 
@@ -76,6 +79,12 @@ internal sealed record CliOptions
                 case "--payload-corpus-id":
                     parsed = parsed with { PayloadCorpusId = RequireValue("--payload-corpus-id") };
                     break;
+                case "--payload-corpus-root":
+                    parsed = parsed with { PayloadCorpusRoot = Path.GetFullPath(RequireValue("--payload-corpus-root")) };
+                    break;
+                case "--payload-source-mode":
+                    parsed = parsed with { PayloadSourceMode = RequireValue("--payload-source-mode") };
+                    break;
                 case "--rate-profile-id":
                     parsed = parsed with { RateProfileId = RequireValue("--rate-profile-id") };
                     break;
@@ -102,6 +111,20 @@ internal sealed record CliOptions
                 $"Block duration milliseconds must be >= 1000, got {parsed.BlockDurationMilliseconds}.");
         }
 
+        if (!string.Equals(parsed.PayloadSourceMode, "generated-synthetic", StringComparison.Ordinal)
+            && !string.Equals(parsed.PayloadSourceMode, "prerecorded-playback", StringComparison.Ordinal))
+        {
+            throw new ArgumentException(
+                $"Unsupported payload source mode '{parsed.PayloadSourceMode}'. Supported modes: generated-synthetic, prerecorded-playback.");
+        }
+
+        if (string.Equals(parsed.PayloadSourceMode, "prerecorded-playback", StringComparison.Ordinal)
+            && string.IsNullOrWhiteSpace(parsed.PayloadCorpusRoot))
+        {
+            throw new ArgumentException(
+                $"--payload-corpus-root is required for payload source mode '{parsed.PayloadSourceMode}'.");
+        }
+
         return parsed;
     }
 }
@@ -121,7 +144,8 @@ internal static class PacketHarnessGenerator
 
         var scheduleId = $"{scenario.ScenarioId}-schedule-v1";
         var blockDurationTicks = checked((ulong)options.BlockDurationMilliseconds * TicksPerMillisecond);
-        var frames = BuildFrames(scenario, options.BlockDurationMilliseconds, blockDurationTicks);
+        var frameBuild = BuildFrames(options, scenario, options.BlockDurationMilliseconds, blockDurationTicks);
+        var frames = frameBuild.Frames;
         var shortSpecs = BuildShortPacketSpecs(frames);
         var longSpecs = BuildLongPacketSpecs(frames);
 
@@ -135,7 +159,7 @@ internal static class PacketHarnessGenerator
         var schedulePath = Path.Combine(options.OutputDirectory, "packet-harness-schedule.json");
         WriteJson(schedulePath, schedule);
 
-        var manifest = BuildManifestArtifact(options, scheduleId, shortWrite, longWrite);
+        var manifest = BuildManifestArtifact(options, scheduleId, shortWrite, longWrite, frameBuild);
         var manifestPath = Path.Combine(options.OutputDirectory, "packet-harness-manifest.json");
         WriteJson(manifestPath, manifest);
 
@@ -150,6 +174,7 @@ internal static class PacketHarnessGenerator
                 ? "authoritative"
                 : "non-authoritative",
             PayloadCorpusId = options.PayloadCorpusId,
+            PayloadSourceMode = frameBuild.PayloadSourceMode,
             RateProfileId = options.RateProfileId,
             BlockDurationMilliseconds = options.BlockDurationMilliseconds,
             PacketSchemaId = DualPacketTransportSchema.Current.ToString(),
@@ -157,6 +182,8 @@ internal static class PacketHarnessGenerator
             LongPacketSourcePath = "source-long.tdms",
             SchedulePath = "packet-harness-schedule.json",
             ManifestPath = "packet-harness-manifest.json",
+            CorpusManifestPath = frameBuild.PlaybackCorpus?.ManifestPath,
+            VerifiedPlaybackFileCount = frameBuild.PlaybackCorpus?.VerifiedFiles.Length ?? 0,
             ExpectedShortPacketCount = shortWrite.Packets.Length,
             ExpectedLongPacketCount = longWrite.Packets.Length,
             ExpectedShortPacketBytes = shortWrite.Packets.Sum(static packet => (long)packet.PacketSpanBytes),
@@ -171,7 +198,17 @@ internal static class PacketHarnessGenerator
         };
     }
 
-    private static HarnessFrame[] BuildFrames(
+    private static FrameBuildResult BuildFrames(
+        CliOptions options,
+        ScenarioDefinition scenario,
+        int blockDurationMilliseconds,
+        ulong blockDurationTicks)
+        => string.Equals(options.PayloadSourceMode, "prerecorded-playback", StringComparison.Ordinal)
+            ? BuildPlaybackFrames(options, scenario, blockDurationMilliseconds, blockDurationTicks)
+            : BuildGeneratedFrames(options, scenario, blockDurationMilliseconds, blockDurationTicks);
+
+    private static FrameBuildResult BuildGeneratedFrames(
+        CliOptions options,
         ScenarioDefinition scenario,
         int blockDurationMilliseconds,
         ulong blockDurationTicks)
@@ -181,7 +218,7 @@ internal static class PacketHarnessGenerator
         ulong payloadDescriptorId = 10_000;
         foreach (var placement in scenario.FramePlacements)
         {
-            var relativeMilliseconds = checked((long)(placement.BlockId * blockDurationMilliseconds + placement.OffsetMilliseconds));
+            var relativeMilliseconds = checked(placement.BlockId * blockDurationMilliseconds + placement.OffsetMilliseconds);
             var timingTicks64 = checked((ulong)placement.BlockId * blockDurationTicks)
                 + checked((ulong)placement.OffsetMilliseconds * TicksPerMillisecond);
             frames.Add(new HarnessFrame
@@ -196,12 +233,230 @@ internal static class PacketHarnessGenerator
                 TriggerText = placement.TriggerEventId is null
                     ? null
                     : $"{scenario.ScenarioId}-{placement.TriggerEventId}",
-                FramePayload = BuildFramePayload(scenario.ScenarioId, placement.BlockId, placement.OffsetMilliseconds)
+                FramePayload = BuildSyntheticFramePayload(scenario.ScenarioId, placement.BlockId, placement.OffsetMilliseconds)
             });
         }
 
-        return frames.ToArray();
+        return new FrameBuildResult
+        {
+            PayloadSourceMode = options.PayloadSourceMode,
+            Frames = frames.ToArray(),
+            PlaybackCorpus = null
+        };
     }
+
+    private static FrameBuildResult BuildPlaybackFrames(
+        CliOptions options,
+        ScenarioDefinition scenario,
+        int blockDurationMilliseconds,
+        ulong blockDurationTicks)
+    {
+        var selection = LoadPlaybackCorpusSelection(options, scenario);
+        var frames = new List<HarnessFrame>(selection.Frames.Length);
+        ulong frameId = 1;
+        ulong payloadDescriptorId = 10_000;
+        foreach (var frameDefinition in selection.Frames)
+        {
+            var relativeMilliseconds = checked(frameDefinition.ExpectedLogicalBlockId * blockDurationMilliseconds + frameDefinition.ExpectedOffsetMilliseconds);
+            var timingTicks64 = checked((ulong)frameDefinition.ExpectedLogicalBlockId * blockDurationTicks)
+                + checked((ulong)frameDefinition.ExpectedOffsetMilliseconds * TicksPerMillisecond);
+            frames.Add(new HarnessFrame
+            {
+                FrameId = frameId++,
+                PayloadDescriptorId = payloadDescriptorId++,
+                LogicalBlockId = frameDefinition.ExpectedLogicalBlockId,
+                RelativeMilliseconds = relativeMilliseconds,
+                OffsetMilliseconds = frameDefinition.ExpectedOffsetMilliseconds,
+                TimingTicks64 = timingTicks64,
+                TriggerEventId = frameDefinition.ExpectedTriggerEventId,
+                TriggerText = frameDefinition.TriggerText,
+                FramePayload = frameDefinition.PayloadData
+            });
+        }
+
+        return new FrameBuildResult
+        {
+            PayloadSourceMode = options.PayloadSourceMode,
+            Frames = frames.ToArray(),
+            PlaybackCorpus = new PlaybackCorpusSummary
+            {
+                SchemaVersion = selection.SchemaVersion,
+                CorpusId = selection.CorpusId,
+                HashAlgorithm = selection.HashAlgorithm,
+                CorpusRootPath = selection.CorpusRootPath,
+                ManifestPath = selection.ManifestPath,
+                ManifestSha256 = selection.ManifestSha256,
+                VerifiedScenarioId = selection.VerifiedScenarioId,
+                VerifiedFiles = selection.VerifiedFiles
+            }
+        };
+    }
+
+    private static PlaybackCorpusSelection LoadPlaybackCorpusSelection(
+        CliOptions options,
+        ScenarioDefinition scenario)
+    {
+        if (string.IsNullOrWhiteSpace(options.PayloadCorpusRoot))
+        {
+            throw new InvalidOperationException("Playback corpus root is required for prerecorded playback mode.");
+        }
+
+        var corpusRootPath = Path.GetFullPath(Path.Combine(options.PayloadCorpusRoot, options.PayloadCorpusId));
+        if (!Directory.Exists(corpusRootPath))
+        {
+            throw new InvalidOperationException(
+                $"Missing prerecorded playback corpus directory: {corpusRootPath}");
+        }
+
+        var manifestPath = Path.Combine(corpusRootPath, "corpus-manifest.json");
+        if (!File.Exists(manifestPath))
+        {
+            throw new InvalidOperationException(
+                $"Missing prerecorded playback corpus manifest: {manifestPath}");
+        }
+
+        var manifestBytes = File.ReadAllBytes(manifestPath);
+        var manifest = JsonSerializer.Deserialize<PlaybackCorpusManifest>(manifestBytes, JsonOptions.Value)
+            ?? throw new InvalidOperationException($"Failed to deserialize prerecorded playback corpus manifest: {manifestPath}");
+
+        if (!string.Equals(manifest.SchemaVersion, "mprr-windows-zero-copy-packet-harness-playback-corpus-v1", StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"Unsupported prerecorded playback corpus schema '{manifest.SchemaVersion}' in {manifestPath}.");
+        }
+
+        if (!string.Equals(manifest.CorpusId, options.PayloadCorpusId, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"Playback corpus id '{manifest.CorpusId}' does not match requested corpus id '{options.PayloadCorpusId}'.");
+        }
+
+        var scenarioManifest = manifest.Scenarios.SingleOrDefault(candidate =>
+            string.Equals(candidate.ScenarioId, scenario.ScenarioId, StringComparison.Ordinal))
+            ?? throw new InvalidOperationException(
+                $"Playback corpus '{manifest.CorpusId}' does not describe scenario '{scenario.ScenarioId}'.");
+
+        if (scenarioManifest.Frames.Length != scenario.FramePlacements.Length)
+        {
+            throw new InvalidOperationException(
+                $"Playback corpus '{manifest.CorpusId}' scenario '{scenario.ScenarioId}' frame count {scenarioManifest.Frames.Length} does not match governed frame count {scenario.FramePlacements.Length}.");
+        }
+
+        var verifiedFrames = new List<VerifiedPlaybackFrame>(scenarioManifest.Frames.Length);
+        var verifiedFiles = new Dictionary<string, VerifiedPlaybackFile>(StringComparer.Ordinal);
+        for (var index = 0; index < scenario.FramePlacements.Length; index += 1)
+        {
+            var placement = scenario.FramePlacements[index];
+            var frame = scenarioManifest.Frames[index];
+            var expectedFrameOrdinal = index + 1;
+            if (frame.FrameOrdinal != expectedFrameOrdinal)
+            {
+                throw new InvalidOperationException(
+                    $"Playback corpus '{manifest.CorpusId}' scenario '{scenario.ScenarioId}' frame ordinal {frame.FrameOrdinal} does not match expected ordinal {expectedFrameOrdinal}.");
+            }
+
+            if (frame.ExpectedLogicalBlockId != placement.BlockId
+                || frame.ExpectedOffsetMilliseconds != placement.OffsetMilliseconds
+                || !string.Equals(frame.ExpectedTriggerEventId, placement.TriggerEventId, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException(
+                    $"Playback corpus '{manifest.CorpusId}' scenario '{scenario.ScenarioId}' frame {frame.FrameOrdinal} does not match the governed placement definition.");
+            }
+
+            if (placement.TriggerEventId is null && frame.TriggerText is not null)
+            {
+                throw new InvalidOperationException(
+                    $"Playback corpus '{manifest.CorpusId}' scenario '{scenario.ScenarioId}' frame {frame.FrameOrdinal} unexpectedly retained trigger text for a non-trigger frame.");
+            }
+
+            if (placement.TriggerEventId is not null && string.IsNullOrWhiteSpace(frame.TriggerText))
+            {
+                throw new InvalidOperationException(
+                    $"Playback corpus '{manifest.CorpusId}' scenario '{scenario.ScenarioId}' frame {frame.FrameOrdinal} is missing trigger text for governed trigger '{placement.TriggerEventId}'.");
+            }
+
+            if (string.IsNullOrWhiteSpace(frame.PayloadPath)
+                || string.IsNullOrWhiteSpace(frame.PayloadSha256)
+                || frame.PayloadBytes <= 0)
+            {
+                throw new InvalidOperationException(
+                    $"Playback corpus '{manifest.CorpusId}' scenario '{scenario.ScenarioId}' frame {frame.FrameOrdinal} is not fully described by the retained corpus manifest.");
+            }
+
+            var payloadPath = ResolvePathWithinRoot(corpusRootPath, frame.PayloadPath);
+            if (!File.Exists(payloadPath))
+            {
+                throw new InvalidOperationException(
+                    $"Playback corpus '{manifest.CorpusId}' scenario '{scenario.ScenarioId}' referenced missing payload file '{frame.PayloadPath}'.");
+            }
+
+            var payloadData = File.ReadAllBytes(payloadPath);
+            if (payloadData.Length != frame.PayloadBytes)
+            {
+                throw new InvalidOperationException(
+                    $"Playback corpus '{manifest.CorpusId}' scenario '{scenario.ScenarioId}' payload '{frame.PayloadPath}' bytes {payloadData.Length} do not match retained bytes {frame.PayloadBytes}.");
+            }
+
+            var payloadSha256 = ComputeSha256(payloadData);
+            if (!string.Equals(payloadSha256, frame.PayloadSha256, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(
+                    $"Playback corpus '{manifest.CorpusId}' scenario '{scenario.ScenarioId}' payload '{frame.PayloadPath}' hash drifted from the retained manifest.");
+            }
+
+            verifiedFrames.Add(new VerifiedPlaybackFrame
+            {
+                FrameOrdinal = frame.FrameOrdinal,
+                ExpectedLogicalBlockId = frame.ExpectedLogicalBlockId,
+                ExpectedOffsetMilliseconds = frame.ExpectedOffsetMilliseconds,
+                ExpectedTriggerEventId = frame.ExpectedTriggerEventId,
+                TriggerText = frame.TriggerText,
+                PayloadPath = frame.PayloadPath,
+                PayloadSha256 = frame.PayloadSha256,
+                PayloadBytes = frame.PayloadBytes,
+                PayloadData = payloadData
+            });
+
+            verifiedFiles.TryAdd(frame.PayloadPath, new VerifiedPlaybackFile
+            {
+                RelativePath = frame.PayloadPath,
+                PayloadBytes = frame.PayloadBytes,
+                PayloadSha256 = frame.PayloadSha256
+            });
+        }
+
+        return new PlaybackCorpusSelection
+        {
+            SchemaVersion = manifest.SchemaVersion,
+            CorpusId = manifest.CorpusId,
+            HashAlgorithm = manifest.HashAlgorithm,
+            CorpusRootPath = corpusRootPath,
+            ManifestPath = manifestPath,
+            ManifestSha256 = ComputeSha256(manifestBytes),
+            VerifiedScenarioId = scenario.ScenarioId,
+            Frames = verifiedFrames.ToArray(),
+            VerifiedFiles = verifiedFiles.Values.OrderBy(static file => file.RelativePath, StringComparer.Ordinal).ToArray()
+        };
+    }
+
+    private static string ResolvePathWithinRoot(string rootPath, string relativePath)
+    {
+        var fullRootPath = Path.GetFullPath(rootPath);
+        var candidatePath = Path.GetFullPath(Path.Combine(fullRootPath, relativePath));
+        var rootPrefix = fullRootPath.EndsWith(Path.DirectorySeparatorChar)
+            ? fullRootPath
+            : fullRootPath + Path.DirectorySeparatorChar;
+        if (!candidatePath.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                $"Playback corpus file path '{relativePath}' escapes the governed corpus root '{fullRootPath}'.");
+        }
+
+        return candidatePath;
+    }
+
+    private static string ComputeSha256(byte[] data)
+        => Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant();
 
     private static DualPacketSpec[] BuildShortPacketSpecs(IReadOnlyList<HarnessFrame> frames)
     {
@@ -287,7 +542,7 @@ internal static class PacketHarnessGenerator
         return packets.ToArray();
     }
 
-    private static byte[] BuildFramePayload(string scenarioId, long blockId, int offsetMilliseconds)
+    private static byte[] BuildSyntheticFramePayload(string scenarioId, long blockId, int offsetMilliseconds)
     {
         var text = $"{scenarioId}|block={blockId}|offset-ms={offsetMilliseconds}";
         return Encoding.UTF8.GetBytes(text.PadRight(512, '#'));
@@ -381,7 +636,8 @@ internal static class PacketHarnessGenerator
         CliOptions options,
         string scheduleId,
         DualPacketStreamWriteResult shortWrite,
-        DualPacketStreamWriteResult longWrite)
+        DualPacketStreamWriteResult longWrite,
+        FrameBuildResult frameBuild)
         => new()
         {
             SchemaVersion = "mprr-windows-zero-copy-packet-harness-manifest-v1",
@@ -390,7 +646,7 @@ internal static class PacketHarnessGenerator
             ScheduleId = scheduleId,
             PayloadCorpusId = options.PayloadCorpusId,
             RateProfileId = options.RateProfileId,
-            PayloadSourceMode = "generated-synthetic",
+            PayloadSourceMode = frameBuild.PayloadSourceMode,
             ExpectedShortPacketCount = shortWrite.Packets.Length,
             ExpectedLongPacketCount = longWrite.Packets.Length,
             ExpectedShortPacketBytes = shortWrite.Packets.Sum(static packet => (long)packet.PacketSpanBytes),
@@ -400,7 +656,8 @@ internal static class PacketHarnessGenerator
                 ShortPacketSourcePath = "source-short.tdms",
                 LongPacketSourcePath = "source-long.tdms",
                 SchedulePath = "packet-harness-schedule.json"
-            }
+            },
+            PlaybackCorpus = frameBuild.PlaybackCorpus
         };
 
     private static void WriteJson<TValue>(string filePath, TValue value)
@@ -498,6 +755,88 @@ internal sealed record HarnessFrame
     public required byte[] FramePayload { get; init; }
 }
 
+internal sealed record FrameBuildResult
+{
+    public required string PayloadSourceMode { get; init; }
+    public required HarnessFrame[] Frames { get; init; }
+    public PlaybackCorpusSummary? PlaybackCorpus { get; init; }
+}
+
+internal sealed record PlaybackCorpusSelection
+{
+    public required string SchemaVersion { get; init; }
+    public required string CorpusId { get; init; }
+    public required string HashAlgorithm { get; init; }
+    public required string CorpusRootPath { get; init; }
+    public required string ManifestPath { get; init; }
+    public required string ManifestSha256 { get; init; }
+    public required string VerifiedScenarioId { get; init; }
+    public required VerifiedPlaybackFrame[] Frames { get; init; }
+    public required VerifiedPlaybackFile[] VerifiedFiles { get; init; }
+}
+
+internal sealed record PlaybackCorpusSummary
+{
+    public required string SchemaVersion { get; init; }
+    public required string CorpusId { get; init; }
+    public required string HashAlgorithm { get; init; }
+    public required string CorpusRootPath { get; init; }
+    public required string ManifestPath { get; init; }
+    public required string ManifestSha256 { get; init; }
+    public required string VerifiedScenarioId { get; init; }
+    public required VerifiedPlaybackFile[] VerifiedFiles { get; init; }
+}
+
+internal sealed record VerifiedPlaybackFrame
+{
+    public required int FrameOrdinal { get; init; }
+    public required long ExpectedLogicalBlockId { get; init; }
+    public required int ExpectedOffsetMilliseconds { get; init; }
+    public string? ExpectedTriggerEventId { get; init; }
+    public string? TriggerText { get; init; }
+    public required string PayloadPath { get; init; }
+    public required int PayloadBytes { get; init; }
+    public required string PayloadSha256 { get; init; }
+    public required byte[] PayloadData { get; init; }
+}
+
+internal sealed record VerifiedPlaybackFile
+{
+    public required string RelativePath { get; init; }
+    public required int PayloadBytes { get; init; }
+    public required string PayloadSha256 { get; init; }
+}
+
+internal sealed record PlaybackCorpusManifest
+{
+    public required string SchemaVersion { get; init; }
+    public required string CorpusId { get; init; }
+    public required string Description { get; init; }
+    public required string PayloadEncoding { get; init; }
+    public required string HashAlgorithm { get; init; }
+    public required string GoverningRequirement { get; init; }
+    public required string GoverningAdr { get; init; }
+    public required PlaybackCorpusScenario[] Scenarios { get; init; }
+}
+
+internal sealed record PlaybackCorpusScenario
+{
+    public required string ScenarioId { get; init; }
+    public required PlaybackCorpusFrame[] Frames { get; init; }
+}
+
+internal sealed record PlaybackCorpusFrame
+{
+    public required int FrameOrdinal { get; init; }
+    public required long ExpectedLogicalBlockId { get; init; }
+    public required int ExpectedOffsetMilliseconds { get; init; }
+    public string? ExpectedTriggerEventId { get; init; }
+    public string? TriggerText { get; init; }
+    public required string PayloadPath { get; init; }
+    public required int PayloadBytes { get; init; }
+    public required string PayloadSha256 { get; init; }
+}
+
 internal sealed record PacketHarnessGeneratorReceipt
 {
     public required string SchemaVersion { get; init; }
@@ -507,6 +846,7 @@ internal sealed record PacketHarnessGeneratorReceipt
     public required string OutputDirectory { get; init; }
     public required string AuthoritativeOutcome { get; init; }
     public required string PayloadCorpusId { get; init; }
+    public required string PayloadSourceMode { get; init; }
     public required string RateProfileId { get; init; }
     public required int BlockDurationMilliseconds { get; init; }
     public required string PacketSchemaId { get; init; }
@@ -514,6 +854,8 @@ internal sealed record PacketHarnessGeneratorReceipt
     public required string LongPacketSourcePath { get; init; }
     public required string SchedulePath { get; init; }
     public required string ManifestPath { get; init; }
+    public string? CorpusManifestPath { get; init; }
+    public required int VerifiedPlaybackFileCount { get; init; }
     public required int ExpectedShortPacketCount { get; init; }
     public required int ExpectedLongPacketCount { get; init; }
     public required long ExpectedShortPacketBytes { get; init; }
@@ -530,6 +872,7 @@ internal sealed record PacketHarnessGeneratorReceipt
         outputDirectory = OutputDirectory,
         authoritativeOutcome = AuthoritativeOutcome,
         payloadCorpusId = PayloadCorpusId,
+        payloadSourceMode = PayloadSourceMode,
         rateProfileId = RateProfileId,
         blockDurationMilliseconds = BlockDurationMilliseconds,
         packetSchemaId = PacketSchemaId,
@@ -537,6 +880,8 @@ internal sealed record PacketHarnessGeneratorReceipt
         longPacketSourcePath = LongPacketSourcePath,
         schedulePath = SchedulePath,
         manifestPath = ManifestPath,
+        corpusManifestPath = CorpusManifestPath,
+        verifiedPlaybackFileCount = VerifiedPlaybackFileCount,
         expectedShortPacketCount = ExpectedShortPacketCount,
         expectedLongPacketCount = ExpectedLongPacketCount,
         expectedShortPacketBytes = ExpectedShortPacketBytes,
@@ -581,6 +926,7 @@ internal sealed record PacketHarnessManifestArtifact
     public required long ExpectedShortPacketBytes { get; init; }
     public required long ExpectedLongPacketBytes { get; init; }
     public required PlannedArtifacts PlannedArtifacts { get; init; }
+    public PlaybackCorpusSummary? PlaybackCorpus { get; init; }
 }
 
 internal sealed record TimingBase

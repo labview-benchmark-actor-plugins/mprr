@@ -1,0 +1,2 @@
+warmup frame 02 prerecorded anchor press for governed trigger
+cursor=(142,96) buttons=left-down context=warmup trigger anchor

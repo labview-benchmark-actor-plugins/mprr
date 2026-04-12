@@ -1,0 +1,2 @@
+steady frame 03 prerecorded governed drag trigger capture
+cursor=(255,149) buttons=left-down context=steady trigger midpoint
