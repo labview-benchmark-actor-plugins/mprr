@@ -218,14 +218,14 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
     expect(receipt.failureReason).toBe('desktop-surface-not-ready');
     expect(receipt.preSurfaceClassification).toMatchObject({
       outcome: 'blocked',
-      stage: 'host-shell-or-display-failure',
+      stage: 'host-shell-leakage',
       bootConsoleVisible: true,
       windowsTaskbarVisible: true,
       displayFailureVisible: true
     });
     expect(receipt.remediationSurfaceClassification).toMatchObject({
       outcome: 'blocked',
-      stage: 'host-shell-or-display-failure'
+      stage: 'host-shell-leakage'
     });
     expect(sendHostKeysImpl).toHaveBeenNthCalledWith(
       1,
@@ -282,6 +282,133 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
     expect(sendHostKeysImpl).not.toHaveBeenCalled();
   });
 
+  it('blocks without fullscreen remediation when the VM itself shows one display-failure overlay', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-prep-fallback-vm-display-failure-'));
+    const sendHostKeysImpl = vi.fn();
+
+    const receipt = runVirtualBoxVmGuestPreparationDesktopFallbackActuator(
+      {
+        vmName: 'vi-history-suite-ubuntu-24.04.4',
+        outputDirectory: tempRoot
+      },
+      {
+        moveWindowToPrimaryImpl: () => ({
+          Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
+          Id: 7780
+        }),
+        capturePrimaryMonitorScreenshotImpl: (_vmName: string, outputPath: string) => ({
+          OutputPath: outputPath,
+          CaptureSurface: 'primary-monitor',
+          ScreenPrimary: true
+        }),
+        readWindowsImageOcrImpl: (_imagePath: string, options?: { cropRelativeJson?: { top?: number } }) => {
+          if (options?.cropRelativeJson?.top === 0.88) {
+            return {
+              text: '',
+              width: 1920,
+              height: 144,
+              lines: []
+            };
+          }
+          if (options?.cropRelativeJson?.left === 0.82) {
+            return {
+              text: 'Display failure ...',
+              width: 346,
+              height: 300,
+              lines: []
+            };
+          }
+          return {
+            text:
+              'Ubuntu welcome to Ubuntu Choose your language: English Espanol Display failure Next',
+            width: 1920,
+            height: 1080,
+            lines: []
+          };
+        },
+        sendHostKeysImpl
+      }
+    );
+
+    expect(receipt.status).toBe('blocked');
+    expect(receipt.failureReason).toBe('desktop-surface-not-ready');
+    expect(receipt.preSurfaceClassification).toMatchObject({
+      outcome: 'blocked',
+      stage: 'vm-display-failure-overlay',
+      installerOnboardingVisible: true,
+      displayFailureVisible: true,
+      windowsTaskbarVisible: false,
+      hostShellVisible: false,
+      vmDisplayFailureVisible: true
+    });
+    expect(receipt.remediationSurfaceClassification).toBeNull();
+    expect(sendHostKeysImpl).not.toHaveBeenCalled();
+  });
+
+  it('detects host-shell leakage from cropped OCR even when the full screenshot OCR misses the taskbar', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-prep-fallback-cropped-host-shell-'));
+    const sendHostKeysImpl = vi.fn((_vmName: string, keys: string) => ({
+      Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
+      Keys: keys
+    }));
+
+    const receipt = runVirtualBoxVmGuestPreparationDesktopFallbackActuator(
+      {
+        vmName: 'vi-history-suite-ubuntu-24.04.4',
+        outputDirectory: tempRoot
+      },
+      {
+        moveWindowToPrimaryImpl: () => ({
+          Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
+          Id: 77805
+        }),
+        capturePrimaryMonitorScreenshotImpl: (_vmName: string, outputPath: string) => ({
+          OutputPath: outputPath,
+          CaptureSurface: 'primary-monitor',
+          ScreenPrimary: true
+        }),
+        readWindowsImageOcrImpl: (_imagePath: string, options?: { cropRelativeJson?: { top?: number; left?: number } }) => {
+          if (options?.cropRelativeJson?.top === 0.88) {
+            return {
+              text: 'Search',
+              width: 1920,
+              height: 144,
+              lines: []
+            };
+          }
+          if (options?.cropRelativeJson?.left === 0.82) {
+            return {
+              text: 'Display failure ...',
+              width: 346,
+              height: 300,
+              lines: []
+            };
+          }
+          return {
+            text:
+              'Mount unit for snapd revision 25335. Mounted snaps. Local File Systems. Network Time Synchronization.',
+            width: 1920,
+            height: 1080,
+            lines: []
+          };
+        },
+        sendHostKeysImpl
+      }
+    );
+
+    expect(receipt.status).toBe('blocked');
+    expect(receipt.preSurfaceClassification).toMatchObject({
+      stage: 'host-shell-leakage',
+      displayFailureVisible: true,
+      windowsTaskbarVisible: true,
+      hostShellVisible: true
+    });
+    expect(receipt.remediationSurfaceClassification).toMatchObject({
+      stage: 'host-shell-leakage'
+    });
+    expect(sendHostKeysImpl).toHaveBeenCalledTimes(2);
+  });
+
   it('retries with one fullscreen remediation pass when host-shell leakage contaminates the first screenshot', () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-prep-fallback-remediate-'));
     const sendHostKeysImpl = vi.fn((_vmName: string, keys: string) => ({
@@ -336,7 +463,7 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
 
     expect(receipt.status).toBe('completed');
     expect(receipt.preSurfaceClassification).toMatchObject({
-      stage: 'host-shell-or-display-failure',
+      stage: 'host-shell-leakage',
       hostShellVisible: true
     });
     expect(receipt.remediationSurfaceClassification).toMatchObject({
@@ -418,7 +545,7 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
     expect(receipt.status).toBe('blocked');
     expect(receipt.failureReason).toBe('desktop-surface-not-ready');
     expect(receipt.preSurfaceClassification).toMatchObject({
-      stage: 'host-shell-or-display-failure',
+      stage: 'host-shell-leakage',
       hostShellVisible: true
     });
     expect(receipt.remediationSurfaceClassification).toMatchObject({

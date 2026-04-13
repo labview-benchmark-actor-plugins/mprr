@@ -17,6 +17,19 @@ const defaultFullscreenViewMenuKeys = '%v';
 const defaultFullscreenToggleKeys = 'f';
 const defaultViewMenuSettleMs = 250;
 const defaultFullscreenSettleMs = 1500;
+const notificationPanelCrop = {
+  left: 0.82,
+  top: 0,
+  width: 0.18,
+  height: 0.25
+};
+const bottomTaskbarCrop = {
+  left: 0,
+  top: 0.88,
+  width: 1,
+  height: 0.12
+};
+const supplementalOcrScale = 2;
 
 function usage() {
   return [
@@ -139,10 +152,37 @@ function countRegexMatches(text, pattern) {
   return (String(text ?? '').match(pattern) ?? []).length;
 }
 
-function classifyDesktopFallbackSurfaceReadiness(ocrResult) {
+function buildSupplementalSurfaceOcr(imagePath, readWindowsImageOcrImpl, deps) {
+  return {
+    notificationPanel: readWindowsImageOcrImpl(
+      imagePath,
+      {
+        cropRelativeJson: notificationPanelCrop,
+        scale: supplementalOcrScale
+      },
+      deps
+    ),
+    bottomTaskbar: readWindowsImageOcrImpl(
+      imagePath,
+      {
+        cropRelativeJson: bottomTaskbarCrop,
+        scale: supplementalOcrScale
+      },
+      deps
+    )
+  };
+}
+
+function classifyDesktopFallbackSurfaceReadiness(ocrResult, supplementalOcr = {}) {
   const rawText = String(ocrResult?.text ?? '');
   const normalizedText = normalizeOcrText(rawText);
   const compactText = compactOcrText(rawText);
+  const notificationPanelText = String(supplementalOcr?.notificationPanel?.text ?? '');
+  const normalizedNotificationPanelText = normalizeOcrText(notificationPanelText);
+  const compactNotificationPanelText = compactOcrText(notificationPanelText);
+  const bottomTaskbarText = String(supplementalOcr?.bottomTaskbar?.text ?? '');
+  const normalizedBottomTaskbarText = normalizeOcrText(bottomTaskbarText);
+  const compactBottomTaskbarText = compactOcrText(bottomTaskbarText);
   const unreadable = normalizedText.length < 8;
   const grubVisible =
     normalizedText.includes('try or install ubuntu') ||
@@ -200,20 +240,34 @@ function classifyDesktopFallbackSurfaceReadiness(ocrResult) {
   );
   const installerOnboardingVisible = installerOnboardingMatchCount >= 1;
   const displayFailureVisible =
-    normalizedText.includes('display failure') || compactText.includes('displayfailure');
+    normalizedText.includes('display failure') ||
+    compactText.includes('displayfailure') ||
+    normalizedNotificationPanelText.includes('display failure') ||
+    compactNotificationPanelText.includes('displayfailure');
   const windowsTaskbarVisible =
     normalizedText.includes('q search') ||
     compactText.includes('qsearch') ||
-    compactText.includes('searchdisplayfailure');
-  const hostShellVisible = displayFailureVisible || windowsTaskbarVisible;
+    compactText.includes('searchdisplayfailure') ||
+    normalizedBottomTaskbarText.includes('q search') ||
+    normalizedBottomTaskbarText === 'search' ||
+    compactBottomTaskbarText.includes('qsearch');
+  const hostShellVisible = windowsTaskbarVisible;
+  const vmDisplayFailureVisible = displayFailureVisible && !windowsTaskbarVisible;
   const outcome =
-    unreadable || grubVisible || bootConsoleVisible || installerOnboardingVisible || hostShellVisible
+    unreadable ||
+    grubVisible ||
+    bootConsoleVisible ||
+    installerOnboardingVisible ||
+    hostShellVisible ||
+    vmDisplayFailureVisible
       ? 'blocked'
       : 'success';
   const stage = unreadable
     ? 'blank-or-unreadable'
     : hostShellVisible
-      ? 'host-shell-or-display-failure'
+      ? 'host-shell-leakage'
+    : vmDisplayFailureVisible
+      ? 'vm-display-failure-overlay'
     : installerOnboardingVisible
       ? 'installer-onboarding'
     : grubVisible
@@ -236,7 +290,10 @@ function classifyDesktopFallbackSurfaceReadiness(ocrResult) {
     installerOnboardingVisible,
     installerOnboardingMatchCount,
     grubVisible,
+    notificationPanelText,
+    bottomTaskbarText,
     displayFailureVisible,
+    vmDisplayFailureVisible,
     windowsTaskbarVisible,
     hostShellVisible,
     unreadable,
@@ -247,7 +304,9 @@ function classifyDesktopFallbackSurfaceReadiness(ocrResult) {
       outcome === 'success'
         ? 'The host-visible VM surface is now a terminal-eligible Ubuntu desktop, so the governed desktop fallback is eligible.'
         : hostShellVisible
-          ? 'The host-visible VM surface still shows host-shell leakage or display-failure overlays, so the governed desktop fallback must stay blocked.'
+          ? 'The host-visible VM surface still shows Windows taskbar or host-shell leakage, so the governed desktop fallback must stay blocked.'
+          : vmDisplayFailureVisible
+            ? 'The VM surface itself is reporting one display failure overlay, so the governed desktop fallback must stay blocked until that VM-side regression clears.'
           : installerOnboardingVisible
             ? 'The host-visible VM surface is still in Ubuntu installer onboarding, so the governed desktop fallback must stay blocked until the desktop is truly ready.'
           : 'The host-visible VM surface is not ready for the governed desktop fallback yet.'
@@ -345,7 +404,10 @@ function runVirtualBoxVmGuestPreparationDesktopFallbackActuator(options, deps = 
     persist();
 
     receipt.preScreenshotOcr = readWindowsImageOcrImpl(files.preScreenshotPath, {}, deps);
-    receipt.preSurfaceClassification = classifyDesktopFallbackSurfaceReadiness(receipt.preScreenshotOcr);
+    receipt.preSurfaceClassification = classifyDesktopFallbackSurfaceReadiness(
+      receipt.preScreenshotOcr,
+      buildSupplementalSurfaceOcr(files.preScreenshotPath, readWindowsImageOcrImpl, deps)
+    );
     persist();
 
     let effectiveSurfaceClassification = receipt.preSurfaceClassification;
@@ -410,7 +472,12 @@ function runVirtualBoxVmGuestPreparationDesktopFallbackActuator(options, deps = 
         deps
       );
       receipt.remediationSurfaceClassification = classifyDesktopFallbackSurfaceReadiness(
-        receipt.remediationScreenshotOcr
+        receipt.remediationScreenshotOcr,
+        buildSupplementalSurfaceOcr(
+          files.remediationScreenshotPath,
+          readWindowsImageOcrImpl,
+          deps
+        )
       );
       effectiveSurfaceClassification = receipt.remediationSurfaceClassification;
       persist();
@@ -466,7 +533,10 @@ function runVirtualBoxVmGuestPreparationDesktopFallbackActuator(options, deps = 
     postScreenshotAction.completedAt = captureTimestampImpl();
     postScreenshotAction.result = receipt.postScreenshot;
     receipt.postScreenshotOcr = readWindowsImageOcrImpl(files.postScreenshotPath, {}, deps);
-    receipt.postSurfaceClassification = classifyDesktopFallbackSurfaceReadiness(receipt.postScreenshotOcr);
+    receipt.postSurfaceClassification = classifyDesktopFallbackSurfaceReadiness(
+      receipt.postScreenshotOcr,
+      buildSupplementalSurfaceOcr(files.postScreenshotPath, readWindowsImageOcrImpl, deps)
+    );
 
     receipt.status = 'completed';
     receipt.completedAt = captureTimestampImpl();
