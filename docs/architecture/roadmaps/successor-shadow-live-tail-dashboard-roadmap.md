@@ -98,7 +98,7 @@ can:
 
 4. `feature/successor-shadow-live-tail-lag-gate`
    Status:
-   Planned.
+   Implemented.
    Requirements:
    `MPRR-REQ-180`
    Goal:
@@ -108,6 +108,11 @@ can:
    healthy versus degraded or sealed-only mode on this machine, and fails
    closed when live-tail evidence is missing, stale, over-budget, or
    non-authoritative.
+   Implemented in:
+   `profiles/review-capture/successor-shadow.live-tail-lag-gate.profile.json`,
+   `scripts/loadSuccessorShadowLiveTailLagGateProfile.js`,
+   `scripts/runReviewCaptureSuccessorShadowLiveTailLagGate.js`,
+   and `package.json`.
 
 5. `feature/successor-shadow-live-tail-dashboard-proof`
    Status:
