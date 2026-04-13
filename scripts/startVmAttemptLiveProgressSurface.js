@@ -511,6 +511,58 @@ function writeSurfaceFailureReceipt(context, patch, deps = {}) {
   return payload;
 }
 
+function buildSurfaceFailureContext(session) {
+  return {
+    attemptId: session.attemptId,
+    processId: session.processId,
+    launchMode: session.launchMode,
+    binaryBoundaryClass: session.binaryBoundaryClass,
+    linuxBinaryPath: session.linuxBinaryPath,
+    windowsBinaryPath: session.windowsBinaryPath,
+    publishedBinaryDirectory: session.publishedBinaryDirectory,
+    publishedBinaryManifestPath: session.publishedBinaryManifestPath,
+    windowsPublishedBinaryDirectory: session.windowsPublishedBinaryDirectory,
+    windowsPublishedBinaryManifestPath: session.windowsPublishedBinaryManifestPath,
+    versionIdentity: session.versionIdentity,
+    sourceRevision: session.sourceRevision,
+    sourceTreeState: session.sourceTreeState,
+    runtimeIdentifier: session.runtimeIdentifier,
+    statePath: session.statePath,
+    sessionReceiptPath: session.sessionReceiptPath,
+    readyReceiptPath: session.readyReceiptPath,
+    heartbeatPath: session.heartbeatPath,
+    crashReceiptPath: session.crashReceiptPath,
+    failureReceiptPath: session.failureReceiptPath,
+    launchBoundaryReceiptPath: session.launchBoundaryReceiptPath
+  };
+}
+
+function failClosedSurfaceHealthCheck(session, patch, sessionStatusPatch, deps = {}) {
+  const failureReceipt = writeSurfaceFailureReceipt(
+    buildSurfaceFailureContext(session),
+    patch,
+    deps
+  );
+  updateSurfaceSessionStatus(
+    session.sessionReceiptPath,
+    {
+      ...sessionStatusPatch,
+      lastObservedAtUtc: patch.failedAtUtc
+    },
+    deps
+  );
+  updateLaunchBoundaryStatus(
+    session.launchBoundaryReceiptPath,
+    {
+      status: 'failed',
+      failedAtUtc: patch.failedAtUtc,
+      failureClass: failureReceipt.failureClass
+    },
+    deps
+  );
+  throw new Error(`live-progress-surface-failed-closed: ${failureReceipt.failureClass}`);
+}
+
 function waitForSurfaceReady(context, deps = {}) {
   const readJsonIfExistsImpl = deps.readJsonIfExistsImpl ?? readJsonIfExists;
   const sleepImpl = deps.sleepImpl ?? sleepSync;
@@ -750,30 +802,8 @@ function assertLiveProgressSurfaceHealthy(session, deps = {}) {
   const crashReceipt = readJsonIfExistsImpl(session.crashReceiptPath, deps);
   if (crashReceipt) {
     const failedAtUtc = String(crashReceipt.crashedAtUtc ?? nowImpl().toISOString());
-    const failureReceipt = writeSurfaceFailureReceipt(
-      {
-        attemptId: session.attemptId,
-        processId: session.processId,
-        launchMode: session.launchMode,
-        binaryBoundaryClass: session.binaryBoundaryClass,
-        linuxBinaryPath: session.linuxBinaryPath,
-        windowsBinaryPath: session.windowsBinaryPath,
-        publishedBinaryDirectory: session.publishedBinaryDirectory,
-        publishedBinaryManifestPath: session.publishedBinaryManifestPath,
-        windowsPublishedBinaryDirectory: session.windowsPublishedBinaryDirectory,
-        windowsPublishedBinaryManifestPath: session.windowsPublishedBinaryManifestPath,
-        versionIdentity: session.versionIdentity,
-        sourceRevision: session.sourceRevision,
-        sourceTreeState: session.sourceTreeState,
-        runtimeIdentifier: session.runtimeIdentifier,
-        statePath: session.statePath,
-        sessionReceiptPath: session.sessionReceiptPath,
-        readyReceiptPath: session.readyReceiptPath,
-        heartbeatPath: session.heartbeatPath,
-        crashReceiptPath: session.crashReceiptPath,
-        failureReceiptPath: session.failureReceiptPath,
-        launchBoundaryReceiptPath: session.launchBoundaryReceiptPath
-      },
+    failClosedSurfaceHealthCheck(
+      session,
       {
         failedAtUtc,
         failureClass: `surface-${crashReceipt.failureClass ?? 'crashed'}`,
@@ -781,44 +811,54 @@ function assertLiveProgressSurfaceHealthy(session, deps = {}) {
         surfacePhase: crashReceipt.surfacePhase ?? 'post-ready',
         crashReceipt
       },
-      deps
-    );
-    updateSurfaceSessionStatus(
-      session.sessionReceiptPath,
       {
         status: 'crashed',
-        crashedAtUtc: failedAtUtc,
-        lastObservedAtUtc: failedAtUtc
+        crashedAtUtc: failedAtUtc
       },
       deps
     );
-    updateLaunchBoundaryStatus(
-      session.launchBoundaryReceiptPath,
-      {
-        status: 'failed',
-        failedAtUtc,
-        failureClass: failureReceipt.failureClass
-      },
-      deps
-    );
-    throw new Error(`live-progress-surface-failed-closed: ${failureReceipt.failureClass}`);
   }
 
   const readyReceipt = readJsonIfExistsImpl(session.readyReceiptPath, deps);
   if (!readyReceipt) {
-    throw new Error('live-progress-surface-failed-closed: surface-ready-receipt-missing');
+    const failedAtUtc = nowImpl().toISOString();
+    failClosedSurfaceHealthCheck(
+      session,
+      {
+        failedAtUtc,
+        failureClass: 'surface-ready-receipt-missing',
+        message: 'The live progress surface did not retain a ready receipt after launch.',
+        surfacePhase: 'post-launch'
+      },
+      {
+        status: 'failed'
+      },
+      deps
+    );
   }
 
   const heartbeatReceipt = readJsonIfExistsImpl(session.heartbeatPath, deps);
   if (!heartbeatReceipt?.lastSeenAliveAtUtc) {
-    throw new Error('live-progress-surface-failed-closed: surface-heartbeat-missing');
+    const failedAtUtc = nowImpl().toISOString();
+    failClosedSurfaceHealthCheck(
+      session,
+      {
+        failedAtUtc,
+        failureClass: 'surface-heartbeat-missing',
+        message: 'The live progress surface did not retain a heartbeat after readiness.',
+        surfacePhase: 'post-ready'
+      },
+      {
+        status: 'failed'
+      },
+      deps
+    );
   }
 
   const lastSeenMs = Date.parse(String(heartbeatReceipt.lastSeenAliveAtUtc));
   const nowMs = nowImpl().getTime();
-  if (!Number.isFinite(lastSeenMs) || nowMs - lastSeenMs > heartbeatFreshnessMs) {
-    throw new Error('live-progress-surface-failed-closed: surface-heartbeat-stale');
-  }
+  const heartbeatIsStale =
+    !Number.isFinite(lastSeenMs) || nowMs - lastSeenMs > heartbeatFreshnessMs;
 
   if (!isWindowsProcessAliveImpl(session.processId, deps.spawnImpl ?? spawnSync)) {
     const eventEvidence = collectWindowsEventEvidenceImpl(
@@ -829,58 +869,40 @@ function assertLiveProgressSurfaceHealthy(session, deps = {}) {
     const failureClass =
       classifyFailureFromEvidence(eventEvidence) ?? 'surface-process-exited-after-ready';
     const failedAtUtc = nowImpl().toISOString();
-    const failureReceipt = writeSurfaceFailureReceipt(
-      {
-        attemptId: session.attemptId,
-        processId: session.processId,
-        launchMode: session.launchMode,
-        binaryBoundaryClass: session.binaryBoundaryClass,
-        linuxBinaryPath: session.linuxBinaryPath,
-        windowsBinaryPath: session.windowsBinaryPath,
-        publishedBinaryDirectory: session.publishedBinaryDirectory,
-        publishedBinaryManifestPath: session.publishedBinaryManifestPath,
-        windowsPublishedBinaryDirectory: session.windowsPublishedBinaryDirectory,
-        windowsPublishedBinaryManifestPath: session.windowsPublishedBinaryManifestPath,
-        versionIdentity: session.versionIdentity,
-        sourceRevision: session.sourceRevision,
-        sourceTreeState: session.sourceTreeState,
-        runtimeIdentifier: session.runtimeIdentifier,
-        statePath: session.statePath,
-        sessionReceiptPath: session.sessionReceiptPath,
-        readyReceiptPath: session.readyReceiptPath,
-        heartbeatPath: session.heartbeatPath,
-        crashReceiptPath: session.crashReceiptPath,
-        failureReceiptPath: session.failureReceiptPath,
-        launchBoundaryReceiptPath: session.launchBoundaryReceiptPath
-      },
+    failClosedSurfaceHealthCheck(
+      session,
       {
         failedAtUtc,
         failureClass,
-        message: `The live progress surface process exited after readiness (${failureClass}).`,
+        message: heartbeatIsStale
+          ? `The live progress surface process exited after readiness and the final heartbeat went stale (${failureClass}).`
+          : `The live progress surface process exited after readiness (${failureClass}).`,
         surfacePhase: 'post-ready',
         windowsEventEvidence: eventEvidence
       },
-      deps
-    );
-    updateSurfaceSessionStatus(
-      session.sessionReceiptPath,
       {
         status: failureClass === 'windows-application-control-blocked' ? 'blocked' : 'crashed',
-        crashedAtUtc: failedAtUtc,
-        lastObservedAtUtc: failedAtUtc
+        crashedAtUtc: failedAtUtc
       },
       deps
     );
-    updateLaunchBoundaryStatus(
-      session.launchBoundaryReceiptPath,
+  }
+
+  if (heartbeatIsStale) {
+    const failedAtUtc = nowImpl().toISOString();
+    failClosedSurfaceHealthCheck(
+      session,
       {
-        status: 'failed',
         failedAtUtc,
-        failureClass: failureReceipt.failureClass
+        failureClass: 'surface-heartbeat-stale',
+        message: `The live progress surface heartbeat went stale after readiness (lastSeenAliveAtUtc=${String(heartbeatReceipt.lastSeenAliveAtUtc)}).`,
+        surfacePhase: 'post-ready'
+      },
+      {
+        status: 'failed'
       },
       deps
     );
-    throw new Error(`live-progress-surface-failed-closed: ${failureReceipt.failureClass}`);
   }
 
   return {
