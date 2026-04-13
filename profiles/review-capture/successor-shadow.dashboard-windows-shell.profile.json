@@ -1,0 +1,35 @@
+{
+  "schemaVersion": "mprr-successor-shadow-dashboard-windows-shell-profile-v1",
+  "profileId": "successor-shadow-dashboard-windows-shell-v1",
+  "profileDescription": "Governed sealed-only Windows-local dashboard shell profile for retained successor shadow review.",
+  "dashboardBoundary": {
+    "hostPlatform": "windows-workstation-local",
+    "consumerMode": "sealed-only",
+    "reviewMode": "read-only-local-dashboard",
+    "mutatesRetainedAttemptArtifactsInPlace": false,
+    "artifactRootSelectionMode": "single-root-path"
+  },
+  "shellPresentation": {
+    "shellMode": "local-static-html-shell",
+    "shellTitle": "MPRR Successor Shadow Review",
+    "surfaceAuthorityFloorExplicitly": true,
+    "keepGovernedCaptureFloorExplicit": true,
+    "showReadOnlyWorkstationBoundary": true
+  },
+  "shellArtifacts": {
+    "receiptFileName": "successor-shadow-dashboard-windows-shell-receipt.json",
+    "retainedProfileFileName": "successor-shadow-dashboard-windows-shell-profile.json",
+    "shellContractFileName": "successor-shadow-dashboard-shell.contract.json",
+    "shellStateFileName": "successor-shadow-dashboard-shell-state.json",
+    "shellHtmlFileName": "index.html",
+    "datasetContractDirectoryName": "dataset-contract",
+    "timepointResolverDirectoryName": "timepoint-resolver"
+  },
+  "sourceRequirements": {
+    "requiredDatasetRequirement": "MPRR-REQ-172",
+    "requiredTimepointRequirement": "MPRR-REQ-173",
+    "requiredAdrs": [
+      "ADR-0044"
+    ]
+  }
+}

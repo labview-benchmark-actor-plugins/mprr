@@ -817,6 +817,12 @@ which resolves one operator-selected packet timestamp to one retained successor
 shadow segment, reconstructs one byte-equivalent packet-derived image, retains
 one same-segment screenshot fallback proof, and resolves the benchmark overlay
 state from the same sealed segment without mutating retained artifacts.
+The next implemented branch in that roadmap is now
+`npm run review:capture:self-test:successor-shadow-dashboard-windows-shell`,
+which packages one local static Windows-review shell over the retained sealed
+dataset, surfaces the governed capture authority floor beside the successor
+shadow evidence, and preserves sealed review as one read-only workstation
+activity.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one
