@@ -131,6 +131,10 @@ function compactOcrText(text) {
     .trim();
 }
 
+function countRegexMatches(text, pattern) {
+  return (String(text ?? '').match(pattern) ?? []).length;
+}
+
 function classifyDesktopFallbackSurfaceReadiness(ocrResult) {
   const rawText = String(ocrResult?.text ?? '');
   const normalizedText = normalizeOcrText(rawText);
@@ -158,10 +162,38 @@ function classifyDesktopFallbackSurfaceReadiness(ocrResult) {
     (count, signal) => count + (normalizedText.includes(signal) ? 1 : 0),
     0
   );
-  const bootConsoleVisible = bootConsoleMatchCount >= 2;
-  const outcome = unreadable || grubVisible || bootConsoleVisible ? 'blocked' : 'success';
+  const mountUnitOccurrences = countRegexMatches(normalizedText, /\bmount unit\b/g);
+  const systemdTokenOccurrences = countRegexMatches(compactText, /\.(?:mount|target|socket)\b/g);
+  const systemdBootSignals = [
+    'journal catalog',
+    'network time synchronization',
+    'network name resolution',
+    'out-of-memory killer',
+    'preparation for network',
+    'mounted snaps',
+    'local file systems'
+  ];
+  const systemdBootMatchCount = systemdBootSignals.reduce(
+    (count, signal) => count + (normalizedText.includes(signal) ? 1 : 0),
+    0
+  );
+  const bootConsoleVisible =
+    bootConsoleMatchCount >= 2 ||
+    systemdBootMatchCount >= 2 ||
+    mountUnitOccurrences >= 3 ||
+    systemdTokenOccurrences >= 3;
+  const displayFailureVisible =
+    normalizedText.includes('display failure') || compactText.includes('displayfailure');
+  const windowsTaskbarVisible =
+    normalizedText.includes('q search') ||
+    compactText.includes('qsearch') ||
+    compactText.includes('searchdisplayfailure');
+  const hostShellVisible = displayFailureVisible || windowsTaskbarVisible;
+  const outcome = unreadable || grubVisible || bootConsoleVisible || hostShellVisible ? 'blocked' : 'success';
   const stage = unreadable
     ? 'blank-or-unreadable'
+    : hostShellVisible
+      ? 'host-shell-or-display-failure'
     : grubVisible
       ? 'grub-or-installer-menu'
       : bootConsoleVisible
@@ -175,15 +207,24 @@ function classifyDesktopFallbackSurfaceReadiness(ocrResult) {
     normalizedText,
     compactText,
     bootConsoleVisible,
+    bootConsoleMatchCount,
+    mountUnitOccurrences,
+    systemdTokenOccurrences,
+    systemdBootMatchCount,
     grubVisible,
+    displayFailureVisible,
+    windowsTaskbarVisible,
+    hostShellVisible,
     unreadable,
     width: Number.isFinite(ocrResult?.width) ? ocrResult.width : null,
     height: Number.isFinite(ocrResult?.height) ? ocrResult.height : null,
     lines: Array.isArray(ocrResult?.lines) ? ocrResult.lines : [],
     summary:
       outcome === 'success'
-        ? 'The host-visible VM surface is no longer GRUB or boot-console text, so the governed desktop fallback is eligible.'
-        : 'The host-visible VM surface is not ready for the governed desktop fallback yet.'
+        ? 'The host-visible VM surface is no longer GRUB, boot-console text, or host-shell contamination, so the governed desktop fallback is eligible.'
+        : hostShellVisible
+          ? 'The host-visible VM surface still shows host-shell leakage or display-failure overlays, so the governed desktop fallback must stay blocked.'
+          : 'The host-visible VM surface is not ready for the governed desktop fallback yet.'
   };
 }
 
