@@ -73,7 +73,7 @@ The outcome of this roadmap is one Windows-host dashboard package that can:
 
 3. `feature/successor-shadow-dashboard-windows-shell`
    Status:
-   Planned.
+   Implemented.
    Requirements:
    `MPRR-REQ-174`
    Goal:
@@ -82,6 +82,11 @@ The outcome of this roadmap is one Windows-host dashboard package that can:
    The Windows workstation can launch one local review shell that opens one
    chosen attempt root, surfaces explicit authority classification, and keeps
    sealed review read-only.
+   Implemented in:
+   `profiles/review-capture/successor-shadow.dashboard-windows-shell.profile.json`,
+   `scripts/loadSuccessorShadowDashboardWindowsShellProfile.js`,
+   `scripts/runReviewCaptureSuccessorShadowDashboardWindowsShell.js`, and
+   `package.json`.
 
 4. `feature/successor-shadow-dashboard-synchronized-review-surface`
    Status:
