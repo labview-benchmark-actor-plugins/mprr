@@ -836,6 +836,16 @@ sealed-only synchronized dashboard package under the attempt receipt root, and
 keeps the proof authoritative only while the package remains read-only,
 preserves explicit authority-floor classification, and resolves one packet
 timestamp to synchronized graph and image evidence.
+With that sealed-only dashboard proof complete, the next proposed successor
+package now lives in
+`docs/architecture/adr/ADR-0045-successor-shadow-live-tail-dashboard-on-windows-workstation.md`
+and
+`docs/architecture/roadmaps/successor-shadow-live-tail-dashboard-roadmap.md`.
+That package keeps successor shadow advisory, watches only
+`published-readable` segments beneath one real attempt root, incrementally
+refreshes synchronized graph and image review on the Windows workstation, and
+must fail closed into degraded or sealed-only mode when live-tail evidence is
+missing, stale, over-budget, or non-authoritative.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one
