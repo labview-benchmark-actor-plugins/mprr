@@ -78,7 +78,9 @@ describe('requestVmAttemptOperatorControlAction script', () => {
   it('writes one start request when the operator-control surface is already prompt eligible', () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-operator-request-start-'));
     const paths = buildVmOperatorControlPaths(tempRoot);
-    writeState(paths.statePath);
+    writeState(paths.statePath, {
+      surfaceStatus: 'running'
+    });
 
     const receipt = script.requestVmAttemptOperatorControlAction({
       requestType: 'start',
@@ -96,7 +98,7 @@ describe('requestVmAttemptOperatorControlAction script', () => {
       observedState: {
         controlSessionState: 'armed',
         operatorPromptEligible: true,
-        surfaceStatus: 'ready'
+        surfaceStatus: 'running'
       }
     });
     expect(JSON.parse(fs.readFileSync(paths.startRequestPath, 'utf8'))).toMatchObject({

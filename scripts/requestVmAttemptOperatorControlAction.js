@@ -145,7 +145,6 @@ function isTerminalState(state) {
 function isPromptEligible(state) {
   return (
     state?.controlSessionState === 'armed' &&
-    state?.surfaceStatus === 'ready' &&
     Boolean(state?.operatorPromptEligible)
   );
 }
