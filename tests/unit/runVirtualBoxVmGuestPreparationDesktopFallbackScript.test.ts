@@ -127,7 +127,7 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
     expect(receipt.shortcutKeys).toBe('^%t');
     expect(receipt.preSurfaceClassification).toMatchObject({
       outcome: 'success',
-      stage: 'desktop-or-installer-surface'
+      stage: 'desktop-surface'
     });
     expect(receipt.actions.map((entry: { stepId: string }) => entry.stepId)).toEqual([
       'normalize-window-to-primary',
@@ -222,6 +222,46 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
       bootConsoleVisible: true,
       windowsTaskbarVisible: true,
       displayFailureVisible: true
+    });
+    expect(sendHostKeysImpl).not.toHaveBeenCalled();
+  });
+
+  it('blocks the governed desktop fallback when the VM is still on Ubuntu installer onboarding', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-prep-fallback-installer-'));
+    const sendHostKeysImpl = vi.fn();
+
+    const receipt = runVirtualBoxVmGuestPreparationDesktopFallbackActuator(
+      {
+        vmName: 'vi-history-suite-ubuntu-24.04.4',
+        outputDirectory: tempRoot
+      },
+      {
+        moveWindowToPrimaryImpl: () => ({
+          Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
+          Id: 7780
+        }),
+        capturePrimaryMonitorScreenshotImpl: (_vmName: string, outputPath: string) => ({
+          OutputPath: outputPath,
+          CaptureSurface: 'primary-monitor',
+          ScreenPrimary: true
+        }),
+        readWindowsImageOcrImpl: () => ({
+          text:
+            'Ubuntu welcome to Ubuntu Choose your language: English Espanol Next',
+          width: 1920,
+          height: 1080,
+          lines: []
+        }),
+        sendHostKeysImpl
+      }
+    );
+
+    expect(receipt.status).toBe('blocked');
+    expect(receipt.failureReason).toBe('desktop-surface-not-ready');
+    expect(receipt.preSurfaceClassification).toMatchObject({
+      outcome: 'blocked',
+      stage: 'installer-onboarding',
+      installerOnboardingVisible: true
     });
     expect(sendHostKeysImpl).not.toHaveBeenCalled();
   });
