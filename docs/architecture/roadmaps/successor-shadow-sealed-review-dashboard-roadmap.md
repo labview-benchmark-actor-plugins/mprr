@@ -107,7 +107,7 @@ The outcome of this roadmap is one Windows-host dashboard package that can:
 
 5. `feature/successor-shadow-dashboard-proof`
    Status:
-   Planned.
+   Implemented.
    Requirements:
    `MPRR-REQ-176`
    Goal:
@@ -119,6 +119,11 @@ The outcome of this roadmap is one Windows-host dashboard package that can:
    classification beside the current governed capture floor, resolved one
    packet timestamp to synchronized graph and image evidence, and stayed within
    the sealed-only consumer boundary.
+   Implemented in:
+   `profiles/review-capture/successor-shadow.dashboard-proof.profile.json`,
+   `scripts/loadSuccessorShadowDashboardProofProfile.js`,
+   `scripts/runReviewCaptureSuccessorShadowDashboardProof.js`, and
+   `package.json`.
 
 ## Notes
 
