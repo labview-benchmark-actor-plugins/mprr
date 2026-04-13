@@ -310,6 +310,10 @@ function buildProofReceipt(options = {}, deps = {}) {
   };
 }
 
+function runReviewCaptureSuccessorFixtureShadowAgentFeedbackReader(options = {}, deps = {}) {
+  return buildProofReceipt(options, deps);
+}
+
 function main() {
   try {
     const parsed = parseArgs(process.argv.slice(2));
@@ -318,7 +322,7 @@ function main() {
       process.exit(0);
     }
 
-    const receipt = buildProofReceipt(parsed);
+    const receipt = runReviewCaptureSuccessorFixtureShadowAgentFeedbackReader(parsed);
     if (parsed.json) {
       process.stdout.write(`${JSON.stringify(receipt, null, 2)}\n`);
     } else {
@@ -340,5 +344,6 @@ module.exports = {
   buildProofReceipt,
   expectedSuccessorFixtureShadowAgentFeedbackReaderReceiptSchema,
   getUsage,
-  parseArgs
+  parseArgs,
+  runReviewCaptureSuccessorFixtureShadowAgentFeedbackReader
 };
