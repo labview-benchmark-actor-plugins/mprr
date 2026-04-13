@@ -1,0 +1,34 @@
+{
+  "schemaVersion": "mprr-successor-shadow-live-tail-dataset-watcher-profile-v1",
+  "profileId": "successor-shadow-live-tail-dataset-watcher-v1",
+  "profileDescription": "Governed advisory live-tail dashboard watcher profile for published-readable successor shadow segments on the Windows workstation.",
+  "watcherBoundary": {
+    "hostPlatform": "windows-workstation-local",
+    "consumerMode": "live-tail-advisory",
+    "reviewMode": "advisory-live-dashboard",
+    "mutatesRetainedAttemptArtifactsInPlace": false,
+    "artifactRootSelectionMode": "single-root-path"
+  },
+  "watcherContract": {
+    "requiredPublicationState": "published-readable",
+    "requireWriterPublicationReceipt": true,
+    "requireReaderEvidenceReceipt": true,
+    "requireIgnorePartialOrUnpublished": true,
+    "requireAuthorityFloorExplicit": true,
+    "requiredAuthorityFloorClassification": "governed-capture-floor-only",
+    "requireShadowPromotionDisabled": true
+  },
+  "outputContract": {
+    "receiptFileName": "successor-shadow-live-tail-dataset-watcher-receipt.json",
+    "retainedProfileFileName": "successor-shadow-live-tail-dataset-watcher-profile.json",
+    "watcherContractFileName": "successor-shadow-live-tail-dataset-watcher.contract.json",
+    "datasetContractDirectoryName": "dataset-contract"
+  },
+  "sourceRequirements": {
+    "requiredDatasetRequirement": "MPRR-REQ-172",
+    "requiredPriorDashboardProofRequirement": "MPRR-REQ-176",
+    "requiredAdrs": [
+      "ADR-0045"
+    ]
+  }
+}
