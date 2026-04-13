@@ -115,7 +115,7 @@ that can:
 
 5. `feature/successor-fixture-shadow-adoption-proof`
    Status:
-   Planned.
+   In progress.
    Requirements:
    `MPRR-REQ-171`
    Goal:
@@ -126,6 +126,14 @@ that can:
    `10-second` sealed feedback target, preserved the screenshot fallback
    cross-check, and retained explicit shadow authority classification beside
    the current governed capture floor.
+   Current state:
+   The retained proof surface exists at
+   `scripts/runReviewCaptureSuccessorFixtureShadowAdoptionProof.js` and the
+   proof command exists at
+   `npm run fixture:vihs:proof:real-vm-successor-shadow-adoption`, but this
+   branch is not implemented until one fresh real
+   `virtualbox-vm-guest-ready-from-zero` attempt retains authoritative shadow
+   evidence and the proof receipt classifies that attempt as authoritative.
 
 ## Notes
 

@@ -790,6 +790,15 @@ The next implemented branch in that roadmap is now
 which retains one explicit authority-floor classification even when the shadow
 path is disabled, missing, or non-authoritative, and keeps only the current
 governed capture floor authoritative on the real VM ready-from-zero lane.
+The next in-progress proof surface in that roadmap is now
+`npm run fixture:vihs:proof:real-vm-successor-shadow-adoption`, which
+evaluates one retained real `virtualbox-vm-guest-ready-from-zero` attempt,
+computes shadow feedback lag from retained published-readable receipts to the
+advisory shadow feedback receipt, and retains one blocked or authoritative
+downstream proof receipt without promoting successor shadow feedback above the
+current governed capture floor. That branch remains in progress until one
+fresh real attempt retains authoritative successor shadow evidence under the
+same attempt root.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one

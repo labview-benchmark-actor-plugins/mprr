@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "mprr-successor-fixture-shadow-adoption-proof-profile-v1",
+  "profileId": "successor-fixture-shadow-adoption-proof-v1",
+  "profileDescription": "Governed downstream real-attempt proof profile for successor shadow adoption on the VM ready-from-zero lane.",
+  "outputContract": {
+    "proofDirectoryName": "successor-shadow-adoption-proof",
+    "receiptFileName": "real-vm-successor-shadow-adoption-proof.json",
+    "retainedProfileFileName": "successor-fixture-shadow-adoption-proof-profile.json",
+    "characterizationFileName": "successor-fixture-shadow-adoption-characterization.json"
+  },
+  "feedbackBudget": {
+    "maxFeedbackLagSeconds": 10,
+    "characterizationBasis": "governed-machine-capability"
+  },
+  "contractExpectations": {
+    "requiredPublicationState": "published-readable",
+    "requiredAdvisoryClassification": "advisory-agent-feedback",
+    "requiredAuthorityFloorClassification": "governed-capture-floor-only",
+    "requireSameSegmentCrossCheck": true,
+    "requireByteEquivalent": true,
+    "requireShadowPromotionDisabled": true
+  }
+}

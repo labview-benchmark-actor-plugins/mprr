@@ -1016,8 +1016,14 @@ The successor-runtime implementation verification package is anchored to
   adoption package preserves the current governed capture, raw replay family,
   and stop-path authority as the required floor while successor shadow
   outcomes are introduced and classified explicitly
-- `TEST-UNIT-132`: run `tests/unit/mprrTransportDocs.test.ts` and prove the
-  next downstream proof package is planned to retain one real
-  `virtualbox-vm-guest-ready-from-zero` attempt showing successor shadow
-  emission, `10-second` feedback-budget compliance, same-segment screenshot
-  fallback cross-check, and explicit shadow authority classification
+- `TEST-UNIT-132`: run
+  `tests/unit/loadSuccessorFixtureShadowAdoptionProofProfileScript.test.ts`,
+  `tests/unit/runReviewCaptureSuccessorFixtureShadowAdoptionProofScript.test.ts`,
+  `tests/unit/mprrTransportDocs.test.ts`, and
+  `npm run fixture:vihs:proof:real-vm-successor-shadow-adoption` and prove the
+  retained downstream proof surface can classify one real
+  `virtualbox-vm-guest-ready-from-zero` attempt as blocked when it predates
+  successor shadow adoption, while the roadmap remains gated on one future
+  authoritative real attempt showing successor shadow emission, `10-second`
+  feedback-budget compliance, same-segment screenshot fallback cross-check,
+  and explicit shadow authority classification
