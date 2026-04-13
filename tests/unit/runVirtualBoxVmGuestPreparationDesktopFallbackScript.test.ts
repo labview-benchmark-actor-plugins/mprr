@@ -184,6 +184,48 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
     expect(sendHostKeysImpl).not.toHaveBeenCalled();
   });
 
+  it('blocks the governed desktop fallback when boot-console text is contaminated by host-shell leakage', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-prep-fallback-host-shell-'));
+    const sendHostKeysImpl = vi.fn();
+
+    const receipt = runVirtualBoxVmGuestPreparationDesktopFallbackActuator(
+      {
+        vmName: 'vi-history-suite-ubuntu-24.04.4',
+        outputDirectory: tempRoot
+      },
+      {
+        moveWindowToPrimaryImpl: () => ({
+          Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
+          Id: 7779
+        }),
+        capturePrimaryMonitorScreenshotImpl: (_vmName: string, outputPath: string) => ({
+          OutputPath: outputPath,
+          CaptureSurface: 'primary-monitor',
+          ScreenPrimary: true
+        }),
+        readWindowsImageOcrImpl: () => ({
+          text:
+            'Mount unit for snapd revision 25335. Mounted snaps. Local File Systems. Rebuild Journal Catalog. Network Time Synchronization. Q Search. Display failure.',
+          width: 1920,
+          height: 1080,
+          lines: []
+        }),
+        sendHostKeysImpl
+      }
+    );
+
+    expect(receipt.status).toBe('blocked');
+    expect(receipt.failureReason).toBe('desktop-surface-not-ready');
+    expect(receipt.preSurfaceClassification).toMatchObject({
+      outcome: 'blocked',
+      stage: 'host-shell-or-display-failure',
+      bootConsoleVisible: true,
+      windowsTaskbarVisible: true,
+      displayFailureVisible: true
+    });
+    expect(sendHostKeysImpl).not.toHaveBeenCalled();
+  });
+
   it('lets the preparation lane continue through the governed desktop fallback path before guest-ready becomes authoritative', () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-prep-lane-fallback-'));
     const guestPasswordFile = path.join(tempRoot, 'vihs-password.txt');
