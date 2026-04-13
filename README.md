@@ -846,6 +846,12 @@ That package keeps successor shadow advisory, watches only
 refreshes synchronized graph and image review on the Windows workstation, and
 must fail closed into degraded or sealed-only mode when live-tail evidence is
 missing, stale, over-budget, or non-authoritative.
+The first implemented branch in that roadmap is now
+`npm run review:capture:self-test:successor-shadow-live-tail-dataset-watcher-contract`,
+which freezes the advisory live-tail watcher boundary on the Windows
+workstation, consumes only handshake-complete `published-readable` successor
+shadow segments from one attempt root, and retains explicit ignored-segment
+classification instead of reading partial or unpublished artifacts in place.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one

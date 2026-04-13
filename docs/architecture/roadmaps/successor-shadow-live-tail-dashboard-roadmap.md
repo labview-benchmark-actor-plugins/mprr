@@ -42,7 +42,7 @@ can:
 
 1. `feature/successor-shadow-live-tail-dataset-watcher-contract`
    Status:
-   Planned.
+   Implemented.
    Requirements:
    `MPRR-REQ-177`
    Goal:
@@ -53,6 +53,11 @@ can:
    successor shadow segments, consumes only handshake-complete
    `published-readable` artifacts, and never reads partial or unpublished
    artifacts in place.
+   Implemented in:
+   `profiles/review-capture/successor-shadow.live-tail-dataset-watcher.profile.json`,
+   `scripts/loadSuccessorShadowLiveTailDatasetWatcherProfile.js`,
+   `scripts/runReviewCaptureSuccessorShadowLiveTailDatasetWatcherContract.js`,
+   and `package.json`.
 
 2. `feature/successor-shadow-live-tail-timepoint-stream-resolver`
    Status:
