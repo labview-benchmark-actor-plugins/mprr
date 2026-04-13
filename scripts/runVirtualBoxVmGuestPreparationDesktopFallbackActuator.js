@@ -13,6 +13,10 @@ const { readWindowsImageOcr } = require('./readWindowsImageOcr.js');
 const receiptFileName = 'guest-preparation-desktop-fallback-receipt.json';
 const actionLedgerFileName = 'guest-preparation-desktop-fallback-action-ledger.jsonl';
 const defaultShortcutKeys = '^%t';
+const defaultFullscreenViewMenuKeys = '%v';
+const defaultFullscreenToggleKeys = 'f';
+const defaultViewMenuSettleMs = 250;
+const defaultFullscreenSettleMs = 1500;
 
 function usage() {
   return [
@@ -255,6 +259,10 @@ function buildFiles(outputDirectory) {
     receiptPath: path.join(outputDirectory, receiptFileName),
     actionLedgerPath: path.join(outputDirectory, actionLedgerFileName),
     preScreenshotPath: path.join(outputDirectory, 'guest-preparation-desktop-fallback-pre.png'),
+    remediationScreenshotPath: path.join(
+      outputDirectory,
+      'guest-preparation-desktop-fallback-remediation.png'
+    ),
     postScreenshotPath: path.join(outputDirectory, 'guest-preparation-desktop-fallback-post.png')
   };
 }
@@ -286,6 +294,9 @@ function runVirtualBoxVmGuestPreparationDesktopFallbackActuator(options, deps = 
     preScreenshot: null,
     preScreenshotOcr: null,
     preSurfaceClassification: null,
+    remediationScreenshot: null,
+    remediationScreenshotOcr: null,
+    remediationSurfaceClassification: null,
     postScreenshot: null,
     postScreenshotOcr: null,
     postSurfaceClassification: null,
@@ -337,7 +348,75 @@ function runVirtualBoxVmGuestPreparationDesktopFallbackActuator(options, deps = 
     receipt.preSurfaceClassification = classifyDesktopFallbackSurfaceReadiness(receipt.preScreenshotOcr);
     persist();
 
-    if (receipt.preSurfaceClassification.outcome !== 'success') {
+    let effectiveSurfaceClassification = receipt.preSurfaceClassification;
+
+    if (receipt.preSurfaceClassification.hostShellVisible) {
+      assertContinue();
+
+      const remediationAction = buildAction(
+        'remediate-host-shell-fullscreen',
+        'window-fullscreen-remediation',
+        captureTimestampImpl(),
+        {
+          viewMenuKeys: defaultFullscreenViewMenuKeys,
+          fullscreenToggleKeys: defaultFullscreenToggleKeys
+        }
+      );
+      receipt.actions.push(remediationAction);
+      persist();
+      remediationAction.result = {
+        viewMenu: sendHostKeysImpl(options.vmName, defaultFullscreenViewMenuKeys, deps)
+      };
+      if (defaultViewMenuSettleMs > 0) {
+        sleepImpl(defaultViewMenuSettleMs);
+      }
+      remediationAction.result.fullscreenToggle = sendHostKeysImpl(
+        options.vmName,
+        defaultFullscreenToggleKeys,
+        deps
+      );
+      if (defaultFullscreenSettleMs > 0) {
+        sleepImpl(defaultFullscreenSettleMs);
+      }
+      remediationAction.status = 'completed';
+      remediationAction.completedAt = captureTimestampImpl();
+      persist();
+
+      assertContinue();
+
+      const remediationScreenshotAction = buildAction(
+        'capture-remediation-screenshot',
+        'screenshot-capture',
+        captureTimestampImpl(),
+        {
+          outputPath: files.remediationScreenshotPath
+        }
+      );
+      receipt.actions.push(remediationScreenshotAction);
+      persist();
+      receipt.remediationScreenshot = capturePrimaryMonitorScreenshotImpl(
+        options.vmName,
+        files.remediationScreenshotPath,
+        deps
+      );
+      remediationScreenshotAction.status = 'completed';
+      remediationScreenshotAction.completedAt = captureTimestampImpl();
+      remediationScreenshotAction.result = receipt.remediationScreenshot;
+      persist();
+
+      receipt.remediationScreenshotOcr = readWindowsImageOcrImpl(
+        files.remediationScreenshotPath,
+        {},
+        deps
+      );
+      receipt.remediationSurfaceClassification = classifyDesktopFallbackSurfaceReadiness(
+        receipt.remediationScreenshotOcr
+      );
+      effectiveSurfaceClassification = receipt.remediationSurfaceClassification;
+      persist();
+    }
+
+    if (effectiveSurfaceClassification.outcome !== 'success') {
       receipt.status = 'blocked';
       receipt.failureReason = 'desktop-surface-not-ready';
       receipt.completedAt = captureTimestampImpl();

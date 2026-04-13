@@ -223,7 +223,23 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
       windowsTaskbarVisible: true,
       displayFailureVisible: true
     });
-    expect(sendHostKeysImpl).not.toHaveBeenCalled();
+    expect(receipt.remediationSurfaceClassification).toMatchObject({
+      outcome: 'blocked',
+      stage: 'host-shell-or-display-failure'
+    });
+    expect(sendHostKeysImpl).toHaveBeenNthCalledWith(
+      1,
+      'vi-history-suite-ubuntu-24.04.4',
+      '%v',
+      expect.anything()
+    );
+    expect(sendHostKeysImpl).toHaveBeenNthCalledWith(
+      2,
+      'vi-history-suite-ubuntu-24.04.4',
+      'f',
+      expect.anything()
+    );
+    expect(sendHostKeysImpl).toHaveBeenCalledTimes(2);
   });
 
   it('blocks the governed desktop fallback when the VM is still on Ubuntu installer onboarding', () => {
@@ -264,6 +280,166 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
       installerOnboardingVisible: true
     });
     expect(sendHostKeysImpl).not.toHaveBeenCalled();
+  });
+
+  it('retries with one fullscreen remediation pass when host-shell leakage contaminates the first screenshot', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-prep-fallback-remediate-'));
+    const sendHostKeysImpl = vi.fn((_vmName: string, keys: string) => ({
+      Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
+      Keys: keys
+    }));
+    let ocrCount = 0;
+
+    const receipt = runVirtualBoxVmGuestPreparationDesktopFallbackActuator(
+      {
+        vmName: 'vi-history-suite-ubuntu-24.04.4',
+        outputDirectory: tempRoot
+      },
+      {
+        moveWindowToPrimaryImpl: () => ({
+          Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
+          Id: 7781
+        }),
+        capturePrimaryMonitorScreenshotImpl: (_vmName: string, outputPath: string) => ({
+          OutputPath: outputPath,
+          CaptureSurface: 'primary-monitor',
+          ScreenPrimary: true
+        }),
+        readWindowsImageOcrImpl: () => {
+          ocrCount += 1;
+          if (ocrCount === 1) {
+            return {
+              text: 'Ubuntu Q Search welcome to Ubuntu Display failure . Next',
+              width: 1920,
+              height: 1080,
+              lines: []
+            };
+          }
+          if (ocrCount === 2) {
+            return {
+              text: 'Activities Terminal Files Ubuntu',
+              width: 1920,
+              height: 1080,
+              lines: []
+            };
+          }
+          return {
+            text: 'Terminal Files Ubuntu',
+            width: 1920,
+            height: 1080,
+            lines: []
+          };
+        },
+        sendHostKeysImpl
+      }
+    );
+
+    expect(receipt.status).toBe('completed');
+    expect(receipt.preSurfaceClassification).toMatchObject({
+      stage: 'host-shell-or-display-failure',
+      hostShellVisible: true
+    });
+    expect(receipt.remediationSurfaceClassification).toMatchObject({
+      outcome: 'success',
+      stage: 'desktop-surface'
+    });
+    expect(receipt.actions.map((entry: { stepId: string }) => entry.stepId)).toEqual([
+      'normalize-window-to-primary',
+      'capture-pre-fallback-screenshot',
+      'remediate-host-shell-fullscreen',
+      'capture-remediation-screenshot',
+      'open-terminal-shortcut',
+      'capture-post-fallback-screenshot'
+    ]);
+    expect(sendHostKeysImpl).toHaveBeenNthCalledWith(
+      1,
+      'vi-history-suite-ubuntu-24.04.4',
+      '%v',
+      expect.anything()
+    );
+    expect(sendHostKeysImpl).toHaveBeenNthCalledWith(
+      2,
+      'vi-history-suite-ubuntu-24.04.4',
+      'f',
+      expect.anything()
+    );
+    expect(sendHostKeysImpl).toHaveBeenNthCalledWith(
+      3,
+      'vi-history-suite-ubuntu-24.04.4',
+      '^%t',
+      expect.anything()
+    );
+  });
+
+  it('stays blocked after fullscreen remediation when the visible VM surface is still installer onboarding', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-prep-fallback-remediate-blocked-'));
+    const sendHostKeysImpl = vi.fn((_vmName: string, keys: string) => ({
+      Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
+      Keys: keys
+    }));
+    let ocrCount = 0;
+
+    const receipt = runVirtualBoxVmGuestPreparationDesktopFallbackActuator(
+      {
+        vmName: 'vi-history-suite-ubuntu-24.04.4',
+        outputDirectory: tempRoot
+      },
+      {
+        moveWindowToPrimaryImpl: () => ({
+          Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
+          Id: 7782
+        }),
+        capturePrimaryMonitorScreenshotImpl: (_vmName: string, outputPath: string) => ({
+          OutputPath: outputPath,
+          CaptureSurface: 'primary-monitor',
+          ScreenPrimary: true
+        }),
+        readWindowsImageOcrImpl: () => {
+          ocrCount += 1;
+          if (ocrCount === 1) {
+            return {
+              text: 'Ubuntu Q Search welcome to Ubuntu Display failure . Next',
+              width: 1920,
+              height: 1080,
+              lines: []
+            };
+          }
+          return {
+            text: 'Ubuntu welcome to Ubuntu Choose your language: English Espanol Next',
+            width: 1920,
+            height: 1080,
+            lines: []
+          };
+        },
+        sendHostKeysImpl
+      }
+    );
+
+    expect(receipt.status).toBe('blocked');
+    expect(receipt.failureReason).toBe('desktop-surface-not-ready');
+    expect(receipt.preSurfaceClassification).toMatchObject({
+      stage: 'host-shell-or-display-failure',
+      hostShellVisible: true
+    });
+    expect(receipt.remediationSurfaceClassification).toMatchObject({
+      outcome: 'blocked',
+      stage: 'installer-onboarding',
+      installerOnboardingVisible: true,
+      hostShellVisible: false
+    });
+    expect(sendHostKeysImpl).toHaveBeenNthCalledWith(
+      1,
+      'vi-history-suite-ubuntu-24.04.4',
+      '%v',
+      expect.anything()
+    );
+    expect(sendHostKeysImpl).toHaveBeenNthCalledWith(
+      2,
+      'vi-history-suite-ubuntu-24.04.4',
+      'f',
+      expect.anything()
+    );
+    expect(sendHostKeysImpl).toHaveBeenCalledTimes(2);
   });
 
   it('lets the preparation lane continue through the governed desktop fallback path before guest-ready becomes authoritative', () => {
