@@ -1008,10 +1008,14 @@ The successor-runtime implementation verification package is anchored to
   successor shadow segments, reconstructs byte-equivalent packet-derived
   images, cross-checks them against same-segment screenshot fallback proof,
   and classifies the result as advisory agent or operator assistance
-- `TEST-UNIT-131`: run `tests/unit/mprrTransportDocs.test.ts` and prove the
-  downstream shadow adoption package preserves the current governed capture,
-  raw replay family, and stop-path authority as the required floor while
-  successor shadow outcomes are introduced and classified explicitly
+- `TEST-UNIT-131`: run
+  `tests/unit/loadSuccessorFixtureShadowAuthorityFloorProfileScript.test.ts`,
+  `tests/unit/runReviewCaptureSuccessorFixtureShadowAuthorityFloorGateScript.test.ts`,
+  `tests/unit/runVirtualBoxVmGuestReadyFromZeroProcedureLaneScript.test.ts`,
+  and `tests/unit/mprrTransportDocs.test.ts` and prove the downstream shadow
+  adoption package preserves the current governed capture, raw replay family,
+  and stop-path authority as the required floor while successor shadow
+  outcomes are introduced and classified explicitly
 - `TEST-UNIT-132`: run `tests/unit/mprrTransportDocs.test.ts` and prove the
   next downstream proof package is planned to retain one real
   `virtualbox-vm-guest-ready-from-zero` attempt showing successor shadow

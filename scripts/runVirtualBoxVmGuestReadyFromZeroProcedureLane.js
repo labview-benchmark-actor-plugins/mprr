@@ -76,6 +76,9 @@ const {
   runSuccessorFixtureShadowAgentFeedbackReader
 } = require('./runReviewCaptureSuccessorFixtureShadowAgentFeedbackReader.js');
 const {
+  buildSuccessorFixtureShadowAuthorityFloorGateReceipt
+} = require('./runReviewCaptureSuccessorFixtureShadowAuthorityFloorGate.js');
+const {
   classifyZeroLineagePoisonedReceipt
 } = require('./zeroLineagePoisonedReceiptClassifier.js');
 
@@ -1391,6 +1394,9 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
   const runSuccessorFixtureShadowAgentFeedbackReaderImpl =
     deps.runReviewCaptureSuccessorFixtureShadowAgentFeedbackReaderImpl
     ?? runSuccessorFixtureShadowAgentFeedbackReader;
+  const buildSuccessorFixtureShadowAuthorityFloorGateReceiptImpl =
+    deps.buildReviewCaptureSuccessorFixtureShadowAuthorityFloorGateReceiptImpl
+    ?? buildSuccessorFixtureShadowAuthorityFloorGateReceipt;
 
   const receipt = {
     schemaVersion: 'virtualbox-vm-guest-ready-from-zero-procedure-lane-v1',
@@ -1415,6 +1421,7 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
     lowerLayerLiveSelfTest: null,
     successorShadow: null,
     successorShadowAgentFeedback: null,
+    successorShadowAuthorityFloor: null,
     kickoff: null,
     preparation: null,
     guestReadyReceipt: null,
@@ -1646,6 +1653,39 @@ async function runVirtualBoxVmGuestReadyFromZeroProcedureLane(parsedOptions, dep
               : String(shadowReaderError)
         };
       }
+    }
+
+    try {
+      receipt.successorShadowAuthorityFloor =
+        buildSuccessorFixtureShadowAuthorityFloorGateReceiptImpl(
+          {
+            attemptId: options.attemptId,
+            attemptRoot:
+              kickoffReceipt.reviewCapture?.outputDirectory
+              ?? kickoffReceipt.outputDirectory
+              ?? options.outputDirectory,
+            shadowReceipt: receipt.successorShadow,
+            agentFeedbackReceipt: receipt.successorShadowAgentFeedback
+          },
+          deps
+        );
+    } catch (shadowAuthorityFloorError) {
+      receipt.successorShadowAuthorityFloor = {
+        schemaVersion:
+          'mprr-successor-fixture-shadow-authority-floor-gate-receipt-v1',
+        generatedAtUtc: (deps.now ?? new Date()).toISOString(),
+        authoritativeOutcome: 'non-authoritative',
+        attemptId: options.attemptId,
+        governingRequirements: ['MPRR-REQ-170'],
+        governingAdrs: ['ADR-0043'],
+        authoritativeAttemptClassification: 'governed-capture-floor-only',
+        shadowPromotionAllowed: false,
+        shadowOutcomeRetainedExplicitly: true,
+        reason:
+          shadowAuthorityFloorError instanceof Error
+            ? shadowAuthorityFloorError.message
+            : String(shadowAuthorityFloorError)
+      };
     }
 
     const preparationReceipt = runPreparationImpl(
