@@ -1618,7 +1618,12 @@ describe('MPRR transport docs alignment', () => {
       'MPRR-REQ-173',
       'MPRR-REQ-174',
       'MPRR-REQ-175',
-      'MPRR-REQ-176'
+      'MPRR-REQ-176',
+      'MPRR-REQ-177',
+      'MPRR-REQ-178',
+      'MPRR-REQ-179',
+      'MPRR-REQ-180',
+      'MPRR-REQ-181'
     ]) {
       expect(srs).toContain(reqId);
       expect(rtm).toContain(reqId);
@@ -2004,6 +2009,11 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('TEST-UNIT-135');
     expect(testPlan).toContain('TEST-UNIT-136');
     expect(testPlan).toContain('TEST-UNIT-137');
+    expect(testPlan).toContain('TEST-UNIT-138');
+    expect(testPlan).toContain('TEST-UNIT-139');
+    expect(testPlan).toContain('TEST-UNIT-140');
+    expect(testPlan).toContain('TEST-UNIT-141');
+    expect(testPlan).toContain('TEST-UNIT-142');
     expect(testPlan).toContain('TEST-UNIT-076');
     expect(testPlan).toContain('TEST-UNIT-077');
     expect(testPlan).toContain('machine-readable');

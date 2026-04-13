@@ -1052,3 +1052,27 @@ The successor-runtime implementation verification package is anchored to
   workstation dashboard package as authoritative only when it preserves the
   read-only boundary, explicit authority-floor classification, synchronized
   graph-and-image evidence, and the sealed-only dashboard contract
+- `TEST-UNIT-138`: run `tests/unit/mprrTransportDocs.test.ts` and prove the
+  first live-tail dashboard watcher remains advisory, consumes only
+  `published-readable` successor shadow segments, and never reads partial or
+  unpublished artifacts in place
+- `TEST-UNIT-139`: run `tests/unit/mprrTransportDocs.test.ts` and prove the
+  live-tail dashboard resolver incrementally integrates newly
+  `published-readable` successor shadow segments into one coherent packet
+  timestamp, packet-derived image, screenshot fallback, and benchmark overlay
+  stream without rescanning unrelated attempts
+- `TEST-UNIT-140`: run `tests/unit/mprrTransportDocs.test.ts` and prove the
+  first live-tail Windows shell refreshes synchronized graph navigation,
+  packet timestamp navigation, packet-derived image inspection, and screenshot
+  fallback cross-check without page reload while keeping one operator-selected
+  coherent timepoint and explicit authority-floor classification
+- `TEST-UNIT-141`: run `tests/unit/mprrTransportDocs.test.ts` and prove the
+  live-tail dashboard retains one machine-characterized refresh boundary for
+  this workstation and fails closed to degraded or sealed-only mode when
+  live-tail evidence becomes missing, stale, over-budget, or
+  non-authoritative
+- `TEST-UNIT-142`: run `tests/unit/mprrTransportDocs.test.ts` and prove one
+  governed live-tail dashboard proof is required before authoritative
+  successor dashboard promotion, using one real
+  `virtualbox-vm-guest-ready-from-zero` attempt with explicit authority-floor
+  classification and synchronized graph-and-image evidence
