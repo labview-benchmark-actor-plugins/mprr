@@ -56,7 +56,7 @@ The outcome of this roadmap is one Windows-host dashboard package that can:
 
 2. `feature/successor-shadow-dashboard-timepoint-resolver`
    Status:
-   Planned.
+   Implemented.
    Requirements:
    `MPRR-REQ-173`
    Goal:
@@ -65,6 +65,11 @@ The outcome of this roadmap is one Windows-host dashboard package that can:
    One packet timestamp resolves to one retained successor shadow segment, one
    packet-derived image, one screenshot fallback, and the benchmark overlay
    state that governs the same sealed segment.
+   Implemented in:
+   `profiles/review-capture/successor-shadow.dashboard-timepoint-resolver.profile.json`,
+   `scripts/loadSuccessorShadowDashboardTimepointResolverProfile.js`,
+   `scripts/runReviewCaptureSuccessorShadowDashboardTimepointResolver.js`, and
+   `package.json`.
 
 3. `feature/successor-shadow-dashboard-windows-shell`
    Status:
