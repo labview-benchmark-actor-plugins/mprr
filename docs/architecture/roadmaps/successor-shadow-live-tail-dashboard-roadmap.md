@@ -61,7 +61,7 @@ can:
 
 2. `feature/successor-shadow-live-tail-timepoint-stream-resolver`
    Status:
-   Planned.
+   Implemented.
    Requirements:
    `MPRR-REQ-178`
    Goal:
@@ -72,6 +72,11 @@ can:
    segment into one coherent packet timestamp, packet-derived image, screenshot
    fallback, and benchmark overlay stream while preserving same-segment
    context.
+   Implemented in:
+   `profiles/review-capture/successor-shadow.live-tail-timepoint-stream-resolver.profile.json`,
+   `scripts/loadSuccessorShadowLiveTailTimepointStreamResolverProfile.js`,
+   `scripts/runReviewCaptureSuccessorShadowLiveTailTimepointStreamResolver.js`,
+   and `package.json`.
 
 3. `feature/successor-shadow-live-tail-windows-shell`
    Status:

@@ -852,6 +852,13 @@ which freezes the advisory live-tail watcher boundary on the Windows
 workstation, consumes only handshake-complete `published-readable` successor
 shadow segments from one attempt root, and retains explicit ignored-segment
 classification instead of reading partial or unpublished artifacts in place.
+The second implemented branch in that roadmap is now
+`npm run review:capture:self-test:successor-shadow-live-tail-timepoint-stream-resolver`,
+which incrementally integrates each newly eligible successor shadow segment
+into one coherent packet timestamp stream, retains packet-derived images plus
+same-segment screenshot fallback and benchmark overlay state, and resolves
+that stream from the canonical runtime manifest under the same attempt root
+instead of rescanning unrelated attempts.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one
