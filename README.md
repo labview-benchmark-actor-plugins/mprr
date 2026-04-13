@@ -811,6 +811,12 @@ which freezes the sealed-only Windows workstation dataset contract, resolves
 one retained attempt or artifact root into one canonical successor shadow
 dataset boundary, surfaces the current governed capture floor classification
 explicitly, and keeps the retained attempt artifacts read-only.
+The next implemented branch in that roadmap is now
+`npm run review:capture:self-test:successor-shadow-dashboard-timepoint-resolver`,
+which resolves one operator-selected packet timestamp to one retained successor
+shadow segment, reconstructs one byte-equivalent packet-derived image, retains
+one same-segment screenshot fallback proof, and resolves the benchmark overlay
+state from the same sealed segment without mutating retained artifacts.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one
