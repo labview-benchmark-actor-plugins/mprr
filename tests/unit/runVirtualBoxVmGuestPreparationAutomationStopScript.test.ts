@@ -160,6 +160,12 @@ describe('runVirtualBoxVmGuestPreparationAutomationStop script', () => {
             ScreenPrimary: true
           };
         },
+        readWindowsImageOcrImpl: () => ({
+          text: 'Activities Terminal Files Ubuntu',
+          width: 1920,
+          height: 1080,
+          lines: []
+        }),
         sendHostKeysImpl: () => ({
           Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
           Keys: '^%t'

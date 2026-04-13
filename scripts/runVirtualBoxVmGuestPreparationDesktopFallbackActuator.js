@@ -8,6 +8,7 @@ const {
   moveWindowToPrimary,
   sendHostKeys
 } = require('./virtualBoxHostInterop.js');
+const { readWindowsImageOcr } = require('./readWindowsImageOcr.js');
 
 const receiptFileName = 'guest-preparation-desktop-fallback-receipt.json';
 const actionLedgerFileName = 'guest-preparation-desktop-fallback-action-ledger.jsonl';
@@ -116,6 +117,76 @@ function buildAction(stepId, actionKind, capturedAt, details = {}) {
   };
 }
 
+function normalizeOcrText(text) {
+  return String(text ?? '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function compactOcrText(text) {
+  return String(text ?? '')
+    .toLowerCase()
+    .replace(/[^a-z0-9/.:;=>-]+/g, '')
+    .trim();
+}
+
+function classifyDesktopFallbackSurfaceReadiness(ocrResult) {
+  const rawText = String(ocrResult?.text ?? '');
+  const normalizedText = normalizeOcrText(rawText);
+  const compactText = compactOcrText(rawText);
+  const unreadable = normalizedText.length < 8;
+  const grubVisible =
+    normalizedText.includes('try or install ubuntu') ||
+    normalizedText.includes('ubuntu (safe graphics)') ||
+    normalizedText.includes('test memory') ||
+    normalizedText.includes('minimal bash') ||
+    normalizedText.includes('line editing is supported') ||
+    compactText.includes('grub>');
+  const bootConsoleSignals = [
+    'loading essential drivers',
+    'attached scsi',
+    'write cache',
+    'logical blocks',
+    'direct-access',
+    'sata link',
+    'cd-rom',
+    'renamed from eth',
+    'preferred minimum i/o size'
+  ];
+  const bootConsoleMatchCount = bootConsoleSignals.reduce(
+    (count, signal) => count + (normalizedText.includes(signal) ? 1 : 0),
+    0
+  );
+  const bootConsoleVisible = bootConsoleMatchCount >= 2;
+  const outcome = unreadable || grubVisible || bootConsoleVisible ? 'blocked' : 'success';
+  const stage = unreadable
+    ? 'blank-or-unreadable'
+    : grubVisible
+      ? 'grub-or-installer-menu'
+      : bootConsoleVisible
+        ? 'boot-console'
+        : 'desktop-or-installer-surface';
+
+  return {
+    outcome,
+    stage,
+    rawText,
+    normalizedText,
+    compactText,
+    bootConsoleVisible,
+    grubVisible,
+    unreadable,
+    width: Number.isFinite(ocrResult?.width) ? ocrResult.width : null,
+    height: Number.isFinite(ocrResult?.height) ? ocrResult.height : null,
+    lines: Array.isArray(ocrResult?.lines) ? ocrResult.lines : [],
+    summary:
+      outcome === 'success'
+        ? 'The host-visible VM surface is no longer GRUB or boot-console text, so the governed desktop fallback is eligible.'
+        : 'The host-visible VM surface is not ready for the governed desktop fallback yet.'
+  };
+}
+
 function buildFiles(outputDirectory) {
   return {
     receiptPath: path.join(outputDirectory, receiptFileName),
@@ -133,6 +204,7 @@ function runVirtualBoxVmGuestPreparationDesktopFallbackActuator(options, deps = 
   const capturePrimaryMonitorScreenshotImpl =
     deps.capturePrimaryMonitorScreenshotImpl ?? capturePrimaryMonitorScreenshot;
   const sendHostKeysImpl = deps.sendHostKeysImpl ?? sendHostKeys;
+  const readWindowsImageOcrImpl = deps.readWindowsImageOcrImpl ?? readWindowsImageOcr;
   const sleepImpl = deps.sleepImpl ?? sleepMs;
   const files = buildFiles(path.resolve(options.outputDirectory));
   const receipt = {
@@ -149,7 +221,11 @@ function runVirtualBoxVmGuestPreparationDesktopFallbackActuator(options, deps = 
     actions: [],
     windowMove: null,
     preScreenshot: null,
+    preScreenshotOcr: null,
+    preSurfaceClassification: null,
     postScreenshot: null,
+    postScreenshotOcr: null,
+    postSurfaceClassification: null,
     failureReason: null
   };
 
@@ -194,6 +270,18 @@ function runVirtualBoxVmGuestPreparationDesktopFallbackActuator(options, deps = 
     preScreenshotAction.result = receipt.preScreenshot;
     persist();
 
+    receipt.preScreenshotOcr = readWindowsImageOcrImpl(files.preScreenshotPath, {}, deps);
+    receipt.preSurfaceClassification = classifyDesktopFallbackSurfaceReadiness(receipt.preScreenshotOcr);
+    persist();
+
+    if (receipt.preSurfaceClassification.outcome !== 'success') {
+      receipt.status = 'blocked';
+      receipt.failureReason = 'desktop-surface-not-ready';
+      receipt.completedAt = captureTimestampImpl();
+      persist();
+      return receipt;
+    }
+
     if (Number.isFinite(options.preShortcutSettleMs) && options.preShortcutSettleMs > 0) {
       sleepImpl(options.preShortcutSettleMs);
     }
@@ -235,6 +323,8 @@ function runVirtualBoxVmGuestPreparationDesktopFallbackActuator(options, deps = 
     postScreenshotAction.status = 'completed';
     postScreenshotAction.completedAt = captureTimestampImpl();
     postScreenshotAction.result = receipt.postScreenshot;
+    receipt.postScreenshotOcr = readWindowsImageOcrImpl(files.postScreenshotPath, {}, deps);
+    receipt.postSurfaceClassification = classifyDesktopFallbackSurfaceReadiness(receipt.postScreenshotOcr);
 
     receipt.status = 'completed';
     receipt.completedAt = captureTimestampImpl();
@@ -273,6 +363,7 @@ if (require.main === module) {
 module.exports = {
   actionLedgerFileName,
   buildFiles,
+  classifyDesktopFallbackSurfaceReadiness,
   parseArgs,
   receiptFileName,
   runVirtualBoxVmGuestPreparationDesktopFallbackActuator,
