@@ -80,7 +80,7 @@ can:
 
 3. `feature/successor-shadow-live-tail-windows-shell`
    Status:
-   Planned.
+   Implemented.
    Requirements:
    `MPRR-REQ-179`
    Goal:
@@ -90,6 +90,11 @@ can:
    The workstation dashboard refreshes synchronized graph and image evidence
    without page reload, preserves one operator-selectable coherent timepoint,
    and keeps explicit authority-floor classification beside live-tail mode.
+   Implemented in:
+   `profiles/review-capture/successor-shadow.live-tail-windows-shell.profile.json`,
+   `scripts/loadSuccessorShadowLiveTailWindowsShellProfile.js`,
+   `scripts/runReviewCaptureSuccessorShadowLiveTailWindowsShell.js`,
+   and `package.json`.
 
 4. `feature/successor-shadow-live-tail-lag-gate`
    Status:

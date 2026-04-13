@@ -859,6 +859,13 @@ into one coherent packet timestamp stream, retains packet-derived images plus
 same-segment screenshot fallback and benchmark overlay state, and resolves
 that stream from the canonical runtime manifest under the same attempt root
 instead of rescanning unrelated attempts.
+The third implemented branch in that roadmap is now
+`npm run review:capture:self-test:successor-shadow-live-tail-windows-shell`,
+which packages one Windows-local live-tail review shell over the retained
+stream, keeps the governed capture floor explicit, and lets the operator move
+one coherent timepoint across graph navigation, packet timestamp controls,
+packet-derived image inspection, and screenshot fallback cross-check without
+page reload.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one
