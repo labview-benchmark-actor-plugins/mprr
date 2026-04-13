@@ -1,0 +1,37 @@
+{
+  "schemaVersion": "mprr-successor-shadow-live-tail-windows-shell-profile-v1",
+  "profileId": "successor-shadow-live-tail-windows-shell-v1",
+  "profileDescription": "Governed advisory Windows-local live-tail review shell profile for successor shadow dashboard review.",
+  "dashboardBoundary": {
+    "hostPlatform": "windows-workstation-local",
+    "consumerMode": "live-tail-advisory",
+    "reviewMode": "advisory-live-dashboard",
+    "mutatesRetainedAttemptArtifactsInPlace": false,
+    "artifactRootSelectionMode": "single-root-path"
+  },
+  "shellPresentation": {
+    "shellMode": "local-static-html-live-tail-shell",
+    "shellTitle": "MPRR Successor Shadow Live-Tail Review",
+    "surfaceAuthorityFloorExplicitly": true,
+    "keepGovernedCaptureFloorExplicit": true,
+    "preserveOperatorSelectableTimepoint": true,
+    "graphMetricField": "cpuUsagePercent",
+    "graphSelectionMode": "click-selects-timepoint",
+    "timestampNavigationMode": "buttons-select-same-timepoint",
+    "showScreenshotFallbackPreview": true
+  },
+  "outputContract": {
+    "receiptFileName": "successor-shadow-live-tail-windows-shell-receipt.json",
+    "retainedProfileFileName": "successor-shadow-live-tail-windows-shell-profile.json",
+    "shellContractFileName": "successor-shadow-live-tail-windows-shell.contract.json",
+    "shellStateFileName": "successor-shadow-live-tail-windows-shell-state.json",
+    "shellHtmlFileName": "index.html",
+    "resolverDirectoryName": "timepoint-stream-resolver"
+  },
+  "sourceRequirements": {
+    "requiredResolverRequirement": "MPRR-REQ-178",
+    "requiredAdrs": [
+      "ADR-0045"
+    ]
+  }
+}
