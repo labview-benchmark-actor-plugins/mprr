@@ -866,6 +866,14 @@ stream, keeps the governed capture floor explicit, and lets the operator move
 one coherent timepoint across graph navigation, packet timestamp controls,
 packet-derived image inspection, and screenshot fallback cross-check without
 page reload.
+The fourth implemented branch in that roadmap is now
+`npm run review:capture:self-test:successor-shadow-live-tail-lag-gate`, which
+retains one machine-characterized refresh boundary for this workstation,
+classifies the advisory live-tail package as healthy, degraded, or
+sealed-only fallback, and fails closed honestly when published-readable
+successor shadow evidence, screenshot fallback, synchronized review state, or
+authority-floor classification becomes missing, stale, over-budget, or
+non-authoritative.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one

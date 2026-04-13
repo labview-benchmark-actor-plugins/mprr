@@ -1,0 +1,39 @@
+{
+  "schemaVersion": "mprr-successor-shadow-live-tail-lag-gate-profile-v1",
+  "profileId": "successor-shadow-live-tail-lag-gate-v1",
+  "profileDescription": "Governed machine-characterized lag gate for the advisory Windows-local successor shadow live-tail dashboard package.",
+  "dashboardBoundary": {
+    "hostPlatform": "windows-workstation-local",
+    "consumerMode": "live-tail-advisory",
+    "reviewMode": "advisory-live-dashboard",
+    "mutatesRetainedAttemptArtifactsInPlace": false,
+    "artifactRootSelectionMode": "single-root-path"
+  },
+  "refreshBoundary": {
+    "healthyMaxRefreshLagSeconds": 5,
+    "maxRefreshLagSeconds": 10,
+    "characterizationBasis": "reader-evidence-receipt-to-live-tail-shell-receipt",
+    "healthyMode": "healthy",
+    "degradedMode": "degraded",
+    "fallbackMode": "sealed-only-fallback",
+    "requireLatestIntegratedSegment": true,
+    "requireScreenshotFallback": true,
+    "requireSynchronizedReviewState": true,
+    "requireAuthorityFloorExplicit": true,
+    "requiredAuthorityFloorClassification": "governed-capture-floor-only",
+    "requireShadowPromotionDisabled": true
+  },
+  "outputContract": {
+    "receiptFileName": "successor-shadow-live-tail-lag-gate-receipt.json",
+    "retainedProfileFileName": "successor-shadow-live-tail-lag-gate-profile.json",
+    "characterizationFileName": "successor-shadow-live-tail-refresh-characterization.json",
+    "gateStateFileName": "successor-shadow-live-tail-lag-gate-state.json",
+    "liveTailShellDirectoryName": "live-tail-windows-shell"
+  },
+  "sourceRequirements": {
+    "requiredShellRequirement": "MPRR-REQ-179",
+    "requiredAdrs": [
+      "ADR-0045"
+    ]
+  }
+}

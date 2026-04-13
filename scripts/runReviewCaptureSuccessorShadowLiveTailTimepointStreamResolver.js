@@ -80,6 +80,10 @@ function timestampForPath(date = new Date()) {
   return date.toISOString().replace(/[:]/g, '').replace(/\.\d{3}Z$/, 'z').replace(/-/g, '');
 }
 
+function isoAtOffset(date, millisecondsOffset) {
+  return new Date(date.getTime() + millisecondsOffset).toISOString();
+}
+
 function resolveOutputDirectory(parsed) {
   if (parsed.outputDir) {
     return parsed.outputDir;
@@ -125,6 +129,7 @@ function writeSyntheticJson(filePath, value) {
 }
 
 function materializeSyntheticDataset(outputDirectory) {
+  const syntheticNow = new Date();
   const attemptId = `vihs-vm-guest-ready-from-zero-live-tail-${timestampForPath()}`;
   const attemptOutputDirectory = path.join(outputDirectory, 'retained-attempts', attemptId);
   const fullAttemptRoot = path.join(attemptOutputDirectory, 'full-attempt-2026-04-13T00-52-43-367Z');
@@ -367,13 +372,24 @@ function materializeSyntheticDataset(outputDirectory) {
 
     if (definition.includeWriterReceipt) {
       writeSyntheticJson(path.join(shadowDirectory, writerReceiptRelativePath), {
-        generatedAtUtc: `2026-04-13T00:00:${String(definition.segmentOrdinal).padStart(2, '0')}.000Z`,
-        publicationState: 'published-readable'
+        schemaVersion: 'mprr-successor-shadow-writer-publication-receipt-v1',
+        authoritativeOutcome: 'authoritative',
+        generatedAtUtc: isoAtOffset(
+          syntheticNow,
+          -2000 + ((definition.segmentOrdinal - 1) * 500)
+        ),
+        publicationState: 'published-readable',
+        segmentId: definition.segmentId
       });
     }
     if (definition.includeReaderEvidence) {
       writeSyntheticJson(path.join(shadowDirectory, readerEvidenceRelativePath), {
-        generatedAtUtc: `2026-04-13T00:00:${String(definition.segmentOrdinal).padStart(2, '0')}.010Z`,
+        schemaVersion: 'mprr-successor-shadow-reader-evidence-receipt-v1',
+        authoritativeOutcome: 'authoritative',
+        generatedAtUtc: isoAtOffset(
+          syntheticNow,
+          -1975 + ((definition.segmentOrdinal - 1) * 500)
+        ),
         evidenceType: 'read-position',
         segmentId: definition.segmentId
       });
