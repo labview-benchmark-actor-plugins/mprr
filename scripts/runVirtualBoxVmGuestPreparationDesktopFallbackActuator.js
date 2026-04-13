@@ -5,6 +5,7 @@ const path = require('node:path');
 
 const {
   capturePrimaryMonitorScreenshot,
+  enforceVmWindowToPrimaryFullscreen,
   moveWindowToPrimary,
   sendHostKeys
 } = require('./virtualBoxHostInterop.js');
@@ -17,6 +18,7 @@ const defaultFullscreenViewMenuKeys = '%v';
 const defaultFullscreenToggleKeys = 'f';
 const defaultViewMenuSettleMs = 250;
 const defaultFullscreenSettleMs = 1500;
+const defaultEnforcedFullscreenSettleMs = 750;
 const notificationPanelCrop = {
   left: 0.82,
   top: 0,
@@ -331,6 +333,8 @@ function runVirtualBoxVmGuestPreparationDesktopFallbackActuator(options, deps = 
   const captureTimestampImpl =
     deps.captureTimestampImpl ?? (() => new Date(nowMsImpl()).toISOString());
   const moveWindowToPrimaryImpl = deps.moveWindowToPrimaryImpl ?? moveWindowToPrimary;
+  const enforceVmWindowToPrimaryFullscreenImpl =
+    deps.enforceVmWindowToPrimaryFullscreenImpl ?? enforceVmWindowToPrimaryFullscreen;
   const capturePrimaryMonitorScreenshotImpl =
     deps.capturePrimaryMonitorScreenshotImpl ?? capturePrimaryMonitorScreenshot;
   const sendHostKeysImpl = deps.sendHostKeysImpl ?? sendHostKeys;
@@ -439,6 +443,13 @@ function runVirtualBoxVmGuestPreparationDesktopFallbackActuator(options, deps = 
       );
       if (defaultFullscreenSettleMs > 0) {
         sleepImpl(defaultFullscreenSettleMs);
+      }
+      remediationAction.result.enforcedFullscreen = enforceVmWindowToPrimaryFullscreenImpl(
+        options.vmName,
+        deps
+      );
+      if (defaultEnforcedFullscreenSettleMs > 0) {
+        sleepImpl(defaultEnforcedFullscreenSettleMs);
       }
       remediationAction.status = 'completed';
       remediationAction.completedAt = captureTimestampImpl();

@@ -198,6 +198,14 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
           Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
           Id: 7779
         }),
+        enforceVmWindowToPrimaryFullscreenImpl: () => ({
+          Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
+          Id: 7779,
+          WindowLeft: 0,
+          WindowTop: 0,
+          WindowRight: 1920,
+          WindowBottom: 1200
+        }),
         capturePrimaryMonitorScreenshotImpl: (_vmName: string, outputPath: string) => ({
           OutputPath: outputPath,
           CaptureSurface: 'primary-monitor',
@@ -362,6 +370,14 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
           Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
           Id: 77805
         }),
+        enforceVmWindowToPrimaryFullscreenImpl: () => ({
+          Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
+          Id: 77805,
+          WindowLeft: 0,
+          WindowTop: 0,
+          WindowRight: 1920,
+          WindowBottom: 1200
+        }),
         capturePrimaryMonitorScreenshotImpl: (_vmName: string, outputPath: string) => ({
           OutputPath: outputPath,
           CaptureSurface: 'primary-monitor',
@@ -415,6 +431,14 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
       Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
       Keys: keys
     }));
+    const enforceVmWindowToPrimaryFullscreenImpl = vi.fn(() => ({
+      Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
+      Id: 7781,
+      WindowLeft: 0,
+      WindowTop: 0,
+      WindowRight: 1920,
+      WindowBottom: 1200
+    }));
     let ocrCount = 0;
 
     const receipt = runVirtualBoxVmGuestPreparationDesktopFallbackActuator(
@@ -427,6 +451,7 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
           Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
           Id: 7781
         }),
+        enforceVmWindowToPrimaryFullscreenImpl,
         capturePrimaryMonitorScreenshotImpl: (_vmName: string, outputPath: string) => ({
           OutputPath: outputPath,
           CaptureSurface: 'primary-monitor',
@@ -496,6 +521,10 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
       '^%t',
       expect.anything()
     );
+    expect(enforceVmWindowToPrimaryFullscreenImpl).toHaveBeenCalledWith(
+      'vi-history-suite-ubuntu-24.04.4',
+      expect.anything()
+    );
   });
 
   it('stays blocked after fullscreen remediation when the visible VM surface is still installer onboarding', () => {
@@ -503,6 +532,14 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
     const sendHostKeysImpl = vi.fn((_vmName: string, keys: string) => ({
       Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
       Keys: keys
+    }));
+    const enforceVmWindowToPrimaryFullscreenImpl = vi.fn(() => ({
+      Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
+      Id: 7782,
+      WindowLeft: 0,
+      WindowTop: 0,
+      WindowRight: 1920,
+      WindowBottom: 1200
     }));
     let ocrCount = 0;
 
@@ -516,6 +553,7 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
           Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
           Id: 7782
         }),
+        enforceVmWindowToPrimaryFullscreenImpl,
         capturePrimaryMonitorScreenshotImpl: (_vmName: string, outputPath: string) => ({
           OutputPath: outputPath,
           CaptureSurface: 'primary-monitor',
@@ -567,6 +605,10 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
       expect.anything()
     );
     expect(sendHostKeysImpl).toHaveBeenCalledTimes(2);
+    expect(enforceVmWindowToPrimaryFullscreenImpl).toHaveBeenCalledWith(
+      'vi-history-suite-ubuntu-24.04.4',
+      expect.anything()
+    );
   });
 
   it('lets the preparation lane continue through the governed desktop fallback path before guest-ready becomes authoritative', () => {
