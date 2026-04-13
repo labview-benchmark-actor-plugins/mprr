@@ -828,6 +828,14 @@ The next implemented branch in that roadmap is now
 which synchronizes benchmark graph navigation, packet timestamp navigation,
 packet-derived image inspection, and same-segment screenshot fallback
 cross-check so one operator action selects one coherent sealed timepoint.
+The final implemented branch in that roadmap is now
+`npm run fixture:vihs:proof:real-vm-successor-shadow-dashboard`, which
+evaluates one retained real `virtualbox-vm-guest-ready-from-zero` attempt,
+requires the retained successor shadow adoption proof first, retains one
+sealed-only synchronized dashboard package under the attempt receipt root, and
+keeps the proof authoritative only while the package remains read-only,
+preserves explicit authority-floor classification, and resolves one packet
+timestamp to synchronized graph and image evidence.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one
