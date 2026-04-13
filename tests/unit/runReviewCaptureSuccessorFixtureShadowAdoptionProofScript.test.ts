@@ -102,29 +102,12 @@ describe('runReviewCaptureSuccessorFixtureShadowAdoptionProof script', () => {
     writeJson(
       path.join(attemptOutputDirectory, 'virtualbox-vm-guest-ready-from-zero-receipt.json'),
       {
-        authorityStatus: 'authoritative',
+        authorityStatus: 'non-authoritative',
         successorShadow: {
           receiptPath: shadowReceiptPath,
           authoritativeOutcome: 'authoritative',
-          runtimeManifestPath
-        },
-        successorShadowAgentFeedback: {
-          receiptPath: agentFeedbackReceiptPath,
-          generatedAtUtc: '2026-04-13T00:00:00.066Z',
-          authoritativeOutcome: 'authoritative',
-          resolvedSegmentId: 'shadow-segment-0001',
-          byteEquivalent: true,
-          sameSegmentCrossCheck: true,
-          feedbackClassification: {
-            classification: 'advisory-agent-feedback'
-          }
-        },
-        successorShadowAuthorityFloor: {
-          receiptPath: authorityFloorReceiptPath,
-          authoritativeOutcome: 'authoritative',
-          authoritativeAttemptClassification: 'governed-capture-floor-only',
-          shadowPromotionAllowed: false,
-          shadowOutcomeRetainedExplicitly: true
+          runtimeManifestPath,
+          shadowDirectory
         }
       }
     );

@@ -6,6 +6,10 @@ import * as path from 'node:path';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const script = require('../../scripts/startVmAttemptLiveProgressSurface.js') as {
+  assertLiveProgressSurfaceHealthy: (
+    session: Record<string, unknown>,
+    deps?: Record<string, unknown>
+  ) => Record<string, unknown>;
   assemblyPath: string;
   buildLaunchCommand: (
     windowsBinaryPath: string,
@@ -31,6 +35,157 @@ const script = require('../../scripts/startVmAttemptLiveProgressSurface.js') as 
     deps?: Record<string, unknown>
   ) => Record<string, unknown>;
 };
+
+function buildReadySurfaceSession(tempRoot: string, options: Record<string, unknown> = {}) {
+  const attemptId = String(options.attemptId ?? 'vihs-live-progress-health');
+  const processId = Number(options.processId ?? 4242);
+  const surfaceRoot = path.join(tempRoot, 'live-progress-surface');
+  const statePath = path.join(tempRoot, 'vm-live-progress-state.json');
+  const sessionReceiptPath = path.join(surfaceRoot, 'vm-live-progress-surface-session.json');
+  const readyReceiptPath = path.join(surfaceRoot, 'vm-live-progress-surface-ready.json');
+  const heartbeatPath = path.join(surfaceRoot, 'vm-live-progress-surface-heartbeat.json');
+  const crashReceiptPath = path.join(surfaceRoot, 'vm-live-progress-surface-crash.json');
+  const failureReceiptPath = path.join(surfaceRoot, 'vm-live-progress-surface-failure.json');
+  const launchBoundaryReceiptPath = path.join(
+    surfaceRoot,
+    'vm-live-progress-surface-launch-boundary.json'
+  );
+  const readyAtUtc = String(options.readyAtUtc ?? '2026-04-13T00:30:29.562Z');
+  const heartbeatAtUtc = String(options.heartbeatAtUtc ?? readyAtUtc);
+  fs.mkdirSync(surfaceRoot, { recursive: true });
+  fs.writeFileSync(
+    statePath,
+    `${JSON.stringify(
+      {
+        schemaVersion: 'vm-live-progress-state-v1',
+        attemptId
+      },
+      null,
+      2
+    )}\n`,
+    'utf8'
+  );
+  fs.writeFileSync(
+    sessionReceiptPath,
+    `${JSON.stringify(
+      {
+        schemaVersion: 'vm-live-progress-surface-session-v1',
+        attemptId,
+        launchedAt: readyAtUtc,
+        status: 'ready',
+        processId,
+        statePath,
+        sessionReceiptPath,
+        readyReceiptPath,
+        heartbeatPath,
+        crashReceiptPath,
+        failureReceiptPath,
+        launchBoundaryReceiptPath,
+        launchMode: 'published-win-x64-single-file-exe',
+        binaryBoundaryClass: 'authoritative-public',
+        linuxBinaryPath: '/tmp/published-binary/git-0123456789ab-clean/ReviewCaptureLiveProgressSurface.exe',
+        windowsBinaryPath:
+          'C:\\tmp\\published-binary\\git-0123456789ab-clean\\ReviewCaptureLiveProgressSurface.exe',
+        publishedBinaryDirectory: '/tmp/published-binary/git-0123456789ab-clean',
+        publishedBinaryManifestPath:
+          '/tmp/published-binary/vm-live-progress-surface-published-binary-manifest.json',
+        windowsPublishedBinaryDirectory: 'C:\\tmp\\published-binary\\git-0123456789ab-clean',
+        windowsPublishedBinaryManifestPath:
+          'C:\\tmp\\published-binary\\vm-live-progress-surface-published-binary-manifest.json',
+        versionIdentity: 'git-0123456789ab-clean',
+        sourceRevision: '0123456789abcdef0123456789abcdef01234567',
+        sourceTreeState: 'clean',
+        runtimeIdentifier: 'win-x64'
+      },
+      null,
+      2
+    )}\n`,
+    'utf8'
+  );
+  fs.writeFileSync(
+    readyReceiptPath,
+    `${JSON.stringify(
+      {
+        schemaVersion: 'vm-live-progress-surface-ready-v1',
+        readyAtUtc,
+        lastSeenAliveAtUtc: readyAtUtc,
+        processId,
+        statePath
+      },
+      null,
+      2
+    )}\n`,
+    'utf8'
+  );
+  if (options.includeHeartbeat !== false) {
+    fs.writeFileSync(
+      heartbeatPath,
+      `${JSON.stringify(
+        {
+          schemaVersion: 'vm-live-progress-surface-heartbeat-v1',
+          lastSeenAliveAtUtc: heartbeatAtUtc,
+          processId,
+          statePath,
+          overallStatus: options.overallStatus ?? 'running',
+          currentPhaseId: options.currentPhaseId ?? 'kickoff',
+          surfacePhase: options.surfacePhase ?? 'ready'
+        },
+        null,
+        2
+      )}\n`,
+      'utf8'
+    );
+  }
+  fs.writeFileSync(
+    launchBoundaryReceiptPath,
+    `${JSON.stringify(
+      {
+        schemaVersion: 'vm-live-progress-surface-launch-boundary-v1',
+        attemptId,
+        launchedAtUtc: readyAtUtc,
+        processId,
+        status: 'ready',
+        statePath,
+        sessionReceiptPath,
+        readyReceiptPath,
+        heartbeatPath,
+        crashReceiptPath,
+        failureReceiptPath
+      },
+      null,
+      2
+    )}\n`,
+    'utf8'
+  );
+
+  return {
+    attemptId,
+    processId,
+    statePath,
+    sessionReceiptPath,
+    readyReceiptPath,
+    heartbeatPath,
+    crashReceiptPath,
+    failureReceiptPath,
+    launchBoundaryReceiptPath,
+    launchMode: 'published-win-x64-single-file-exe',
+    binaryBoundaryClass: 'authoritative-public',
+    linuxBinaryPath: '/tmp/published-binary/git-0123456789ab-clean/ReviewCaptureLiveProgressSurface.exe',
+    windowsBinaryPath:
+      'C:\\tmp\\published-binary\\git-0123456789ab-clean\\ReviewCaptureLiveProgressSurface.exe',
+    publishedBinaryDirectory: '/tmp/published-binary/git-0123456789ab-clean',
+    publishedBinaryManifestPath:
+      '/tmp/published-binary/vm-live-progress-surface-published-binary-manifest.json',
+    windowsPublishedBinaryDirectory: 'C:\\tmp\\published-binary\\git-0123456789ab-clean',
+    windowsPublishedBinaryManifestPath:
+      'C:\\tmp\\published-binary\\vm-live-progress-surface-published-binary-manifest.json',
+    versionIdentity: 'git-0123456789ab-clean',
+    sourceRevision: '0123456789abcdef0123456789abcdef01234567',
+    sourceTreeState: 'clean',
+    runtimeIdentifier: 'win-x64',
+    launchedAt: String(options.launchedAt ?? readyAtUtc)
+  };
+}
 
 describe('startVmAttemptLiveProgressSurface script', () => {
   it('builds the governed live progress surface assembly and verifies the retained dll exists', () => {
@@ -434,5 +589,103 @@ describe('startVmAttemptLiveProgressSurface script', () => {
     } finally {
       dateNowSpy.mockRestore();
     }
+  });
+
+  it('retains one failure receipt when the post-ready heartbeat is missing', () => {
+    const tempRoot = fs.mkdtempSync(
+      path.join(os.tmpdir(), 'mprr-live-progress-surface-heartbeat-missing-')
+    );
+    const session = buildReadySurfaceSession(tempRoot, {
+      attemptId: 'vihs-live-progress-heartbeat-missing',
+      includeHeartbeat: false
+    });
+
+    expect(() =>
+      script.assertLiveProgressSurfaceHealthy(session, {
+        nowImpl: () => new Date('2026-04-13T00:31:00.000Z'),
+        isWindowsProcessAliveImpl: () => true
+      })
+    ).toThrow('live-progress-surface-failed-closed: surface-heartbeat-missing');
+
+    expect(JSON.parse(fs.readFileSync(session.failureReceiptPath, 'utf8'))).toMatchObject({
+      schemaVersion: 'vm-live-progress-surface-failure-v1',
+      failureClass: 'surface-heartbeat-missing',
+      processId: 4242,
+      surfacePhase: 'post-ready'
+    });
+    expect(JSON.parse(fs.readFileSync(session.sessionReceiptPath, 'utf8'))).toMatchObject({
+      status: 'failed'
+    });
+    expect(JSON.parse(fs.readFileSync(session.launchBoundaryReceiptPath, 'utf8'))).toMatchObject({
+      schemaVersion: 'vm-live-progress-surface-launch-boundary-v1',
+      status: 'failed',
+      failureClass: 'surface-heartbeat-missing'
+    });
+  });
+
+  it('retains one failure receipt when the post-ready heartbeat goes stale but the surface process is still alive', () => {
+    const tempRoot = fs.mkdtempSync(
+      path.join(os.tmpdir(), 'mprr-live-progress-surface-heartbeat-stale-')
+    );
+    const session = buildReadySurfaceSession(tempRoot, {
+      attemptId: 'vihs-live-progress-heartbeat-stale',
+      heartbeatAtUtc: '2026-04-13T00:30:00.000Z'
+    });
+
+    expect(() =>
+      script.assertLiveProgressSurfaceHealthy(session, {
+        nowImpl: () => new Date('2026-04-13T00:31:00.000Z'),
+        heartbeatFreshnessMs: 5000,
+        isWindowsProcessAliveImpl: () => true
+      })
+    ).toThrow('live-progress-surface-failed-closed: surface-heartbeat-stale');
+
+    expect(JSON.parse(fs.readFileSync(session.failureReceiptPath, 'utf8'))).toMatchObject({
+      schemaVersion: 'vm-live-progress-surface-failure-v1',
+      failureClass: 'surface-heartbeat-stale',
+      processId: 4242,
+      surfacePhase: 'post-ready'
+    });
+    expect(JSON.parse(fs.readFileSync(session.sessionReceiptPath, 'utf8'))).toMatchObject({
+      status: 'failed'
+    });
+  });
+
+  it('prefers dead-process evidence over stale-heartbeat classification after readiness', () => {
+    const tempRoot = fs.mkdtempSync(
+      path.join(os.tmpdir(), 'mprr-live-progress-surface-dead-process-')
+    );
+    const session = buildReadySurfaceSession(tempRoot, {
+      attemptId: 'vihs-live-progress-dead-process',
+      heartbeatAtUtc: '2026-04-13T00:30:00.000Z'
+    });
+
+    expect(() =>
+      script.assertLiveProgressSurfaceHealthy(session, {
+        nowImpl: () => new Date('2026-04-13T00:31:00.000Z'),
+        heartbeatFreshnessMs: 5000,
+        isWindowsProcessAliveImpl: () => false,
+        collectWindowsEventEvidenceImpl: () => ({
+          collectionStatus: 'collected',
+          codeIntegrityEvents: [],
+          applicationEvents: []
+        })
+      })
+    ).toThrow('live-progress-surface-failed-closed: surface-process-exited-after-ready');
+
+    expect(JSON.parse(fs.readFileSync(session.failureReceiptPath, 'utf8'))).toMatchObject({
+      schemaVersion: 'vm-live-progress-surface-failure-v1',
+      failureClass: 'surface-process-exited-after-ready',
+      processId: 4242,
+      surfacePhase: 'post-ready'
+    });
+    expect(JSON.parse(fs.readFileSync(session.sessionReceiptPath, 'utf8'))).toMatchObject({
+      status: 'crashed'
+    });
+    expect(JSON.parse(fs.readFileSync(session.launchBoundaryReceiptPath, 'utf8'))).toMatchObject({
+      schemaVersion: 'vm-live-progress-surface-launch-boundary-v1',
+      status: 'failed',
+      failureClass: 'surface-process-exited-after-ready'
+    });
   });
 });

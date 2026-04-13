@@ -16,6 +16,10 @@ const scriptPath = path.resolve(
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const script = require(scriptPath) as {
   expectedSuccessorFixtureShadowAgentFeedbackReaderReceiptSchema: string;
+  runReviewCaptureSuccessorFixtureShadowAgentFeedbackReader: (options: {
+    attemptRoot: string;
+    attemptId: string;
+  }) => Record<string, unknown>;
 };
 
 describe('runReviewCaptureSuccessorFixtureShadowAgentFeedbackReader script', () => {
@@ -37,6 +41,9 @@ describe('runReviewCaptureSuccessorFixtureShadowAgentFeedbackReader script', () 
     );
 
     expect(result.status, result.stderr || result.stdout).toBe(0);
+    expect(typeof script.runReviewCaptureSuccessorFixtureShadowAgentFeedbackReader).toBe(
+      'function'
+    );
     const payload = JSON.parse(result.stdout) as Record<string, unknown>;
     expect(payload).toMatchObject({
       schemaVersion: script.expectedSuccessorFixtureShadowAgentFeedbackReaderReceiptSchema,

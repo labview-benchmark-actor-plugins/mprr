@@ -15,6 +15,10 @@ const {
 const readyReceiptFileName = 'virtualbox-vm-guest-ready-from-zero-receipt.json';
 const expectedSuccessorFixtureShadowAdoptionProofReceiptSchema =
   'mprr-real-vm-successor-shadow-adoption-proof-receipt-v1';
+const shadowAgentFeedbackReceiptFileName =
+  'successor-fixture-shadow-agent-feedback-reader-receipt.json';
+const shadowAuthorityFloorReceiptFileName =
+  'successor-fixture-shadow-authority-floor-gate-receipt.json';
 
 function getUsage() {
   return [
@@ -207,9 +211,57 @@ function buildBlockingReason(message, extra = {}) {
 }
 
 function resolveShadowEvidence(readyReceipt, deps = {}) {
-  const shadowReceipt = readyReceipt?.successorShadow ?? null;
-  const agentFeedbackReceipt = readyReceipt?.successorShadowAgentFeedback ?? null;
-  const authorityFloorReceipt = readyReceipt?.successorShadowAuthorityFloor ?? null;
+  const embeddedShadowReceipt = readyReceipt?.successorShadow ?? null;
+  const shadowReceipt = (() => {
+    const receiptPath = embeddedShadowReceipt?.receiptPath ?? null;
+    const loadedReceipt = readJsonIfExists(receiptPath, deps);
+    if (loadedReceipt) {
+      return {
+        ...loadedReceipt,
+        receiptPath: loadedReceipt.receiptPath ?? receiptPath
+      };
+    }
+    return embeddedShadowReceipt;
+  })();
+  const shadowDirectory =
+    shadowReceipt?.shadowDirectory
+    ?? (shadowReceipt?.runtimeManifestPath
+      ? path.dirname(shadowReceipt.runtimeManifestPath)
+      : shadowReceipt?.receiptPath
+        ? path.dirname(shadowReceipt.receiptPath)
+        : null);
+  const embeddedAgentFeedbackReceipt = readyReceipt?.successorShadowAgentFeedback ?? null;
+  const agentFeedbackReceipt = (() => {
+    const receiptPath =
+      embeddedAgentFeedbackReceipt?.receiptPath
+      ?? (shadowDirectory
+        ? path.join(shadowDirectory, shadowAgentFeedbackReceiptFileName)
+        : null);
+    const loadedReceipt = readJsonIfExists(receiptPath, deps);
+    if (loadedReceipt) {
+      return {
+        ...loadedReceipt,
+        receiptPath: loadedReceipt.receiptPath ?? receiptPath
+      };
+    }
+    return embeddedAgentFeedbackReceipt;
+  })();
+  const embeddedAuthorityFloorReceipt = readyReceipt?.successorShadowAuthorityFloor ?? null;
+  const authorityFloorReceipt = (() => {
+    const receiptPath =
+      embeddedAuthorityFloorReceipt?.receiptPath
+      ?? (shadowDirectory
+        ? path.join(shadowDirectory, shadowAuthorityFloorReceiptFileName)
+        : null);
+    const loadedReceipt = readJsonIfExists(receiptPath, deps);
+    if (loadedReceipt) {
+      return {
+        ...loadedReceipt,
+        receiptPath: loadedReceipt.receiptPath ?? receiptPath
+      };
+    }
+    return embeddedAuthorityFloorReceipt;
+  })();
   const runtimeManifest = shadowReceipt?.runtimeManifestPath
     ? readJsonIfExists(shadowReceipt.runtimeManifestPath, deps)
     : null;
@@ -273,12 +325,6 @@ function evaluateAttemptProof(readiness, proofProfile, deps = {}) {
 
   if (!readyReceipt) {
     blockingReasons.push(buildBlockingReason('ready-receipt-missing'));
-  } else if (readyReceipt.authorityStatus !== 'authoritative') {
-    blockingReasons.push(
-      buildBlockingReason('ready-attempt-not-authoritative', {
-        authorityStatus: readyReceipt.authorityStatus ?? null
-      })
-    );
   }
 
   if (!shadowReceipt) {
