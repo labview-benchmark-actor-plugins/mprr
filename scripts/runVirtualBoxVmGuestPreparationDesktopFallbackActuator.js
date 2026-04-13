@@ -182,6 +182,19 @@ function classifyDesktopFallbackSurfaceReadiness(ocrResult) {
     systemdBootMatchCount >= 2 ||
     mountUnitOccurrences >= 3 ||
     systemdTokenOccurrences >= 3;
+  const installerOnboardingSignals = [
+    'welcome to ubuntu',
+    'choose your language',
+    'keyboard layout',
+    'connect to the internet',
+    'select your timezone',
+    'who are you?'
+  ];
+  const installerOnboardingMatchCount = installerOnboardingSignals.reduce(
+    (count, signal) => count + (normalizedText.includes(signal) ? 1 : 0),
+    0
+  );
+  const installerOnboardingVisible = installerOnboardingMatchCount >= 1;
   const displayFailureVisible =
     normalizedText.includes('display failure') || compactText.includes('displayfailure');
   const windowsTaskbarVisible =
@@ -189,16 +202,21 @@ function classifyDesktopFallbackSurfaceReadiness(ocrResult) {
     compactText.includes('qsearch') ||
     compactText.includes('searchdisplayfailure');
   const hostShellVisible = displayFailureVisible || windowsTaskbarVisible;
-  const outcome = unreadable || grubVisible || bootConsoleVisible || hostShellVisible ? 'blocked' : 'success';
+  const outcome =
+    unreadable || grubVisible || bootConsoleVisible || installerOnboardingVisible || hostShellVisible
+      ? 'blocked'
+      : 'success';
   const stage = unreadable
     ? 'blank-or-unreadable'
     : hostShellVisible
       ? 'host-shell-or-display-failure'
+    : installerOnboardingVisible
+      ? 'installer-onboarding'
     : grubVisible
       ? 'grub-or-installer-menu'
       : bootConsoleVisible
         ? 'boot-console'
-        : 'desktop-or-installer-surface';
+        : 'desktop-surface';
 
   return {
     outcome,
@@ -211,6 +229,8 @@ function classifyDesktopFallbackSurfaceReadiness(ocrResult) {
     mountUnitOccurrences,
     systemdTokenOccurrences,
     systemdBootMatchCount,
+    installerOnboardingVisible,
+    installerOnboardingMatchCount,
     grubVisible,
     displayFailureVisible,
     windowsTaskbarVisible,
@@ -221,9 +241,11 @@ function classifyDesktopFallbackSurfaceReadiness(ocrResult) {
     lines: Array.isArray(ocrResult?.lines) ? ocrResult.lines : [],
     summary:
       outcome === 'success'
-        ? 'The host-visible VM surface is no longer GRUB, boot-console text, or host-shell contamination, so the governed desktop fallback is eligible.'
+        ? 'The host-visible VM surface is now a terminal-eligible Ubuntu desktop, so the governed desktop fallback is eligible.'
         : hostShellVisible
           ? 'The host-visible VM surface still shows host-shell leakage or display-failure overlays, so the governed desktop fallback must stay blocked.'
+          : installerOnboardingVisible
+            ? 'The host-visible VM surface is still in Ubuntu installer onboarding, so the governed desktop fallback must stay blocked until the desktop is truly ready.'
           : 'The host-visible VM surface is not ready for the governed desktop fallback yet.'
   };
 }

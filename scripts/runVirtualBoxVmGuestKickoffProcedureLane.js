@@ -653,18 +653,45 @@ function waitForPrimaryMonitorClassification(outputDirectory, vmName, options, d
   const timeoutMs = Number.isFinite(options.timeoutMs) ? options.timeoutMs : pollIntervalMs;
   const maxAttempts = Math.max(1, Math.floor(timeoutMs / pollIntervalMs) + 1);
   let lastObservation = null;
+  const transientCaptureErrors = [];
   for (let index = 0; index < maxAttempts; index += 1) {
     deps.beforePollImpl?.();
-    lastObservation = captureAndClassifyPrimaryMonitor(
-      outputDirectory,
-      vmName,
-      options.imageFileName,
-      options.jsonFileName,
-      options.classifyImpl,
-      deps
-    );
-    if (lastObservation.classification.outcome === 'success') {
-      return lastObservation;
+    try {
+      lastObservation = captureAndClassifyPrimaryMonitor(
+        outputDirectory,
+        vmName,
+        options.imageFileName,
+        options.jsonFileName,
+        options.classifyImpl,
+        deps
+      );
+    } catch (error) {
+      if (
+        !options.tolerateTransientCaptureErrors ||
+        !isTransientHostReviewSurfaceCaptureError(error)
+      ) {
+        throw error;
+      }
+      transientCaptureErrors.push({
+        observedAt: new Date().toISOString(),
+        reason: String(error instanceof Error ? error.message : error ?? '')
+      });
+      if (index < maxAttempts - 1) {
+        deps.beforePollImpl?.();
+        sleepImpl(pollIntervalMs);
+        continue;
+      }
+      break;
+    }
+    const satisfied =
+      typeof options.isSatisfied === 'function'
+        ? Boolean(options.isSatisfied(lastObservation))
+        : lastObservation.classification.outcome === 'success';
+    if (satisfied) {
+      return {
+        ...lastObservation,
+        transientCaptureErrors
+      };
     }
     if (index < maxAttempts - 1) {
       deps.beforePollImpl?.();
@@ -672,10 +699,14 @@ function waitForPrimaryMonitorClassification(outputDirectory, vmName, options, d
     }
   }
 
+  const lastTransientCaptureError =
+    transientCaptureErrors.length > 0 ? transientCaptureErrors[transientCaptureErrors.length - 1] : null;
   const error = new Error(
-    `${options.label} did not reach the required host-visible proof within ${timeoutMs} ms. Last artifact: ${lastObservation?.artifactPath ?? 'unavailable'}. Last summary: ${lastObservation?.classification?.summary ?? 'unknown'}.`
+    `${options.label} did not reach the required host-visible proof within ${timeoutMs} ms. Last artifact: ${lastObservation?.artifactPath ?? 'unavailable'}. Last summary: ${lastObservation?.classification?.summary ?? 'unknown'}.${lastTransientCaptureError ? ` Last transient capture error: ${lastTransientCaptureError.reason}.` : ''}`
   );
   error.lastObservation = lastObservation;
+  error.lastTransientCaptureError = lastTransientCaptureError;
+  error.transientCaptureErrors = transientCaptureErrors;
   throw error;
 }
 
@@ -1834,12 +1865,19 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
       };
     }
     const normalizedWindowInfo = readHostWindowInfo(options.vmName, deps);
-    const primaryMonitorProof = captureAndClassifyPrimaryMonitor(
+    const primaryMonitorProof = waitForPrimaryMonitorClassification(
       options.kickoffDirectory,
       options.vmName,
-      'host-primary-monitor-proof.png',
-      'host-primary-monitor-proof.json',
-      (ocr) => classifyHostReviewSurfaceTransition(normalizedWindowInfo, ocr),
+      {
+        imageFileName: 'host-primary-monitor-proof.png',
+        jsonFileName: 'host-primary-monitor-proof.json',
+        classifyImpl: (ocr) => classifyHostReviewSurfaceTransition(normalizedWindowInfo, ocr),
+        label: 'Host-visible primary-monitor transition proof',
+        timeoutMs: defaultHostReviewSurfaceTimeoutMs,
+        pollIntervalMs: defaultPollIntervalMs,
+        tolerateTransientCaptureErrors: true,
+        isSatisfied: () => true
+      },
       interruptAwareDeps
     );
     writeJson(
