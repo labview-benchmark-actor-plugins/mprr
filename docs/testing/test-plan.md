@@ -1022,8 +1022,33 @@ The successor-runtime implementation verification package is anchored to
   `tests/unit/mprrTransportDocs.test.ts`, and
   `npm run fixture:vihs:proof:real-vm-successor-shadow-adoption` and prove the
   retained downstream proof surface can classify one real
-  `virtualbox-vm-guest-ready-from-zero` attempt as blocked when it predates
-  successor shadow adoption, while the roadmap remains gated on one future
-  authoritative real attempt showing successor shadow emission, `10-second`
-  feedback-budget compliance, same-segment screenshot fallback cross-check,
-  and explicit shadow authority classification
+  `virtualbox-vm-guest-ready-from-zero` attempt as authoritative only when
+  successor shadow emission, `10-second` feedback-budget compliance,
+  same-segment screenshot fallback cross-check, and explicit shadow authority
+  classification all remain satisfied on one retained real attempt
+- `TEST-UNIT-133`: run
+  `tests/unit/loadSuccessorShadowDashboardDatasetProfileScript.test.ts` and
+  `tests/unit/runReviewCaptureSuccessorShadowDashboardDatasetContractScript.test.ts`
+  and prove the first dashboard package remains a sealed-only read-only
+  Windows workstation consumer over one retained successor shadow artifact root
+- `TEST-UNIT-134`: run
+  `tests/unit/runReviewCaptureSuccessorShadowDashboardTimepointResolverScript.test.ts`
+  and prove one operator-selected packet timestamp resolves to one retained
+  successor shadow segment, one packet-derived image, one screenshot fallback,
+  and the benchmark overlay state for that same sealed segment
+- `TEST-UNIT-135`: run
+  `tests/unit/runReviewCaptureSuccessorShadowDashboardWindowsShellScript.test.ts`
+  and prove the first local dashboard shell surfaces explicit authority-floor
+  classification and preserves sealed review as one read-only workstation
+  activity
+- `TEST-UNIT-136`: run
+  `tests/unit/runReviewCaptureSuccessorShadowDashboardSynchronizedReviewSurfaceScript.test.ts`
+  and prove graph navigation, packet timestamp navigation, packet-derived image
+  inspection, and screenshot fallback cross-check stay synchronized on one
+  sealed successor shadow segment
+- `TEST-UNIT-137`: run
+  `tests/unit/runReviewCaptureSuccessorShadowDashboardProofScript.test.ts`
+  and prove one governed dashboard proof classifies the first sealed-only
+  workstation dashboard package as authoritative only when it preserves the
+  read-only boundary, explicit authority-floor classification, synchronized
+  graph-and-image evidence, and the sealed-only dashboard contract

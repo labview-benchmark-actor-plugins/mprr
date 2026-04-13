@@ -1613,7 +1613,12 @@ describe('MPRR transport docs alignment', () => {
       'MPRR-REQ-168',
       'MPRR-REQ-169',
       'MPRR-REQ-170',
-      'MPRR-REQ-171'
+      'MPRR-REQ-171',
+      'MPRR-REQ-172',
+      'MPRR-REQ-173',
+      'MPRR-REQ-174',
+      'MPRR-REQ-175',
+      'MPRR-REQ-176'
     ]) {
       expect(srs).toContain(reqId);
       expect(rtm).toContain(reqId);
@@ -1643,6 +1648,11 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizeWhitespace(srs)).toContain('current governed capture floor as authoritative');
     expect(normalizeWhitespace(srs)).toContain('actual successor runtime only on the governed self-test surface');
     expect(normalizeWhitespace(srs)).toContain('reader acknowledgement or read-position receipts');
+    expect(normalizeWhitespace(srs)).toContain('sealed-only Windows-workstation review consumer');
+    expect(normalizeWhitespace(srs)).toContain('operator-selected packet timestamp');
+    expect(normalizeWhitespace(srs)).toContain('Windows-local review shell');
+    expect(normalizeWhitespace(srs)).toContain('synchronize benchmark graph navigation');
+    expect(normalizeWhitespace(srs)).toContain('live-tail dashboard package');
     expect(normalizeWhitespace(srs)).toContain('fail closed if that measured lag exceeds `10` seconds');
 
     for (const testId of [
@@ -1989,6 +1999,11 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('TEST-UNIT-130');
     expect(testPlan).toContain('TEST-UNIT-131');
     expect(testPlan).toContain('TEST-UNIT-132');
+    expect(testPlan).toContain('TEST-UNIT-133');
+    expect(testPlan).toContain('TEST-UNIT-134');
+    expect(testPlan).toContain('TEST-UNIT-135');
+    expect(testPlan).toContain('TEST-UNIT-136');
+    expect(testPlan).toContain('TEST-UNIT-137');
     expect(testPlan).toContain('TEST-UNIT-076');
     expect(testPlan).toContain('TEST-UNIT-077');
     expect(testPlan).toContain('machine-readable');
