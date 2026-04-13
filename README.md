@@ -805,6 +805,12 @@ That package builds the first sealed-only local Windows dashboard over the
 retained successor shadow artifacts, keeps review read-only, synchronizes graph
 and image navigation on one retained timepoint, and preserves the current
 governed capture floor as explicit authority throughout the dashboard surface.
+The first implemented branch in that roadmap is now
+`npm run review:capture:self-test:successor-shadow-dashboard-dataset-contract`,
+which freezes the sealed-only Windows workstation dataset contract, resolves
+one retained attempt or artifact root into one canonical successor shadow
+dataset boundary, surfaces the current governed capture floor classification
+explicitly, and keeps the retained attempt artifacts read-only.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one
