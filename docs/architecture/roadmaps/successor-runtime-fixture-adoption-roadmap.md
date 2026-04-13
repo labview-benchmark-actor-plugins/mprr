@@ -97,7 +97,7 @@ that can:
 
 4. `feature/successor-fixture-shadow-authority-floor-and-gate`
    Status:
-   Planned.
+   Implemented.
    Requirements:
    `MPRR-REQ-170`
    Goal:
@@ -107,6 +107,11 @@ that can:
    governed authority floor in this slice, and shadow lag or drift failures are
    retained as non-authoritative shadow outcomes instead of silently replacing
    or poisoning the current capture authority.
+   Implemented in:
+   `profiles/review-capture/successor-fixture-shadow.authority-floor.profile.json`,
+   `scripts/loadSuccessorFixtureShadowAuthorityFloorProfile.js`,
+   `scripts/runReviewCaptureSuccessorFixtureShadowAuthorityFloorGate.js`, and
+   `scripts/runVirtualBoxVmGuestReadyFromZeroProcedureLane.js`.
 
 5. `feature/successor-fixture-shadow-adoption-proof`
    Status:

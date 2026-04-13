@@ -785,6 +785,11 @@ segment, reconstructs one byte-equivalent packet-derived image from the
 long-packet payload, cross-checks it against the same-segment screenshot
 fallback, and retains that result as advisory agent or operator assistance on
 the real VM ready-from-zero lane.
+The next implemented branch in that roadmap is now
+`npm run review:capture:self-test:successor-fixture-shadow-authority-floor-gate`,
+which retains one explicit authority-floor classification even when the shadow
+path is disabled, missing, or non-authoritative, and keeps only the current
+governed capture floor authoritative on the real VM ready-from-zero lane.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one

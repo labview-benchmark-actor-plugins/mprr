@@ -947,6 +947,13 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
       targetSegmentDurationSeconds: 10,
       sharedSegmentIdentityField: 'segmentId'
     });
+    expect(receipt.successorShadowAuthorityFloor).toMatchObject({
+      authoritativeOutcome: 'authoritative',
+      authoritativeAttemptClassification: 'governed-capture-floor-only',
+      shadowPromotionAllowed: false,
+      shadowOutcomeStatus: 'shadow-feedback-missing',
+      shadowOutcomeRetainedExplicitly: true
+    });
   });
 
   it('retains advisory successor shadow agent feedback when the explicit reader profile is enabled', async () => {
@@ -1110,6 +1117,128 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
       },
       byteEquivalent: true,
       sameSegmentCrossCheck: true
+    });
+    expect(receipt.successorShadowAuthorityFloor).toMatchObject({
+      authoritativeOutcome: 'authoritative',
+      authoritativeAttemptClassification: 'governed-capture-floor-only',
+      shadowPromotionAllowed: false,
+      shadowOutcomeStatus: 'shadow-feedback-advisory-available',
+      advisoryShadowFeedbackAvailable: true
+    });
+  });
+
+  it('retains one explicit shadow-disabled authority-floor outcome when the shadow path is not enabled', async () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-ready-from-zero-no-shadow-'));
+    const kickoffReceiptPath = path.join(tempRoot, 'kickoff', 'kickoff-receipt.json');
+    const captureFinalReceiptPath = path.join(tempRoot, 'kickoff-output', 'review-capture-final.json');
+    const progressStatePath = path.join(tempRoot, 'kickoff-output', 'vm-live-progress-state.json');
+    fs.mkdirSync(path.dirname(captureFinalReceiptPath), { recursive: true });
+    fs.writeFileSync(
+      captureFinalReceiptPath,
+      `${JSON.stringify({ authorityStatus: 'authoritative', finalStatus: 'sealed', frameCount: 100 })}\n`,
+      'utf8'
+    );
+
+    const receipt = await runVirtualBoxVmGuestReadyFromZeroProcedureLane(
+      {
+        procedureProfilePath: '/tmp/vihs-vm-guest-ready-from-zero-procedure-profile.json',
+        outputRoot: tempRoot,
+        attemptId: 'vihs-vm-guest-ready-from-zero-no-shadow'
+      },
+      {
+        now: new Date('2026-04-11T06:05:00.000Z'),
+        loadProcedureProfileImpl: () => buildReadyFromZeroProfile(),
+        ...buildOperatorControlGateDeps(tempRoot),
+        runVirtualBoxVmGuestKickoffProcedureLaneImpl: vi.fn(async () => ({
+          files: { receiptPath: kickoffReceiptPath },
+          authorityStatus: 'authoritative',
+          kickoffStatus: 'launched',
+          attemptId: 'vihs-vm-guest-ready-from-zero-no-shadow',
+          vmProfileId: 'ubuntu-24.04-lts-desktop-amd64',
+          vmName: 'vi-history-suite-ubuntu-24.04.4',
+          outputDirectory: path.join(tempRoot, 'kickoff-output'),
+          kickoffDirectory: path.join(tempRoot, 'kickoff'),
+          progressSurface: buildLiveProgressSurfaceSession(
+            tempRoot,
+            'vihs-vm-guest-ready-from-zero-no-shadow',
+            progressStatePath
+          ),
+          reviewCapture: {
+            outputDirectory: path.join(tempRoot, 'kickoff-output'),
+            sessionReceiptPath: path.join(tempRoot, 'kickoff', 'review-capture-session.json'),
+            finalReceiptPath: captureFinalReceiptPath
+          },
+          operatorEventRecorder: {
+            sessionReceiptPath: path.join(tempRoot, 'kickoff', 'operator-event-recorder-session.json')
+          }
+        })),
+        runVirtualBoxVmGuestPreparationProcedureLaneImpl: vi.fn(() => ({
+          files: { receiptPath: path.join(tempRoot, 'prep', 'prep-receipt.json') },
+          authorityStatus: 'authoritative',
+          preparationStatus: 'prepared',
+          vmProfileId: 'ubuntu-24.04-lts-desktop-amd64',
+          vmName: 'vi-history-suite-ubuntu-24.04.4',
+          outputDirectory: path.join(tempRoot, 'prep-output'),
+          guestReadyReceipt: {
+            guestReadyReceiptPath: path.join(tempRoot, 'ready', 'virtualbox-vm-guest-ready-receipt.json'),
+            authorityStatus: 'authoritative',
+            vmProfileId: 'ubuntu-24.04-lts-desktop-amd64',
+            vmName: 'vi-history-suite-ubuntu-24.04.4',
+            guestPlatformId: 'virtualbox-ubuntu-24.04.4-desktop',
+            installedExtensionId: 'svelderrainruiz.vi-history-suite',
+            capturedAt: '2026-04-11T06:08:00.000Z'
+          }
+        })),
+        stopVmAttemptReviewCaptureImpl: vi.fn(() => ({
+          authorityStatus: 'authoritative',
+          finalStatus: 'sealed',
+          outputDirectory: path.join(tempRoot, 'kickoff-output')
+        })),
+        stopVmAttemptOperatorEventRecorderImpl: vi.fn(() => ({
+          authorityStatus: 'authoritative',
+          status: 'sealed',
+          files: {
+            finalReceiptPath: path.join(
+              tempRoot,
+              'kickoff-output',
+              'operator-event-recorder',
+              'operator-event-recorder-final.json'
+            )
+          }
+        })),
+        runReviewCaptureRealAttemptDualPacketExportImpl: vi.fn(() => ({
+          status: 'completed',
+          authoritativeOutcome: 'authoritative',
+          manifestPath: 'dual-packet-manifest.json',
+          correlationReceiptPath: 'dual-packet-correlation-receipt.json',
+          shortPacketAnalysisSummaryPath: 'short-packet-analysis-summary.json',
+          shortPacketCount: 203,
+          longPacketCount: 100
+        })),
+        runReviewCaptureRealAttemptStreamingConsolidationImpl: vi.fn(() => ({
+          attempted: true,
+          status: 'completed',
+          portabilityOutcome: 'authoritative',
+          mergeAuthorityClass: 'authoritative-merge',
+          verificationOutcome: 'authoritative',
+          consolidatedArtifactPath: path.join(tempRoot, 'kickoff-output', 'consolidated.tdms'),
+          consolidationReceiptPath: 'dual-packet-consolidation-receipt.json',
+          verificationReceiptPath: 'dual-packet-verification-receipt.json',
+          reason: null
+        })),
+        spawnImpl: vi.fn(() => ({ status: 0, stdout: 'alive\n', stderr: '' }))
+      }
+    );
+
+    expect(receipt.authorityStatus).toBe('authoritative');
+    expect(receipt.successorShadow).toBeNull();
+    expect(receipt.successorShadowAgentFeedback).toBeNull();
+    expect(receipt.successorShadowAuthorityFloor).toMatchObject({
+      authoritativeOutcome: 'authoritative',
+      authoritativeAttemptClassification: 'governed-capture-floor-only',
+      shadowPromotionAllowed: false,
+      shadowOutcomeStatus: 'shadow-disabled',
+      shadowOutcomeRetainedExplicitly: true
     });
   });
 
