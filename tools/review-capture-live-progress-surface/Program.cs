@@ -146,6 +146,7 @@ internal sealed class LiveProgressForm : Form
     private DateTimeOffset? terminalObservedAt;
     private DateTimeOffset? readyObservedAt;
     private string? lastLoadedHash;
+    private LiveProgressState? lastLoadedState;
     private string? lastOverallStatus;
     private bool crashReceiptWritten;
     private bool exitRequested;
@@ -375,7 +376,7 @@ internal sealed class LiveProgressForm : Form
             ["surfacePhase"] = readyObservedAt is null ? "launching" : "ready"
         };
         WriteJson(options.HeartbeatPath, payload);
-        UpdateSessionReceiptStatus("running", now);
+        UpdateSessionReceiptStatus(IsTerminal(effectiveState?.OverallStatus) ? "terminal" : "running", now);
     }
 
     private void TryWriteCrashReceipt(string failureClass, Exception? exception)
@@ -482,6 +483,7 @@ internal sealed class LiveProgressForm : Form
                 payload = File.ReadAllText(options.StatePath);
                 if (payload == lastLoadedHash)
                 {
+                    WriteHeartbeat(lastLoadedState);
                     EvaluateTerminalAutoClose(lastOverallStatus);
                     return;
                 }
@@ -493,6 +495,7 @@ internal sealed class LiveProgressForm : Form
                     {
                         PropertyNameCaseInsensitive = true
                     });
+                lastLoadedState = state;
             }
         }
         catch (Exception error)
@@ -501,6 +504,7 @@ internal sealed class LiveProgressForm : Form
                 $"Failed to load progress state at {options.StatePath}",
                 $"Read error: {error.Message}",
                 Color.FromArgb(191, 64, 64));
+            WriteHeartbeat(lastLoadedState);
             return;
         }
 
@@ -510,6 +514,7 @@ internal sealed class LiveProgressForm : Form
                 "Waiting for progress state",
                 $"No retained state available yet at {options.StatePath}",
                 Color.FromArgb(70, 92, 122));
+            WriteHeartbeat(lastLoadedState);
             return;
         }
 
