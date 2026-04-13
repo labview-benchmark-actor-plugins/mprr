@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const {
@@ -19,6 +19,100 @@ const {
 } = require('../../scripts/vmLiveStopwatchTimingValidation.js');
 
 describe('runVirtualBoxVmGuestReadyFromZero stopwatch timing validation', () => {
+  it('retries the first sample until the governed stopwatch strip becomes visible', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-real-vm-stopwatch-retry-'));
+    const captureTimes = [
+      '2026-04-12T07:10:09.520Z',
+      '2026-04-12T07:10:09.840Z',
+      '2026-04-12T07:10:12.840Z',
+      '2026-04-12T07:10:15.840Z',
+      '2026-04-12T07:10:18.840Z',
+      '2026-04-12T07:10:21.840Z'
+    ];
+    const extractedReadings = [
+      new Error('Binary-strip sync bits were 11111111, expected 10100101.'),
+      {
+        observedMilliseconds: 330,
+        observedCentiseconds: 33,
+        normalizedValue: 'reading-330'
+      },
+      {
+        observedMilliseconds: 3330,
+        observedCentiseconds: 333,
+        normalizedValue: 'reading-3330'
+      },
+      {
+        observedMilliseconds: 6330,
+        observedCentiseconds: 633,
+        normalizedValue: 'reading-6330'
+      },
+      {
+        observedMilliseconds: 9330,
+        observedCentiseconds: 933,
+        normalizedValue: 'reading-9330'
+      },
+      {
+        observedMilliseconds: 12330,
+        observedCentiseconds: 1233,
+        normalizedValue: 'reading-12330'
+      }
+    ];
+    const sleeps: number[] = [];
+    let captureIndex = 0;
+    let readingIndex = 0;
+    let fakeNow = 0;
+
+    const progression = captureImageDerivedStopwatchProgression(
+      {
+        attemptId: 'vihs-real-vm-stopwatch-first-sample-retry',
+        outputDirectory: tempRoot,
+        imageDerivedStopwatchProgressionPath: path.join(tempRoot, 'image-derived-stopwatch-progression.json'),
+        stopwatchMetadata: {
+          metadataPath: '/tmp/live-stopwatch-metadata.json',
+          payload: {
+            updatedAtUtc: '2026-04-12T07:10:09.505Z',
+            screenBounds: { x: 0, y: 0, width: 1920, height: 1200 },
+            stripRect: { x: 134, y: 84, width: 1652, height: 108 }
+          }
+        },
+        targetMonitor: 'windows-primary-laptop-screen',
+        timingWindowOpenedAtUtc: '2026-04-12T07:10:09.505Z'
+      },
+      {
+        nowMsImpl: () => fakeNow,
+        sleepImpl: (milliseconds: number) => {
+          fakeNow += milliseconds;
+          sleeps.push(milliseconds);
+        },
+        captureScreenshotImpl: vi.fn(() => ({
+          sha256: `frame-sha-${captureIndex}`,
+          capturedAtUtc: captureTimes[captureIndex++]
+        })),
+        preprocessStopwatchImageForBinaryStripImpl: vi.fn(() => {}),
+        parsePortableGrayMapImpl: vi.fn(() => ({})),
+        extractBinaryStripReadingFromPortableGrayMapImpl: vi.fn(() => {
+          const nextReading = extractedReadings[readingIndex++];
+          if (nextReading instanceof Error) {
+            throw nextReading;
+          }
+          return nextReading;
+        })
+      }
+    );
+
+    expect(progression.samples).toHaveLength(5);
+    expect(progression.samples[0]).toMatchObject({
+      targetRelativeMilliseconds: 0,
+      captureRelativeMilliseconds: 335,
+      observedRelativeMilliseconds: 0,
+      observedText: '00:00:00.33',
+      captureAttempts: 2
+    });
+    expect(progression.observedWindowMilliseconds).toBe(12000);
+    expect(captureIndex).toBe(6);
+    expect(sleeps).toContain(250);
+  });
+
   it('extends sampling to the fifteen-second budget when the observed stopwatch window is still short at twelve seconds', () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-real-vm-stopwatch-extended-'));
     const captureTimes = [

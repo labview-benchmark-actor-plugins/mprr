@@ -24,6 +24,8 @@ const shortPacketTimingEvidenceSchemaVersion =
 const longPacketTimingEvidenceSchemaVersion =
   'mprr-real-vm-live-stopwatch-long-packet-timing-evidence-v1';
 const defaultSampleOffsetsMilliseconds = [0, 3000, 6000, 9000, 12000];
+const defaultInitialDecodeRetryBudgetMilliseconds = 2000;
+const defaultDecodeRetryIntervalMilliseconds = 250;
 const timingTicksPerMillisecond = 10_000;
 const packetEvidenceBaseTicks = 1_000_000;
 const packetFrameStartToPayloadTicks = 5_000;
@@ -316,14 +318,93 @@ function normalizeStopwatchSamples(samples) {
   };
 }
 
+function captureImageDerivedStopwatchSample(options, deps = {}) {
+  const captureScreenshotImpl =
+    deps.captureScreenshotImpl ?? captureWindowsPrimaryMonitorReferenceScreenshot;
+  const preprocessImpl =
+    deps.preprocessStopwatchImageForBinaryStripImpl ?? preprocessStopwatchImageForBinaryStrip;
+  const parsePortableGrayMapImpl = deps.parsePortableGrayMapImpl ?? parsePortableGrayMap;
+  const extractReadingImpl =
+    deps.extractBinaryStripReadingFromPortableGrayMapImpl
+    ?? extractBinaryStripReadingFromPortableGrayMap;
+  const sleepImpl = deps.sleepImpl ?? sleepMs;
+  const nowMsImpl = deps.nowMsImpl ?? Date.now;
+  const retryIntervalMilliseconds =
+    options.decodeRetryIntervalMilliseconds ?? defaultDecodeRetryIntervalMilliseconds;
+  const retryBudgetMilliseconds =
+    options.decodeRetryBudgetMilliseconds ?? 0;
+  const sampleDeadlineEpoch = options.sleepReferenceEpoch + options.targetRelativeMilliseconds;
+  const retryDeadlineEpoch = sampleDeadlineEpoch + retryBudgetMilliseconds;
+  let captureAttempts = 0;
+
+  while (true) {
+    const remainingMilliseconds = sampleDeadlineEpoch - nowMsImpl();
+    if (remainingMilliseconds > 0) {
+      sleepImpl(remainingMilliseconds);
+    }
+
+    captureAttempts += 1;
+    const imagePath = path.join(
+      options.sampleRootDirectory,
+      `frame-${String(options.index).padStart(4, '0')}.png`
+    );
+    const receiptPath = path.join(
+      options.sampleRootDirectory,
+      `frame-${String(options.index).padStart(4, '0')}.json`
+    );
+    const screenshotReceipt = captureScreenshotImpl(
+      {
+        outputPath: imagePath,
+        receiptPath,
+        screenBoundsJson: options.screenBoundsJson
+      },
+      deps
+    );
+
+    const preprocessedPath = path.join(
+      options.sampleRootDirectory,
+      `frame-${String(options.index).padStart(4, '0')}.pgm`
+    );
+
+    try {
+      preprocessImpl(imagePath, options.translator, preprocessedPath, deps);
+      const reading = extractReadingImpl(parsePortableGrayMapImpl(preprocessedPath));
+      const capturedAtEpoch = Number.isFinite(options.captureReferenceEpoch)
+        ? parseEpochMilliseconds(screenshotReceipt.capturedAtUtc)
+        : nowMsImpl();
+      const relativeCaptureMilliseconds = Number.isFinite(options.captureReferenceEpoch)
+        && Number.isFinite(capturedAtEpoch)
+        ? Math.max(0, capturedAtEpoch - options.captureReferenceEpoch)
+        : Math.max(0, nowMsImpl() - options.sleepReferenceEpoch);
+      return {
+        sampleId: `stopwatch-sample-${String(options.index).padStart(4, '0')}`,
+        targetRelativeMilliseconds: options.targetRelativeMilliseconds,
+        captureRelativeMilliseconds: relativeCaptureMilliseconds,
+        observedDisplayMilliseconds: reading.observedMilliseconds,
+        observedCentiseconds: reading.observedCentiseconds,
+        observedText: formatStopwatchTextFromMilliseconds(reading.observedMilliseconds),
+        normalizedValue: reading.normalizedValue,
+        imagePath,
+        receiptPath,
+        imageSha256: screenshotReceipt.sha256 ?? null,
+        captureAttempts
+      };
+    } catch (error) {
+      const retryRemainingMilliseconds = retryDeadlineEpoch - nowMsImpl();
+      if (retryRemainingMilliseconds <= 0) {
+        throw error;
+      }
+
+      sleepImpl(Math.min(retryIntervalMilliseconds, retryRemainingMilliseconds));
+    }
+  }
+}
+
 function captureImageDerivedStopwatchProgression(options, deps = {}) {
   const windowConfig = options.visibilityWindowSeconds ?? defaultStopwatchTimingValidationWindowSeconds;
   const samplePlanMilliseconds = Array.from(
     new Set(options.samplePlanMilliseconds ?? buildTimingValidationSamplePlan(windowConfig))
   ).sort((left, right) => left - right);
-  const captureScreenshotImpl =
-    deps.captureScreenshotImpl ?? captureWindowsPrimaryMonitorReferenceScreenshot;
-  const sleepImpl = deps.sleepImpl ?? sleepMs;
   const nowMsImpl = deps.nowMsImpl ?? Date.now;
   const translator =
     options.translator ?? buildStopwatchTranslator(options.stopwatchMetadata?.payload ?? {});
@@ -336,59 +417,29 @@ function captureImageDerivedStopwatchProgression(options, deps = {}) {
   const captureReferenceEpoch = parseEpochMilliseconds(options.timingWindowOpenedAtUtc);
   const maximumVisibleMilliseconds = windowConfig.maximumVisibleSeconds * 1000;
   const minimumVisibleMilliseconds = windowConfig.minimumVisibleSeconds * 1000;
+  const initialDecodeRetryBudgetMilliseconds =
+    options.initialDecodeRetryBudgetMilliseconds ?? defaultInitialDecodeRetryBudgetMilliseconds;
+  const decodeRetryIntervalMilliseconds =
+    options.decodeRetryIntervalMilliseconds ?? defaultDecodeRetryIntervalMilliseconds;
   const samples = [];
 
   for (let index = 0; index < samplePlanMilliseconds.length; index += 1) {
     const targetRelativeMilliseconds = samplePlanMilliseconds[index];
-    const deadline = sleepReferenceEpoch + targetRelativeMilliseconds;
-    const remainingMilliseconds = deadline - nowMsImpl();
-    if (remainingMilliseconds > 0) {
-      sleepImpl(remainingMilliseconds);
-    }
-
-    const imagePath = path.join(sampleRootDirectory, `frame-${String(index).padStart(4, '0')}.png`);
-    const receiptPath = path.join(sampleRootDirectory, `frame-${String(index).padStart(4, '0')}.json`);
-    const screenshotReceipt = captureScreenshotImpl(
+    const sample = captureImageDerivedStopwatchSample(
       {
-        outputPath: imagePath,
-        receiptPath,
-        screenBoundsJson
+        index,
+        targetRelativeMilliseconds,
+        sampleRootDirectory,
+        screenBoundsJson,
+        translator,
+        sleepReferenceEpoch,
+        captureReferenceEpoch,
+        decodeRetryBudgetMilliseconds: index === 0 ? initialDecodeRetryBudgetMilliseconds : 0,
+        decodeRetryIntervalMilliseconds
       },
       deps
     );
-
-    const preprocessedPath = path.join(sampleRootDirectory, `frame-${String(index).padStart(4, '0')}.pgm`);
-    (
-      deps.preprocessStopwatchImageForBinaryStripImpl ?? preprocessStopwatchImageForBinaryStrip
-    )(imagePath, translator, preprocessedPath, deps);
-    const reading = (
-      deps.extractBinaryStripReadingFromPortableGrayMapImpl
-      ?? extractBinaryStripReadingFromPortableGrayMap
-    )(
-      (
-        deps.parsePortableGrayMapImpl
-        ?? parsePortableGrayMap
-      )(preprocessedPath)
-    );
-    const capturedAtEpoch = Number.isFinite(captureReferenceEpoch)
-      ? parseEpochMilliseconds(screenshotReceipt.capturedAtUtc)
-      : nowMsImpl();
-    const relativeCaptureMilliseconds = Number.isFinite(captureReferenceEpoch)
-      && Number.isFinite(capturedAtEpoch)
-      ? Math.max(0, capturedAtEpoch - captureReferenceEpoch)
-      : Math.max(0, nowMsImpl() - sleepReferenceEpoch);
-    samples.push({
-      sampleId: `stopwatch-sample-${String(index).padStart(4, '0')}`,
-      targetRelativeMilliseconds,
-      captureRelativeMilliseconds: relativeCaptureMilliseconds,
-      observedDisplayMilliseconds: reading.observedMilliseconds,
-      observedCentiseconds: reading.observedCentiseconds,
-      observedText: formatStopwatchTextFromMilliseconds(reading.observedMilliseconds),
-      normalizedValue: reading.normalizedValue,
-      imagePath,
-      receiptPath,
-      imageSha256: screenshotReceipt.sha256 ?? null
-    });
+    samples.push(sample);
 
     const { observedWindowMilliseconds } = normalizeStopwatchSamples(samples);
     const canUseMaximumBudgetSample =
@@ -732,6 +783,7 @@ module.exports = {
   buildTimingValidationSamplePlan,
   buildStopwatchTranslator,
   captureImageDerivedStopwatchProgression,
+  captureImageDerivedStopwatchSample,
   defaultSampleOffsetsMilliseconds,
   extractBinaryStripReadingFromPortableGrayMap,
   formatStopwatchTextFromMilliseconds,
