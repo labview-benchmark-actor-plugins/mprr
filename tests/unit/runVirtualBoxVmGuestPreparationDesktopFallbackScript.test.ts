@@ -109,6 +109,12 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
           CaptureSurface: 'primary-monitor',
           ScreenPrimary: true
         }),
+        readWindowsImageOcrImpl: () => ({
+          text: 'Activities Terminal Files Ubuntu',
+          width: 1920,
+          height: 1080,
+          lines: []
+        }),
         sendHostKeysImpl: (_vmName: string, keys: string) => ({
           Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
           Keys: keys
@@ -119,6 +125,10 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
     expect(receipt.status).toBe('completed');
     expect(receipt.actorPath).toBe('desktop-replay');
     expect(receipt.shortcutKeys).toBe('^%t');
+    expect(receipt.preSurfaceClassification).toMatchObject({
+      outcome: 'success',
+      stage: 'desktop-or-installer-surface'
+    });
     expect(receipt.actions.map((entry: { stepId: string }) => entry.stepId)).toEqual([
       'normalize-window-to-primary',
       'capture-pre-fallback-screenshot',
@@ -134,6 +144,44 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
     });
     expect(fs.existsSync(receipt.files.receiptPath)).toBe(true);
     expect(fs.existsSync(receipt.files.actionLedgerPath)).toBe(true);
+  });
+
+  it('blocks the governed desktop fallback when the host-visible VM surface is still boot text', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-prep-fallback-blocked-'));
+    const sendHostKeysImpl = vi.fn();
+
+    const receipt = runVirtualBoxVmGuestPreparationDesktopFallbackActuator(
+      {
+        vmName: 'vi-history-suite-ubuntu-24.04.4',
+        outputDirectory: tempRoot
+      },
+      {
+        moveWindowToPrimaryImpl: () => ({
+          Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
+          Id: 7778
+        }),
+        capturePrimaryMonitorScreenshotImpl: (_vmName: string, outputPath: string) => ({
+          OutputPath: outputPath,
+          CaptureSurface: 'primary-monitor',
+          ScreenPrimary: true
+        }),
+        readWindowsImageOcrImpl: () => ({
+          text: 'Begin: Loading essential drivers Direct-Access attached SCSI disk',
+          width: 1920,
+          height: 1080,
+          lines: []
+        }),
+        sendHostKeysImpl
+      }
+    );
+
+    expect(receipt.status).toBe('blocked');
+    expect(receipt.failureReason).toBe('desktop-surface-not-ready');
+    expect(receipt.preSurfaceClassification).toMatchObject({
+      outcome: 'blocked',
+      stage: 'boot-console'
+    });
+    expect(sendHostKeysImpl).not.toHaveBeenCalled();
   });
 
   it('lets the preparation lane continue through the governed desktop fallback path before guest-ready becomes authoritative', () => {
@@ -212,6 +260,12 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
           CaptureSurface: 'primary-monitor',
           ScreenPrimary: true
         }),
+        readWindowsImageOcrImpl: () => ({
+          text: 'Activities Terminal Files Ubuntu',
+          width: 1920,
+          height: 1080,
+          lines: []
+        }),
         sendHostKeysImpl,
         runVirtualBoxVmGuestReadyProbeImpl: () => ({
           files: {
@@ -253,5 +307,124 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
       expect.anything()
     );
     expect(fs.existsSync(receipt.files.desktopFallbackReceiptPath)).toBe(true);
+  });
+
+  it('retries the governed desktop fallback after an early non-desktop surface observation', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-prep-fallback-retry-'));
+    const guestPasswordFile = path.join(tempRoot, 'vihs-password.txt');
+    fs.writeFileSync(guestPasswordFile, 'secret\n', 'utf8');
+
+    let guestProbeCount = 0;
+    const desktopFallbackImpl = vi
+      .fn()
+      .mockImplementationOnce(() => ({
+        status: 'blocked',
+        actorPath: 'desktop-replay',
+        startedAt: '2026-04-12T19:01:00.000Z',
+        completedAt: '2026-04-12T19:01:01.000Z',
+        triggerCondition: 'running-vm-after-2-guest-control-failures',
+        shortcutKeys: '^%t',
+        failureReason: 'desktop-surface-not-ready'
+      }))
+      .mockImplementationOnce(() => ({
+        status: 'completed',
+        actorPath: 'desktop-replay',
+        startedAt: '2026-04-12T19:01:30.000Z',
+        completedAt: '2026-04-12T19:01:31.000Z',
+        triggerCondition: 'running-vm-after-4-guest-control-failures',
+        shortcutKeys: '^%t',
+        failureReason: null
+      }));
+
+    const runVBoxManageImpl = vi.fn((_command: string, args: string[]) => {
+      if (args[0] === 'showvminfo') {
+        return {
+          status: 0,
+          stdout: 'name="vi-history-suite-ubuntu-24.04.4"\nVMState="running"\n',
+          stderr: ''
+        };
+      }
+      if (args[0] === 'guestcontrol' && args[2] === 'run') {
+        const script = String(args[args.length - 1] ?? '');
+        if (script.includes('__MPRR_DOCKER_READINESS__=yes')) {
+          return {
+            status: 0,
+            stdout: buildDockerReadinessSuccessStdout(),
+            stderr: ''
+          };
+        }
+        guestProbeCount += 1;
+        if (guestProbeCount <= 4) {
+          return {
+            status: 1,
+            stdout: '',
+            stderr: 'The guest execution service is not ready (yet)'
+          };
+        }
+        return {
+          status: 0,
+          stdout: [
+            '__MPRR_BASE_READY__=yes',
+            '__MPRR_VBOXADD__=yes',
+            '__MPRR_CODE__=yes',
+            '__MPRR_EXTENSION_DIR__=/home/vihs/.vscode/extensions/svelderrainruiz.vi-history-suite'
+          ].join('\n'),
+          stderr: ''
+        };
+      }
+      return {
+        status: 0,
+        stdout: '',
+        stderr: ''
+      };
+    });
+
+    const receipt = runVirtualBoxVmGuestPreparationProcedureLane(
+      {
+        procedureProfilePath: '/tmp/vihs-vm-guest-preparation-procedure-profile.json',
+        outputRoot: tempRoot,
+        guestPasswordFile,
+        kickoffReceiptPath: '/tmp/virtualbox-vm-guest-kickoff-receipt.json'
+      },
+      {
+        now: new Date('2026-04-12T19:00:00.000Z'),
+        loadProcedureProfileImpl: () => buildGuestPreparationProfile(),
+        loadKickoffReceiptImpl: () => buildKickoffReceipt(),
+        resolveVBoxManageCommandImpl: () => 'VBoxManage.exe',
+        translateAnyPathToWindowsImpl: (value: string) => value.replace(/\//g, '\\'),
+        runVBoxManageImpl,
+        runVirtualBoxVmGuestPreparationDesktopFallbackActuatorImpl: desktopFallbackImpl,
+        runVirtualBoxVmGuestReadyProbeImpl: () => ({
+          files: {
+            receiptPath: path.join(tempRoot, 'guest-ready', 'virtualbox-vm-guest-ready-receipt.json')
+          },
+          authorityStatus: 'authoritative',
+          vmProfileId: 'ubuntu-24.04-lts-desktop-amd64',
+          vmName: 'vi-history-suite-ubuntu-24.04.4',
+          guestPlatformId: 'virtualbox-ubuntu-24.04.4-desktop',
+          installedExtensionId: 'svelderrainruiz.vi-history-suite',
+          capturedAt: '2026-04-12T19:04:00.000Z'
+        }),
+        sleepImpl: () => {}
+      }
+    );
+
+    expect(receipt.authorityStatus).toBe('authoritative');
+    expect(desktopFallbackImpl).toHaveBeenCalledTimes(2);
+    expect(receipt.preparationActions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          stepId: 'desktop-fallback-open-terminal',
+          actorPath: 'desktop-replay',
+          status: 'blocked',
+          failureReason: 'desktop-surface-not-ready'
+        }),
+        expect.objectContaining({
+          stepId: 'desktop-fallback-open-terminal',
+          actorPath: 'desktop-replay',
+          status: 'completed'
+        })
+      ])
+    );
   });
 });

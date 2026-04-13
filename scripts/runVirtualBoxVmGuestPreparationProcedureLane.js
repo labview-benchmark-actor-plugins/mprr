@@ -57,6 +57,7 @@ const defaultPollIntervalMs = 15000;
 const defaultInstallTimeoutMs = 1800000;
 const defaultRestartSettleMs = 8000;
 const desktopFallbackGuestControlFailureThreshold = 2;
+const desktopFallbackRetryFailureInterval = 2;
 const kickoffReceiptSchemaVersion = 'virtualbox-vm-guest-kickoff-procedure-lane-v1';
 
 function usage() {
@@ -1225,7 +1226,8 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
   let dockerReadinessResult = null;
   let dockerReadinessReceipt = null;
   let desktopFallbackReceipt = null;
-  let desktopFallbackAttempted = false;
+  let desktopFallbackCompleted = false;
+  let lastDesktopFallbackFailureCount = 0;
   let guestControlFailureCount = 0;
   let lastVmState = null;
   let restartRecoveryAttemptsSinceRunning = 0;
@@ -1665,11 +1667,12 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
         );
 
         if (
-          !desktopFallbackAttempted &&
+          !desktopFallbackCompleted &&
           guestControlFailureCount >= desktopFallbackGuestControlFailureThreshold &&
+          guestControlFailureCount - lastDesktopFallbackFailureCount >= desktopFallbackRetryFailureInterval &&
           (vmInfo?.VMState ?? lastVmState) === 'running'
         ) {
-          desktopFallbackAttempted = true;
+          const desktopFallbackFailureCount = guestControlFailureCount;
           updatePreparationLiveProgress(
             options.progressStatePath,
             options,
@@ -1749,11 +1752,52 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
           }
 
           if (!desktopFallbackReceipt || desktopFallbackReceipt.status !== 'completed') {
+            if (
+              desktopFallbackReceipt?.status === 'blocked' &&
+              desktopFallbackReceipt.failureReason === 'desktop-surface-not-ready'
+            ) {
+              lastDesktopFallbackFailureCount = desktopFallbackFailureCount;
+              updatePreparationLiveProgress(
+                options.progressStatePath,
+                options,
+                (state) => {
+                  state.summary =
+                    'Desktop fallback deferred because the host-visible VM surface is not ready yet. Rechecking boot progress and guest-control readiness.';
+                  setCurrentPhase(state, {
+                    id: 'preparation',
+                    label: 'Preparation',
+                    status: 'running',
+                    detail:
+                      'The governed desktop fallback observed a non-desktop host-visible VM surface. MPRR is continuing to poll until the visible Ubuntu surface is eligible.',
+                    progressPercent: 18
+                  });
+                  upsertStage(state, 'preparation', {
+                    label: 'Preparation',
+                    status: 'running',
+                    detail:
+                      'Desktop fallback deferred because the visible VM surface is still not eligible.',
+                    progressPercent: 18
+                  });
+                  setOperatorAction(
+                    state,
+                    'attention',
+                    'Wait for the visible Ubuntu desktop surface to appear. MPRR will retry the governed desktop fallback when the VM surface is eligible.'
+                  );
+                  return state;
+                },
+                deps,
+                'Desktop fallback deferred because the host-visible surface is not ready yet.'
+              );
+              continue;
+            }
             throw new Error(
               desktopFallbackReceipt?.failureReason ??
                 'guest-preparation-desktop-fallback-did-not-complete'
             );
           }
+
+          desktopFallbackCompleted = true;
+          lastDesktopFallbackFailureCount = desktopFallbackFailureCount;
 
           updatePreparationLiveProgress(
             options.progressStatePath,
