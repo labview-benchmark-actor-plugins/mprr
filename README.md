@@ -823,6 +823,11 @@ which packages one local static Windows-review shell over the retained sealed
 dataset, surfaces the governed capture authority floor beside the successor
 shadow evidence, and preserves sealed review as one read-only workstation
 activity.
+The next implemented branch in that roadmap is now
+`npm run review:capture:self-test:successor-shadow-dashboard-synchronized-review-surface`,
+which synchronizes benchmark graph navigation, packet timestamp navigation,
+packet-derived image inspection, and same-segment screenshot fallback
+cross-check so one operator action selects one coherent sealed timepoint.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one

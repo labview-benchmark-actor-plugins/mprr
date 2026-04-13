@@ -90,7 +90,7 @@ The outcome of this roadmap is one Windows-host dashboard package that can:
 
 4. `feature/successor-shadow-dashboard-synchronized-review-surface`
    Status:
-   Planned.
+   Implemented.
    Requirements:
    `MPRR-REQ-175`
    Goal:
@@ -99,6 +99,11 @@ The outcome of this roadmap is one Windows-host dashboard package that can:
    Selecting one benchmark point moves the image surface, packet timestamp, and
    screenshot fallback cross-check to the same sealed successor shadow segment
    without losing explicit authority-floor context.
+   Implemented in:
+   `profiles/review-capture/successor-shadow.dashboard-synchronized-review.profile.json`,
+   `scripts/loadSuccessorShadowDashboardSynchronizedReviewProfile.js`,
+   `scripts/runReviewCaptureSuccessorShadowDashboardSynchronizedReviewSurface.js`,
+   and `package.json`.
 
 5. `feature/successor-shadow-dashboard-proof`
    Status:
