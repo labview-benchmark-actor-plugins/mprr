@@ -115,7 +115,7 @@ that can:
 
 5. `feature/successor-fixture-shadow-adoption-proof`
    Status:
-   In progress.
+   Implemented.
    Requirements:
    `MPRR-REQ-171`
    Goal:
@@ -126,14 +126,10 @@ that can:
    `10-second` sealed feedback target, preserved the screenshot fallback
    cross-check, and retained explicit shadow authority classification beside
    the current governed capture floor.
-   Current state:
-   The retained proof surface exists at
-   `scripts/runReviewCaptureSuccessorFixtureShadowAdoptionProof.js` and the
-   proof command exists at
-   `npm run fixture:vihs:proof:real-vm-successor-shadow-adoption`, but this
-   branch is not implemented until one fresh real
-   `virtualbox-vm-guest-ready-from-zero` attempt retains authoritative shadow
-   evidence and the proof receipt classifies that attempt as authoritative.
+   Implemented in:
+   `profiles/review-capture/successor-fixture-shadow.adoption-proof.profile.json`,
+   `scripts/loadSuccessorFixtureShadowAdoptionProofProfile.js`, and
+   `scripts/runReviewCaptureSuccessorFixtureShadowAdoptionProof.js`.
 
 ## Notes
 
@@ -141,5 +137,7 @@ that can:
   fixture lane only as a shadow path.
 - The current governed transport `1.0`, raw replay family, and stop-path
   authority remain the required capture floor in this package.
-- The future dashboard remains downstream of this roadmap and should not drive
-  the first real fixture adoption boundary.
+- The next governed package is now
+  `docs/architecture/adr/ADR-0044-successor-shadow-sealed-review-dashboard-on-windows-workstation.md`
+  and
+  `docs/architecture/roadmaps/successor-shadow-sealed-review-dashboard-roadmap.md`.
