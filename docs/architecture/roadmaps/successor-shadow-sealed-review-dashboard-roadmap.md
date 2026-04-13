@@ -39,7 +39,7 @@ The outcome of this roadmap is one Windows-host dashboard package that can:
 
 1. `feature/successor-shadow-dashboard-dataset-contract`
    Status:
-   Planned.
+   Implemented.
    Requirements:
    `MPRR-REQ-172`
    Goal:
@@ -48,6 +48,11 @@ The outcome of this roadmap is one Windows-host dashboard package that can:
    The dashboard consumes one sealed-only real-attempt successor shadow dataset
    from a Windows workstation path, surfaces the current authority-floor
    classification explicitly, and never mutates retained attempt artifacts.
+   Implemented in:
+   `profiles/review-capture/successor-shadow.dashboard-dataset.profile.json`,
+   `scripts/loadSuccessorShadowDashboardDatasetProfile.js`,
+   `scripts/runReviewCaptureSuccessorShadowDashboardDatasetContract.js`, and
+   `package.json`.
 
 2. `feature/successor-shadow-dashboard-timepoint-resolver`
    Status:
