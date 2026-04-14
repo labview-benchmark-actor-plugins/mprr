@@ -16,9 +16,20 @@ function makeTempRoot(prefix: string) {
 }
 
 describe('runViHistorySuiteCliProviderSelectionSourceProof script', () => {
-  it('parses explicit source-root and output-path arguments', () => {
-    const parsed = parseArgs(['--source-root', '/tmp/vihs', '--output-path', '/tmp/proof.json', '--json']);
+  it('parses explicit source-root, local-proof, and output-path arguments', () => {
+    const parsed = parseArgs([
+      '--source-root',
+      '/tmp/vihs',
+      '--require-local-proof',
+      '--local-proof-receipt',
+      '/tmp/local-proof.json',
+      '--output-path',
+      '/tmp/proof.json',
+      '--json'
+    ]);
     expect(parsed.sourceRoot).toBe(path.resolve('/tmp/vihs'));
+    expect(parsed.requireLocalProof).toBe(true);
+    expect(parsed.localProofReceiptPath).toBe(path.resolve('/tmp/local-proof.json'));
     expect(parsed.outputPath).toBe(path.resolve('/tmp/proof.json'));
     expect(parsed.json).toBe(true);
   });
@@ -69,13 +80,14 @@ describe('runViHistorySuiteCliProviderSelectionSourceProof script', () => {
     fs.mkdirSync(path.join(root, '.git'));
     fs.mkdirSync(path.join(root, 'src'));
     fs.mkdirSync(path.join(root, 'tests'));
+    fs.mkdirSync(path.join(root, 'tests', 'unit'));
     fs.writeFileSync(
       path.join(root, 'src', 'cli.ts'),
       'export const providerFlag = "--provider"; export const modes = ["docker", "host"];\n',
       'utf8'
     );
     fs.writeFileSync(
-      path.join(root, 'tests', 'provider-selection.test.ts'),
+      path.join(root, 'tests', 'unit', 'provider-selection.test.ts'),
       'it("supports provider", () => { expect(["--provider docker", "--provider host"]).toBeDefined(); });\n',
       'utf8'
     );
@@ -88,10 +100,93 @@ describe('runViHistorySuiteCliProviderSelectionSourceProof script', () => {
 
     expect(receipt.status).toBe('passed');
     expect(receipt.classification).toBe('provider-selection-proven');
-    expect(receipt.evidence.contractFiles).toEqual(
-      expect.arrayContaining(['src/cli.ts', 'tests/provider-selection.test.ts'])
-    );
-    expect(receipt.evidence.proofFiles).toEqual(['tests/provider-selection.test.ts']);
+    expect(receipt.evidence.contractFiles).toEqual(['src/cli.ts']);
+    expect(receipt.evidence.proofFiles).toEqual(['tests/unit/provider-selection.test.ts']);
+    expect(receipt.localProof.status).toBe('not-required');
     expect(fs.existsSync(outputPath)).toBe(true);
+  });
+
+  it('fails closed when strict local proof is required but missing', () => {
+    const root = makeTempRoot('mprr-vihs-provider-local-proof-missing-');
+    fs.mkdirSync(path.join(root, '.git'));
+    fs.mkdirSync(path.join(root, 'src'));
+    fs.mkdirSync(path.join(root, 'tests'));
+    fs.mkdirSync(path.join(root, 'tests', 'integration'));
+    fs.writeFileSync(
+      path.join(root, 'src', 'cli.ts'),
+      'export const providerFlag = "--provider"; export const modes = ["docker", "host"];\n',
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(root, 'tests', 'integration', 'provider-selection.integration.test.ts'),
+      'it("supports provider", () => { expect(["--provider docker", "--provider host"]).toBeDefined(); });\n',
+      'utf8'
+    );
+
+    const missingLocalProofPath = path.join(root, 'proof', 'latest.json');
+    const parsed = parseArgs([
+      '--source-root',
+      root,
+      '--require-local-proof',
+      '--local-proof-receipt',
+      missingLocalProofPath
+    ]);
+    const receipt = classifySourceProof(parsed, new Date('2026-04-14T12:22:00.000Z'));
+
+    expect(receipt.status).toBe('failed');
+    expect(receipt.classification).toBe('provider-selection-local-proof-missing');
+    expect(receipt.localProof).toEqual({
+      required: true,
+      path: path.resolve(missingLocalProofPath),
+      exists: false,
+      status: 'missing'
+    });
+  });
+
+  it('passes strict local proof mode when host and docker proof statuses are passed', () => {
+    const root = makeTempRoot('mprr-vihs-provider-local-proof-pass-');
+    fs.mkdirSync(path.join(root, '.git'));
+    fs.mkdirSync(path.join(root, 'src'));
+    fs.mkdirSync(path.join(root, 'tests'));
+    fs.mkdirSync(path.join(root, 'tests', 'unit'));
+    fs.writeFileSync(
+      path.join(root, 'src', 'cli.ts'),
+      'export const providerFlag = "--provider"; export const modes = ["docker", "host"];\n',
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(root, 'tests', 'unit', 'provider-selection.test.ts'),
+      'it("supports provider", () => { expect(["--provider docker", "--provider host"]).toBeDefined(); });\n',
+      'utf8'
+    );
+
+    const localProofPath = path.join(root, 'proof', 'latest.json');
+    fs.mkdirSync(path.dirname(localProofPath), { recursive: true });
+    fs.writeFileSync(
+      localProofPath,
+      JSON.stringify(
+        {
+          schemaVersion: 'vihs-runtime-provider-cli-local-proof-v1',
+          hostProvider: { status: 'passed' },
+          dockerProvider: { status: 'passed' }
+        },
+        null,
+        2
+      ),
+      'utf8'
+    );
+
+    const parsed = parseArgs([
+      '--source-root',
+      root,
+      '--require-local-proof',
+      '--local-proof-receipt',
+      localProofPath
+    ]);
+    const receipt = classifySourceProof(parsed, new Date('2026-04-14T12:23:00.000Z'));
+
+    expect(receipt.status).toBe('passed');
+    expect(receipt.classification).toBe('provider-selection-proven');
+    expect(receipt.localProof.status).toBe('passed');
   });
 });

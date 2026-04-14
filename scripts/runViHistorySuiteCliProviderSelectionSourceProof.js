@@ -5,10 +5,12 @@ const path = require('node:path');
 
 const receiptSchemaVersion = 'vi-history-suite-cli-provider-selection-source-proof-v1';
 const defaultSourceRoot = '/mnt/c/home/sveld/code/standards/vi-history-suite';
+const defaultLocalProofReceiptPath =
+  '/mnt/c/Users/sveld/AppData/Local/VI History Suite/acceptance/runtime-provider-cli-proof/latest.json';
 
 function getUsage() {
   return [
-    'Usage: node scripts/runViHistorySuiteCliProviderSelectionSourceProof.js [--source-root <path>] [--output-path <path>] [--json] [--help]',
+    'Usage: node scripts/runViHistorySuiteCliProviderSelectionSourceProof.js [--source-root <path>] [--require-local-proof] [--local-proof-receipt <path>] [--output-path <path>] [--json] [--help]',
     '',
     'Fail-closed source-proof gate for vi-history-suite CLI provider selection (docker vs host).'
   ].join('\n');
@@ -26,6 +28,10 @@ function parseArgs(argv) {
     helpRequested: false,
     json: false,
     sourceRoot: path.resolve(process.env.MPRR_VIHS_SOURCE_ROOT || defaultSourceRoot),
+    requireLocalProof: false,
+    localProofReceiptPath: path.resolve(
+      process.env.MPRR_VIHS_LOCAL_PROVIDER_PROOF_RECEIPT || defaultLocalProofReceiptPath
+    ),
     outputPath: null
   };
 
@@ -41,6 +47,15 @@ function parseArgs(argv) {
     }
     if (current === '--source-root') {
       parsed.sourceRoot = path.resolve(requireValue(current, argv[index + 1]));
+      index += 1;
+      continue;
+    }
+    if (current === '--require-local-proof') {
+      parsed.requireLocalProof = true;
+      continue;
+    }
+    if (current === '--local-proof-receipt') {
+      parsed.localProofReceiptPath = path.resolve(requireValue(current, argv[index + 1]));
       index += 1;
       continue;
     }
@@ -96,6 +111,14 @@ function findProviderSelectionEvidence(sourceRoot) {
   const proofFiles = [];
 
   for (const filePath of files) {
+    const relativePath = path.relative(sourceRoot, filePath).replaceAll(path.sep, '/');
+    const isSourcePath = relativePath.startsWith('src/');
+    const isProofPath =
+      relativePath.startsWith('tests/unit/') || relativePath.startsWith('tests/integration/');
+    if (!isSourcePath && !isProofPath) {
+      continue;
+    }
+
     const content = normalizeForRegex(fs.readFileSync(filePath, 'utf8'));
     const hasProviderToken =
       /--provider\b/i.test(content)
@@ -107,11 +130,11 @@ function findProviderSelectionEvidence(sourceRoot) {
       continue;
     }
 
-    const relativePath = path.relative(sourceRoot, filePath).replaceAll(path.sep, '/');
-    contractFiles.push(relativePath);
+    if (isSourcePath) {
+      contractFiles.push(relativePath);
+    }
 
-    const isTestPath = /(^|\/)(test|tests|__tests__)\b/i.test(relativePath) || /\.test\./i.test(relativePath);
-    if (isTestPath) {
+    if (isProofPath) {
       proofFiles.push(relativePath);
     }
   }
@@ -120,6 +143,53 @@ function findProviderSelectionEvidence(sourceRoot) {
     scannedFileCount: files.length,
     contractFiles,
     proofFiles
+  };
+}
+
+function summarizeLocalProofReceipt(receiptPath) {
+  const exists = fs.existsSync(receiptPath);
+  if (!exists) {
+    return {
+      required: true,
+      path: receiptPath,
+      exists: false,
+      status: 'missing'
+    };
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(fs.readFileSync(receiptPath, 'utf8'));
+  } catch (error) {
+    return {
+      required: true,
+      path: receiptPath,
+      exists: true,
+      status: 'invalid-json',
+      error: error instanceof Error ? error.message : String(error)
+    };
+  }
+
+  const hostStatus =
+    parsed?.hostProvider?.status
+    ?? parsed?.providers?.host?.status
+    ?? parsed?.host?.status
+    ?? null;
+  const dockerStatus =
+    parsed?.dockerProvider?.status
+    ?? parsed?.providers?.docker?.status
+    ?? parsed?.docker?.status
+    ?? null;
+  const hostPassed = hostStatus === 'passed';
+  const dockerPassed = dockerStatus === 'passed';
+
+  return {
+    required: true,
+    path: receiptPath,
+    exists: true,
+    status: hostPassed && dockerPassed ? 'passed' : 'incomplete',
+    hostStatus,
+    dockerStatus
   };
 }
 
@@ -136,6 +206,11 @@ function classifySourceProof(parsed, now = new Date()) {
     contractFiles: [],
     proofFiles: []
   };
+  let localProof = {
+    required: Boolean(parsed.requireLocalProof),
+    path: parsed.localProofReceiptPath,
+    status: 'not-required'
+  };
 
   if (!sourceRootExists || !sourceRootIsDirectory) {
     classification = 'source-root-missing';
@@ -151,6 +226,18 @@ function classifySourceProof(parsed, now = new Date()) {
     } else if (evidence.proofFiles.length === 0) {
       classification = 'provider-selection-proof-missing';
       status = 'failed';
+    } else if (parsed.requireLocalProof) {
+      localProof = summarizeLocalProofReceipt(parsed.localProofReceiptPath);
+      if (localProof.status === 'missing') {
+        classification = 'provider-selection-local-proof-missing';
+        status = 'failed';
+      } else if (localProof.status === 'invalid-json') {
+        classification = 'provider-selection-local-proof-invalid';
+        status = 'failed';
+      } else if (localProof.status !== 'passed') {
+        classification = 'provider-selection-local-proof-incomplete';
+        status = 'failed';
+      }
     }
   }
 
@@ -163,7 +250,8 @@ function classifySourceProof(parsed, now = new Date()) {
     sourceRootExists,
     sourceRootIsDirectory,
     sourceRootIsGit,
-    evidence
+    evidence,
+    localProof
   };
 }
 
@@ -211,6 +299,7 @@ function main(argv = process.argv.slice(2)) {
 
 module.exports = {
   classifySourceProof,
+  defaultLocalProofReceiptPath,
   defaultSourceRoot,
   findProviderSelectionEvidence,
   getUsage,
