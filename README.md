@@ -665,6 +665,8 @@ for `vi-history-suite` (`docker` versus `host`) so the unresolved provider
 selection gap stays visible until source-backed proof is retained.
 Run `npm run fixture:vihs:proof:cli-provider-selection-source` to classify
 that source-proof boundary as an explicit fail-closed gate.
+Run `npm run fixture:vihs:proof:cli-provider-selection-local-refresh` to
+retain one local host-plus-docker provider-switch receipt on this host.
 Run `npm run fixture:vihs:proof:cli-provider-selection-local` to fail closed
 until one retained local host-plus-docker provider-switch receipt is present.
 The next proposed successor feedback package now lives in
