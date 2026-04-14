@@ -122,6 +122,31 @@ describe('runVirtualBoxVmGuestPreparationProcedureLane script', () => {
     );
   });
 
+  it('resolves the governed snapshot baseline entry mode without requiring kickoff evidence', () => {
+    const parsed = parseArgs([
+      '--procedure-profile',
+      '/tmp/vihs-vm-guest-preparation-procedure-profile.json',
+      '--snapshot-current',
+      '--json'
+    ]);
+
+    const options = resolveEffectiveOptions(parsed, {
+      now: new Date('2026-04-11T05:41:00.000Z'),
+      loadProcedureProfileImpl: () => buildGuestPreparationProfile()
+    });
+
+    expect(options.entryMode).toBe('snapshot');
+    expect(options.kickoffReceiptPath).toBeNull();
+    expect(options.kickoffReceipt).toBeNull();
+    expect(options.snapshotBaseline).toEqual({
+      source: 'restorecurrent',
+      snapshotName: null
+    });
+    expect(options.outputDirectory).toBe(
+      '/tmp/vm-review-capture/guest-preparation-attempts/vi-history-suite-ubuntu-24.04.4-20260411-054100z'
+    );
+  });
+
   it('builds the guest preparation script around the governed Marketplace item and extension id', () => {
     const script = buildGuestPreparationScript(
       '/home/vihs/.mprr-vm-guest-preparation/vihs-password.txt',
@@ -390,6 +415,70 @@ describe('runVirtualBoxVmGuestPreparationProcedureLane script', () => {
     expect(receipt.authorityStatus).toBe('non-authoritative');
     expect(receipt.preparationStatus).toBe('poisoned');
     expect(receipt.cleanup.destroyResult.status).toBe('destroyed');
+  });
+
+  it('preserves the VM lineage when snapshot-mode guest control never becomes ready before timeout', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-preparation-snapshot-'));
+    const guestPasswordFile = path.join(tempRoot, 'vihs-password.txt');
+    fs.writeFileSync(guestPasswordFile, 'secret\n', 'utf8');
+
+    const runVBoxManageImpl = vi.fn((_command: string, args: string[]) => {
+      if (args[0] === 'showvminfo') {
+        return {
+          status: 0,
+          stdout: 'name="vi-history-suite-ubuntu-24.04.4"\nVMState="running"\n',
+          stderr: ''
+        };
+      }
+      if (args[0] === 'guestcontrol' && args[2] === 'run') {
+        return {
+          status: 1,
+          stdout: '',
+          stderr: 'The guest execution service is not ready (yet)'
+        };
+      }
+      return {
+        status: 0,
+        stdout: '',
+        stderr: ''
+      };
+    });
+
+    const receipt = runVirtualBoxVmGuestPreparationProcedureLane(
+      {
+        procedureProfilePath: '/tmp/vihs-vm-guest-preparation-procedure-profile.json',
+        outputRoot: tempRoot,
+        guestPasswordFile,
+        snapshotCurrent: true,
+        waitTimeoutMs: 1,
+        pollIntervalMs: 1
+      },
+      {
+        now: new Date('2026-04-11T05:56:00.000Z'),
+        loadProcedureProfileImpl: () => buildGuestPreparationProfile(),
+        resolveVBoxManageCommandImpl: () => 'VBoxManage.exe',
+        translateAnyPathToWindowsImpl: (value: string) => value.replace(/\//g, '\\'),
+        runVBoxManageImpl,
+        sleepImpl: () => {}
+      }
+    );
+
+    expect(receipt.authorityStatus).toBe('non-authoritative');
+    expect(receipt.preparationStatus).toBe('poisoned');
+    expect(receipt.snapshotBaseline).toEqual({
+      source: 'restorecurrent',
+      snapshotName: null
+    });
+    expect(receipt.cleanup.destroyOnNonAuthoritative).toBe(false);
+    expect(receipt.cleanup.destroyResult).toMatchObject({
+      status: 'skipped',
+      reason: 'snapshot-baseline-preserved'
+    });
+    expect(runVBoxManageImpl).not.toHaveBeenCalledWith(
+      'VBoxManage.exe',
+      expect.arrayContaining(['unregistervm', 'vi-history-suite-ubuntu-24.04.4', '--delete']),
+      expect.anything()
+    );
   });
 
   it('detaches the ISO and relaunches from disk when installer restart powers the VM off during the wait window', () => {

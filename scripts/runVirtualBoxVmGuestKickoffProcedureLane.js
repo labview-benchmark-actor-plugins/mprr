@@ -61,11 +61,10 @@ const {
   summarizeFixtureSelfTestGate
 } = require('./enforceFixtureSelfTestGate.js');
 const {
+  cleanupStaleVirtualBoxVmHelpWindows,
   capturePrimaryMonitorScreenshot,
-  launchVmFrontend,
   moveWindowToPrimary,
   readHostWindowInfo,
-  resolveVirtualBoxVmCommand,
   sendHostKeys
 } = require('./virtualBoxHostInterop.js');
 const { readWindowsImageOcr } = require('./readWindowsImageOcr.js');
@@ -209,6 +208,17 @@ function sleepMs(milliseconds) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
 }
 
+function currentTimeMs(deps = {}) {
+  if (typeof deps.nowMsImpl === 'function') {
+    const value = Number(deps.nowMsImpl());
+    if (Number.isFinite(value)) {
+      return value;
+    }
+  }
+
+  return Date.now();
+}
+
 function normalizeOcrText(text) {
   return String(text ?? '')
     .toLowerCase()
@@ -228,6 +238,10 @@ function compactOcrText(text) {
 function toFiniteNumber(value) {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
+}
+
+function approximatelyEquals(left, right, tolerance = 4) {
+  return left !== null && right !== null && Math.abs(left - right) <= tolerance;
 }
 
 function mergeOcrResults(primaryOcr, secondaryOcr) {
@@ -281,6 +295,7 @@ function readFocusedRenderedGrubLinuxCommandOcr(imagePath, deps = {}) {
 }
 
 function classifyPrimaryMonitorCoverage(windowInfo, ocrResult) {
+  const positionTolerancePx = 4;
   const windowLeft = toFiniteNumber(windowInfo?.WindowLeft);
   const windowTop = toFiniteNumber(windowInfo?.WindowTop);
   const windowRight = toFiniteNumber(windowInfo?.WindowRight);
@@ -333,6 +348,18 @@ function classifyPrimaryMonitorCoverage(windowInfo, ocrResult) {
       clientWidth === screenWidth &&
       clientHeight === screenHeight
     : false;
+  const clientFullyVisibleWithinPrimaryMonitor = geometryKnown
+    ? clientLeftOnScreen >= screenX - positionTolerancePx &&
+      clientTopOnScreen >= screenY - positionTolerancePx &&
+      clientLeftOnScreen + clientWidth <= screenX + screenWidth + positionTolerancePx &&
+      clientTopOnScreen + clientHeight <= screenY + screenHeight + positionTolerancePx
+    : false;
+  const clientSpansPrimaryMonitorWidth = geometryKnown
+    ? approximatelyEquals(clientLeftOnScreen, screenX, positionTolerancePx) &&
+      approximatelyEquals(clientWidth, screenWidth, positionTolerancePx)
+    : false;
+  const clientTallEnoughForPrimaryMonitorProof =
+    geometryKnown && screenHeight !== null ? clientHeight >= Math.floor(screenHeight * 0.85) : false;
   const authorityFailureReasons = [];
   if (!geometryKnown) {
     authorityFailureReasons.push('primary-monitor-geometry-unavailable');
@@ -346,6 +373,31 @@ function classifyPrimaryMonitorCoverage(windowInfo, ocrResult) {
   if (!clientCoversPrimaryMonitor) {
     authorityFailureReasons.push('visible-vm-review-surface-clipped-within-primary-monitor');
   }
+  const primaryMonitorClientAuthorityFailureReasons = [];
+  if (!geometryKnown) {
+    primaryMonitorClientAuthorityFailureReasons.push('primary-monitor-geometry-unavailable');
+  }
+  if (!screenPrimary) {
+    primaryMonitorClientAuthorityFailureReasons.push('virtualbox-window-not-on-primary-monitor');
+  }
+  if (!captureMatchesPrimaryMonitorExtent) {
+    primaryMonitorClientAuthorityFailureReasons.push('primary-monitor-capture-extent-mismatch');
+  }
+  if (!clientFullyVisibleWithinPrimaryMonitor) {
+    primaryMonitorClientAuthorityFailureReasons.push(
+      'visible-vm-review-surface-not-fully-contained-within-primary-monitor'
+    );
+  }
+  if (!clientSpansPrimaryMonitorWidth) {
+    primaryMonitorClientAuthorityFailureReasons.push(
+      'visible-vm-review-surface-not-spanning-primary-monitor-width'
+    );
+  }
+  if (!clientTallEnoughForPrimaryMonitorProof) {
+    primaryMonitorClientAuthorityFailureReasons.push(
+      'visible-vm-review-surface-not-tall-enough-for-primary-monitor-proof'
+    );
+  }
   return {
     screenPrimary,
     screenX,
@@ -356,11 +408,20 @@ function classifyPrimaryMonitorCoverage(windowInfo, ocrResult) {
     captureHeight,
     windowCoversPrimaryMonitor,
     clientCoversPrimaryMonitor,
+    clientFullyVisibleWithinPrimaryMonitor,
+    clientSpansPrimaryMonitorWidth,
+    clientTallEnoughForPrimaryMonitorProof,
     captureMatchesPrimaryMonitorExtent,
     fullExtentPrimaryMonitorAuthoritative:
       authorityFailureReasons.length === 0 && windowCoversPrimaryMonitor,
+    primaryMonitorClientAuthoritative: primaryMonitorClientAuthorityFailureReasons.length === 0,
     authorityFailureReasons,
-    authorityFailureSummary: authorityFailureReasons.length > 0 ? authorityFailureReasons.join(', ') : null
+    authorityFailureSummary: authorityFailureReasons.length > 0 ? authorityFailureReasons.join(', ') : null,
+    primaryMonitorClientAuthorityFailureReasons,
+    primaryMonitorClientAuthorityFailureSummary:
+      primaryMonitorClientAuthorityFailureReasons.length > 0
+        ? primaryMonitorClientAuthorityFailureReasons.join(', ')
+        : null
   };
 }
 
@@ -376,12 +437,20 @@ function classifyHostReviewSurfaceTransition(windowInfo, ocrResult) {
     normalizedText.includes('try or install ubuntu') ||
     normalizedText.includes('ubuntu (safe graphics)') ||
     /grub\s*>/.test(normalizedText);
+  const installerOnboardingVisible =
+    normalizedText.includes('welcome to ubuntu') ||
+    normalizedText.includes('choose your language') ||
+    normalizedText.includes('keyboard layout') ||
+    normalizedText.includes('try ubuntu') ||
+    normalizedText.includes('install ubuntu');
   const virtualBoxLogoVisible =
     normalizedText.includes('virtualb') || normalizedText.includes('oracle');
   const stage = startingVmVisible
     ? 'starting-vm-shell'
     : grubSurfaceVisible
       ? 'real-vm-ready'
+      : installerOnboardingVisible
+        ? 'installer-onboarding'
       : virtualBoxLogoVisible
         ? 'virtualbox-logo'
         : normalizedText
@@ -397,6 +466,7 @@ function classifyHostReviewSurfaceTransition(windowInfo, ocrResult) {
     selectionMode: windowInfo?.SelectionMode ?? null,
     startingVmVisible,
     grubSurfaceVisible,
+    installerOnboardingVisible,
     virtualBoxLogoVisible,
     ...primaryMonitorCoverage,
     lines: Array.isArray(ocrResult?.lines) ? ocrResult.lines : [],
@@ -406,22 +476,31 @@ function classifyHostReviewSurfaceTransition(windowInfo, ocrResult) {
       ? 'Retained host-visible review-surface transition observation still shows the transient VirtualBox Starting VM shell.'
       : grubSurfaceVisible
         ? 'Retained host-visible review-surface transition observation already shows the real VM review surface.'
+        : installerOnboardingVisible
+          ? 'Retained host-visible review-surface transition observation already advanced into the Ubuntu installer onboarding surface.'
         : 'Retained host-visible review-surface transition observation is still between the transient shell and the real VM review surface.'
   };
 }
 
 function classifyHostReviewSurfaceReady(windowInfo, ocrResult) {
   const transition = classifyHostReviewSurfaceTransition(windowInfo, ocrResult);
+  const primaryMonitorReadyAuthoritative =
+    transition.fullExtentPrimaryMonitorAuthoritative || transition.primaryMonitorClientAuthoritative;
   const outcome =
-    transition.grubSurfaceVisible && transition.fullExtentPrimaryMonitorAuthoritative ? 'success' : 'failure';
+    transition.grubSurfaceVisible && primaryMonitorReadyAuthoritative ? 'success' : 'failure';
   return {
     ...transition,
+    primaryMonitorReadyAuthoritative,
     outcome,
     summary:
       outcome === 'success'
-        ? 'Retained host-visible ready proof shows the real VM review surface before GRUB entry.'
+        ? transition.fullExtentPrimaryMonitorAuthoritative
+          ? 'Retained host-visible ready proof shows the real VM review surface before GRUB entry.'
+          : 'Retained host-visible ready proof shows the real VM review surface with the full VM client visibly contained on the primary monitor before GRUB entry.'
+        : transition.installerOnboardingVisible
+          ? 'Retained host-visible ready proof already shows Ubuntu installer onboarding, which means the governed GRUB route window has already been missed.'
         : transition.grubSurfaceVisible
-          ? `Retained host-visible ready proof shows the real VM review surface, but it remains non-authoritative because ${transition.authorityFailureSummary ?? 'the primary-monitor coverage proof is incomplete'}.`
+          ? `Retained host-visible ready proof shows the real VM review surface, but it remains non-authoritative because ${transition.primaryMonitorClientAuthorityFailureSummary ?? transition.authorityFailureSummary ?? 'the primary-monitor coverage proof is incomplete'}.`
           : 'Retained host-visible ready proof does not yet show the real VM review surface before GRUB entry.'
   };
 }
@@ -593,14 +672,14 @@ function runVBoxCommandOrThrow(vboxManageCommand, args, label, deps = {}) {
 
 function waitForHostWindowTransition(vmName, timeoutMs, launchStartedAt, before, deps = {}) {
   const sleepImpl = deps.sleepImpl ?? sleepMs;
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() <= deadline) {
+  const deadline = currentTimeMs(deps) + timeoutMs;
+  while (currentTimeMs(deps) <= deadline) {
     deps.beforePollImpl?.();
     sleepImpl(defaultPollIntervalMs);
     deps.beforePollImpl?.();
     const after = readHostWindowInfo(vmName, deps);
     if (after.Found) {
-      const detectedAt = new Date();
+      const detectedAt = new Date(currentTimeMs(deps));
       return {
         launchStartedAt: launchStartedAt.toISOString(),
         detectedAt: detectedAt.toISOString(),
@@ -720,11 +799,11 @@ function isTransientHostReviewSurfaceCaptureError(error) {
 
 function waitForHostReviewSurfaceReady(outputDirectory, vmName, initialWindowInfo, timeoutMs, deps = {}) {
   const sleepImpl = deps.sleepImpl ?? sleepMs;
-  const deadline = Date.now() + timeoutMs;
+  const deadline = currentTimeMs(deps) + timeoutMs;
   let lastObservation = null;
   let lastWindowInfo = initialWindowInfo ?? null;
   const transientCaptureErrors = [];
-  while (Date.now() <= deadline) {
+  while (currentTimeMs(deps) <= deadline) {
     deps.beforePollImpl?.();
     const hostWindowInfo = readHostWindowInfo(vmName, deps);
     if (hostWindowInfo?.Found) {
@@ -750,7 +829,7 @@ function waitForHostReviewSurfaceReady(outputDirectory, vmName, initialWindowInf
         throw error;
       }
       transientCaptureErrors.push({
-        observedAt: new Date().toISOString(),
+        observedAt: new Date(currentTimeMs(deps)).toISOString(),
         reason: String(error instanceof Error ? error.message : error ?? ''),
         lastWindowInfo
       });
@@ -774,8 +853,8 @@ function waitForReceiptFile(filePath, timeoutMs, deps = {}) {
   const existsSyncImpl = deps.existsSyncImpl ?? fs.existsSync;
   const readFileSyncImpl = deps.readFileSyncImpl ?? fs.readFileSync;
   const sleepImpl = deps.sleepImpl ?? sleepMs;
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() <= deadline) {
+  const deadline = currentTimeMs(deps) + timeoutMs;
+  while (currentTimeMs(deps) <= deadline) {
     deps.beforePollImpl?.();
     if (existsSyncImpl(filePath)) {
       return JSON.parse(String(readFileSyncImpl(filePath, 'utf8')));
@@ -1295,10 +1374,17 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
     deps.startZeroLineageStartupWatchdogImpl ?? startZeroLineageStartupWatchdog;
   const stopZeroLineageStartupWatchdogImpl =
     deps.stopZeroLineageStartupWatchdogImpl ?? stopZeroLineageStartupWatchdog;
+  const cleanupStaleVirtualBoxVmHelpWindowsImpl =
+    deps.cleanupStaleVirtualBoxVmHelpWindowsImpl
+    ?? (typeof deps.readHostWindowInfoImpl === 'function'
+      ? (() => ({
+          CleanedCount: 0,
+          ExaminedCount: 0,
+          Results: []
+        }))
+      : cleanupStaleVirtualBoxVmHelpWindows);
   const resolveVBoxManageCommandImpl =
     deps.resolveVBoxManageCommandImpl ?? resolveVBoxManageCommand;
-  const resolveVirtualBoxVmCommandImpl =
-    deps.resolveVirtualBoxVmCommandImpl ?? resolveVirtualBoxVmCommand;
   const startDetachedAutoinstallSeedServerImpl =
     deps.startDetachedAutoinstallSeedServerImpl ?? startDetachedAutoinstallSeedServer;
   const sleepImpl = deps.sleepImpl ?? sleepMs;
@@ -1766,11 +1852,18 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
     );
 
     throwIfOperatorControlInterrupted(options.operatorControl, deps, 'kickoff');
-    const virtualBoxVmCommand = resolveVirtualBoxVmCommandImpl(deps);
-    if (!virtualBoxVmCommand) {
-      throw new Error('VirtualBoxVM is unavailable on this host.');
+    const staleVirtualBoxHelpCleanup = cleanupStaleVirtualBoxVmHelpWindowsImpl(deps);
+    retainBoundary('stale-vbox-help-window-cleanup', {
+      outcome: 'succeeded',
+      cleanedCount: staleVirtualBoxHelpCleanup?.CleanedCount ?? 0,
+      examinedCount: staleVirtualBoxHelpCleanup?.ExaminedCount ?? 0,
+      results: Array.isArray(staleVirtualBoxHelpCleanup?.Results)
+        ? staleVirtualBoxHelpCleanup.Results
+        : []
+    });
+    if ((staleVirtualBoxHelpCleanup?.CleanedCount ?? 0) > 0) {
+      sleepImpl(1000);
     }
-
     const hostWindowBeforeLaunch = readHostWindowInfo(options.vmName, deps);
     if (hostWindowBeforeLaunch.Found) {
       throw new Error(
@@ -1779,18 +1872,17 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
     }
 
     const launchStartedAt = new Date();
-    const frontendLaunch = launchVmFrontend(
-      virtualBoxVmCommand,
-      [
-        `--startvm=${options.vmName}`,
-        '--separate',
-        '--fullscreen',
-        '--no-startvm-errormsgbox',
-        '--start-running'
-      ],
-      'Start VM fullscreen for autoinstall boot entry',
+    const startVmResult = runVBoxManageCommand(
+      vboxManageCommand,
+      ['startvm', options.vmName, '--type', 'gui'],
       interruptAwareDeps
     );
+    if (startVmResult.status !== 0) {
+      throw new Error(
+        `vm-frontend-launch-failed: ${startVmResult.stderr.trim() || startVmResult.stdout.trim() || 'unknown error'}`
+      );
+    }
+    const frontendLaunch = summarizeVBoxResult(startVmResult);
     retainBoundary('vm-frontend-launch-returned', {
       outcome: 'succeeded',
       launchStartedAt: launchStartedAt.toISOString(),
@@ -1802,7 +1894,7 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
         upsertStage(state, 'vm-frontend', {
           label: 'VM frontend',
           status: 'running',
-          detail: 'VirtualBox frontend launched fullscreen on the canonical laptop screen.',
+          detail: 'VirtualBox GUI session launched on the canonical laptop screen.',
           progressPercent: 45
         });
         return state;
@@ -1844,22 +1936,15 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
       const moveResult = moveWindowToPrimary(options.vmName, deps);
       throwIfOperatorControlInterrupted(options.operatorControl, deps, 'kickoff');
       sleepImpl(750);
-      const viewMenu = sendHostKeys(options.vmName, '%v', deps);
-      throwIfOperatorControlInterrupted(options.operatorControl, deps, 'kickoff');
-      sleepImpl(250);
-      const fullscreenToggle = sendHostKeys(options.vmName, 'f', deps);
-      throwIfOperatorControlInterrupted(options.operatorControl, deps, 'kickoff');
-      sleepImpl(1500);
       normalizedWindow = {
-        action: 'host-remediate-off-primary-fullscreen-launch',
+        action: 'host-remediate-off-primary-launch',
         status: 'remediated',
         moveResult,
-        viewMenu,
-        fullscreenToggle
+        fullscreenPolicy: 'do-not-toggle-display-or-fullscreen'
       };
     } else {
       normalizedWindow = {
-        action: 'host-remediate-off-primary-fullscreen-launch',
+        action: 'host-remediate-off-primary-launch',
         status: 'skipped',
         reason: 'launch-observed-on-primary'
       };
@@ -1908,11 +1993,15 @@ async function runVirtualBoxVmGuestKickoffProcedureLane(parsedOptions, deps = {}
 
     const hostReviewSurfaceReady =
       primaryMonitorProof.classification.grubSurfaceVisible &&
-      primaryMonitorProof.classification.fullExtentPrimaryMonitorAuthoritative
+      (
+        primaryMonitorProof.classification.fullExtentPrimaryMonitorAuthoritative ||
+        primaryMonitorProof.classification.primaryMonitorClientAuthoritative
+      )
         ? {
             ...primaryMonitorProof,
             classification: {
               ...primaryMonitorProof.classification,
+              primaryMonitorReadyAuthoritative: true,
               outcome: 'success'
             }
           }

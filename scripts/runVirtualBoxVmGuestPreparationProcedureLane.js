@@ -21,9 +21,7 @@ const {
   translateAnyPathToWindows
 } = require('./runInstalledRuntimeVirtualBoxVmBootstrap.js');
 const {
-  launchVmFrontend,
-  moveWindowToPrimary,
-  resolveVirtualBoxVmCommand
+  moveWindowToPrimary
 } = require('./virtualBoxHostInterop.js');
 const {
   runVirtualBoxVmGuestPreparationDesktopFallbackActuator
@@ -63,9 +61,9 @@ const kickoffReceiptSchemaVersion = 'virtualbox-vm-guest-kickoff-procedure-lane-
 function usage() {
   return [
     'Usage:',
-    '  node scripts/runVirtualBoxVmGuestPreparationProcedureLane.js --procedure-profile <path> --kickoff-receipt-path <path> [--output-root <path>] [--guest-password-file <path>] [--marketplace-item-name <item>] [--wait-timeout-ms <integer>] [--poll-interval-ms <integer>] [--install-timeout-ms <integer>] [--json]',
+    '  node scripts/runVirtualBoxVmGuestPreparationProcedureLane.js --procedure-profile <path> (--kickoff-receipt-path <path> | --snapshot-current | --snapshot-name <name>) [--output-root <path>] [--guest-password-file <path>] [--marketplace-item-name <item>] [--wait-timeout-ms <integer>] [--poll-interval-ms <integer>] [--install-timeout-ms <integer>] [--json]',
     '',
-    'Wait for guest control and base readiness in the governed VirtualBox Ubuntu guest, starting only from one authoritative kickoff receipt for the same governed lineage, install the governed guest-preparation dependency contract (`git`, VS Code, the published vi-history-suite Marketplace extension, Docker CLI and daemon, Docker group membership, and the post-membership VS Code context refresh), then retain one authoritative guest-ready handoff receipt or destroy the poisoned VM lineage on failure.'
+    'Wait for guest control and base readiness in the governed VirtualBox Ubuntu guest, starting either from one authoritative kickoff receipt for the same governed lineage or directly from a governed snapshot baseline, install the governed guest-preparation dependency contract (`git`, VS Code, the published vi-history-suite Marketplace extension, Docker CLI and daemon, Docker group membership, and the post-membership VS Code context refresh), then retain one authoritative guest-ready handoff receipt.'
   ].join('\n');
 }
 
@@ -107,6 +105,8 @@ function parseArgs(argv) {
     json: false,
     procedureProfilePath: null,
     kickoffReceiptPath: null,
+    snapshotCurrent: false,
+    snapshotName: null,
     outputRoot: null,
     guestPasswordFile: null,
     marketplaceItemName: null,
@@ -131,6 +131,14 @@ function parseArgs(argv) {
     }
     if (argument === '--kickoff-receipt-path') {
       parsed.kickoffReceiptPath = path.resolve(requireValue(argument, argv[++index]));
+      continue;
+    }
+    if (argument === '--snapshot-current') {
+      parsed.snapshotCurrent = true;
+      continue;
+    }
+    if (argument === '--snapshot-name') {
+      parsed.snapshotName = requireValue(argument, argv[++index]);
       continue;
     }
     if (argument === '--output-root') {
@@ -164,8 +172,31 @@ function parseArgs(argv) {
     throw new Error(`VirtualBox VM guest preparation lane requires --procedure-profile.\n\n${usage()}`);
   }
 
-  if (!parsed.helpRequested && !parsed.kickoffReceiptPath) {
-    throw new Error(`VirtualBox VM guest preparation lane requires --kickoff-receipt-path.\n\n${usage()}`);
+  if (
+    !parsed.helpRequested
+    && parsed.kickoffReceiptPath
+    && (parsed.snapshotCurrent || parsed.snapshotName)
+  ) {
+    throw new Error(
+      `VirtualBox VM guest preparation lane requires exactly one entry boundary: kickoff receipt or snapshot baseline.\n\n${usage()}`
+    );
+  }
+
+  if (!parsed.helpRequested && parsed.snapshotCurrent && parsed.snapshotName) {
+    throw new Error(
+      `VirtualBox VM guest preparation lane accepts only one snapshot selector: --snapshot-current or --snapshot-name.\n\n${usage()}`
+    );
+  }
+
+  if (
+    !parsed.helpRequested
+    && !parsed.kickoffReceiptPath
+    && !parsed.snapshotCurrent
+    && !parsed.snapshotName
+  ) {
+    throw new Error(
+      `VirtualBox VM guest preparation lane requires --kickoff-receipt-path, --snapshot-current, or --snapshot-name.\n\n${usage()}`
+    );
   }
 
   return parsed;
@@ -714,6 +745,17 @@ function summarizeKickoffReceipt(receipt) {
   };
 }
 
+function summarizeSnapshotBaseline(snapshotBaseline) {
+  if (!snapshotBaseline) {
+    return null;
+  }
+
+  return {
+    source: snapshotBaseline.source ?? null,
+    snapshotName: snapshotBaseline.snapshotName ?? null
+  };
+}
+
 function summarizeGuestReadyReceipt(receipt) {
   return {
     guestReadyReceiptPath: receipt.files?.receiptPath ?? null,
@@ -941,9 +983,6 @@ function ensureGuestPreparationWorkspace(
 }
 
 function recoverVmAfterInstallerRestart(options, vboxManageCommand, runVBoxManageImpl, captureTimestampImpl, deps = {}) {
-  const resolveVirtualBoxVmCommandImpl =
-    deps.resolveVirtualBoxVmCommandImpl ?? resolveVirtualBoxVmCommand;
-  const launchVmFrontendImpl = deps.launchVmFrontendImpl ?? launchVmFrontend;
   const moveWindowToPrimaryImpl = deps.moveWindowToPrimaryImpl ?? moveWindowToPrimary;
   const sleepImpl = deps.sleepImpl ?? sleepMs;
 
@@ -971,34 +1010,17 @@ function recoverVmAfterInstallerRestart(options, vboxManageCommand, runVBoxManag
     );
   }
 
-  const virtualBoxVmCommand = resolveVirtualBoxVmCommandImpl(deps);
-  let frontendLaunch = null;
-  if (virtualBoxVmCommand) {
-    frontendLaunch = launchVmFrontendImpl(
-      virtualBoxVmCommand,
-      [
-        `--startvm=${options.vmName}`,
-        '--separate',
-        '--fullscreen',
-        '--no-startvm-errormsgbox',
-        '--start-running'
-      ],
-      'Relaunch VM from disk after installer restart',
-      deps
+  const startVmResult = runVBoxManageImpl(
+    vboxManageCommand,
+    ['startvm', options.vmName, '--type', 'gui'],
+    deps
+  );
+  if (startVmResult.status !== 0) {
+    throw new Error(
+      `vm-relaunch-after-install-failed: ${startVmResult.stderr.trim() || startVmResult.stdout.trim() || 'unknown error'}`
     );
-  } else {
-    const startVmResult = runVBoxManageImpl(
-      vboxManageCommand,
-      ['startvm', options.vmName, '--type', 'gui'],
-      deps
-    );
-    if (startVmResult.status !== 0) {
-      throw new Error(
-        `vm-relaunch-after-install-failed: ${startVmResult.stderr.trim() || startVmResult.stdout.trim() || 'unknown error'}`
-      );
-    }
-    frontendLaunch = summarizeVBoxResult(startVmResult);
   }
+  const frontendLaunch = summarizeVBoxResult(startVmResult);
 
   sleepImpl(2000);
   let windowNormalization = {
@@ -1071,8 +1093,16 @@ function resolveEffectiveOptions(parsed, deps = {}) {
     throw new Error(`Unsupported governed VM profile id for guest preparation: ${vmProfileId}.`);
   }
 
-  const kickoffReceiptPath = path.resolve(parsed.kickoffReceiptPath);
-  const kickoffReceipt = loadKickoffReceiptImpl(kickoffReceiptPath, deps);
+  const entryMode = parsed.kickoffReceiptPath ? 'kickoff' : 'snapshot';
+  const kickoffReceiptPath = parsed.kickoffReceiptPath ? path.resolve(parsed.kickoffReceiptPath) : null;
+  const kickoffReceipt = kickoffReceiptPath ? loadKickoffReceiptImpl(kickoffReceiptPath, deps) : null;
+  const snapshotBaseline =
+    entryMode === 'snapshot'
+      ? {
+          source: parsed.snapshotCurrent ? 'restorecurrent' : 'restore',
+          snapshotName: parsed.snapshotName ?? null
+        }
+      : null;
 
   const outputRoot =
     parsed.outputRoot ?? procedureProfile.fixtureArtifactRoots.vmGuestPreparationAttemptRoot;
@@ -1085,9 +1115,11 @@ function resolveEffectiveOptions(parsed, deps = {}) {
     helpRequested: parsed.helpRequested,
     json: parsed.json,
     now,
+    entryMode,
     procedureProfilePath: procedureProfile.profilePath,
     kickoffReceiptPath,
     kickoffReceipt,
+    snapshotBaseline,
     procedureProfile,
     vmProfileId,
     governedProfile,
@@ -1152,16 +1184,29 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
   const preparationActions = [];
   const nonAuthoritativeReasons = [];
   const kickoffSummary = summarizeKickoffReceipt(options.kickoffReceipt);
+  const snapshotBaselineSummary = summarizeSnapshotBaseline(options.snapshotBaseline);
   const operatorControlSummary = summarizeOperatorControlSession(options.operatorControl, deps);
+  const preserveVmLineageOnFailure = options.entryMode === 'snapshot';
   const checks = {
     guestPasswordFile: {
       status: checkStatus(existsSyncImpl(options.guestPasswordFilePath)),
       guestPasswordFilePath: options.guestPasswordFilePath
     },
-    kickoffReceipt: {
-      status: 'failed',
-      kickoffReceiptPath: options.kickoffReceiptPath
-    },
+    kickoffReceipt:
+      options.entryMode === 'kickoff'
+        ? {
+            status: 'failed',
+            kickoffReceiptPath: options.kickoffReceiptPath
+          }
+        : null,
+    snapshotBaseline:
+      options.entryMode === 'snapshot'
+        ? {
+            status: 'passed',
+            source: options.snapshotBaseline?.source ?? null,
+            snapshotName: options.snapshotBaseline?.snapshotName ?? null
+          }
+        : null,
     marketplaceSource: {
       status: 'passed',
       marketplaceItemName: options.marketplaceItemName,
@@ -1172,31 +1217,40 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
   if (checks.guestPasswordFile.status !== 'passed') {
     nonAuthoritativeReasons.push(`guest-password-file-missing: ${options.guestPasswordFilePath}`);
   }
-  if (options.kickoffReceipt?.schemaVersion !== kickoffReceiptSchemaVersion) {
-    nonAuthoritativeReasons.push(
-      `kickoff-receipt-schema-mismatch: expected ${kickoffReceiptSchemaVersion}, got ${options.kickoffReceipt?.schemaVersion ?? 'unknown'}`
-    );
-  } else if (options.kickoffReceipt?.authorityStatus !== 'authoritative') {
-    nonAuthoritativeReasons.push(
-      `kickoff-receipt-not-authoritative: ${options.kickoffReceipt?.authorityStatus ?? 'unknown'}`
-    );
-  } else if (options.kickoffReceipt?.kickoffStatus !== 'launched') {
-    nonAuthoritativeReasons.push(
-      `kickoff-receipt-not-launched: ${options.kickoffReceipt?.kickoffStatus ?? 'unknown'}`
-    );
-  } else if (options.kickoffReceipt?.vmProfileId !== expected.vmProfileId) {
-    nonAuthoritativeReasons.push(
-      `kickoff-receipt-vm-profile-mismatch: ${options.kickoffReceipt?.vmProfileId ?? 'unknown'}`
-    );
-  } else if (options.kickoffReceipt?.vmName !== options.vmName) {
-    nonAuthoritativeReasons.push(
-      `kickoff-receipt-vm-name-mismatch: ${options.kickoffReceipt?.vmName ?? 'unknown'}`
-    );
+  if (options.entryMode === 'kickoff') {
+    if (options.kickoffReceipt?.schemaVersion !== kickoffReceiptSchemaVersion) {
+      nonAuthoritativeReasons.push(
+        `kickoff-receipt-schema-mismatch: expected ${kickoffReceiptSchemaVersion}, got ${options.kickoffReceipt?.schemaVersion ?? 'unknown'}`
+      );
+    } else if (options.kickoffReceipt?.authorityStatus !== 'authoritative') {
+      nonAuthoritativeReasons.push(
+        `kickoff-receipt-not-authoritative: ${options.kickoffReceipt?.authorityStatus ?? 'unknown'}`
+      );
+    } else if (options.kickoffReceipt?.kickoffStatus !== 'launched') {
+      nonAuthoritativeReasons.push(
+        `kickoff-receipt-not-launched: ${options.kickoffReceipt?.kickoffStatus ?? 'unknown'}`
+      );
+    } else if (options.kickoffReceipt?.vmProfileId !== expected.vmProfileId) {
+      nonAuthoritativeReasons.push(
+        `kickoff-receipt-vm-profile-mismatch: ${options.kickoffReceipt?.vmProfileId ?? 'unknown'}`
+      );
+    } else if (options.kickoffReceipt?.vmName !== options.vmName) {
+      nonAuthoritativeReasons.push(
+        `kickoff-receipt-vm-name-mismatch: ${options.kickoffReceipt?.vmName ?? 'unknown'}`
+      );
+    } else {
+      checks.kickoffReceipt = {
+        status: 'passed',
+        kickoffReceiptPath: options.kickoffReceiptPath,
+        attemptId: options.kickoffReceipt.attemptId ?? null
+      };
+    }
   } else {
-    checks.kickoffReceipt = {
+    checks.snapshotBaseline = {
       status: 'passed',
-      kickoffReceiptPath: options.kickoffReceiptPath,
-      attemptId: options.kickoffReceipt.attemptId ?? null
+      source: options.snapshotBaseline?.source ?? null,
+      snapshotName: options.snapshotBaseline?.snapshotName ?? null,
+      vmName: options.vmName
     };
   }
 
@@ -1237,19 +1291,27 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
     options.progressStatePath,
     options,
     (state) => {
-      state.summary = 'Waiting for guest-control access and the manual Ubuntu install window.';
+      state.summary =
+        options.entryMode === 'snapshot'
+          ? 'Waiting for guest-control access from the governed snapshot baseline.'
+          : 'Waiting for guest-control access and the manual Ubuntu install window.';
       state.overallStatus = 'running';
       setCurrentPhase(state, {
         id: 'preparation',
         label: 'Preparation',
         status: 'running',
-        detail: 'Waiting for guest-control access and the base-ready markers.',
+        detail:
+          options.entryMode === 'snapshot'
+            ? 'Waiting for guest-control access and the base-ready markers from the snapshot baseline.'
+            : 'Waiting for guest-control access and the base-ready markers.',
         progressPercent: 5
       });
       setOperatorAction(
         state,
-        'attention',
-        'Continue the Ubuntu install in the VM until the installed desktop is available, then wait for the governed preparation lane to continue.'
+        options.entryMode === 'snapshot' ? 'wait' : 'attention',
+        options.entryMode === 'snapshot'
+          ? 'Wait while the governed preparation lane resumes from the snapshot baseline and polls guest-control readiness.'
+          : 'Continue the Ubuntu install in the VM until the installed desktop is available, then wait for the governed preparation lane to continue.'
       );
       upsertStage(state, 'kickoff', {
         label: 'Kickoff',
@@ -1494,8 +1556,10 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
             if (!lastProbeSummary.baseReady || !lastProbeSummary.guestAdditionsInstalled) {
               setOperatorAction(
                 state,
-                'attention',
-                'If the Ubuntu installer or updater is still active in the VM, let it finish. The preparation lane is waiting for base readiness.'
+                options.entryMode === 'snapshot' ? 'wait' : 'attention',
+                options.entryMode === 'snapshot'
+                  ? 'Wait while the restored snapshot settles and the preparation lane rechecks base readiness.'
+                  : 'If the Ubuntu installer or updater is still active in the VM, let it finish. The preparation lane is waiting for base readiness.'
               );
             } else {
               setOperatorAction(
@@ -1658,8 +1722,10 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
             });
             setOperatorAction(
               state,
-              'attention',
-              'Continue the Ubuntu install or let the updater finish in the VM. The preparation lane is still waiting for guest-control access.'
+              options.entryMode === 'snapshot' ? 'wait' : 'attention',
+              options.entryMode === 'snapshot'
+                ? 'Wait while the preparation lane keeps polling guest-control access from the restored snapshot baseline.'
+                : 'Continue the Ubuntu install or let the updater finish in the VM. The preparation lane is still waiting for guest-control access.'
             );
             return state;
           },
@@ -2204,6 +2270,7 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
       vmLifecycleEvents,
       restartRecoveryActions,
       kickoff: kickoffSummary,
+      snapshotBaseline: snapshotBaselineSummary,
       operatorControl: operatorControlSummary,
       preProvisionSummary: lastProbeSummary,
       dependencyContract,
@@ -2224,7 +2291,9 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
     nonAuthoritativeReasons.push(reason);
 
     if (!destroyResult) {
-      if (!vboxManageCommand) {
+      if (preserveVmLineageOnFailure) {
+        destroyResult = buildSkippedDestroyResult('snapshot-baseline-preserved');
+      } else if (!vboxManageCommand) {
         destroyResult = buildSkippedDestroyResult('vboxmanage-unavailable');
       } else {
         if (!vmInfo) {
@@ -2240,13 +2309,13 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
         if (!vmInfo) {
           destroyResult = buildSkippedDestroyResult('vm-not-found-or-inaccessible');
         } else {
-        destroyResult = destroyVmLineage(
-          options.vmName,
-          vmInfo.VMState ?? null,
-          vboxManageCommand,
-          runVBoxManageImpl,
-          deps
-        );
+          destroyResult = destroyVmLineage(
+            options.vmName,
+            vmInfo.VMState ?? null,
+            vboxManageCommand,
+            runVBoxManageImpl,
+            deps
+          );
         }
       }
     }
@@ -2302,6 +2371,7 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
       vmLifecycleEvents,
       restartRecoveryActions,
       kickoff: kickoffSummary,
+      snapshotBaseline: snapshotBaselineSummary,
       operatorControl: summarizeOperatorControlSession(options.operatorControl, deps),
       preProvisionSummary: lastProbeSummary,
       dependencyContract,
@@ -2311,7 +2381,7 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
       guestReadyReceipt: guestReadyReceipt ? summarizeGuestReadyReceipt(guestReadyReceipt) : null,
       nonAuthoritativeReasons,
       cleanup: {
-        destroyOnNonAuthoritative: true,
+        destroyOnNonAuthoritative: !preserveVmLineageOnFailure,
         destroyResult
       },
       baseBootstrapResult: summarizeVBoxResult(baseBootstrapResult),
@@ -2403,7 +2473,9 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
           setOperatorAction(
             state,
             'blocked',
-            'Preparation poisoned and the VM lineage was destroyed. Start a fresh zero-lineage kickoff instead of repairing this lineage in place.'
+            preserveVmLineageOnFailure
+              ? 'Preparation poisoned against the preserved snapshot baseline. Restore the snapshot and rerun preparation instead of falling back to kickoff.'
+              : 'Preparation poisoned and the VM lineage was destroyed. Start a fresh zero-lineage kickoff instead of repairing this lineage in place.'
           );
         }
         return state;
@@ -2446,6 +2518,7 @@ module.exports = {
   buildGuestPreparationScript,
   ensureGuestPreparationWorkspace,
   loadKickoffReceipt,
+  parseMachineReadableOutput,
   parseArgs,
   receiptFileName,
   resolveEffectiveOptions,

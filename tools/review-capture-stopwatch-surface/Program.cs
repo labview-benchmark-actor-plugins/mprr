@@ -58,19 +58,19 @@ internal sealed class StopwatchSurfaceForm : Form
         Shown += (_, _) =>
         {
             UpdateLayoutScale();
-            WriteSurfaceMetadata();
             NativeMethods.TimeBeginPeriod(1);
             UpdateStopwatchState();
-            timer.Start();
             Refresh();
+            WriteSurfaceMetadata();
+            timer.Start();
         };
 
         Resize += (_, _) =>
         {
             UpdateLayoutScale();
-            WriteSurfaceMetadata();
             UpdateStopwatchState();
             Refresh();
+            WriteSurfaceMetadata();
         };
 
         Paint += (_, eventArgs) => DrawStopwatchSurface(eventArgs.Graphics);

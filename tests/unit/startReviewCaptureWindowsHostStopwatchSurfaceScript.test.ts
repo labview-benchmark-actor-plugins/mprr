@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 const scriptPath = path.resolve(
@@ -66,6 +67,33 @@ const script = require(scriptPath) as {
 };
 
 describe('startReviewCaptureWindowsHostStopwatchSurface script', () => {
+  it('writes stopwatch metadata only after a forced refresh on shown and resize', () => {
+    const programSource = fs.readFileSync(
+      path.resolve(
+        __dirname,
+        '..',
+        '..',
+        'tools',
+        'review-capture-stopwatch-surface',
+        'Program.cs'
+      ),
+      'utf8'
+    );
+    const shownBlock = programSource.match(/Shown \+= \(_, _\) =>\s*\{([\s\S]*?)\n\s*\};/);
+    const resizeBlock = programSource.match(/Resize \+= \(_, _\) =>\s*\{([\s\S]*?)\n\s*\};/);
+
+    expect(shownBlock?.[1]).toBeTruthy();
+    expect(resizeBlock?.[1]).toBeTruthy();
+    expect(shownBlock?.[1].indexOf('Refresh();')).toBeGreaterThan(-1);
+    expect(shownBlock?.[1].indexOf('WriteSurfaceMetadata();')).toBeGreaterThan(
+      shownBlock?.[1].indexOf('Refresh();') ?? -1
+    );
+    expect(resizeBlock?.[1].indexOf('Refresh();')).toBeGreaterThan(-1);
+    expect(resizeBlock?.[1].indexOf('WriteSurfaceMetadata();')).toBeGreaterThan(
+      resizeBlock?.[1].indexOf('Refresh();') ?? -1
+    );
+  });
+
   it('stops an older governed stopwatch window before launching a fresh one', () => {
     expect(script.buildLaunchCommand('C:\\tmp\\ReviewCaptureStopwatchSurface.dll')).toBe(
       "$existing = Get-Process dotnet -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq 'VIHS Review Capture Stopwatch' }; if ($existing) { $existing | Stop-Process -Force; Start-Sleep -Milliseconds 250 }; $process = Start-Process -FilePath 'dotnet' -ArgumentList @('C:\\tmp\\ReviewCaptureStopwatchSurface.dll') -PassThru; [pscustomobject]@{   processId = $process.Id;   metadataPath = '/mnt/e/VI History Suite/review-capture-stopwatch-surface/surface-metadata.json'; } | ConvertTo-Json -Compress"

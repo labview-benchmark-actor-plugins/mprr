@@ -211,6 +211,52 @@ function readHostWindowInfo(vmTitleLike, deps = {}) {
   return parseJsonResult(result, 'host-show-window-info');
 }
 
+function cleanupStaleVirtualBoxVmHelpWindows(deps = {}) {
+  if (typeof deps.cleanupStaleVirtualBoxVmHelpWindowsImpl === 'function') {
+    return deps.cleanupStaleVirtualBoxVmHelpWindowsImpl();
+  }
+
+  const powerShellCommand = deps.powerShellCommand ?? resolvePowerShellCommand(deps);
+  if (!powerShellCommand) {
+    throw new Error('PowerShell is unavailable. Host-side VirtualBox help-window cleanup cannot run.');
+  }
+
+  const script = [
+    '$targets = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |',
+    '  Where-Object { $_.Name -eq "VirtualBoxVM.exe" -and $_.CommandLine -like "*--help*" })',
+    '$results = @()',
+    'foreach ($target in $targets) {',
+    '  $window = Get-Process -Id $target.ProcessId -ErrorAction SilentlyContinue',
+    '  $mainWindowTitle = $null',
+    '  $status = "not-running"',
+    '  if ($window) {',
+    '    $mainWindowTitle = $window.MainWindowTitle',
+    '    try {',
+    '      Stop-Process -Id $target.ProcessId -Force -ErrorAction Stop',
+    '      $status = "terminated"',
+    '    } catch {',
+    '      $status = "termination-failed"',
+    '    }',
+    '  }',
+    '  $results += [pscustomobject]@{',
+    '    ProcessId = $target.ProcessId',
+    '    Name = $target.Name',
+    '    CommandLine = $target.CommandLine',
+    '    MainWindowTitle = $mainWindowTitle',
+    '    Status = $status',
+    '  }',
+    '}',
+    '[pscustomobject]@{',
+    '  CleanedCount = @($results | Where-Object { $_.Status -eq "terminated" }).Count',
+    '  ExaminedCount = $targets.Count',
+    '  Results = @($results)',
+    '} | ConvertTo-Json -Depth 5 -Compress'
+  ].join('\n');
+
+  const result = spawnPowerShellScript(powerShellCommand, script, [], deps);
+  return parseJsonResult(result, 'host-cleanup-stale-virtualbox-help-windows');
+}
+
 function moveWindowToPrimary(vmTitleLike, deps = {}) {
   if (typeof deps.moveWindowToPrimaryImpl === 'function') {
     return deps.moveWindowToPrimaryImpl(vmTitleLike);
@@ -235,21 +281,53 @@ function moveWindowToPrimary(vmTitleLike, deps = {}) {
     'using System;',
     'using System.Runtime.InteropServices;',
     'public static class Win32 {',
+    '  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }',
+    '  [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X; public int Y; }',
     '  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);',
     '  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);',
     '  [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int nWidth, int nHeight, bool bRepaint);',
+    '  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);',
+    '  [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr hWnd, out RECT rect);',
+    '  [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr hWnd, ref POINT point);',
     '}',
     '"@',
     'Add-Type -TypeDefinition $sig',
     '$screen = [System.Windows.Forms.Screen]::AllScreens | Where-Object { $_.Primary } | Select-Object -First 1',
     'if (-not $screen) { throw "Primary monitor not found." }',
-    '$procs = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -eq "VirtualBoxVM" -and $_.MainWindowHandle -ne 0 })',
+    '$procs = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -eq "VirtualBoxVM" -and $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -notlike "*Command Line Options*" })',
     '$proc = $procs | Where-Object { $_.MainWindowTitle -like ("*" + $VmTitleLike + "*") } | Select-Object -First 1',
     'if (-not $proc) { throw "VirtualBoxVM window not found for " + $VmTitleLike }',
     '$h = [IntPtr]$proc.MainWindowHandle',
     '[Win32]::ShowWindow($h, 3) | Out-Null',
-    '[Win32]::MoveWindow($h, $screen.Bounds.X, $screen.Bounds.Y, $screen.Bounds.Width, $screen.Bounds.Height, $true) | Out-Null',
+    '$wr = New-Object Win32+RECT',
+    '$cr = New-Object Win32+RECT',
+    '$pt = New-Object Win32+POINT',
+    '$pt.X = 0',
+    '$pt.Y = 0',
+    '[Win32]::GetWindowRect($h, [ref]$wr) | Out-Null',
+    '[Win32]::GetClientRect($h, [ref]$cr) | Out-Null',
+    '[Win32]::ClientToScreen($h, [ref]$pt) | Out-Null',
+    '$clientWidth = $cr.Right - $cr.Left',
+    '$clientHeight = $cr.Bottom - $cr.Top',
+    '$frameLeft = $pt.X - $wr.Left',
+    '$frameTop = $pt.Y - $wr.Top',
+    '$frameRight = $wr.Right - ($pt.X + $clientWidth)',
+    '$frameBottom = $wr.Bottom - ($pt.Y + $clientHeight)',
+    '$targetX = $screen.Bounds.X - $frameLeft',
+    '$targetY = $screen.Bounds.Y - $frameTop',
+    '$targetWidth = $screen.Bounds.Width + $frameLeft + $frameRight',
+    '$targetHeight = $screen.Bounds.Height + $frameTop + $frameBottom',
+    '[Win32]::MoveWindow($h, $targetX, $targetY, $targetWidth, $targetHeight, $true) | Out-Null',
     '[Win32]::SetForegroundWindow($h) | Out-Null',
+    'Start-Sleep -Milliseconds 200',
+    '$wr = New-Object Win32+RECT',
+    '$cr = New-Object Win32+RECT',
+    '$pt = New-Object Win32+POINT',
+    '$pt.X = 0',
+    '$pt.Y = 0',
+    '[Win32]::GetWindowRect($h, [ref]$wr) | Out-Null',
+    '[Win32]::GetClientRect($h, [ref]$cr) | Out-Null',
+    '[Win32]::ClientToScreen($h, [ref]$pt) | Out-Null',
     '[pscustomobject]@{',
     '  Title = $proc.MainWindowTitle',
     '  Id = $proc.Id',
@@ -257,11 +335,156 @@ function moveWindowToPrimary(vmTitleLike, deps = {}) {
     '  PrimaryY = $screen.Bounds.Y',
     '  PrimaryWidth = $screen.Bounds.Width',
     '  PrimaryHeight = $screen.Bounds.Height',
+    '  TargetX = $targetX',
+    '  TargetY = $targetY',
+    '  TargetWidth = $targetWidth',
+    '  TargetHeight = $targetHeight',
+    '  WindowLeft = $wr.Left',
+    '  WindowTop = $wr.Top',
+    '  WindowRight = $wr.Right',
+    '  WindowBottom = $wr.Bottom',
+    '  ClientLeftOnScreen = $pt.X',
+    '  ClientTopOnScreen = $pt.Y',
+    '  ClientWidth = $cr.Right - $cr.Left',
+    '  ClientHeight = $cr.Bottom - $cr.Top',
     '} | ConvertTo-Json -Compress'
   ].join('\n');
 
   const result = spawnPowerShellScript(powerShellCommand, script, ['-VmTitleLike', vmTitleLike], deps);
   return parseJsonResult(result, 'host-move-window-to-primary');
+}
+
+function enforceVmWindowToPrimaryFullscreen(vmTitleLike, deps = {}) {
+  if (typeof deps.enforceVmWindowToPrimaryFullscreenImpl === 'function') {
+    return deps.enforceVmWindowToPrimaryFullscreenImpl(vmTitleLike);
+  }
+
+  const powerShellCommand = deps.powerShellCommand ?? resolvePowerShellCommand(deps);
+  if (!powerShellCommand) {
+    throw new Error('PowerShell is unavailable. Host-side VirtualBox fullscreen enforcement cannot run.');
+  }
+
+  const script = [
+    'param([string]$VmTitleLike)',
+    'Add-Type -AssemblyName System.Windows.Forms',
+    'Add-Type @"',
+    'using System.Runtime.InteropServices;',
+    'public static class Win32Dpi {',
+    '  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();',
+    '}',
+    '"@',
+    '[Win32Dpi]::SetProcessDPIAware() | Out-Null',
+    '$sig = @"',
+    'using System;',
+    'using System.Runtime.InteropServices;',
+    'public static class Win32 {',
+    '  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }',
+    '  [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X; public int Y; }',
+    '  public static readonly IntPtr HWND_TOP = new IntPtr(0);',
+    '  public const UInt32 SWP_SHOWWINDOW = 0x0040;',
+    '  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);',
+    '  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);',
+    '  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, UInt32 uFlags);',
+    '  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);',
+    '  [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr hWnd, out RECT rect);',
+    '  [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr hWnd, ref POINT point);',
+    '}',
+    '"@',
+    'Add-Type -TypeDefinition $sig',
+    '$screen = [System.Windows.Forms.Screen]::AllScreens | Where-Object { $_.Primary } | Select-Object -First 1',
+    'if (-not $screen) { throw "Primary monitor not found." }',
+    '$procs = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -eq "VirtualBoxVM" -and $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -notlike "*Command Line Options*" })',
+    '$proc = $procs | Where-Object { $_.MainWindowTitle -like ("*" + $VmTitleLike + "*") } | Select-Object -First 1',
+    'if (-not $proc) { throw "VirtualBoxVM window not found for " + $VmTitleLike }',
+    '$h = [IntPtr]$proc.MainWindowHandle',
+    '[Win32]::ShowWindow($h, 3) | Out-Null',
+    '[Win32]::SetWindowPos($h, [Win32]::HWND_TOP, $screen.Bounds.X, $screen.Bounds.Y, $screen.Bounds.Width, $screen.Bounds.Height, [Win32]::SWP_SHOWWINDOW) | Out-Null',
+    '[Win32]::SetForegroundWindow($h) | Out-Null',
+    'Start-Sleep -Milliseconds 200',
+    '$wr = New-Object Win32+RECT',
+    '$cr = New-Object Win32+RECT',
+    '$pt = New-Object Win32+POINT',
+    '$pt.X = 0',
+    '$pt.Y = 0',
+    '[Win32]::GetWindowRect($h, [ref]$wr) | Out-Null',
+    '[Win32]::GetClientRect($h, [ref]$cr) | Out-Null',
+    '[Win32]::ClientToScreen($h, [ref]$pt) | Out-Null',
+    '[pscustomobject]@{',
+    '  Title = $proc.MainWindowTitle',
+    '  Id = $proc.Id',
+    '  PrimaryX = $screen.Bounds.X',
+    '  PrimaryY = $screen.Bounds.Y',
+    '  PrimaryWidth = $screen.Bounds.Width',
+    '  PrimaryHeight = $screen.Bounds.Height',
+    '  WindowLeft = $wr.Left',
+    '  WindowTop = $wr.Top',
+    '  WindowRight = $wr.Right',
+    '  WindowBottom = $wr.Bottom',
+    '  ClientLeftOnScreen = $pt.X',
+    '  ClientTopOnScreen = $pt.Y',
+    '  ClientWidth = $cr.Right - $cr.Left',
+    '  ClientHeight = $cr.Bottom - $cr.Top',
+    '} | ConvertTo-Json -Compress'
+  ].join('\n');
+
+  const result = spawnPowerShellScript(powerShellCommand, script, ['-VmTitleLike', vmTitleLike], deps);
+  return parseJsonResult(result, 'host-enforce-window-to-primary-fullscreen');
+}
+
+function moveCursorToVmClientCenter(vmTitleLike, deps = {}) {
+  if (typeof deps.moveCursorToVmClientCenterImpl === 'function') {
+    return deps.moveCursorToVmClientCenterImpl(vmTitleLike);
+  }
+
+  const powerShellCommand = deps.powerShellCommand ?? resolvePowerShellCommand(deps);
+  if (!powerShellCommand) {
+    throw new Error('PowerShell is unavailable. Host-side VirtualBox cursor recenter cannot run.');
+  }
+
+  const script = [
+    'param([string]$VmTitleLike)',
+    'Add-Type @"',
+    'using System;',
+    'using System.Runtime.InteropServices;',
+    'public static class Win32 {',
+    '  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }',
+    '  [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X; public int Y; }',
+    '  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);',
+    '  [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr hWnd, out RECT rect);',
+    '  [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr hWnd, ref POINT point);',
+    '  [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y);',
+    '}',
+    '"@',
+    '$procs = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -eq "VirtualBoxVM" -and $_.MainWindowHandle -ne 0 })',
+    '$proc = $procs | Where-Object { $_.MainWindowTitle -like ("*" + $VmTitleLike + "*") } | Select-Object -First 1',
+    'if (-not $proc) { throw "VirtualBoxVM window not found for " + $VmTitleLike }',
+    '$h = [IntPtr]$proc.MainWindowHandle',
+    '[Win32]::SetForegroundWindow($h) | Out-Null',
+    '$cr = New-Object Win32+RECT',
+    '$pt = New-Object Win32+POINT',
+    '$pt.X = 0',
+    '$pt.Y = 0',
+    '[Win32]::GetClientRect($h, [ref]$cr) | Out-Null',
+    '[Win32]::ClientToScreen($h, [ref]$pt) | Out-Null',
+    '$clientWidth = $cr.Right - $cr.Left',
+    '$clientHeight = $cr.Bottom - $cr.Top',
+    '$centerX = $pt.X + [int][Math]::Floor($clientWidth / 2)',
+    '$centerY = $pt.Y + [int][Math]::Floor($clientHeight / 2)',
+    '[Win32]::SetCursorPos($centerX, $centerY) | Out-Null',
+    '[pscustomobject]@{',
+    '  Title = $proc.MainWindowTitle',
+    '  Id = $proc.Id',
+    '  ClientLeftOnScreen = $pt.X',
+    '  ClientTopOnScreen = $pt.Y',
+    '  ClientWidth = $clientWidth',
+    '  ClientHeight = $clientHeight',
+    '  CursorX = $centerX',
+    '  CursorY = $centerY',
+    '} | ConvertTo-Json -Compress'
+  ].join('\n');
+
+  const result = spawnPowerShellScript(powerShellCommand, script, ['-VmTitleLike', vmTitleLike], deps);
+  return parseJsonResult(result, 'host-move-cursor-to-vm-client-center');
 }
 
 function capturePrimaryMonitorScreenshot(vmTitleLike, outputPath, deps = {}) {
@@ -438,7 +661,10 @@ function launchVmFrontend(command, args, label, deps = {}) {
 
 module.exports = {
   capturePrimaryMonitorScreenshot,
+  cleanupStaleVirtualBoxVmHelpWindows,
+  enforceVmWindowToPrimaryFullscreen,
   launchVmFrontend,
+  moveCursorToVmClientCenter,
   moveWindowToPrimary,
   parseJsonResult,
   readHostWindowInfo,
