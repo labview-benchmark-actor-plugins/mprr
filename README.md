@@ -663,6 +663,8 @@ that line is live-attempt evidence refresh on the current LabVIEW 2026 32-bit
 and 64-bit host setup, plus explicit cross-repo CLI provider-selection proof
 for `vi-history-suite` (`docker` versus `host`) so the unresolved provider
 selection gap stays visible until source-backed proof is retained.
+Run `npm run fixture:vihs:proof:cli-provider-selection-source` to classify
+that source-proof boundary as an explicit fail-closed gate.
 The next proposed successor feedback package now lives in
 `docs/architecture/adr/ADR-0041-successor-schema-paired-sealed-segments-and-deterministic-agent-feedback.md`
 and `docs/architecture/roadmaps/successor-schema-feedback-roadmap.md`. That
