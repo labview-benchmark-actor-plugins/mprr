@@ -67,6 +67,7 @@
     "fixture:vihs:proof:real-attempt-streaming-consolidation": "node scripts/runReviewCaptureRealAttemptStreamingConsolidationProof.js --json",
     "fixture:vihs:proof:real-vm-live-progress-surface": "node scripts/runReviewCaptureRealVmLiveProgressSurfaceProof.js --json",
     "fixture:vihs:proof:cli-provider-selection-source": "node scripts/runViHistorySuiteCliProviderSelectionSourceProof.js --json",
+    "fixture:vihs:proof:cli-provider-selection-local": "node scripts/runViHistorySuiteCliProviderSelectionSourceProof.js --require-local-proof --json",
     "review:capture:real-attempt:sequential-dual-packet-reader": "dotnet run --project tools/review-capture-real-attempt-sequential-dual-packet-reader/ReviewCaptureRealAttemptSequentialDualPacketReader.csproj --",
     "review:capture:self-test:conformance": "node scripts/runReviewCaptureSelfTestTransportConformance.js --json",
     "review:capture:self-test:stress-profiles": "node scripts/runReviewCaptureSelfTestStressProfiles.js --json",
