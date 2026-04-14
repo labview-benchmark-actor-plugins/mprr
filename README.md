@@ -1072,9 +1072,9 @@ without reopening the current dual-packet artifact contract.
   ADR, and test-plan rows, any residual risks, and the next intended gate.
 - Merged feature branches are deleted by default after merge unless a human
   intentionally retains one documented long-running experiment or parked lane.
-- GitLab CI is non-blocking for normal agent-operated progress. It remains
-  asynchronous audit or publication evidence unless a human explicitly asks for
-  a remote-side gate.
+- Local validation remains the primary engineering loop, but `develop` now
+  enforces one remote pipeline-success gate before merge. Keep merge-request CI
+  green; treat CI failures as merge blockers.
 
 ## Commands
 

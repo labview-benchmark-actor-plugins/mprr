@@ -549,7 +549,7 @@ describe('MPRR transport docs alignment', () => {
     expect(readme).toContain('Merge requests are retained evidence packets');
     expect(readme).toContain('default merge request template');
     expect(readme).toContain('Merged feature branches are deleted by default');
-    expect(readme).toContain('GitLab CI is non-blocking');
+    expect(readme).toContain('remote pipeline-success gate');
 
     expect(adr).toContain('`mprr` is the authority repo');
     expect(adr).toContain('fixture repos');

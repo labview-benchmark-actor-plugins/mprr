@@ -1,0 +1,19 @@
+stages:
+  - verify
+
+default:
+  image: node:22-bookworm
+  cache:
+    key: "${CI_COMMIT_REF_SLUG}"
+    paths:
+      - .npm/
+  before_script:
+    - npm ci --cache .npm --prefer-offline
+
+vm-runtime-gate:
+  stage: verify
+  script:
+    - npm exec -- vitest run --maxWorkers 1 tests/unit/mprrTransportDocs.test.ts tests/unit/runVirtualBoxVmGuestKickoffProcedureLaneScript.test.ts tests/unit/runVirtualBoxVmGuestPreparationDesktopFallbackScript.test.ts tests/unit/runVirtualBoxVmGuestPreparationProcedureLaneScript.test.ts tests/unit/runVirtualBoxVmGuestReadyFromZeroProcedureLaneScript.test.ts tests/unit/runVirtualBoxVmGuestReadyProbeScript.test.ts
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH'
