@@ -3,7 +3,7 @@
   "procedureId": "vi-history-suite.virtualbox-vm-guest-preparation",
   "procedureLabel": "VI History Suite VirtualBox VM guest preparation lane",
   "procedureKind": "virtualbox-vm-guest-preparation",
-  "description": "Explicit vi-history-suite VirtualBox VM guest preparation lane that waits for guest control and base readiness, installs VS Code inside the governed Ubuntu guest, installs the published vi-history-suite Marketplace extension, and hands off through an authoritative guest-ready receipt.",
+  "description": "Explicit vi-history-suite VirtualBox VM guest preparation lane that waits for guest control and base readiness, installs VS Code inside the governed Ubuntu guest, installs the published vi-history-suite Marketplace extension, enforces the governed repo target and right-click proof boundary, and hands off through an authoritative guest-ready receipt.",
   "fixtureId": "vi-history-suite",
   "fixtureProfilePath": "fixtures/vi-history-suite.fixture-profile.json",
   "attemptIdPrefix": "vihs-vm-guest-preparation",
@@ -23,7 +23,12 @@
     "extensionMarketplaceItemName": "svelderrainruiz.vi-history-suite",
     "extensionMarketplaceUrl": "https://marketplace.visualstudio.com/items?itemName=svelderrainruiz.vi-history-suite",
     "readyProcedureProfilePath": "procedures/vi-history-suite/virtualbox-vm-guest-review-capture.procedure-profile.json",
-    "codeInstallChannel": "snap-classic"
+    "codeInstallChannel": "snap-classic",
+    "enforceRepoTargetAndRightClickProof": true,
+    "governedRepoUrl": "https://github.com/ni/labview-icon-editor.git",
+    "governedRepoLocalPath": "/home/vihs/labview-icon-editor",
+    "governedViTargetPath": "resource/plugins/lv_icon.vi",
+    "governedExplorerCommandLabel": "VI History"
   },
   "operatorWorkflow": {
     "canonicalLiveTarget": "windows-primary-laptop-screen",

@@ -180,7 +180,12 @@ describe('loadProcedureProfile helper', () => {
         'https://marketplace.visualstudio.com/items?itemName=svelderrainruiz.vi-history-suite',
       readyProcedureProfilePath:
         '/mnt/c/home/sveld/code/standards/mprr/procedures/vi-history-suite/virtualbox-vm-guest-review-capture.procedure-profile.json',
-      codeInstallChannel: 'snap-classic'
+      codeInstallChannel: 'snap-classic',
+      enforceRepoTargetAndRightClickProof: true,
+      governedRepoUrl: 'https://github.com/ni/labview-icon-editor.git',
+      governedRepoLocalPath: '/home/vihs/labview-icon-editor',
+      governedViTargetPath: 'resource/plugins/lv_icon.vi',
+      governedExplorerCommandLabel: 'VI History'
     });
   });
 
