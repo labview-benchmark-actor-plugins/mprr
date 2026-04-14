@@ -227,6 +227,61 @@ function normalizeVmGuestKickoffProfile(base, payload) {
 function normalizeVmGuestPreparationProfile(base, payload) {
   const defaults = payload.defaults ?? {};
   const guestPreparation = payload.guestPreparation ?? {};
+  const enforceRepoTargetAndRightClickProof =
+    guestPreparation.enforceRepoTargetAndRightClickProof === undefined
+      ? false
+      : requireBoolean(
+          guestPreparation.enforceRepoTargetAndRightClickProof,
+          'guestPreparation.enforceRepoTargetAndRightClickProof'
+        );
+  const governedRepoUrl =
+    guestPreparation.governedRepoUrl === undefined
+      ? null
+      : requireHttpsUrl(guestPreparation.governedRepoUrl, 'guestPreparation.governedRepoUrl');
+  const governedRepoLocalPath =
+    guestPreparation.governedRepoLocalPath === undefined
+      ? null
+      : requireNonEmptyString(
+          guestPreparation.governedRepoLocalPath,
+          'guestPreparation.governedRepoLocalPath'
+        );
+  const governedViTargetPath =
+    guestPreparation.governedViTargetPath === undefined
+      ? null
+      : requireNonEmptyString(
+          guestPreparation.governedViTargetPath,
+          'guestPreparation.governedViTargetPath'
+        );
+  const governedExplorerCommandLabel =
+    guestPreparation.governedExplorerCommandLabel === undefined
+      ? null
+      : requireNonEmptyString(
+          guestPreparation.governedExplorerCommandLabel,
+          'guestPreparation.governedExplorerCommandLabel'
+        );
+
+  if (enforceRepoTargetAndRightClickProof) {
+    if (!governedRepoUrl) {
+      throw new Error(
+        'Procedure profile requires guestPreparation.governedRepoUrl when enforceRepoTargetAndRightClickProof is true.'
+      );
+    }
+    if (!governedRepoLocalPath) {
+      throw new Error(
+        'Procedure profile requires guestPreparation.governedRepoLocalPath when enforceRepoTargetAndRightClickProof is true.'
+      );
+    }
+    if (!governedViTargetPath) {
+      throw new Error(
+        'Procedure profile requires guestPreparation.governedViTargetPath when enforceRepoTargetAndRightClickProof is true.'
+      );
+    }
+    if (!governedExplorerCommandLabel) {
+      throw new Error(
+        'Procedure profile requires guestPreparation.governedExplorerCommandLabel when enforceRepoTargetAndRightClickProof is true.'
+      );
+    }
+  }
 
   return {
     ...base,
@@ -270,7 +325,12 @@ function normalizeVmGuestPreparationProfile(base, payload) {
       codeInstallChannel: requireNonEmptyString(
         guestPreparation.codeInstallChannel,
         'guestPreparation.codeInstallChannel'
-      )
+      ),
+      enforceRepoTargetAndRightClickProof,
+      governedRepoUrl,
+      governedRepoLocalPath,
+      governedViTargetPath,
+      governedExplorerCommandLabel
     }
   };
 }

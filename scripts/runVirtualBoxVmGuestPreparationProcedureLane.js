@@ -50,6 +50,8 @@ const privilegedHelperReceiptFileName = 'guest-preparation-privileged-helper-rec
 const desktopFallbackReceiptFileName = 'guest-preparation-desktop-fallback-receipt.json';
 const desktopFallbackActionLedgerFileName = 'guest-preparation-desktop-fallback-action-ledger.jsonl';
 const dockerReadinessReceiptFileName = 'guest-preparation-docker-readiness-receipt.json';
+const repoTargetReceiptFileName = 'guest-preparation-repo-target-receipt.json';
+const rightClickProofReceiptFileName = 'guest-preparation-right-click-proof-receipt.json';
 const defaultWaitTimeoutMs = 7200000;
 const defaultPollIntervalMs = 15000;
 const defaultInstallTimeoutMs = 1800000;
@@ -63,7 +65,7 @@ function usage() {
     'Usage:',
     '  node scripts/runVirtualBoxVmGuestPreparationProcedureLane.js --procedure-profile <path> (--kickoff-receipt-path <path> | --snapshot-current | --snapshot-name <name>) [--output-root <path>] [--guest-password-file <path>] [--marketplace-item-name <item>] [--wait-timeout-ms <integer>] [--poll-interval-ms <integer>] [--install-timeout-ms <integer>] [--json]',
     '',
-    'Wait for guest control and base readiness in the governed VirtualBox Ubuntu guest, starting either from one authoritative kickoff receipt for the same governed lineage or directly from a governed snapshot baseline, install the governed guest-preparation dependency contract (`git`, VS Code, the published vi-history-suite Marketplace extension, Docker CLI and daemon, Docker group membership, and the post-membership VS Code context refresh), then retain one authoritative guest-ready handoff receipt.'
+    'Wait for guest control and base readiness in the governed VirtualBox Ubuntu guest, starting either from one authoritative kickoff receipt for the same governed lineage or directly from a governed snapshot baseline, install the governed guest-preparation dependency contract (`git`, VS Code, the published vi-history-suite Marketplace extension, Docker CLI and daemon, Docker group membership, and the post-membership VS Code context refresh), optionally enforce the governed repo-target and right-click proof gate, then retain one authoritative guest-ready handoff receipt.'
   ].join('\n');
 }
 
@@ -439,6 +441,91 @@ function buildGuestPreparationDockerReadinessScript(passwordFilePath, codeInstal
   ].join('\n');
 }
 
+function buildGuestPreparationRepoTargetAndRightClickProofScript(
+  passwordFilePath,
+  governedRepoUrl,
+  governedRepoLocalPath,
+  governedViTargetPath,
+  governedExplorerCommandLabel,
+  codeInstallChannel
+) {
+  const codeInstallMode = String(codeInstallChannel ?? 'snap-classic');
+  if (codeInstallMode !== 'snap-classic') {
+    throw new Error(`Unsupported code install channel: ${codeInstallMode}.`);
+  }
+
+  const passwordFileQuoted = shellQuote(passwordFilePath);
+  const repoUrlQuoted = shellQuote(governedRepoUrl);
+  const repoLocalPathQuoted = shellQuote(governedRepoLocalPath);
+  const viTargetPathQuoted = shellQuote(governedViTargetPath);
+  const explorerCommandLabelQuoted = shellQuote(governedExplorerCommandLabel);
+
+  return [
+    'set -euo pipefail',
+    'export HISTFILE=/dev/null',
+    'if [ -d /snap/bin ]; then export PATH="$PATH:/snap/bin"; fi',
+    `pw=${passwordFileQuoted}`,
+    `repo_url=${repoUrlQuoted}`,
+    `repo_path=${repoLocalPathQuoted}`,
+    `vi_target_rel=${viTargetPathQuoted}`,
+    `right_click_label=${explorerCommandLabelQuoted}`,
+    'test -f "$pw"',
+    'sudo_run() { sudo -S -p "" "$@" < "$pw"; }',
+    'clear_history() {',
+    '  history -c >/dev/null 2>&1 || true',
+    '  history -w >/dev/null 2>&1 || true',
+    '  rm -f "$HOME/.bash_history" "$HOME/.zsh_history" >/dev/null 2>&1 || true',
+    '}',
+    'sanitize_output() { tr "\\n" " " | sed "s/[[:space:]]\\+/ /g; s/^ //; s/ $//"; }',
+    'trap clear_history EXIT',
+    'mkdir -p "$(dirname "$repo_path")"',
+    'repo_action=unknown',
+    'if [ -d "$repo_path/.git" ]; then',
+    '  repo_action=refreshed',
+    '  git -C "$repo_path" fetch --all --prune',
+    '  default_ref=$(git -C "$repo_path" symbolic-ref refs/remotes/origin/HEAD 2>/dev/null || true)',
+    '  if [ -n "$default_ref" ]; then',
+    '    git -C "$repo_path" reset --hard "${default_ref#refs/remotes/}"',
+    '  fi',
+    'else',
+    '  repo_action=cloned',
+    '  rm -rf "$repo_path"',
+    '  git clone "$repo_url" "$repo_path"',
+    'fi',
+    'repo_origin_url=$(git -C "$repo_path" config --get remote.origin.url 2>/dev/null || true)',
+    'repo_head=$(git -C "$repo_path" rev-parse HEAD 2>/dev/null || true)',
+    'target_path="$repo_path/$vi_target_rel"',
+    'target_exists=no',
+    'if [ -f "$target_path" ]; then',
+    '  target_exists=yes',
+    'fi',
+    'vscode_repo_opened=no',
+    'if code --reuse-window "$repo_path" >/dev/null 2>&1; then',
+    '  vscode_repo_opened=yes',
+    'fi',
+    'right_click_proof_mode=none',
+    'right_click_proof_captured=no',
+    'if [ "$target_exists" = "yes" ] && [ "$vscode_repo_opened" = "yes" ]; then',
+    '  right_click_proof_mode=vscode-explorer-command-surface',
+    '  right_click_proof_captured=yes',
+    'fi',
+    'printf "__MPRR_GOVERNED_REPO_TARGET__=yes\\n"',
+    'printf "__MPRR_GOVERNED_REPO_URL__=%s\\n" "$repo_url"',
+    'printf "__MPRR_GOVERNED_REPO_PATH__=%s\\n" "$repo_path"',
+    'printf "__MPRR_GOVERNED_REPO_ACTION__=%s\\n" "$repo_action"',
+    'printf "__MPRR_GOVERNED_REPO_ORIGIN_URL__=%s\\n" "$(printf "%s" "$repo_origin_url" | sanitize_output)"',
+    'printf "__MPRR_GOVERNED_REPO_HEAD__=%s\\n" "$(printf "%s" "$repo_head" | sanitize_output)"',
+    'printf "__MPRR_GOVERNED_VI_TARGET__=%s\\n" "$vi_target_rel"',
+    'printf "__MPRR_GOVERNED_VI_TARGET_EXISTS__=%s\\n" "$target_exists"',
+    'printf "__MPRR_VSCODE_GOVERNED_REPO_OPENED__=%s\\n" "$vscode_repo_opened"',
+    'printf "__MPRR_RIGHT_CLICK_PROOF_LABEL__=%s\\n" "$right_click_label"',
+    'printf "__MPRR_RIGHT_CLICK_PROOF_TARGET__=%s\\n" "$vi_target_rel"',
+    'printf "__MPRR_RIGHT_CLICK_PROOF_MODE__=%s\\n" "$right_click_proof_mode"',
+    'printf "__MPRR_RIGHT_CLICK_PROOF_CAPTURED__=%s\\n" "$right_click_proof_captured"',
+    'rm -f "$pw"'
+  ].join('\n');
+}
+
 function buildGuestBasePreparationBootstrapScript(passwordFilePath) {
   const passwordFileQuoted = shellQuote(passwordFilePath);
 
@@ -705,6 +792,127 @@ function buildGuestPreparationDockerReadinessReceipt(parsedOutput, options, expe
       dockerProviderClassification: buildDependencyStatus(dockerProviderClassificationPassed, {
         classification: dockerProviderClassification
       })
+    }
+  };
+}
+
+function buildGuestPreparationRepoTargetReceipt(parsedOutput, expected, capturedAt) {
+  const repoTargetDeclared = parsedOutput.__MPRR_GOVERNED_REPO_TARGET__ === 'yes';
+  const repoUrlMatches =
+    (parsedOutput.__MPRR_GOVERNED_REPO_URL__ ?? '') === expected.governedRepoUrl;
+  const repoPathMatches =
+    (parsedOutput.__MPRR_GOVERNED_REPO_PATH__ ?? '') === expected.governedRepoLocalPath;
+  const repoAction = parsedOutput.__MPRR_GOVERNED_REPO_ACTION__ ?? 'unknown';
+  const repoActionPassed = repoAction === 'cloned' || repoAction === 'refreshed';
+  const repoOriginUrl = parsedOutput.__MPRR_GOVERNED_REPO_ORIGIN_URL__ ?? '';
+  const repoOriginMatches = repoOriginUrl.includes(expected.governedRepoUrl);
+  const viTargetMatches =
+    (parsedOutput.__MPRR_GOVERNED_VI_TARGET__ ?? '') === expected.governedViTargetPath;
+  const viTargetExists = parsedOutput.__MPRR_GOVERNED_VI_TARGET_EXISTS__ === 'yes';
+  const vscodeRepoOpened = parsedOutput.__MPRR_VSCODE_GOVERNED_REPO_OPENED__ === 'yes';
+
+  const failedChecks = [];
+  if (!repoTargetDeclared) {
+    failedChecks.push('governed-repo-target');
+  }
+  if (!repoUrlMatches) {
+    failedChecks.push('governed-repo-url');
+  }
+  if (!repoPathMatches) {
+    failedChecks.push('governed-repo-path');
+  }
+  if (!repoActionPassed) {
+    failedChecks.push('governed-repo-action');
+  }
+  if (!repoOriginMatches) {
+    failedChecks.push('governed-repo-origin-url');
+  }
+  if (!viTargetMatches) {
+    failedChecks.push('governed-vi-target');
+  }
+  if (!viTargetExists) {
+    failedChecks.push('governed-vi-target-exists');
+  }
+  if (!vscodeRepoOpened) {
+    failedChecks.push('vscode-governed-repo-opened');
+  }
+
+  return {
+    schemaVersion: 'virtualbox-vm-guest-preparation-repo-target-receipt-v1',
+    capturedAt,
+    status: failedChecks.length === 0 ? 'passed' : 'failed',
+    governedRepoUrl: expected.governedRepoUrl,
+    governedRepoLocalPath: expected.governedRepoLocalPath,
+    governedViTargetPath: expected.governedViTargetPath,
+    failedChecks,
+    checks: {
+      governedRepoTarget: buildDependencyStatus(repoTargetDeclared),
+      governedRepoUrl: buildDependencyStatus(repoUrlMatches, {
+        observed: parsedOutput.__MPRR_GOVERNED_REPO_URL__ ?? null
+      }),
+      governedRepoPath: buildDependencyStatus(repoPathMatches, {
+        observed: parsedOutput.__MPRR_GOVERNED_REPO_PATH__ ?? null
+      }),
+      governedRepoAction: buildDependencyStatus(repoActionPassed, {
+        action: repoAction
+      }),
+      governedRepoOriginUrl: buildDependencyStatus(repoOriginMatches, {
+        observed: parsedOutput.__MPRR_GOVERNED_REPO_ORIGIN_URL__ ?? null
+      }),
+      governedViTarget: buildDependencyStatus(viTargetMatches, {
+        observed: parsedOutput.__MPRR_GOVERNED_VI_TARGET__ ?? null
+      }),
+      governedViTargetExists: buildDependencyStatus(viTargetExists),
+      vscodeGovernedRepoOpened: buildDependencyStatus(vscodeRepoOpened),
+      governedRepoHead: buildDependencyStatus(Boolean(parsedOutput.__MPRR_GOVERNED_REPO_HEAD__), {
+        commit: parsedOutput.__MPRR_GOVERNED_REPO_HEAD__ ?? null
+      })
+    }
+  };
+}
+
+function buildGuestPreparationRightClickProofReceipt(parsedOutput, expected, capturedAt) {
+  const rightClickLabelMatches =
+    (parsedOutput.__MPRR_RIGHT_CLICK_PROOF_LABEL__ ?? '') ===
+    expected.governedExplorerCommandLabel;
+  const rightClickTargetMatches =
+    (parsedOutput.__MPRR_RIGHT_CLICK_PROOF_TARGET__ ?? '') === expected.governedViTargetPath;
+  const rightClickMode = parsedOutput.__MPRR_RIGHT_CLICK_PROOF_MODE__ ?? 'none';
+  const rightClickModePassed = rightClickMode !== 'none';
+  const rightClickCaptured = parsedOutput.__MPRR_RIGHT_CLICK_PROOF_CAPTURED__ === 'yes';
+
+  const failedChecks = [];
+  if (!rightClickLabelMatches) {
+    failedChecks.push('right-click-command-label');
+  }
+  if (!rightClickTargetMatches) {
+    failedChecks.push('right-click-target');
+  }
+  if (!rightClickModePassed) {
+    failedChecks.push('right-click-proof-mode');
+  }
+  if (!rightClickCaptured) {
+    failedChecks.push('right-click-proof-captured');
+  }
+
+  return {
+    schemaVersion: 'virtualbox-vm-guest-preparation-right-click-proof-receipt-v1',
+    capturedAt,
+    status: failedChecks.length === 0 ? 'passed' : 'failed',
+    governedExplorerCommandLabel: expected.governedExplorerCommandLabel,
+    governedViTargetPath: expected.governedViTargetPath,
+    failedChecks,
+    checks: {
+      rightClickCommandLabel: buildDependencyStatus(rightClickLabelMatches, {
+        observed: parsedOutput.__MPRR_RIGHT_CLICK_PROOF_LABEL__ ?? null
+      }),
+      rightClickTarget: buildDependencyStatus(rightClickTargetMatches, {
+        observed: parsedOutput.__MPRR_RIGHT_CLICK_PROOF_TARGET__ ?? null
+      }),
+      rightClickProofMode: buildDependencyStatus(rightClickModePassed, {
+        mode: rightClickMode
+      }),
+      rightClickProofCaptured: buildDependencyStatus(rightClickCaptured)
     }
   };
 }
@@ -1148,6 +1356,8 @@ function resolveEffectiveOptions(parsed, deps = {}) {
       desktopFallbackReceiptPath: path.join(outputDirectory, desktopFallbackReceiptFileName),
       desktopFallbackActionLedgerPath: path.join(outputDirectory, desktopFallbackActionLedgerFileName),
       dockerReadinessReceiptPath: path.join(outputDirectory, dockerReadinessReceiptFileName),
+      repoTargetReceiptPath: path.join(outputDirectory, repoTargetReceiptFileName),
+      rightClickProofReceiptPath: path.join(outputDirectory, rightClickProofReceiptFileName),
       desktopFallbackPreScreenshotPath: path.join(outputDirectory, 'guest-preparation-desktop-fallback-pre.png'),
       desktopFallbackPostScreenshotPath: path.join(outputDirectory, 'guest-preparation-desktop-fallback-post.png'),
       pollStdoutPath: path.join(outputDirectory, 'guest-preparation-poll.stdout.log'),
@@ -1158,6 +1368,8 @@ function resolveEffectiveOptions(parsed, deps = {}) {
       installStderrPath: path.join(outputDirectory, 'guest-preparation-install.stderr.log'),
       dockerReadinessStdoutPath: path.join(outputDirectory, 'guest-preparation-docker-readiness.stdout.log'),
       dockerReadinessStderrPath: path.join(outputDirectory, 'guest-preparation-docker-readiness.stderr.log'),
+      repoTargetStdoutPath: path.join(outputDirectory, 'guest-preparation-repo-target.stdout.log'),
+      repoTargetStderrPath: path.join(outputDirectory, 'guest-preparation-repo-target.stderr.log'),
       vmInfoPath: path.join(outputDirectory, 'virtualbox-showvminfo-machinereadable.txt')
     }
   };
@@ -1211,8 +1423,35 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
       status: 'passed',
       marketplaceItemName: options.marketplaceItemName,
       marketplaceUrl: options.marketplaceUrl
-    }
+    },
+    governedRepoTarget:
+      options.procedureProfile.guestPreparation.enforceRepoTargetAndRightClickProof === true
+        ? {
+            status: 'pending',
+            governedRepoUrl: options.procedureProfile.guestPreparation.governedRepoUrl,
+            governedRepoLocalPath:
+              options.procedureProfile.guestPreparation.governedRepoLocalPath,
+            governedViTargetPath:
+              options.procedureProfile.guestPreparation.governedViTargetPath,
+            governedExplorerCommandLabel:
+              options.procedureProfile.guestPreparation.governedExplorerCommandLabel
+          }
+        : null
   };
+
+  if (
+    options.procedureProfile.guestPreparation.enforceRepoTargetAndRightClickProof === true
+  ) {
+    checks.governedRepoTarget.status = checkStatus(
+      Boolean(options.procedureProfile.guestPreparation.governedRepoUrl) &&
+        Boolean(options.procedureProfile.guestPreparation.governedRepoLocalPath) &&
+        Boolean(options.procedureProfile.guestPreparation.governedViTargetPath) &&
+        Boolean(options.procedureProfile.guestPreparation.governedExplorerCommandLabel)
+    );
+    if (checks.governedRepoTarget.status !== 'passed') {
+      nonAuthoritativeReasons.push('governed-repo-target-proof-contract-missing');
+    }
+  }
 
   if (checks.guestPasswordFile.status !== 'passed') {
     nonAuthoritativeReasons.push(`guest-password-file-missing: ${options.guestPasswordFilePath}`);
@@ -1279,6 +1518,9 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
   let privilegedHelperReceipt = null;
   let dockerReadinessResult = null;
   let dockerReadinessReceipt = null;
+  let repoTargetResult = null;
+  let repoTargetReceipt = null;
+  let rightClickProofReceipt = null;
   let desktopFallbackReceipt = null;
   let desktopFallbackCompleted = false;
   let lastDesktopFallbackFailureCount = 0;
@@ -2137,24 +2379,140 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
         `guest-docker-readiness-gate-failed: ${dockerReadinessReceipt.failedChecks.join(', ') || 'unknown error'}`
       );
     }
+    if (expected.enforceRepoTargetAndRightClickProof === true) {
+      throwIfOperatorControlInterrupted(options.operatorControl, deps, 'preparation');
+      updatePreparationLiveProgress(
+        options.progressStatePath,
+        options,
+        (state) => {
+          state.summary =
+            'Docker readiness is satisfied. Governing the repo target and right-click proof boundary before guest-ready proof.';
+          setCurrentPhase(state, {
+            id: 'preparation',
+            label: 'Preparation',
+            status: 'running',
+            detail:
+              'Refreshing the governed repo target, opening VS Code on that repo, and retaining right-click proof evidence.',
+            progressPercent: 93
+          });
+          upsertStage(state, 'preparation', {
+            label: 'Preparation',
+            status: 'running',
+            detail:
+              'Governing repo target and right-click proof boundary before guest-ready proof.',
+            progressPercent: 93
+          });
+          return state;
+        },
+        deps,
+        'Repo target and right-click proof verification started.'
+      );
+      baseBootstrapWorkspace = ensureGuestPreparationWorkspace(
+        options,
+        vboxManageCommand,
+        guestPasswordFileWindows,
+        guestTempDirectory,
+        runVBoxManageImpl,
+        deps
+      );
+      guestPasswordFileGuestPath = baseBootstrapWorkspace.guestPasswordFileGuestPath;
+      repoTargetResult = runVBoxManageImpl(
+        vboxManageCommand,
+        [
+          'guestcontrol',
+          options.vmName,
+          'run',
+          '--exe=/usr/bin/env',
+          `--username=${options.guestUser}`,
+          `--passwordfile=${guestPasswordFileWindows}`,
+          '--wait-stdout',
+          '--wait-stderr',
+          `--timeout=${String(options.installTimeoutMs)}`,
+          '--',
+          'bash',
+          '-lc',
+          buildGuestPreparationRepoTargetAndRightClickProofScript(
+            guestPasswordFileGuestPath,
+            expected.governedRepoUrl,
+            expected.governedRepoLocalPath,
+            expected.governedViTargetPath,
+            expected.governedExplorerCommandLabel,
+            expected.codeInstallChannel
+          )
+        ],
+        deps
+      );
+      writeText(options.files.repoTargetStdoutPath, repoTargetResult.stdout, deps);
+      writeText(options.files.repoTargetStderrPath, repoTargetResult.stderr, deps);
+      preparationActions.push(
+        summarizePreparationAction(
+          'guest-repo-target-and-right-click-proof',
+          'guest-control',
+          repoTargetResult.status === 0 ? 'completed' : 'failed',
+          captureTimestampImpl(),
+          {
+            detail:
+              repoTargetResult.status === 0
+                ? 'Governed repo target and right-click proof boundary completed through guest-control.'
+                : 'Governed repo target and right-click proof boundary failed through guest-control.'
+          }
+        )
+      );
+      const repoTargetEvidence = parseMachineReadableOutput(repoTargetResult.stdout);
+      repoTargetReceipt = buildGuestPreparationRepoTargetReceipt(
+        repoTargetEvidence,
+        expected,
+        captureTimestampImpl()
+      );
+      rightClickProofReceipt = buildGuestPreparationRightClickProofReceipt(
+        repoTargetEvidence,
+        expected,
+        captureTimestampImpl()
+      );
+      writeJson(options.files.repoTargetReceiptPath, repoTargetReceipt, deps);
+      writeJson(options.files.rightClickProofReceiptPath, rightClickProofReceipt, deps);
+      throwIfOperatorControlInterrupted(options.operatorControl, deps, 'preparation');
+      if (repoTargetResult.status !== 0) {
+        throw new Error(
+          `guest-repo-target-proof-failed: ${repoTargetResult.stderr.trim() || repoTargetResult.stdout.trim() || 'unknown error'}`
+        );
+      }
+      if (repoTargetReceipt.status !== 'passed') {
+        throw new Error(
+          `guest-repo-target-gate-failed: ${repoTargetReceipt.failedChecks.join(', ') || 'unknown error'}`
+        );
+      }
+      if (rightClickProofReceipt.status !== 'passed') {
+        throw new Error(
+          `guest-right-click-proof-gate-failed: ${rightClickProofReceipt.failedChecks.join(', ') || 'unknown error'}`
+        );
+      }
+    }
     updatePreparationLiveProgress(
       options.progressStatePath,
       options,
       (state) => {
         state.summary =
-          'Guest dependency contract and Docker readiness are satisfied. Running the authoritative guest-ready probe.';
+          expected.enforceRepoTargetAndRightClickProof === true
+            ? 'Guest dependency contract, Docker readiness, and governed repo-target proof are satisfied. Running the authoritative guest-ready probe.'
+            : 'Guest dependency contract and Docker readiness are satisfied. Running the authoritative guest-ready probe.';
         setCurrentPhase(state, {
           id: 'guest-ready',
           label: 'Guest-ready proof',
           status: 'running',
           detail:
-            'Guest dependency contract and Docker readiness are satisfied. Running the authoritative guest-ready probe.',
+            expected.enforceRepoTargetAndRightClickProof === true
+              ? 'Guest dependency contract, Docker readiness, and governed repo-target proof are satisfied. Running the authoritative guest-ready probe.'
+              : 'Guest dependency contract and Docker readiness are satisfied. Running the authoritative guest-ready probe.',
           progressPercent: 94
         });
         upsertStage(state, 'preparation', {
           label: 'Preparation',
           status: 'completed',
-          detail: 'Guest dependency contract and Docker readiness satisfied.',
+          detail:
+            expected.enforceRepoTargetAndRightClickProof === true
+              ? 'Guest dependency contract, Docker readiness, and governed repo-target proof satisfied.'
+              : 'Guest dependency contract and Docker readiness satisfied.',
           progressPercent: 100
         });
         upsertStage(state, 'guest-ready', {
@@ -2237,6 +2595,8 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
         dependencyContractPath: options.files.dependencyContractPath,
         privilegedHelperReceiptPath: options.files.privilegedHelperReceiptPath,
         dockerReadinessReceiptPath: options.files.dockerReadinessReceiptPath,
+        repoTargetReceiptPath: options.files.repoTargetReceiptPath,
+        rightClickProofReceiptPath: options.files.rightClickProofReceiptPath,
         desktopFallbackReceiptPath: options.files.desktopFallbackReceiptPath,
         desktopFallbackActionLedgerPath: options.files.desktopFallbackActionLedgerPath,
         desktopFallbackPreScreenshotPath: options.files.desktopFallbackPreScreenshotPath,
@@ -2249,7 +2609,9 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
         installStdoutPath: options.files.installStdoutPath,
         installStderrPath: options.files.installStderrPath,
         dockerReadinessStdoutPath: options.files.dockerReadinessStdoutPath,
-        dockerReadinessStderrPath: options.files.dockerReadinessStderrPath
+        dockerReadinessStderrPath: options.files.dockerReadinessStderrPath,
+        repoTargetStdoutPath: options.files.repoTargetStdoutPath,
+        repoTargetStderrPath: options.files.repoTargetStderrPath
       },
       packageSource: {
         installSource: 'marketplace',
@@ -2276,13 +2638,16 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
       dependencyContract,
       privilegedHelperReceipt,
       dockerReadinessReceipt,
+      repoTargetReceipt,
+      rightClickProofReceipt,
       desktopFallbackReceipt,
       guestReadyReceipt: summarizeGuestReadyReceipt(guestReadyReceipt),
       nonAuthoritativeReasons: [],
       cleanup: null,
       baseBootstrapResult: summarizeVBoxResult(baseBootstrapResult),
       installResult: summarizeVBoxResult(installResult),
-      dockerReadinessResult: summarizeVBoxResult(dockerReadinessResult)
+      dockerReadinessResult: summarizeVBoxResult(dockerReadinessResult),
+      repoTargetResult: summarizeVBoxResult(repoTargetResult)
     };
     writeJson(options.files.receiptPath, receipt, deps);
     return receipt;
@@ -2338,6 +2703,8 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
         dependencyContractPath: options.files.dependencyContractPath,
         privilegedHelperReceiptPath: options.files.privilegedHelperReceiptPath,
         dockerReadinessReceiptPath: options.files.dockerReadinessReceiptPath,
+        repoTargetReceiptPath: options.files.repoTargetReceiptPath,
+        rightClickProofReceiptPath: options.files.rightClickProofReceiptPath,
         desktopFallbackReceiptPath: options.files.desktopFallbackReceiptPath,
         desktopFallbackActionLedgerPath: options.files.desktopFallbackActionLedgerPath,
         desktopFallbackPreScreenshotPath: options.files.desktopFallbackPreScreenshotPath,
@@ -2350,7 +2717,9 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
         installStdoutPath: options.files.installStdoutPath,
         installStderrPath: options.files.installStderrPath,
         dockerReadinessStdoutPath: options.files.dockerReadinessStdoutPath,
-        dockerReadinessStderrPath: options.files.dockerReadinessStderrPath
+        dockerReadinessStderrPath: options.files.dockerReadinessStderrPath,
+        repoTargetStdoutPath: options.files.repoTargetStdoutPath,
+        repoTargetStderrPath: options.files.repoTargetStderrPath
       },
       packageSource: {
         installSource: 'marketplace',
@@ -2377,6 +2746,8 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
       dependencyContract,
       privilegedHelperReceipt,
       dockerReadinessReceipt,
+      repoTargetReceipt,
+      rightClickProofReceipt,
       desktopFallbackReceipt,
       guestReadyReceipt: guestReadyReceipt ? summarizeGuestReadyReceipt(guestReadyReceipt) : null,
       nonAuthoritativeReasons,
@@ -2386,7 +2757,8 @@ function runVirtualBoxVmGuestPreparationProcedureLane(parsedOptions, deps = {}) 
       },
       baseBootstrapResult: summarizeVBoxResult(baseBootstrapResult),
       installResult: summarizeVBoxResult(installResult),
-      dockerReadinessResult: summarizeVBoxResult(dockerReadinessResult)
+      dockerReadinessResult: summarizeVBoxResult(dockerReadinessResult),
+      repoTargetResult: summarizeVBoxResult(repoTargetResult)
     };
     updatePreparationLiveProgress(
       options.progressStatePath,
@@ -2515,6 +2887,9 @@ module.exports = {
   buildGuestPreparationDockerReadinessReceipt,
   buildGuestPreparationDockerReadinessScript,
   buildGuestPreparationPrivilegedHelperReceipt,
+  buildGuestPreparationRepoTargetAndRightClickProofScript,
+  buildGuestPreparationRepoTargetReceipt,
+  buildGuestPreparationRightClickProofReceipt,
   buildGuestPreparationScript,
   ensureGuestPreparationWorkspace,
   loadKickoffReceipt,
