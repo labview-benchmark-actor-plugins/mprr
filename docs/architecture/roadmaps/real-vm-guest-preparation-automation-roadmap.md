@@ -84,6 +84,8 @@ should be able to:
    `docker-provider-unavailable` for the governed Docker-only execution path.
 
 4. `feature/real-vm-guest-preparation-repo-target-and-right-click-proof`
+   Status:
+   Implemented on `develop`.
    Requirements:
    `MPRR-REQ-150`
    `MPRR-REQ-151`
@@ -96,6 +98,8 @@ should be able to:
    `VI History`.
 
 5. `feature/real-vm-guest-preparation-automation-proof`
+   Status:
+   Implemented on `develop`.
    Requirements:
    `TEST-UNIT-109` through `TEST-UNIT-115`
    Goal:
@@ -117,5 +121,7 @@ should be able to:
 - The governed repo target is intentionally explicit. For this fixture, the
   target installed-user surface is not “any repo with any VI,” it is the real
   `labview-icon-editor` right-click surface the operator asked to verify.
-- With branches 1 and 2 implemented, the next open branch is
-  `feature/real-vm-guest-preparation-docker-readiness-gate`.
+- Branches 1 through 5 are now implemented on `develop`.
+- The next pressure package is live-attempt evidence refresh against the
+  governed `labview-icon-editor` repo-target and right-click proof boundary on
+  the current LabVIEW 2026 32-bit and 64-bit host setup.
