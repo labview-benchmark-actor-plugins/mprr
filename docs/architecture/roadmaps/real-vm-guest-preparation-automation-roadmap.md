@@ -125,3 +125,9 @@ should be able to:
 - The next pressure package is live-attempt evidence refresh against the
   governed `labview-icon-editor` repo-target and right-click proof boundary on
   the current LabVIEW 2026 32-bit and 64-bit host setup.
+- The same pressure package now also tracks one explicit cross-repo CLI
+  provider-selection proof gap for `vi-history-suite`: current preparation
+  evidence proves `docker-provider` readiness, but `docker` versus `host`
+  CLI-provider selection is not yet represented as governed source-backed proof
+  in this repo and remains pending until that requirement is implemented and
+  traced.
