@@ -13,7 +13,7 @@ default:
 vm-runtime-gate:
   stage: verify
   script:
-    - npm exec -- vitest run --maxWorkers 1 tests/unit/mprrTransportDocs.test.ts tests/unit/runVirtualBoxVmGuestKickoffProcedureLaneScript.test.ts tests/unit/runVirtualBoxVmGuestPreparationDesktopFallbackScript.test.ts tests/unit/runVirtualBoxVmGuestPreparationProcedureLaneScript.test.ts tests/unit/runVirtualBoxVmGuestPreparationRepoTargetScript.test.ts tests/unit/runVirtualBoxVmGuestPreparationRightClickProofScript.test.ts tests/unit/runVirtualBoxVmGuestReadyFromZeroProcedureLaneScript.test.ts tests/unit/runVirtualBoxVmGuestReadyProbeScript.test.ts tests/unit/runViHistorySuiteCliProviderSelectionSourceProofScript.test.ts
+    - npm exec -- vitest run --maxWorkers 1 tests/unit/mprrTransportDocs.test.ts tests/unit/runVirtualBoxVmGuestKickoffProcedureLaneScript.test.ts tests/unit/runVirtualBoxVmGuestPreparationDesktopFallbackScript.test.ts tests/unit/runVirtualBoxVmGuestPreparationProcedureLaneScript.test.ts tests/unit/runVirtualBoxVmGuestPreparationRepoTargetScript.test.ts tests/unit/runVirtualBoxVmGuestPreparationRightClickProofScript.test.ts tests/unit/runVirtualBoxVmGuestReadyFromZeroProcedureLaneScript.test.ts tests/unit/runVirtualBoxVmGuestReadyProbeScript.test.ts tests/unit/runViHistorySuiteCliProviderSelectionSourceProofScript.test.ts tests/unit/runViHistorySuiteCliProviderSelectionLocalProofScript.test.ts
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH'
