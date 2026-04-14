@@ -6,6 +6,7 @@ const path = require('node:path');
 const {
   capturePrimaryMonitorScreenshot,
   enforceVmWindowToPrimaryFullscreen,
+  moveCursorToVmClientCenter,
   moveWindowToPrimary,
   sendHostKeys
 } = require('./virtualBoxHostInterop.js');
@@ -14,11 +15,15 @@ const { readWindowsImageOcr } = require('./readWindowsImageOcr.js');
 const receiptFileName = 'guest-preparation-desktop-fallback-receipt.json';
 const actionLedgerFileName = 'guest-preparation-desktop-fallback-action-ledger.jsonl';
 const defaultShortcutKeys = '^%t';
+const defaultAllowDisplayParameterRemediation = false;
 const defaultFullscreenViewMenuKeys = '%v';
 const defaultFullscreenToggleKeys = 'f';
+const defaultDismissHostShellKeys = '{ESC}';
 const defaultViewMenuSettleMs = 250;
 const defaultFullscreenSettleMs = 1500;
-const defaultEnforcedFullscreenSettleMs = 750;
+const defaultWindowCoverageSettleMs = 750;
+const defaultDismissHostShellSettleMs = 250;
+const defaultCursorRecenterSettleMs = 1500;
 const notificationPanelCrop = {
   left: 0.82,
   top: 0,
@@ -246,13 +251,17 @@ function classifyDesktopFallbackSurfaceReadiness(ocrResult, supplementalOcr = {}
     compactText.includes('displayfailure') ||
     normalizedNotificationPanelText.includes('display failure') ||
     compactNotificationPanelText.includes('displayfailure');
+  const windowsClockVisible =
+    /\b\d{1,2}:\d{2}\s?(?:am|pm)\b/.test(normalizedBottomTaskbarText) ||
+    /\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/.test(normalizedBottomTaskbarText);
   const windowsTaskbarVisible =
     normalizedText.includes('q search') ||
     compactText.includes('qsearch') ||
     compactText.includes('searchdisplayfailure') ||
     normalizedBottomTaskbarText.includes('q search') ||
     normalizedBottomTaskbarText === 'search' ||
-    compactBottomTaskbarText.includes('qsearch');
+    compactBottomTaskbarText.includes('qsearch') ||
+    windowsClockVisible;
   const hostShellVisible = windowsTaskbarVisible;
   const vmDisplayFailureVisible = displayFailureVisible && !windowsTaskbarVisible;
   const outcome =
@@ -335,6 +344,8 @@ function runVirtualBoxVmGuestPreparationDesktopFallbackActuator(options, deps = 
   const moveWindowToPrimaryImpl = deps.moveWindowToPrimaryImpl ?? moveWindowToPrimary;
   const enforceVmWindowToPrimaryFullscreenImpl =
     deps.enforceVmWindowToPrimaryFullscreenImpl ?? enforceVmWindowToPrimaryFullscreen;
+  const moveCursorToVmClientCenterImpl =
+    deps.moveCursorToVmClientCenterImpl ?? moveCursorToVmClientCenter;
   const capturePrimaryMonitorScreenshotImpl =
     deps.capturePrimaryMonitorScreenshotImpl ?? capturePrimaryMonitorScreenshot;
   const sendHostKeysImpl = deps.sendHostKeysImpl ?? sendHostKeys;
@@ -351,6 +362,8 @@ function runVirtualBoxVmGuestPreparationDesktopFallbackActuator(options, deps = 
     outputDirectory: path.resolve(options.outputDirectory),
     triggerCondition: options.triggerCondition ?? 'vm-running-guest-control-unavailable',
     shortcutKeys: options.shortcutKeys ?? defaultShortcutKeys,
+    allowDisplayParameterRemediation:
+      options.allowDisplayParameterRemediation ?? defaultAllowDisplayParameterRemediation,
     files,
     actions: [],
     windowMove: null,
@@ -419,37 +432,68 @@ function runVirtualBoxVmGuestPreparationDesktopFallbackActuator(options, deps = 
     if (receipt.preSurfaceClassification.hostShellVisible) {
       assertContinue();
 
+      const remediationDetails = receipt.allowDisplayParameterRemediation
+        ? {
+            viewMenuKeys: defaultFullscreenViewMenuKeys,
+            fullscreenToggleKeys: defaultFullscreenToggleKeys
+          }
+        : {};
       const remediationAction = buildAction(
-        'remediate-host-shell-fullscreen',
-        'window-fullscreen-remediation',
+        'remediate-host-shell-window-coverage',
+        'window-coverage-remediation',
         captureTimestampImpl(),
-        {
-          viewMenuKeys: defaultFullscreenViewMenuKeys,
-          fullscreenToggleKeys: defaultFullscreenToggleKeys
-        }
+        remediationDetails
       );
       receipt.actions.push(remediationAction);
       persist();
       remediationAction.result = {
-        viewMenu: sendHostKeysImpl(options.vmName, defaultFullscreenViewMenuKeys, deps)
+        displayParameterRemediationAttempted: receipt.allowDisplayParameterRemediation
       };
-      if (defaultViewMenuSettleMs > 0) {
-        sleepImpl(defaultViewMenuSettleMs);
+      if (receipt.allowDisplayParameterRemediation) {
+        remediationAction.result.viewMenu = sendHostKeysImpl(
+          options.vmName,
+          defaultFullscreenViewMenuKeys,
+          deps
+        );
+        if (defaultViewMenuSettleMs > 0) {
+          sleepImpl(defaultViewMenuSettleMs);
+        }
+        remediationAction.result.fullscreenToggle = sendHostKeysImpl(
+          options.vmName,
+          defaultFullscreenToggleKeys,
+          deps
+        );
+        if (defaultFullscreenSettleMs > 0) {
+          sleepImpl(defaultFullscreenSettleMs);
+        }
       }
-      remediationAction.result.fullscreenToggle = sendHostKeysImpl(
-        options.vmName,
-        defaultFullscreenToggleKeys,
-        deps
-      );
-      if (defaultFullscreenSettleMs > 0) {
-        sleepImpl(defaultFullscreenSettleMs);
+      if (receipt.allowDisplayParameterRemediation) {
+        remediationAction.result.enforcedFullscreen = enforceVmWindowToPrimaryFullscreenImpl(
+          options.vmName,
+          deps
+        );
+      } else {
+        remediationAction.result.windowCoverageNormalization = moveWindowToPrimaryImpl(
+          options.vmName,
+          deps
+        );
       }
-      remediationAction.result.enforcedFullscreen = enforceVmWindowToPrimaryFullscreenImpl(
-        options.vmName,
-        deps
-      );
-      if (defaultEnforcedFullscreenSettleMs > 0) {
-        sleepImpl(defaultEnforcedFullscreenSettleMs);
+      if (defaultWindowCoverageSettleMs > 0) {
+        sleepImpl(defaultWindowCoverageSettleMs);
+      }
+      if (receipt.allowDisplayParameterRemediation) {
+        remediationAction.result.dismissHostShell = sendHostKeysImpl(
+          options.vmName,
+          defaultDismissHostShellKeys,
+          deps
+        );
+        if (defaultDismissHostShellSettleMs > 0) {
+          sleepImpl(defaultDismissHostShellSettleMs);
+        }
+      }
+      remediationAction.result.recenterCursor = moveCursorToVmClientCenterImpl(options.vmName, deps);
+      if (defaultCursorRecenterSettleMs > 0) {
+        sleepImpl(defaultCursorRecenterSettleMs);
       }
       remediationAction.status = 'completed';
       remediationAction.completedAt = captureTimestampImpl();

@@ -75,6 +75,48 @@ function buildWindowInfo() {
   };
 }
 
+function buildOffPrimaryWindowInfo() {
+  return {
+    Found: true,
+    Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
+    SelectionMode: 'title-match',
+    ScreenPrimary: false,
+    ScreenX: -5160,
+    ScreenY: 0,
+    ScreenWidth: 5160,
+    ScreenHeight: 2160,
+    WindowLeft: -3070,
+    WindowTop: 597,
+    WindowRight: -2086,
+    WindowBottom: 1457,
+    ClientLeftOnScreen: -3058,
+    ClientTopOnScreen: 644,
+    ClientWidth: 960,
+    ClientHeight: 801
+  };
+}
+
+function buildWindowedPrimaryWindowInfo() {
+  return {
+    Found: true,
+    Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
+    SelectionMode: 'title-match',
+    ScreenPrimary: true,
+    ScreenX: 0,
+    ScreenY: 0,
+    ScreenWidth: 1920,
+    ScreenHeight: 1200,
+    WindowLeft: -11,
+    WindowTop: -11,
+    WindowRight: 1931,
+    WindowBottom: 1139,
+    ClientLeftOnScreen: 0,
+    ClientTopOnScreen: 34,
+    ClientWidth: 1920,
+    ClientHeight: 1094
+  };
+}
+
 function buildCaptureSurface() {
   return {
     ScreenPrimary: true,
@@ -291,6 +333,7 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
 
   it('retains one authoritative launched receipt when the kickoff proof boundaries succeed', async () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-kickoff-success-'));
+    let staleHelpWindowCleaned = false;
     const progressStatePath = path.join(
       tempRoot,
       'vihs-vm-guest-kickoff-smoke',
@@ -391,6 +434,22 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
         }),
         startZeroLineageStartupWatchdogImpl,
         stopZeroLineageStartupWatchdogImpl,
+        cleanupStaleVirtualBoxVmHelpWindowsImpl: () => {
+          staleHelpWindowCleaned = true;
+          return {
+            CleanedCount: 1,
+            ExaminedCount: 1,
+            Results: [
+              {
+                ProcessId: 27180,
+                Name: 'VirtualBoxVM.exe',
+                CommandLine: 'VirtualBoxVM.exe --help',
+                MainWindowTitle: 'Oracle VirtualBox Runner v7.2.6 - Command Line Options',
+                Status: 'terminated'
+              }
+            ]
+          };
+        },
         resolveVBoxManageCommandImpl: () => 'VBoxManage.exe',
         resolveVirtualBoxVmCommandImpl: () => 'VirtualBoxVM.exe',
         launchVmFrontendImpl: () => ({
@@ -401,6 +460,14 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
         readHostWindowInfoImpl: (() => {
           let count = 0;
           return () => {
+            if (!staleHelpWindowCleaned) {
+              return {
+                Found: true,
+                TitleLike: 'vi-history-suite-ubuntu-24.04.4',
+                SelectionMode: 'single-window-fallback',
+                Title: 'Oracle VirtualBox Runner v7.2.6 - Command Line Options'
+              };
+            }
             count += 1;
             if (count === 1) {
               return { Found: false, TitleLike: 'vi-history-suite-ubuntu-24.04.4' };
@@ -483,6 +550,11 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
     expect(receipt.startupWatchdog.supervisionStatus).toBe('completed');
     expect(receipt.reviewCapture.sessionReceiptPath).toContain('review-capture-session.json');
     expect(receipt.operatorEventRecorder.sessionReceiptPath).toContain('operator-event-recorder-session.json');
+    expect(receipt.proofBoundaries['stale-vbox-help-window-cleanup']).toMatchObject({
+      outcome: 'succeeded',
+      cleanedCount: 1,
+      examinedCount: 1
+    });
     expect(receipt.proofBoundaries['operator-event-recorder-started'].outcome).toBe('succeeded');
     expect(receipt.proofBoundaries['grub-post-route-outcome-classified'].outcome).toBe('success');
     expect(fs.existsSync(receipt.files.receiptPath)).toBe(true);
@@ -709,6 +781,238 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
     expect(receipt.nonAuthoritativeReasons).toHaveLength(0);
   });
 
+  it('accepts one full-width primary-monitor VM client without forcing fullscreen when the real VM review surface is already visible', async () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-kickoff-windowed-primary-'));
+    const startZeroLineageStartupWatchdogImpl = vi.fn(() => ({
+      processId: 8384,
+      receiptPath: path.join(tempRoot, 'watchdog-supervisor', 'zero-lineage-startup-watchdog-receipt.json'),
+      stopFilePath: path.join(tempRoot, 'watchdog-supervisor', 'zero-lineage-startup-watchdog-stop.json')
+    }));
+    const stopZeroLineageStartupWatchdogImpl = vi.fn(() => ({
+      supervisionStatus: 'completed',
+      receiptPath: path.join(tempRoot, 'watchdog-supervisor', 'zero-lineage-startup-watchdog-receipt.json'),
+      stopFilePath: path.join(tempRoot, 'watchdog-supervisor', 'zero-lineage-startup-watchdog-stop.json')
+    }));
+    const spawnSyncImpl = vi.fn((command: string, args: string[]) => {
+      if (args[0] === 'showvminfo') {
+        return { status: 1, stdout: '', stderr: 'VBOX_E_OBJECT_NOT_FOUND' };
+      }
+      return { status: 0, stdout: '', stderr: '' };
+    });
+    const spawnImpl = vi.fn(() => ({ status: 0, stdout: 'alive\n', stderr: '' }));
+
+    const receipt = await runVirtualBoxVmGuestKickoffProcedureLane(
+      {
+        procedureProfilePath: '/tmp/vihs-vm-guest-kickoff-procedure-profile.json',
+        attemptId: 'vihs-vm-guest-kickoff-windowed-primary',
+        outputRoot: tempRoot
+      },
+      {
+        now: new Date('2026-04-13T08:08:00.000Z'),
+        loadProcedureProfileImpl: () => buildKickoffProfile(),
+        runBootstrapImpl: async () => ({
+          result: {
+            basefolder: 'D:\\VirtualBox VMs',
+            vmPaths: {
+              vmDirectory: 'D:\\VirtualBox VMs\\vi-history-suite-ubuntu-24.04.4',
+              diskPath: 'D:\\VirtualBox VMs\\vi-history-suite-ubuntu-24.04.4\\disk.vdi'
+            },
+            isoSurface: {
+              expectedWindowsPath: 'D:\\ubuntu-24.04.4-desktop-amd64.iso'
+            },
+            finalVmInfo: {
+              VMState: 'poweroff'
+            }
+          }
+        }),
+        generateAutoinstallSeedImpl: () => ({
+          receipt: {
+            files: {
+              receiptPath: path.join(tempRoot, 'seed', 'seed-receipt.json')
+            },
+            guestSeedUrl: 'http://10.0.2.2:3080/vihs-vm-guest-kickoff-windowed-primary-seed/',
+            kernelAppend:
+              'autoinstall ds=nocloud-net;s=http://10.0.2.2:3080/vihs-vm-guest-kickoff-windowed-primary-seed/'
+          }
+        }),
+        startDetachedAutoinstallSeedServerImpl: async () => ({
+          pid: 2424,
+          serverReceiptPath: path.join(tempRoot, 'kickoff', 'seed-server-receipt.json'),
+          localVerificationPath: path.join(tempRoot, 'kickoff', 'delivery-verification.json'),
+          serverReceipt: {
+            port: 3080,
+            guestSeedUrl: 'http://10.0.2.2:3080/vihs-vm-guest-kickoff-windowed-primary-seed/',
+            kernelAppend:
+              'autoinstall ds=nocloud-net;s=http://10.0.2.2:3080/vihs-vm-guest-kickoff-windowed-primary-seed/'
+          },
+          verificationReceipt: {
+            probes: {
+              healthz: {
+                statusCode: 200
+              }
+            }
+          }
+        }),
+        startVmAttemptLiveProgressSurfaceImpl: () =>
+          buildReadyLiveProgressSurfaceSession(
+            tempRoot,
+            'vihs-vm-guest-kickoff-windowed-primary',
+            1313
+          ),
+        startVmAttemptReviewCaptureImpl: () => ({
+          sessionReceiptPath: path.join(tempRoot, 'kickoff', 'review-capture-session.json'),
+          outputDirectory: path.join(tempRoot, 'vihs-vm-guest-kickoff-windowed-primary', 'full-attempt'),
+          expectedVideoPath: path.join(
+            tempRoot,
+            'vihs-vm-guest-kickoff-windowed-primary',
+            'full-attempt',
+            'review-capture.mp4'
+          ),
+          targetFps: 12,
+          attemptId: 'vihs-vm-guest-kickoff-windowed-primary',
+          primaryMonitorBounds: { x: 0, y: 0, width: 1920, height: 1200 },
+          finalReceiptPath: path.join(
+            tempRoot,
+            'vihs-vm-guest-kickoff-windowed-primary',
+            'full-attempt',
+            'review-capture-final.json'
+          )
+        }),
+        startVmAttemptOperatorEventRecorderImpl: () => ({
+          sessionReceiptPath: path.join(tempRoot, 'kickoff', 'operator-event-recorder-session.json'),
+          finalReceiptPath: path.join(
+            tempRoot,
+            'vihs-vm-guest-kickoff-windowed-primary',
+            'full-attempt',
+            'operator-event-recorder',
+            'operator-event-recorder-final.json'
+          ),
+          transportOutputDirectory: path.join(
+            tempRoot,
+            'vihs-vm-guest-kickoff-windowed-primary',
+            'full-attempt',
+            'operator-event-transport'
+          ),
+          expectedTransportReceiptPath: path.join(
+            tempRoot,
+            'vihs-vm-guest-kickoff-windowed-primary',
+            'full-attempt',
+            'operator-event-transport',
+            'operator-event-transport-receipt.json'
+          ),
+          expectedFixtureManifestPath: path.join(
+            tempRoot,
+            'vihs-vm-guest-kickoff-windowed-primary',
+            'full-attempt',
+            'operator-event-transport',
+            'fixture-manifest.json'
+          ),
+          expectedCaptureBusPath: path.join(
+            tempRoot,
+            'vihs-vm-guest-kickoff-windowed-primary',
+            'full-attempt',
+            'operator-event-transport',
+            'capture-bus.jsonl'
+          )
+        }),
+        startZeroLineageStartupWatchdogImpl,
+        stopZeroLineageStartupWatchdogImpl,
+        resolveVBoxManageCommandImpl: () => 'VBoxManage.exe',
+        moveWindowToPrimaryImpl: () => ({
+          Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
+          Id: 31380,
+          PrimaryX: 0,
+          PrimaryY: 0,
+          PrimaryWidth: 1920,
+          PrimaryHeight: 1200
+        }),
+        readHostWindowInfoImpl: (() => {
+          let count = 0;
+          return () => {
+            count += 1;
+            if (count === 1) {
+              return { Found: false, TitleLike: 'vi-history-suite-ubuntu-24.04.4' };
+            }
+            if (count === 2) {
+              return buildOffPrimaryWindowInfo();
+            }
+            return buildWindowedPrimaryWindowInfo();
+          };
+        })(),
+        capturePrimaryMonitorScreenshotImpl: () => buildWindowedPrimaryWindowInfo(),
+        readWindowsImageOcrImpl: (imagePath: string) => {
+          const fileName = path.basename(imagePath);
+          if (fileName === 'host-primary-monitor-proof.png') {
+            return {
+              text: 'GNU GRUB Try or Install Ubuntu',
+              width: 1920,
+              height: 1200,
+              lines: []
+            };
+          }
+          if (fileName === 'grub-console-ready.png') {
+            return {
+              text:
+                'GNU GRUB version 2.12 Minimal BASH-like line editing is supported. For the first word, TAB lists possible command completions.',
+              width: 1920,
+              height: 1200,
+              lines: []
+            };
+          }
+          if (fileName === 'grub-linux-command-rendered.png') {
+            return {
+              text:
+                'grub > linux /casper/vmlinuz autoinstall ds=nocloud-net;s=http://10.0.2.2:3080/vihs-vm-guest-kickoff-windowed-primary-seed/ quiet splash',
+              width: 1920,
+              height: 1200,
+              lines: []
+            };
+          }
+          if (fileName === 'grub-post-route-outcome.png') {
+            return {
+              text: 'Loading Linux ...',
+              width: 1920,
+              height: 1200,
+              lines: []
+            };
+          }
+          return {
+            text: '',
+            width: 1920,
+            height: 1200,
+            lines: []
+          };
+        },
+        spawnImpl,
+        spawnSyncImpl,
+        sleepImpl: () => {}
+      }
+    );
+
+    const normalizedWindow = JSON.parse(
+      fs.readFileSync(
+        path.join(
+          tempRoot,
+          'vihs-vm-guest-kickoff-windowed-primary',
+          'kickoff',
+          'host-window-normalized.json'
+        ),
+        'utf8'
+      )
+    );
+
+    expect(receipt.authorityStatus).toBe('authoritative');
+    expect(receipt.kickoffStatus).toBe('launched');
+    expect(receipt.proofBoundaries['host-review-surface-ready-classified'].outcome).toBe('success');
+    expect(normalizedWindow.normalizedWindow).toMatchObject({
+      action: 'host-remediate-off-primary-launch',
+      status: 'remediated',
+      fullscreenPolicy: 'do-not-toggle-display-or-fullscreen'
+    });
+    expect(normalizedWindow.normalizedWindowInfo.ClientTopOnScreen).toBe(34);
+    expect(normalizedWindow.normalizedWindowInfo.ClientHeight).toBe(1094);
+  });
+
   it('tolerates one transient missing-window capture during the first primary-monitor proof after normalization', async () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-kickoff-primary-race-'));
     const startZeroLineageStartupWatchdogImpl = vi.fn(() => ({
@@ -906,6 +1210,7 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
 
   it('retains one non-authoritative poisoned receipt and destroys the VM lineage when kickoff fails after capture started', async () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-kickoff-fail-'));
+    let fakeNow = Date.parse('2026-04-11T05:15:00.000Z');
     const startZeroLineageStartupWatchdogImpl = vi.fn(() => ({
       processId: 8383,
       receiptPath: path.join(tempRoot, 'watchdog-supervisor', 'zero-lineage-startup-watchdog-receipt.json'),
@@ -1051,14 +1356,17 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
         spawnImpl,
         spawnSyncImpl,
         killImpl,
-        sleepImpl: () => {}
+        sleepImpl: (milliseconds = 0) => {
+          fakeNow += milliseconds;
+        },
+        nowMsImpl: () => fakeNow
       }
     );
 
     expect(receipt.authorityStatus).toBe('non-authoritative');
     expect(receipt.kickoffStatus).toBe('poisoned');
     expect(receipt.startupWatchdog.supervisionStatus).toBe('completed');
-    expect(receipt.nonAuthoritativeReasons[0]).toContain('frontend launch failed');
+    expect(receipt.nonAuthoritativeReasons[0]).toContain('never appeared within');
     expect(stopVmAttemptReviewCaptureImpl).toHaveBeenCalledTimes(1);
     expect(stopVmAttemptOperatorEventRecorderImpl).toHaveBeenCalledTimes(1);
     expect(killImpl).toHaveBeenCalledWith(4444, 'SIGTERM');
@@ -1070,7 +1378,7 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
       'vm-frontend'
     );
     expect(receipt.poisonedAttemptClassification?.evidenceBoundary.kind).toBe(
-      'missing-stage-evidence'
+      'late-stage-evidence'
     );
     expect(receipt.poisonedAttemptClassification?.cleanupOutcome.status).toBe('completed');
     expect(fs.existsSync(receipt.files.receiptPath)).toBe(true);

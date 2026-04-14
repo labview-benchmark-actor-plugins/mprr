@@ -187,6 +187,24 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
   it('blocks the governed desktop fallback when boot-console text is contaminated by host-shell leakage', () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-prep-fallback-host-shell-'));
     const sendHostKeysImpl = vi.fn();
+    const moveWindowToPrimaryImpl = vi.fn(() => ({
+      Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
+      Id: 7779
+    }));
+    const enforceVmWindowToPrimaryFullscreenImpl = vi.fn(() => ({
+      Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
+      Id: 7779,
+      WindowLeft: 0,
+      WindowTop: 0,
+      WindowRight: 1920,
+      WindowBottom: 1200
+    }));
+    const moveCursorToVmClientCenterImpl = vi.fn(() => ({
+      Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
+      Id: 7779,
+      CursorX: 960,
+      CursorY: 540
+    }));
 
     const receipt = runVirtualBoxVmGuestPreparationDesktopFallbackActuator(
       {
@@ -194,18 +212,9 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
         outputDirectory: tempRoot
       },
       {
-        moveWindowToPrimaryImpl: () => ({
-          Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
-          Id: 7779
-        }),
-        enforceVmWindowToPrimaryFullscreenImpl: () => ({
-          Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
-          Id: 7779,
-          WindowLeft: 0,
-          WindowTop: 0,
-          WindowRight: 1920,
-          WindowBottom: 1200
-        }),
+        moveWindowToPrimaryImpl,
+        enforceVmWindowToPrimaryFullscreenImpl,
+        moveCursorToVmClientCenterImpl,
         capturePrimaryMonitorScreenshotImpl: (_vmName: string, outputPath: string) => ({
           OutputPath: outputPath,
           CaptureSurface: 'primary-monitor',
@@ -232,22 +241,15 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
       displayFailureVisible: true
     });
     expect(receipt.remediationSurfaceClassification).toMatchObject({
-      outcome: 'blocked',
       stage: 'host-shell-leakage'
     });
-    expect(sendHostKeysImpl).toHaveBeenNthCalledWith(
-      1,
+    expect(sendHostKeysImpl).not.toHaveBeenCalled();
+    expect(enforceVmWindowToPrimaryFullscreenImpl).not.toHaveBeenCalled();
+    expect(moveWindowToPrimaryImpl).toHaveBeenCalledTimes(2);
+    expect(moveCursorToVmClientCenterImpl).toHaveBeenCalledWith(
       'vi-history-suite-ubuntu-24.04.4',
-      '%v',
       expect.anything()
     );
-    expect(sendHostKeysImpl).toHaveBeenNthCalledWith(
-      2,
-      'vi-history-suite-ubuntu-24.04.4',
-      'f',
-      expect.anything()
-    );
-    expect(sendHostKeysImpl).toHaveBeenCalledTimes(2);
   });
 
   it('blocks the governed desktop fallback when the VM is still on Ubuntu installer onboarding', () => {
@@ -297,7 +299,8 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
     const receipt = runVirtualBoxVmGuestPreparationDesktopFallbackActuator(
       {
         vmName: 'vi-history-suite-ubuntu-24.04.4',
-        outputDirectory: tempRoot
+        outputDirectory: tempRoot,
+        allowDisplayParameterRemediation: true
       },
       {
         moveWindowToPrimaryImpl: () => ({
@@ -363,7 +366,8 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
     const receipt = runVirtualBoxVmGuestPreparationDesktopFallbackActuator(
       {
         vmName: 'vi-history-suite-ubuntu-24.04.4',
-        outputDirectory: tempRoot
+        outputDirectory: tempRoot,
+        allowDisplayParameterRemediation: true
       },
       {
         moveWindowToPrimaryImpl: () => ({
@@ -378,6 +382,12 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
           WindowRight: 1920,
           WindowBottom: 1200
         }),
+        moveCursorToVmClientCenterImpl: () => ({
+          Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
+          Id: 77805,
+          CursorX: 960,
+          CursorY: 540
+        }),
         capturePrimaryMonitorScreenshotImpl: (_vmName: string, outputPath: string) => ({
           OutputPath: outputPath,
           CaptureSurface: 'primary-monitor',
@@ -386,7 +396,7 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
         readWindowsImageOcrImpl: (_imagePath: string, options?: { cropRelativeJson?: { top?: number; left?: number } }) => {
           if (options?.cropRelativeJson?.top === 0.88) {
             return {
-              text: 'Search',
+              text: '11:53 PM 4/12/2026',
               width: 1920,
               height: 144,
               lines: []
@@ -422,14 +432,20 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
     expect(receipt.remediationSurfaceClassification).toMatchObject({
       stage: 'host-shell-leakage'
     });
-    expect(sendHostKeysImpl).toHaveBeenCalledTimes(2);
+    expect(sendHostKeysImpl).toHaveBeenCalledTimes(3);
   });
 
-  it('retries with one fullscreen remediation pass when host-shell leakage contaminates the first screenshot', () => {
+  it('retries with one window-coverage remediation pass when host-shell leakage contaminates the first screenshot', () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-prep-fallback-remediate-'));
     const sendHostKeysImpl = vi.fn((_vmName: string, keys: string) => ({
       Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
       Keys: keys
+    }));
+    const moveCursorToVmClientCenterImpl = vi.fn(() => ({
+      Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
+      Id: 7781,
+      CursorX: 960,
+      CursorY: 540
     }));
     const enforceVmWindowToPrimaryFullscreenImpl = vi.fn(() => ({
       Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
@@ -444,7 +460,8 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
     const receipt = runVirtualBoxVmGuestPreparationDesktopFallbackActuator(
       {
         vmName: 'vi-history-suite-ubuntu-24.04.4',
-        outputDirectory: tempRoot
+        outputDirectory: tempRoot,
+        allowDisplayParameterRemediation: true
       },
       {
         moveWindowToPrimaryImpl: () => ({
@@ -452,6 +469,7 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
           Id: 7781
         }),
         enforceVmWindowToPrimaryFullscreenImpl,
+        moveCursorToVmClientCenterImpl,
         capturePrimaryMonitorScreenshotImpl: (_vmName: string, outputPath: string) => ({
           OutputPath: outputPath,
           CaptureSurface: 'primary-monitor',
@@ -498,7 +516,7 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
     expect(receipt.actions.map((entry: { stepId: string }) => entry.stepId)).toEqual([
       'normalize-window-to-primary',
       'capture-pre-fallback-screenshot',
-      'remediate-host-shell-fullscreen',
+      'remediate-host-shell-window-coverage',
       'capture-remediation-screenshot',
       'open-terminal-shortcut',
       'capture-post-fallback-screenshot'
@@ -518,6 +536,12 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
     expect(sendHostKeysImpl).toHaveBeenNthCalledWith(
       3,
       'vi-history-suite-ubuntu-24.04.4',
+      '{ESC}',
+      expect.anything()
+    );
+    expect(sendHostKeysImpl).toHaveBeenNthCalledWith(
+      4,
+      'vi-history-suite-ubuntu-24.04.4',
       '^%t',
       expect.anything()
     );
@@ -525,13 +549,23 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
       'vi-history-suite-ubuntu-24.04.4',
       expect.anything()
     );
+    expect(moveCursorToVmClientCenterImpl).toHaveBeenCalledWith(
+      'vi-history-suite-ubuntu-24.04.4',
+      expect.anything()
+    );
   });
 
-  it('stays blocked after fullscreen remediation when the visible VM surface is still installer onboarding', () => {
+  it('stays blocked after one window-coverage remediation pass when the visible VM surface is still installer onboarding', () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-prep-fallback-remediate-blocked-'));
     const sendHostKeysImpl = vi.fn((_vmName: string, keys: string) => ({
       Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
       Keys: keys
+    }));
+    const moveCursorToVmClientCenterImpl = vi.fn(() => ({
+      Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
+      Id: 7782,
+      CursorX: 960,
+      CursorY: 540
     }));
     const enforceVmWindowToPrimaryFullscreenImpl = vi.fn(() => ({
       Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
@@ -546,7 +580,8 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
     const receipt = runVirtualBoxVmGuestPreparationDesktopFallbackActuator(
       {
         vmName: 'vi-history-suite-ubuntu-24.04.4',
-        outputDirectory: tempRoot
+        outputDirectory: tempRoot,
+        allowDisplayParameterRemediation: true
       },
       {
         moveWindowToPrimaryImpl: () => ({
@@ -554,6 +589,7 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
           Id: 7782
         }),
         enforceVmWindowToPrimaryFullscreenImpl,
+        moveCursorToVmClientCenterImpl,
         capturePrimaryMonitorScreenshotImpl: (_vmName: string, outputPath: string) => ({
           OutputPath: outputPath,
           CaptureSurface: 'primary-monitor',
@@ -604,8 +640,97 @@ describe('runVirtualBoxVmGuestPreparationDesktopFallbackActuator script', () => 
       'f',
       expect.anything()
     );
-    expect(sendHostKeysImpl).toHaveBeenCalledTimes(2);
+    expect(sendHostKeysImpl).toHaveBeenNthCalledWith(
+      3,
+      'vi-history-suite-ubuntu-24.04.4',
+      '{ESC}',
+      expect.anything()
+    );
+    expect(sendHostKeysImpl).toHaveBeenCalledTimes(3);
     expect(enforceVmWindowToPrimaryFullscreenImpl).toHaveBeenCalledWith(
+      'vi-history-suite-ubuntu-24.04.4',
+      expect.anything()
+    );
+    expect(moveCursorToVmClientCenterImpl).toHaveBeenCalledWith(
+      'vi-history-suite-ubuntu-24.04.4',
+      expect.anything()
+    );
+  });
+
+  it('stays blocked on installer onboarding after one non-display host-window coverage remediation clears taskbar leakage', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-prep-fallback-coverage-only-'));
+    const sendHostKeysImpl = vi.fn();
+    const moveWindowToPrimaryImpl = vi.fn(() => ({
+      Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
+      Id: 77825
+    }));
+    const moveCursorToVmClientCenterImpl = vi.fn(() => ({
+      Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
+      Id: 77825,
+      CursorX: 960,
+      CursorY: 540
+    }));
+    const enforceVmWindowToPrimaryFullscreenImpl = vi.fn(() => ({
+      Title: 'vi-history-suite-ubuntu-24.04.4 [Running] - Oracle VirtualBox',
+      Id: 77825,
+      WindowLeft: 0,
+      WindowTop: 0,
+      WindowRight: 1920,
+      WindowBottom: 1200
+    }));
+    let ocrCount = 0;
+
+    const receipt = runVirtualBoxVmGuestPreparationDesktopFallbackActuator(
+      {
+        vmName: 'vi-history-suite-ubuntu-24.04.4',
+        outputDirectory: tempRoot
+      },
+      {
+        moveWindowToPrimaryImpl,
+        enforceVmWindowToPrimaryFullscreenImpl,
+        moveCursorToVmClientCenterImpl,
+        capturePrimaryMonitorScreenshotImpl: (_vmName: string, outputPath: string) => ({
+          OutputPath: outputPath,
+          CaptureSurface: 'primary-monitor',
+          ScreenPrimary: true
+        }),
+        readWindowsImageOcrImpl: () => {
+          ocrCount += 1;
+          if (ocrCount === 1) {
+            return {
+              text: 'Welcome to Ubuntu Choose your language: English Espanol Q Search 1:20 AM 4/13/2026',
+              width: 1920,
+              height: 1080,
+              lines: []
+            };
+          }
+          return {
+            text: 'Welcome to Ubuntu Choose your language: English Espanol Next',
+            width: 1920,
+            height: 1080,
+            lines: []
+          };
+        },
+        sendHostKeysImpl
+      }
+    );
+
+    expect(receipt.status).toBe('blocked');
+    expect(receipt.failureReason).toBe('desktop-surface-not-ready');
+    expect(receipt.preSurfaceClassification).toMatchObject({
+      stage: 'host-shell-leakage',
+      installerOnboardingVisible: true,
+      hostShellVisible: true
+    });
+    expect(receipt.remediationSurfaceClassification).toMatchObject({
+      stage: 'installer-onboarding',
+      installerOnboardingVisible: true,
+      hostShellVisible: false
+    });
+    expect(sendHostKeysImpl).not.toHaveBeenCalled();
+    expect(enforceVmWindowToPrimaryFullscreenImpl).not.toHaveBeenCalled();
+    expect(moveWindowToPrimaryImpl).toHaveBeenCalledTimes(2);
+    expect(moveCursorToVmClientCenterImpl).toHaveBeenCalledWith(
       'vi-history-suite-ubuntu-24.04.4',
       expect.anything()
     );
