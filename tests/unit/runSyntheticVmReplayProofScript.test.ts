@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import * as crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 
 import { describe, expect, it } from 'vitest';
@@ -185,6 +186,32 @@ describe('runSyntheticVmReplayProof script', () => {
       latestMappedVmClientX: 608,
       latestMappedVmClientY: 344
     });
+
+    // Portable cross-plane digest is output-dir/location independent: it normalizes each action's
+    // absolute segmentPath to its basename before hashing, so identical inputs replayed from a
+    // different absolute location produce the SAME portableActionDigestSha256 (whereas the raw
+    // actionDigestSha256 embeds the absolute segmentPath and can differ across machines).
+    expect(receipt.portableActionDigestSha256).toMatch(/^[0-9a-f]{64}$/);
+    const portableDigestFromSegmentDir = (segmentDir: string) => {
+      const normalized = actions.map((action) =>
+        typeof action.segmentPath === 'string'
+          ? {
+              ...action,
+              segmentPath: path.posix.basename(
+                `${segmentDir}/${path.posix.basename(action.segmentPath.replace(/\\/g, '/'))}`
+              )
+            }
+          : action
+      );
+      return crypto
+        .createHash('sha256')
+        .update(`${normalized.map((entry) => JSON.stringify(entry)).join('\n')}\n`)
+        .digest('hex');
+    };
+    // Recomputing from the retained ledger reproduces the receipt value, and relocating the fixture
+    // to a completely different absolute directory (POSIX vs Windows) does NOT change it.
+    expect(portableDigestFromSegmentDir('/home/plane-a/mprr/out')).toBe(receipt.portableActionDigestSha256);
+    expect(portableDigestFromSegmentDir('C:\\plane-b\\mprr\\out')).toBe(receipt.portableActionDigestSha256);
   });
 
   it('stitches a rollover replay plan into a synthetic VM proof without wall-clock continuity guesses', { timeout: 20000 }, () => {

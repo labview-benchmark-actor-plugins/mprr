@@ -28,6 +28,10 @@ const script = require(scriptPath) as {
   expectedImageDerivedTimingSchema: string;
   expectedMetadataSchema: string;
   parseStopwatchTextToCentiseconds: (text: string) => number;
+  runReviewCaptureSelfTestTransportConformance: (
+    options: Record<string, unknown>,
+    deps?: Record<string, unknown>
+  ) => unknown;
 };
 
 describe('runReviewCaptureSelfTestTransportConformance script', () => {
@@ -253,5 +257,81 @@ describe('runReviewCaptureSelfTestTransportConformance script', () => {
   it('parses governed stopwatch text into centiseconds', () => {
     expect(script.parseStopwatchTextToCentiseconds('00:00:00.10')).toBe(10);
     expect(script.parseStopwatchTextToCentiseconds('00:01:02.34')).toBe(6234);
+  });
+
+  it('resolves a relative surfaceMetadata.groundTruthLedgerPath against the metadata directory (portable shared inputs)', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-self-test-relative-ledger-'));
+    const groundTruthLedgerPath = path.join(tempRoot, 'ground-truth-ledger.json');
+    const surfaceMetadataPath = path.join(tempRoot, 'surface-metadata.json');
+    const imageDerivedTimingPath = path.join(tempRoot, 'image-derived-timing.json');
+
+    fs.writeFileSync(
+      groundTruthLedgerPath,
+      `${JSON.stringify(
+        {
+          schemaVersion: script.expectedGroundTruthSchema,
+          surfaceId: 'mprr-windows-primary-monitor-self-test',
+          timingAuthority: {
+            clockId: 'mprr-monotonic-centiseconds',
+            source: 'monotonic-stopwatch-centiseconds',
+            unit: 'centisecond',
+            displayFormat: 'hh:mm:ss.cc',
+            periodicEventId: 'stopwatch-tick',
+            tickIntervalMilliseconds: 10
+          },
+          binaryStripEncoding: { encodingId: 'mprr-binary-strip-v1' }
+        },
+        null,
+        2
+      )}\n`,
+      'utf8'
+    );
+    fs.writeFileSync(
+      imageDerivedTimingPath,
+      `${JSON.stringify(
+        {
+          schemaVersion: script.expectedImageDerivedTimingSchema,
+          timingSamples: [],
+          expectedTransportEvents: []
+        },
+        null,
+        2
+      )}\n`,
+      'utf8'
+    );
+
+    const writeSurface = (ledgerReference: string) =>
+      fs.writeFileSync(
+        surfaceMetadataPath,
+        `${JSON.stringify(
+          {
+            schemaVersion: script.expectedMetadataSchema,
+            surfaceId: 'mprr-windows-primary-monitor-self-test',
+            groundTruthLedgerPath: ledgerReference,
+            screenBounds: { x: 0, y: 0, width: 1280, height: 800 }
+          },
+          null,
+          2
+        )}\n`,
+        'utf8'
+      );
+
+    const invoke = () =>
+      script.runReviewCaptureSelfTestTransportConformance({
+        groundTruthLedgerPath,
+        surfaceMetadataPath,
+        imageDerivedTimingPath,
+        fixtureManifestPath: path.join(tempRoot, 'does-not-exist-fixture-manifest.json'),
+        captureBusPath: path.join(tempRoot, 'does-not-exist-capture-bus.jsonl')
+      });
+
+    // A relative reference in the SAME directory resolves to the ledger, so the guard passes; any
+    // failure then comes only from the intentionally-absent downstream fixture/capture-bus files.
+    writeSurface('ground-truth-ledger.json');
+    expect(invoke).not.toThrow(/does not resolve to/);
+
+    // A relative reference that resolves to a different file fails the guard closed.
+    writeSurface('wrong-ledger-name.json');
+    expect(invoke).toThrow(/does not resolve to/);
   });
 });
