@@ -13,8 +13,12 @@ const expectedReceiptSchema =
   'mprr-successor-shadow-dashboard-timepoint-resolver-receipt-v1';
 const expectedTimepointResolutionSchema =
   'mprr-successor-shadow-dashboard-timepoint-resolution-v1';
-const defaultOutputRoot =
-  '/mnt/e/MPRR/review-capture-self-test-surface/successor-shadow-dashboard-timepoint-resolver';
+const {
+  resolvePortableSelfTestSurfaceRoot
+} = require('./resolvePortableSelfTestSurfaceRoot.js');
+const defaultOutputRoot = resolvePortableSelfTestSurfaceRoot(
+  '/mnt/e/MPRR/review-capture-self-test-surface/successor-shadow-dashboard-timepoint-resolver'
+);
 
 function getUsage() {
   return [
