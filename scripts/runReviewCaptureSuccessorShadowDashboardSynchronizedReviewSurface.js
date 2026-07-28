@@ -231,7 +231,7 @@ function buildSurfaceContract(profile, shellReceipt, shellState, timepointResolu
   };
 }
 
-function renderSurfaceHtml(outputDirectory, shellState, synchronizedState) {
+function renderSurfaceHtml(outputDirectory, shellState, synchronizedState, timestampNavigationMode) {
   const pointsJson = JSON.stringify(
     synchronizedState.points.map((point) => ({
       ...point,
@@ -240,12 +240,23 @@ function renderSurfaceHtml(outputDirectory, shellState, synchronizedState) {
     }))
   );
   const initialPointId = synchronizedState.selectedPointId;
+  const verticalSliderScrubMode =
+    timestampNavigationMode === 'vertical-slider-scrubs-timepoint';
   const pointsButtons = synchronizedState.points
     .map(
       (point) =>
         `<button class="timeline-button" data-point-id="${escapeHtml(point.pointId)}">${escapeHtml(point.selectedPacketTimestamp)}</button>`
     )
     .join('');
+  const navigationInstruction = verticalSliderScrubMode
+    ? 'Drag the vertical slider to scrub the benchmark timeline. The lower frame snaps to the nearest preceding frame-start.'
+    : 'Click a point or a timestamp button. Both update the same selected sealed timepoint.';
+  const scrubSliderMarkup = verticalSliderScrubMode
+    ? `<div class="scrub-slider-row">
+            <label class="scrub-slider-label" for="scrub-slider">Scrub</label>
+            <input id="scrub-slider" class="scrub-slider" type="range" min="0" max="0" step="any" value="0" aria-label="Scrub benchmark timeline to the nearest preceding frame-start">
+          </div>`
+    : '';
 
   return `<!doctype html>
 <html lang="en">
@@ -349,6 +360,34 @@ function renderSurfaceHtml(outputDirectory, shellState, synchronizedState) {
       border-radius: 18px;
       background: rgba(255,255,255,0.66);
       padding: 14px;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .chart-row {
+      display: flex;
+      gap: 14px;
+      align-items: stretch;
+    }
+    .scrub-slider-row {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      flex: 0 0 auto;
+    }
+    .scrub-slider {
+      writing-mode: vertical-lr;
+      direction: rtl;
+      width: 24px;
+      min-height: 200px;
+      flex: 1 1 auto;
+      cursor: pointer;
+    }
+    .scrub-slider-label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
     }
     svg {
       display: block;
@@ -467,10 +506,13 @@ function renderSurfaceHtml(outputDirectory, shellState, synchronizedState) {
       <article class="panel graph-wrap">
         <div>
           <h2>Benchmark Graph</h2>
-          <p class="muted">Click a point or a timestamp button. Both update the same selected sealed timepoint.</p>
+          <p class="muted">${navigationInstruction}</p>
         </div>
-        <div class="chart-box">
-          <svg id="graph" viewBox="0 0 760 280" role="img" aria-label="Benchmark graph"></svg>
+        <div class="chart-row">
+          ${scrubSliderMarkup}
+          <div class="chart-box">
+            <svg id="graph" viewBox="0 0 760 280" role="img" aria-label="Benchmark graph"></svg>
+          </div>
         </div>
         <div class="timeline" id="timeline">${pointsButtons}</div>
         <p class="footnote">The graph uses ${escapeHtml(synchronizedState.graphMetricField)} as the navigation series. Other retained metrics stay synchronized in the details panel.</p>
@@ -528,6 +570,31 @@ function renderSurfaceHtml(outputDirectory, shellState, synchronizedState) {
     const selectedBenchmarkTimestamp = document.getElementById('selected-benchmark-timestamp');
     const selectedScreenshotTimestamp = document.getElementById('selected-screenshot-timestamp');
     const metrics = document.getElementById('metrics');
+    const scrubSlider = document.getElementById('scrub-slider');
+
+    let activePointId = selectedPointId;
+
+    const benchmarkBaseMs = Math.min(
+      ...points.map((point) => Date.parse(point.benchmarkPacketTimestamp))
+    );
+    function pointCentiseconds(point) {
+      const ms = Date.parse(point.benchmarkPacketTimestamp);
+      return Number.isNaN(ms) ? 0 : Math.round((ms - benchmarkBaseMs) / 10);
+    }
+    const scrubOrder = points
+      .map((point, index) => ({ index, centiseconds: pointCentiseconds(point) }))
+      .sort((a, b) => a.centiseconds - b.centiseconds);
+    function nearestPrecedingPointId(targetCentiseconds) {
+      let chosen = scrubOrder[0];
+      for (const entry of scrubOrder) {
+        if (entry.centiseconds <= targetCentiseconds) {
+          chosen = entry;
+        } else {
+          break;
+        }
+      }
+      return points[chosen.index].pointId;
+    }
 
     function metricValue(point) {
       const value = point.metrics?.[graphMetricField];
@@ -596,11 +663,39 @@ function renderSurfaceHtml(outputDirectory, shellState, synchronizedState) {
         button.classList.toggle('is-selected', button.dataset.pointId === point.pointId);
       });
       drawGraph(point.pointId);
+      activePointId = point.pointId;
+      if (scrubSlider) {
+        scrubSlider.value = String(pointCentiseconds(point));
+      }
     }
 
     timeline.querySelectorAll('.timeline-button').forEach((button) => {
       button.addEventListener('click', () => selectPoint(button.dataset.pointId));
     });
+
+    if (scrubSlider && scrubOrder.length > 0) {
+      scrubSlider.min = String(scrubOrder[0].centiseconds);
+      scrubSlider.max = String(scrubOrder[scrubOrder.length - 1].centiseconds);
+      scrubSlider.addEventListener('input', () => {
+        selectPoint(nearestPrecedingPointId(parseFloat(scrubSlider.value)));
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') {
+          return;
+        }
+        const activeCentiseconds = pointCentiseconds(
+          points.find((candidate) => candidate.pointId === activePointId) ?? points[0]
+        );
+        let position = scrubOrder.findIndex((entry) => entry.centiseconds === activeCentiseconds);
+        if (position < 0) {
+          position = 0;
+        }
+        position += event.key === 'ArrowUp' ? 1 : -1;
+        position = Math.max(0, Math.min(scrubOrder.length - 1, position));
+        selectPoint(points[scrubOrder[position].index].pointId);
+        event.preventDefault();
+      });
+    }
 
     selectPoint(selectedPointId);
   </script>
@@ -675,7 +770,12 @@ function runSuccessorShadowDashboardSynchronizedReviewSurface(parsed) {
   writeJson(retainedProfilePath, profile);
   fs.writeFileSync(
     surfaceHtmlPath,
-    renderSurfaceHtml(outputDirectory, shellState, synchronizedState),
+    renderSurfaceHtml(
+      outputDirectory,
+      shellState,
+      synchronizedState,
+      profile.synchronizedSurface.timestampNavigationMode
+    ),
     'utf8'
   );
 

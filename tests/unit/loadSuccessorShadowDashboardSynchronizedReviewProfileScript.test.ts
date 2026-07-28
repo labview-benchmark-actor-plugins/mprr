@@ -26,7 +26,7 @@ describe('loadSuccessorShadowDashboardSynchronizedReviewProfile helper', () => {
       surfaceMode: 'local-static-html-synchronized-review',
       graphMetricField: 'cpuUsagePercent',
       graphSelectionMode: 'click-selects-timepoint',
-      timestampNavigationMode: 'buttons-select-same-timepoint',
+      timestampNavigationMode: 'vertical-slider-scrubs-timepoint',
       requireSameSegmentContext: true,
       showScreenshotFallbackPreview: true
     });
