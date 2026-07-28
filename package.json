@@ -45,6 +45,7 @@
     "review:capture:self-test:successor-shadow-dashboard-timepoint-resolver": "node scripts/runReviewCaptureSuccessorShadowDashboardTimepointResolver.js --json",
     "review:capture:self-test:successor-shadow-dashboard-windows-shell": "node scripts/runReviewCaptureSuccessorShadowDashboardWindowsShell.js --json",
     "review:capture:self-test:successor-shadow-dashboard-synchronized-review-surface": "node scripts/runReviewCaptureSuccessorShadowDashboardSynchronizedReviewSurface.js --json",
+    "review:capture:real-frame-attempt-producer": "node scripts/runReviewCaptureRealFrameAttemptProducer.js",
     "review:capture:self-test:successor-shadow-live-tail-dataset-watcher-contract": "node scripts/runReviewCaptureSuccessorShadowLiveTailDatasetWatcherContract.js --json",
     "review:capture:self-test:successor-shadow-live-tail-timepoint-stream-resolver": "node scripts/runReviewCaptureSuccessorShadowLiveTailTimepointStreamResolver.js --json",
     "review:capture:self-test:successor-shadow-live-tail-windows-shell": "node scripts/runReviewCaptureSuccessorShadowLiveTailWindowsShell.js --json",
