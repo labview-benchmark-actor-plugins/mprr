@@ -20,8 +20,12 @@ const expectedShellContractSchema =
   'mprr-successor-shadow-dashboard-shell-contract-v1';
 const expectedShellStateSchema =
   'mprr-successor-shadow-dashboard-shell-state-v1';
-const defaultOutputRoot =
-  '/mnt/e/MPRR/review-capture-self-test-surface/successor-shadow-dashboard-windows-shell';
+const {
+  resolvePortableSelfTestSurfaceRoot
+} = require('./resolvePortableSelfTestSurfaceRoot.js');
+const defaultOutputRoot = resolvePortableSelfTestSurfaceRoot(
+  '/mnt/e/MPRR/review-capture-self-test-surface/successor-shadow-dashboard-windows-shell'
+);
 
 function getUsage() {
   return [
@@ -203,6 +207,14 @@ function renderShellHtml(outputDirectory, shellState, shellContract, timepointRe
   const packetImageRelativePath = relativeForHtml(
     outputDirectory,
     timepointResolution.packetDerivedImage.packetDerivedImagePath
+  );
+  const screenshotFallbackRelativePath = relativeForHtml(
+    outputDirectory,
+    timepointResolution.screenshotFallback.screenshotFallbackPath
+  );
+  const artifactRootRelativePath = relativeForHtml(
+    outputDirectory,
+    shellState.artifactRoot.path
   );
   const shellStateRelativePath = relativeForHtml(
     outputDirectory,
@@ -415,7 +427,7 @@ function renderShellHtml(outputDirectory, shellState, shellContract, timepointRe
       <article class="panel">
         <h2>Dataset Boundary</h2>
         <div class="kv">
-          <div class="kv-line"><span class="kv-key">Artifact Root</span><span class="mono">${escapeHtml(shellState.artifactRoot.path)}</span></div>
+          <div class="kv-line"><span class="kv-key">Artifact Root</span><span class="mono">${escapeHtml(artifactRootRelativePath)}</span></div>
           <div class="kv-line"><span class="kv-key">Attempt</span><span class="mono">${escapeHtml(shellState.datasetSummary.attemptId)}</span></div>
           <div class="kv-line"><span class="kv-key">Segment</span><span class="mono">${escapeHtml(shellState.datasetSummary.segmentId)}</span></div>
           <div class="kv-line"><span class="kv-key">Selected Packet</span><span class="mono">${escapeHtml(shellState.datasetSummary.selectedPacketTimestamp)}</span></div>
@@ -442,7 +454,7 @@ function renderShellHtml(outputDirectory, shellState, shellContract, timepointRe
         <h2>Packet-Derived Image</h2>
         <img src="${escapeHtml(packetImageRelativePath)}" alt="Packet-derived image preview">
         <div class="kv">
-          <div class="kv-line"><span class="kv-key">Screenshot Fallback</span><span class="mono">${escapeHtml(shellState.timepointSummary.screenshotFallbackPath)}</span></div>
+          <div class="kv-line"><span class="kv-key">Screenshot Fallback</span><span class="mono">${escapeHtml(screenshotFallbackRelativePath)}</span></div>
           <div class="kv-line"><span class="kv-key">Selected Packet</span><span class="mono">${escapeHtml(shellState.timepointSummary.selectedPacketTimestamp)}</span></div>
         </div>
       </article>

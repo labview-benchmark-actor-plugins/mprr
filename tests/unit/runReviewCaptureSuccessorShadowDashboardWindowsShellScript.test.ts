@@ -115,5 +115,10 @@ describe('runReviewCaptureSuccessorShadowDashboardWindowsShell script', () => {
     expect(shellHtml).toContain('This shell stays read-only');
     expect(shellHtml).toContain('Shell State JSON');
     expect(shellHtml).toContain('Packet-Derived Image');
+    // Regression: the sealed shell HTML must render artifact paths RELATIVE to the
+    // output directory -- it must not embed the absolute screenshot-fallback path
+    // (cross-platform byte determinism + no local-path/username leak).
+    expect(shellHtml).not.toContain(shellState.timepointSummary.screenshotFallbackPath);
+    expect(shellHtml).not.toContain(shellState.artifactRoot.path);
   });
 });
