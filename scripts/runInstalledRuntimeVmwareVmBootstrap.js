@@ -549,6 +549,13 @@ function buildCloudInitUserData(options, hashedPassword) {
   }
   lines.push('  late-commands:');
   lines.push('    - curtin in-target --target=/target -- systemctl enable ssh');
+  // Bake NOPASSWD sudo for the automation user at VM creation (Vagrant-style) so the shared
+  // runGuestProvision (sudo -n bash) works out of the box on the real guest -- without it the created
+  // user has password-required sudo and sudo -n fails (LINUX real-boot cross-plane finding). visudo
+  // -cf validates the drop-in so a malformed sudoers file fails the install instead of the guest.
+  lines.push(
+    `    - curtin in-target --target=/target -- bash -c "echo '${options.user} ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/90-${options.user}-nopasswd && chmod 440 /etc/sudoers.d/90-${options.user}-nopasswd && visudo -cf /etc/sudoers.d/90-${options.user}-nopasswd"`
+  );
   return lines.join('\n') + '\n';
 }
 

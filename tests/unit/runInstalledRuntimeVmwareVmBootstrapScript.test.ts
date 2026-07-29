@@ -103,6 +103,11 @@ describe('runInstalledRuntimeVmwareVmBootstrap script', () => {
     expect(userData).toContain('open-vm-tools');
     expect(userData).toContain('$6$testsalt$hashedvalue0123456789');
 
+    // NOPASSWD sudo baked for the automation user so the shared runGuestProvision (sudo -n) works out
+    // of the box on a real guest (LINUX real-boot cross-plane finding).
+    expect(userData).toContain("echo 'vihs ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/90-vihs-nopasswd");
+    expect(userData).toContain('visudo -cf /etc/sudoers.d/90-vihs-nopasswd');
+
     // Dry-run must NOT boot the VM.
     expect(commandLog.some((entry) => entry.args.includes('start'))).toBe(false);
     expect(receipt.result.finalVmInfo.guestOS).toBe('ubuntu-64');
