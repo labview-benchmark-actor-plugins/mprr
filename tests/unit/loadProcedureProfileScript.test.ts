@@ -7,6 +7,7 @@ const {
   defaultViHistorySuiteVirtualBoxVmGuestKickoffProcedureProfilePath,
   defaultViHistorySuiteVirtualBoxVmGuestPreparationProcedureProfilePath,
   defaultViHistorySuiteVirtualBoxVmGuestReadyFromZeroProcedureProfilePath,
+  defaultViHistorySuiteVmwareVmGuestReadyFromZeroProcedureProfilePath,
   defaultViHistorySuiteVirtualBoxVmGuestReviewCaptureProcedureProfilePath,
   loadProcedureProfile,
   summarizeProcedureProfile
@@ -237,5 +238,42 @@ describe('loadProcedureProfile helper', () => {
         emergencyAbortHotkey: 'Ctrl+Shift+F12'
       }
     });
+  });
+
+  it('loads the explicit vi-history-suite VMware VM guest ready-from-zero procedure profile through the shared ready-from-zero normalizer', () => {
+    const profile = loadProcedureProfile(
+      defaultViHistorySuiteVmwareVmGuestReadyFromZeroProcedureProfilePath
+    );
+
+    expect(profile.profilePath).toBe(
+      defaultViHistorySuiteVmwareVmGuestReadyFromZeroProcedureProfilePath
+    );
+    expect(profile.procedureId).toBe('vi-history-suite.vmware-vm-guest-ready-from-zero');
+    expect(profile.procedureKind).toBe('vmware-vm-guest-ready-from-zero');
+    expect(profile.fixtureId).toBe('vi-history-suite');
+    expect(profile.attemptIdPrefix).toBe('vihs-vmware-vm-guest-ready-from-zero');
+    expect(profile.requiresLowerLayerSelfTestGate).toBe(false);
+    expect(profile.defaults).toEqual({
+      targetFps: 12,
+      vmProfileId: 'ubuntu-24.04-lts-desktop-amd64',
+      vmName: 'vi-history-suite-ubuntu-24.04.4-vmware',
+      seedPort: 3080,
+      guestHost: 'vmrun-getguestipaddress',
+      guestPasswordFile:
+        '/mnt/c/Users/sveld/.codex/.sandbox-secrets/vihs-linux-vm-rebuild-password.txt',
+      waitTimeoutMs: 7200000,
+      pollIntervalMs: 15000,
+      installTimeoutMs: 1800000
+    });
+    expect(profile.zeroLineageReady.guestPlatformId).toBe('vmware-ubuntu-24.04.4-desktop');
+    expect(profile.zeroLineageReady.installedExtensionId).toBe('svelderrainruiz.vi-history-suite');
+    // kickoff/preparation paths resolve to absolute against the local repo root; assert portably.
+    expect(profile.zeroLineageReady.kickoffProcedureProfilePath.replace(/\\/g, '/')).toContain(
+      'procedures/vi-history-suite/vmware-vm-guest-kickoff.procedure-profile.json'
+    );
+    expect(
+      profile.zeroLineageReady.preparationProcedureProfilePath.replace(/\\/g, '/')
+    ).toContain('procedures/vi-history-suite/vmware-vm-guest-preparation.procedure-profile.json');
+    expect(profile.operatorWorkflow.operatorControl?.requireStartGateBeforeKickoff).toBe(true);
   });
 });
