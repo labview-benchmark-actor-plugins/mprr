@@ -42,6 +42,12 @@ const defaultViHistorySuiteVirtualBoxVmGuestReadyFromZeroProcedureProfilePath = 
   'vi-history-suite',
   'virtualbox-vm-guest-ready-from-zero.procedure-profile.json'
 );
+const defaultViHistorySuiteVmwareVmGuestReadyFromZeroProcedureProfilePath = path.join(
+  repoRoot,
+  'procedures',
+  'vi-history-suite',
+  'vmware-vm-guest-ready-from-zero.procedure-profile.json'
+);
 
 function requireNonEmptyString(value, label) {
   if (typeof value !== 'string' || value.trim().length === 0) {
@@ -485,6 +491,7 @@ function normalizeProcedureProfile(payload, profilePath, deps = {}) {
     case 'virtualbox-vm-guest-preparation':
       return normalizeVmGuestPreparationProfile(base, payload);
     case 'virtualbox-vm-guest-ready-from-zero':
+    case 'vmware-vm-guest-ready-from-zero':
       return normalizeVmGuestReadyFromZeroProfile(base, payload);
     default:
       throw new Error(`Unsupported procedure kind in profile: ${base.procedureKind}.`);
@@ -538,6 +545,7 @@ module.exports = {
   defaultViHistorySuiteVirtualBoxVmGuestKickoffProcedureProfilePath,
   defaultViHistorySuiteVirtualBoxVmGuestPreparationProcedureProfilePath,
   defaultViHistorySuiteVirtualBoxVmGuestReadyFromZeroProcedureProfilePath,
+  defaultViHistorySuiteVmwareVmGuestReadyFromZeroProcedureProfilePath,
   defaultViHistorySuiteVirtualBoxVmGuestReviewCaptureProcedureProfilePath,
   loadProcedureProfile,
   summarizeProcedureProfile
