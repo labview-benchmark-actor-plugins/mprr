@@ -19,7 +19,7 @@
 set -euo pipefail
 
 # --- governed profile (mirror of mprr GovernedProfiles ubuntu-24.04-lts-desktop-amd64) ---
-VM_NAME="${LBA_VM_NAME:-vi-history-suite-ubuntu-24.04.4}"
+VM_NAME="${LBA_VM_NAME:-actor-ubuntu-24.04.4}"
 BASEFOLDER="${LBA_VM_BASEFOLDER:-/run/media/sergio/VIHS-STORE/lba-vagrant/VirtualBox VMs}"
 ISO="${LBA_UBUNTU_ISO:-/run/media/sergio/VIHS-STORE/lba-vagrant/isos/ubuntu-24.04.4-desktop-amd64.iso}"
 ISO_SHA256_EXPECTED="3a4c9877b483ab46d7c3fbe165a0db275e1ae3cfe56a5657e5a47c2f99a99d1e"
@@ -27,9 +27,10 @@ DISK_MB="${LBA_VM_DISK_MB:-81920}"
 MEM_MB="${LBA_VM_MEM_MB:-12288}"
 CPUS="${LBA_VM_CPUS:-6}"
 OSTYPE_ID="${LBA_VM_OSTYPE:-Ubuntu24_LTS_64}"
-GUEST_USER="${LBA_VM_USER:-vihs}"
-GUEST_FULLNAME="${LBA_VM_FULLNAME:-VI History Suite}"
-GUEST_HOSTNAME="${LBA_VM_HOSTNAME:-vi-history-suite-ubuntu}"
+# Default guest identity is "actor"; rename any of these on bootstrap via the LBA_VM_* env vars.
+GUEST_USER="${LBA_VM_USER:-actor}"
+GUEST_FULLNAME="${LBA_VM_FULLNAME:-$GUEST_USER}"   # login-screen display name (GECOS); follows the username
+GUEST_HOSTNAME="${LBA_VM_HOSTNAME:-actor}"
 GUEST_LOCALE="${LBA_VM_LOCALE:-en_US.UTF-8}"
 GUEST_TZ="${LBA_VM_TZ:-America/Los_Angeles}"
 START_MODE="${LBA_VM_START:-headless}"   # headless | gui
@@ -63,7 +64,10 @@ fi
 
 mkdir -p "$BASEFOLDER"
 
-# --- credentials (generated locally, 0600, never echoed) ---
+# --- credentials: the FIRST-LOGIN password lives in the 0600 CRED_FILE, read at bootstrap ---
+# PRE-CREATE $CRED_FILE with a known first-login password to have it read as-is (never overwritten);
+# otherwise a random one is generated + stored there. Either way the owner can read it to log in the
+# first time, and the guest user can change it with `passwd` afterwards. The value is never echoed.
 mkdir -p "$VM_DIR"
 if [[ ! -f "$CRED_FILE" ]]; then
   umask 077
@@ -71,7 +75,10 @@ if [[ ! -f "$CRED_FILE" ]]; then
   printf '%s' "$GEN_PW" > "$CRED_FILE"
   unset GEN_PW
   chmod 600 "$CRED_FILE"
-  log "Generated guest password -> $CRED_FILE (0600). Retrieve it there; it is not printed."
+  log "Generated guest password -> $CRED_FILE (0600). Read it there to log in; it is not printed."
+else
+  chmod 600 "$CRED_FILE"
+  log "Using the pre-supplied first-login password from $CRED_FILE (0600). It is not printed."
 fi
 
 # --- VM lifecycle (native VBoxManage, POSIX paths) ---
