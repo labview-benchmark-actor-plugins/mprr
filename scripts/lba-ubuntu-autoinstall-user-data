@@ -1,0 +1,53 @@
+#cloud-config
+# LBA custom autoinstall user-data (native-Linux mprr port, LOCAL WIP).
+# VBox stock ubuntu_autoinstall_user_data, SIMPLIFIED: the @@VBOX_COND_*@@ conditional
+# blocks are removed (they break VBoxManage's --script-template variable substitution
+# with "Unknown variable '*'"), and an ssh: section is added so the HEADLESS, GA-less
+# guest is SSH-reachable. Only @@VBOX_INSERT_*@@ placeholders remain -- VBoxManage
+# substitutes them at Prepare().
+autoinstall:
+  version: 1
+
+  apt:
+    fallback: offline-install
+
+  locale: @@VBOX_INSERT_LOCALE@@
+  keyboard:
+    layout: us
+
+  identity:
+    realname: '@@VBOX_INSERT_USER_FULL_NAME@@'
+    username: '@@VBOX_INSERT_USER_LOGIN@@'
+    password: '@@VBOX_INSERT_USER_PASSWORD_SHACRYPT512@@'
+    hostname: '@@VBOX_INSERT_HOSTNAME_WITHOUT_DOMAIN@@'
+
+  # LBA addition: install + enable SSH so a headless, GA-less guest is reachable.
+  ssh:
+    install-server: true
+    allow-pw: true
+
+  shutdown: reboot
+
+  storage:
+    layout:
+      name: direct
+    swap:
+      size: 0
+
+  # VBox post-install hook (vboxpostinstall.sh is always placed on the aux ISO).
+  late-commands:
+    - cp /cdrom/vboxpostinstall.sh /target/root/vboxpostinstall.sh
+    - chmod +x /target/root/vboxpostinstall.sh
+    - curtin in-target --target=/target -- /bin/bash /root/vboxpostinstall.sh --direct
+
+  user-data:
+    users:
+      - name: root
+        primary_group: root
+        groups: sudo
+        lock-passwd: false
+        passwd: '@@VBOX_INSERT_USER_PASSWORD_SHACRYPT512@@'
+        uid: 0
+    timezone: @@VBOX_INSERT_TIME_ZONE_UX@@
+    ntp:
+      enabled: true
