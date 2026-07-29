@@ -5,6 +5,7 @@ const {
   parseArgs,
   resolveEffectiveOptions,
   resolveIsoSurface,
+  resolveVmwareGuestSshTarget,
   runBootstrap
 } = require('../../scripts/runInstalledRuntimeVmwareVmBootstrap.js');
 
@@ -180,5 +181,98 @@ describe('runInstalledRuntimeVmwareVmBootstrap script', () => {
         }
       })
     ).rejects.toThrow(/Governed ISO SHA-256 mismatch/);
+  });
+});
+
+describe('resolveVmwareGuestSshTarget', () => {
+  it('resolves the {host,port,user} SSH target from vmrun getGuestIPAddress with -wait by default', () => {
+    const calls: Array<{ command: string; args: string[] }> = [];
+    const target = resolveVmwareGuestSshTarget(
+      '/mnt/d/VMware VMs/vihs/vihs.vmx',
+      {},
+      {
+        resolveVmrunCommandImpl: () => 'vmrun',
+        spawnSyncImpl: (command: string, args: string[]) => {
+          calls.push({ command, args });
+          return { status: 0, stdout: '192.168.174.128\n', stderr: '' };
+        }
+      }
+    );
+
+    expect(target).toEqual({
+      host: '192.168.174.128',
+      port: 22,
+      user: 'vihs',
+      vmxPath: '/mnt/d/VMware VMs/vihs/vihs.vmx'
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0].command).toBe('vmrun');
+    expect(calls[0].args).toEqual([
+      '-T',
+      'ws',
+      'getGuestIPAddress',
+      '/mnt/d/VMware VMs/vihs/vihs.vmx',
+      '-wait'
+    ]);
+  });
+
+  it('honors user/port overrides and omits -wait when waitForIp is false', () => {
+    const calls: Array<{ command: string; args: string[] }> = [];
+    const target = resolveVmwareGuestSshTarget(
+      '/tmp/x.vmx',
+      { user: 'reviewer', port: 2200, waitForIp: false },
+      {
+        resolveVmrunCommandImpl: () => 'vmrun',
+        spawnSyncImpl: (command: string, args: string[]) => {
+          calls.push({ command, args });
+          return { status: 0, stdout: '10.20.30.40', stderr: '' };
+        }
+      }
+    );
+
+    expect(target).toEqual({ host: '10.20.30.40', port: 2200, user: 'reviewer', vmxPath: '/tmp/x.vmx' });
+    expect(calls[0].args).not.toContain('-wait');
+  });
+
+  it('fails closed when vmrun is unavailable', () => {
+    expect(() =>
+      resolveVmwareGuestSshTarget('/tmp/x.vmx', {}, { resolveVmrunCommandImpl: () => null })
+    ).toThrow(/vmrun is unavailable/);
+  });
+
+  it('fails closed when vmrun getGuestIPAddress exits non-zero (surfacing stderr)', () => {
+    expect(() =>
+      resolveVmwareGuestSshTarget(
+        '/tmp/x.vmx',
+        {},
+        {
+          resolveVmrunCommandImpl: () => 'vmrun',
+          spawnSyncImpl: () => ({
+            status: 1,
+            stdout: '',
+            stderr: 'Error: The VMware Tools are not running'
+          })
+        }
+      )
+    ).toThrow(/getGuestIPAddress failed.*VMware Tools are not running/);
+  });
+
+  it('fails closed when getGuestIPAddress returns no usable IPv4', () => {
+    for (const bogus of ['0.0.0.0', '', 'Error: timed out', '999.1.1.1']) {
+      expect(() =>
+        resolveVmwareGuestSshTarget(
+          '/tmp/x.vmx',
+          {},
+          {
+            resolveVmrunCommandImpl: () => 'vmrun',
+            spawnSyncImpl: () => ({ status: 0, stdout: bogus, stderr: '' })
+          }
+        )
+      ).toThrow(/no usable IPv4/);
+    }
+  });
+
+  it('fails closed on an empty vmx path', () => {
+    expect(() => resolveVmwareGuestSshTarget('   ', {}, {})).toThrow(/non-empty vmx path/);
   });
 });

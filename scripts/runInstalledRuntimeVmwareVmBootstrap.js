@@ -277,6 +277,69 @@ function resolveVmwareVdiskManagerCommand(deps = {}) {
   return 'vmware-vdiskmanager';
 }
 
+function isPlausibleIpv4(value) {
+  if (typeof value !== 'string') {
+    return false;
+  }
+  const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(value.trim());
+  if (!match) {
+    return false;
+  }
+  const octets = match.slice(1).map((part) => Number.parseInt(part, 10));
+  if (octets.some((octet) => octet < 0 || octet > 255)) {
+    return false;
+  }
+  // Reject unusable placeholders such as 0.0.0.0 / 0.x.x.x that vmrun can emit before DHCP settles.
+  if (octets[0] === 0) {
+    return false;
+  }
+  return true;
+}
+
+// Resolve the SSH reachability target for a booted VMware guest. Unlike VirtualBox NAT (which isolates
+// the guest and needs a host port-forward), VMware Workstation NAT lets the host reach the guest directly
+// by its DHCP-assigned NAT IP, which vmrun surfaces via getGuestIPAddress (requires open-vm-tools in the
+// guest). Returns the { host, port, user } primitive the provider-agnostic ready-from-zero core consumes.
+function resolveVmwareGuestSshTarget(vmxPath, options = {}, deps = {}) {
+  const trimmedVmxPath = typeof vmxPath === 'string' ? vmxPath.trim() : '';
+  if (trimmedVmxPath.length === 0) {
+    throw new Error('resolveVmwareGuestSshTarget requires one non-empty vmx path.');
+  }
+
+  const resolveVmrunCommandImpl = deps.resolveVmrunCommandImpl ?? resolveVmrunCommand;
+  const vmrunCommand = resolveVmrunCommandImpl(deps);
+  if (!vmrunCommand) {
+    throw new Error('vmrun is unavailable.');
+  }
+
+  const user =
+    typeof options.user === 'string' && options.user.trim().length > 0 ? options.user.trim() : 'vihs';
+  const port = Number.isInteger(options.port) && options.port > 0 ? options.port : 22;
+  const waitForIp = options.waitForIp !== false;
+
+  const spawnSyncImpl = deps.spawnSyncImpl ?? spawnSync;
+  const args = ['-T', 'ws', 'getGuestIPAddress', trimmedVmxPath];
+  if (waitForIp) {
+    args.push('-wait');
+  }
+  const result = spawnSyncImpl(vmrunCommand, args, { encoding: 'utf8', shell: false });
+  if ((result.status ?? 1) !== 0) {
+    const detail = String(result.stderr ?? result.stdout ?? '').trim();
+    throw new Error(
+      `vmrun getGuestIPAddress failed for ${trimmedVmxPath}${detail ? `: ${detail}` : '.'}`
+    );
+  }
+
+  const host = String(result.stdout ?? '').trim();
+  if (!isPlausibleIpv4(host)) {
+    throw new Error(
+      `vmrun getGuestIPAddress returned no usable IPv4 for ${trimmedVmxPath}: ${host || '<empty>'}.`
+    );
+  }
+
+  return { host, port, user, vmxPath: trimmedVmxPath };
+}
+
 function resolveProfile(profileId) {
   const profile = GovernedProfiles[profileId];
   if (!profile) {
@@ -727,6 +790,7 @@ module.exports = {
   resolveIsoSurface,
   resolveVmrunCommand,
   resolveVmwareVdiskManagerCommand,
+  resolveVmwareGuestSshTarget,
   translateAnyPathToWindows,
   translateWindowsPathToWsl,
   translateWslPathToWindows,
