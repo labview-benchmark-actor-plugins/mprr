@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 //
-// lba-thin-driver-core.test.js  (LOCAL WIP -- native-Linux mprr port / thin-driver co-design)
+// lba-vbox-lane.test.js  (native-Linux mprr port / thin-driver co-design)
 //
-// Standalone deterministic DI unit test for the provider-agnostic SSH core
-// (lba-thin-driver-core.js) + the virtualbox-native adapter (lba-vbox-native-adapter.js).
-// NO real ssh / scp / vmrun / VBoxManage -- every boundary is injected. Mirrors the mprr
-// fail-closed test contract; converts to tests/unit/*.test.ts at gitlab-land time.
-// Run: node scripts/lba-thin-driver-core.test.js
+// Standalone deterministic DI unit test for the LINUX contributions to the shared thin core:
+// the SSH seam (now in runVmGuestReadyFromZeroThinCore.js) + the virtualbox-native adapter
+// (lba-vbox-native-adapter.js) + the shared registry dispatch. NO real ssh / scp / vmrun /
+// VBoxManage -- every boundary is injected. Mirrors the mprr fail-closed test contract.
+// Run: node scripts/lba-vbox-lane.test.js
 
 'use strict';
 
 const assert = require('node:assert');
-const core = require('./lba-thin-driver-core.js');
+const core = require('./runVmGuestReadyFromZeroThinCore.js');
 const vbox = require('./lba-vbox-native-adapter.js');
 
 let pass = 0;
@@ -111,6 +111,7 @@ const noFsDeps = { writeFileSyncImpl: () => {}, unlinkSyncImpl: () => {}, tmpdir
     const deps = { spawnSyncImpl: () => ({ status: 0, stdout: '', stderr: '' }), readFileSyncImpl: () => JSON.stringify({ credentialsFile: '/base/vm/.vm-credentials' }), bootstrapPath: '/x' };
     const vm = vbox.createVm({ vmName: 'vm', basefolder: '/base', guestUser: 'actor', sshPort: 2222 }, deps);
     assert.equal(vm.provider, 'virtualbox-native');
+    assert.equal(vm.providerId, 'virtualbox');
     assert.equal(vm.credentialsFile, '/base/vm/.vm-credentials');
     assert.equal(vm.guestUser, 'actor');
     assert.equal(vm.sshPort, 2222);
@@ -126,7 +127,33 @@ const noFsDeps = { writeFileSyncImpl: () => {}, unlinkSyncImpl: () => {}, tmpdir
     const deps = { spawnSyncImpl: (c, a) => { subcmds.push(a[0]); return { status: 0 }; }, vboxmanage: 'VBoxManage' };
     const r = vbox.destroyVm({ vmName: 'vm' }, deps);
     assert.deepEqual(subcmds, ['controlvm', 'unregistervm']);
-    assert.equal(r.ok, true);
+    assert.equal(r.destroyed, true);
+    assert.equal(r.providerId, 'virtualbox');
+  });
+
+  test('adapter destroyVm is fail-closed when unregister exits non-zero', () => {
+    const deps = { spawnSyncImpl: (c, a) => (a[0] === 'unregistervm' ? { status: 1, stderr: 'locked' } : { status: 0 }), vboxmanage: 'VBoxManage' };
+    assert.throws(() => vbox.destroyVm({ vmName: 'vm' }, deps), /destroyVm failed/);
+  });
+
+  // --- shared registry: defaultResolveAdapter + resolveProviderId dispatch by procedureKind prefix ---
+  test('defaultResolveAdapter maps virtualbox -> vbox adapter, vmware -> vmware adapter, else throws', () => {
+    const vboxAd = core.defaultResolveAdapter('virtualbox');
+    assert.equal(typeof vboxAd.createVm, 'function');
+    assert.equal(typeof vboxAd.resolveGuestSshTarget, 'function');
+    assert.equal(typeof vboxAd.destroyVm, 'function');
+    assert.equal(vboxAd.provider, 'virtualbox-native');
+    const vmwareAd = core.defaultResolveAdapter('vmware');
+    assert.equal(typeof vmwareAd.createVm, 'function');
+    assert.equal(typeof vmwareAd.resolveGuestSshTarget, 'function');
+    assert.equal(typeof vmwareAd.destroyVm, 'function');
+    assert.throws(() => core.defaultResolveAdapter('parallels'), /No adapter registered/);
+  });
+
+  test('resolveProviderId maps the procedureKind prefix to the providerId', () => {
+    assert.equal(core.resolveProviderId('virtualbox-vm-guest-ready-from-zero'), 'virtualbox');
+    assert.equal(core.resolveProviderId('vmware-vm-guest-ready-from-zero'), 'vmware');
+    assert.throws(() => core.resolveProviderId('parallels-x'), /Unsupported procedureKind/);
   });
 
   console.log(`\n${pass} passed, ${fail} failed`);

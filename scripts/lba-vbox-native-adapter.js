@@ -11,9 +11,9 @@
 // receipt. resolveGuestSshTarget returns the NAT-forwarded loopback target (VBox NAT
 // isolates the guest, unlike VMware NAT which is host-routable via vmrun getGuestIPAddress).
 //
-// Pairs with lba-thin-driver-core.js: createVm result + resolveGuestSshTarget together
-// form the GuestContract { vmName, sshHost, sshPort, guestUser, credentialsFile } that
-// waitForGuestReady / runGuestProvision consume.
+// Pairs with the shared core (runVmGuestReadyFromZeroThinCore.js): createVm result +
+// resolveGuestSshTarget together form the GuestContract { vmName, sshHost, sshPort, guestUser,
+// credentialsFile } that the core's waitForGuestReady / runGuestProvision seam consume.
 
 'use strict';
 
@@ -62,6 +62,9 @@ function createVm(profile, deps = {}) {
   const receiptPath = path.join(resolvedBase, profile.vmName, 'bootstrap-receipt.json');
   const receipt = JSON.parse(readFileSyncImpl(receiptPath, 'utf8'));
   return {
+    // providerId matches the core registry key (resolveProviderId -> 'virtualbox'); provider keeps the
+    // finer 'virtualbox-native' label. summarizeVm() in the core reads providerId.
+    providerId: 'virtualbox',
     vmName: profile.vmName,
     provider: PROVIDER,
     sshPort,
@@ -82,13 +85,18 @@ function resolveGuestSshTarget(vm, deps = {}) {
   };
 }
 
-// Power off (best-effort) then unregister + delete the VM + its disks.
+// Power off (best-effort) then unregister + delete the VM + its disks. Throws on failure so the core's
+// finishFailure try/catch records destroyVm as failed (matches the vmware adapter contract).
 function destroyVm(vm, deps = {}) {
   const spawnSyncImpl = deps.spawnSyncImpl ?? spawnSync;
   const vbox = deps.vboxmanage ?? process.env.VIHS_VBOXMANAGE_COMMAND ?? 'VBoxManage';
   spawnSyncImpl(vbox, ['controlvm', vm.vmName, 'poweroff'], { encoding: 'utf8' });
   const r = spawnSyncImpl(vbox, ['unregistervm', vm.vmName, '--delete'], { encoding: 'utf8' });
-  return { ok: (r.status ?? 1) === 0, stdout: String(r.stdout ?? ''), stderr: String(r.stderr ?? '') };
+  if ((r.status ?? 1) !== 0) {
+    const detail = String(r.stderr ?? r.stdout ?? '').trim();
+    throw new Error(`virtualbox-native destroyVm failed for ${vm.vmName}${detail ? `: ${detail}` : '.'}`);
+  }
+  return { providerId: 'virtualbox', vmName: vm.vmName, destroyed: true };
 }
 
 module.exports = { provider: PROVIDER, createVm, resolveGuestSshTarget, destroyVm };

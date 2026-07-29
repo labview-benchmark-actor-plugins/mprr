@@ -189,11 +189,20 @@ describe('runVmGuestReadyFromZeroThinCore', () => {
     expect(events).toContain('destroyVm');
   });
 
-  it('fails closed when the shared SSH-layer deps are missing', async () => {
+  it('defaults to the built-in SSH seam when waitForGuestReadyImpl / runGuestProvisionImpl are not injected', async () => {
+    // Reconcile contract change: the shared SSH seam is now the built-in default (LINUX half folded in),
+    // so the core no longer fails closed on missing SSH-layer deps. Inject only the seam's low-level
+    // boundaries so no real ssh/scp/fs runs; the fake ssh answers the readiness marker on attempt 1.
     const { adapter } = makeFakeAdapter();
-    await expect(
-      runVmGuestReadyFromZeroThinCore(BASE_OPTIONS, { resolveAdapterImpl: () => adapter })
-    ).rejects.toThrow(/requires waitForGuestReadyImpl \+ runGuestProvisionImpl/);
+    const result = await runVmGuestReadyFromZeroThinCore(BASE_OPTIONS, {
+      resolveAdapterImpl: () => adapter,
+      writeFileSyncImpl: () => {},
+      unlinkSyncImpl: () => {},
+      tmpdirImpl: () => '/tmp',
+      spawnSyncImpl: () => ({ status: 0, stdout: 'LBA_GUEST_READY:guest:Ubuntu 24.04.4 LTS', stderr: '' })
+    });
+    expect(result.ready).toBe(true);
+    expect(result.stages.map((s: { stage: string }) => s.stage)).toContain('waitForGuestReady');
   });
 
   it('fails closed on a missing credentialsFile', async () => {
