@@ -105,8 +105,8 @@ describe('runInstalledRuntimeVmwareVmBootstrap script', () => {
 
     // NOPASSWD sudo baked for the automation user so the shared runGuestProvision (sudo -n) works out
     // of the box on a real guest (LINUX real-boot cross-plane finding).
-    expect(userData).toContain("echo 'vihs ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/90-vihs-nopasswd");
-    expect(userData).toContain('visudo -cf /etc/sudoers.d/90-vihs-nopasswd');
+    expect(userData).toContain("echo 'actor ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/90-actor-nopasswd");
+    expect(userData).toContain('visudo -cf /etc/sudoers.d/90-actor-nopasswd');
 
     // Dry-run must NOT boot the VM.
     expect(commandLog.some((entry) => entry.args.includes('start'))).toBe(false);
@@ -207,7 +207,7 @@ describe('resolveVmwareGuestSshTarget', () => {
     expect(target).toEqual({
       host: '192.168.174.128',
       port: 22,
-      user: 'vihs',
+      user: 'actor',
       vmxPath: '/mnt/d/VMware VMs/vihs/vihs.vmx'
     });
     expect(calls).toHaveLength(1);

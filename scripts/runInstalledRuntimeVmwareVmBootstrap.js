@@ -15,16 +15,19 @@ const { spawnSync } = require('node:child_process');
 
 const GovernedProfiles = {
   'ubuntu-24.04-lts-desktop-amd64': {
-    vmName: 'vi-history-suite-ubuntu-24.04.4',
+    vmName: 'actor-ubuntu-24.04.4',
     basefolderCandidates: ['D:\\VMware VMs', 'E:\\VMware VMs', 'C:\\VMware VMs'],
     diskSizeMB: 81920,
     guestOS: 'ubuntu-64',
-    user: 'vihs',
-    fullUserName: 'VI History Suite',
+    // Default guest identity is "actor" (cross-plane symmetry with the native VirtualBox bootstrap);
+    // override any of these per run via --user / --full-user-name / --hostname / --vm-name.
+    user: 'actor',
+    // null => the login-screen display name (GECOS) follows the resolved username (see resolveEffectiveOptions).
+    fullUserName: null,
     locale: 'en_US',
     country: 'US',
     timeZone: 'America/Los_Angeles',
-    hostname: 'vi-history-suite-ubuntu-24.04.4.local',
+    hostname: 'actor-ubuntu-24.04.4.local',
     startVm: 'headless',
     installAdditions: true,
     sharedFolderName: 'shared',
@@ -313,7 +316,7 @@ function resolveVmwareGuestSshTarget(vmxPath, options = {}, deps = {}) {
   }
 
   const user =
-    typeof options.user === 'string' && options.user.trim().length > 0 ? options.user.trim() : 'vihs';
+    typeof options.user === 'string' && options.user.trim().length > 0 ? options.user.trim() : 'actor';
   const port = Number.isInteger(options.port) && options.port > 0 ? options.port : 22;
   const waitForIp = options.waitForIp !== false;
 
@@ -356,6 +359,10 @@ function resolveEffectiveOptions(parsed, deps = {}) {
     profile.basefolderCandidates.find((candidate) => existsSyncImpl(translateWindowsPathToWsl(candidate))) ??
     profile.basefolderCandidates[profile.basefolderCandidates.length - 1];
 
+  // Login-screen display name (GECOS) follows the resolved username unless --full-user-name is given,
+  // mirroring the native VirtualBox bootstrap default (LBA_VM_FULLNAME:-$GUEST_USER).
+  const resolvedUser = parsed.user ?? profile.user;
+
   return {
     helpRequested: parsed.helpRequested,
     json: parsed.json,
@@ -364,8 +371,8 @@ function resolveEffectiveOptions(parsed, deps = {}) {
     basefolder,
     diskSizeMB: parsed.diskSizeMB ?? profile.diskSizeMB,
     unattendedMode: parsed.unattendedMode,
-    user: parsed.user ?? profile.user,
-    fullUserName: parsed.fullUserName ?? profile.fullUserName,
+    user: resolvedUser,
+    fullUserName: parsed.fullUserName ?? profile.fullUserName ?? resolvedUser,
     userPassword: parsed.userPassword,
     userPasswordFile: parsed.userPasswordFile,
     locale: parsed.locale ?? profile.locale,
