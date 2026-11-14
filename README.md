@@ -1083,6 +1083,24 @@ one governed `live-long-pressure` profile and one live long-packet spool
 beneath the same bounded-memory substrate. That slice closes `MPRR-REQ-111`
 without reopening the current dual-packet artifact contract.
 
+## Shared Capture Contract
+
+`contracts/mprr-shared-contract.v1.json` is the upstream contract that
+downstream projects such as `labview-benchmark-actor` and `vi-history-suite`
+vendor at a tagged `mprr` release and gate against (`ADR-0046`,
+`MPRR-REQ-182`). It carries:
+
+- the governed constants (timing tick rate, block duration and horizon,
+  block-boundary limits, the `1.10` admission capacity safety factor, ring
+  capacities), each with its requirement and the source patterns that
+  implement it;
+- the canonical identifiers of the shared capture-ring packet, launch-capture
+  record, and boot-benchmark record, with the downstream identifiers already
+  in use accepted as aliases, so sealed records stay valid.
+
+`npm run contract:shared:check` fails when the fixture disagrees with the
+requirement text or with the implementation sources.
+
 ## Agent-Operated Workflow
 
 - `develop` is the forward-progress integration trunk for normal `mprr` work.
@@ -1130,6 +1148,7 @@ npm run fixture:vihs:procedure:vm-guest-ready-probe -- --destroy-on-non-authorit
 npm run fixture:vihs:procedure:vm-guest-ready-probe -- --vm-name <name> --json
 npm run fixture:vihs:procedure:vm-guest-capture -- --phase start --guest-ready-receipt-path <path> --json
 npm run fixture:vihs:procedure:vm-guest-capture -- --phase stop --session-receipt-path <path> --json
+npm run contract:shared:check
 npm run review:capture:self-test:dual-packet-contract
 npm run review:capture:self-test:dual-packet-buffering-policy
 npm run review:capture:self-test:dual-packet-timing-authority
