@@ -33,8 +33,12 @@ one reference fixture that downstream projects gate against.
   the three-block horizon, the `1 percent` and `5 percent` block-boundary
   limits, the `1.10` admission capacity safety factor, and the default and
   minimum ring capacities;
-- for each constant, the governing requirement, the requirement wording that
-  states it, and the source patterns in this repository that implement it;
+- for each constant, the governing requirement and at least one binding: the
+  requirement wording that states the value, the source pattern in this
+  repository that implements it, or both. The timing tick rate and the ring
+  capacities are bound to sources only, because no requirement states them.
+  The `1 percent` normal-load limit is bound to requirement wording only,
+  because it is a target that no code checks;
 - one canonical identifier (`mprr/<name>@<major>`) for each shared wire
   contract, with the downstream identifiers already in use listed as accepted
   aliases;
@@ -44,6 +48,9 @@ one reference fixture that downstream projects gate against.
 
 `scripts/loadSharedContract.js` validates the fixture and fails when it
 disagrees with the requirement text or with the bound implementation sources.
+Each binding must carry exactly one number, and that number must equal the
+fixture value. For example, a pattern edited to `15.0` does not satisfy a
+value of `5`.
 `TEST-UNIT-143` runs it in the merge-request gate.
 
 Evolution rules:

@@ -1092,11 +1092,13 @@ vendor at a tagged `mprr` release and gate against (`ADR-0046`,
 
 - the governed constants (timing tick rate, block duration and horizon,
   block-boundary limits, the `1.10` admission capacity safety factor, ring
-  capacities), each with its requirement and the source patterns that
-  implement it;
+  capacities), each with its requirement and at least one binding to the
+  requirement wording or the implementation source that carries its value;
 - the canonical identifiers of the shared capture-ring packet, launch-capture
   record, and boot-benchmark record, with the downstream identifiers already
-  in use accepted as aliases, so sealed records stay valid.
+  in use accepted as aliases, so sealed records stay valid. Those three
+  contracts are implemented downstream, so this repository checks only their
+  internal consistency.
 
 `npm run contract:shared:check` fails when the fixture disagrees with the
 requirement text or with the implementation sources.

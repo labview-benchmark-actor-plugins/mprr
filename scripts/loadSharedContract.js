@@ -46,6 +46,9 @@ function validateConstant(name, constant) {
   if (constant.requirementText !== undefined) {
     requireString(constant.requirementText, `constants.${name}.requirementText`);
   }
+  if ((constant.boundTo ?? []).length === 0 && constant.requirementText === undefined) {
+    fail(`constants.${name} must be bound to an implementation source, to requirement wording, or to both.`);
+  }
   for (const [index, binding] of (constant.boundTo ?? []).entries()) {
     requireString(binding?.path, `constants.${name}.boundTo[${index}].path`);
     requireString(binding?.pattern, `constants.${name}.boundTo[${index}].pattern`);
@@ -98,12 +101,12 @@ function validateBinaryRecord(contract) {
     fail(`${label} readers must fail closed on any other version.`);
   }
   const milestoneKeys = Object.keys(contract.milestoneIds ?? {}).map(Number);
-  if (milestoneKeys.some((key) => !Number.isInteger(key) || key < 0 || key > 255)) {
-    fail(`${label} milestoneIds keys must be integers in 0..255.`);
+  if (milestoneKeys.length === 0 || milestoneKeys.some((key) => !Number.isInteger(key) || key < 0 || key > 255)) {
+    fail(`${label} milestoneIds must be one non-empty map keyed by integers in 0..255.`);
   }
   const [reservedStart, reservedEnd] = contract.reservedMilestoneIdRange ?? [];
-  if (!(reservedStart > Math.max(...milestoneKeys) && reservedEnd === 255)) {
-    fail(`${label} reservedMilestoneIdRange must start after the pinned milestone IDs and end at 255.`);
+  if (reservedStart !== Math.max(...milestoneKeys) + 1 || reservedEnd !== 255) {
+    fail(`${label} reservedMilestoneIdRange must start right after the pinned milestone IDs and end at 255.`);
   }
 }
 
@@ -114,8 +117,17 @@ function validateJsonRecord(contract) {
   if (!required.includes(contract.schemaField)) {
     fail(`${label} requiredRecordFields must include the schema field ${contract.schemaField}.`);
   }
+  // Required means the key is always present; nullable lists the required keys whose value may be null.
+  const requireSubset = (subset, superset, subsetLabel, supersetLabel) => {
+    const outside = (subset ?? []).filter((field) => !superset.includes(field));
+    if (outside.length > 0) {
+      fail(`${label} ${subsetLabel} must be a subset of ${supersetLabel}: ${outside.join(', ')}.`);
+    }
+  };
+  requireSubset(contract.nullableRecordFields, required, 'nullableRecordFields', 'requiredRecordFields');
   if (contract.kind === 'json-record') {
-    requireStringArray(contract.requiredFrameFields, `${label} requiredFrameFields`);
+    const frameFields = requireStringArray(contract.requiredFrameFields, `${label} requiredFrameFields`);
+    requireSubset(contract.nullableFrameFields, frameFields, 'nullableFrameFields', 'requiredFrameFields');
     if (!Number.isInteger(contract.shortPacketBytes) || contract.shortPacketBytes <= 0) {
       fail(`${label} shortPacketBytes must be one positive integer.`);
     }
@@ -174,26 +186,33 @@ function resolveContractId(contract, identifier) {
   return match ? match.id : null;
 }
 
-function renderValueSpellings(value) {
-  if (Number.isInteger(value)) {
-    const plain = String(value);
-    return [plain, plain.replace(/\B(?=(\d{3})+(?!\d))/g, '_')];
-  }
-  return [value.toFixed(2), String(value)];
+const numberWords = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+const numericTokenPattern = /(?<![\w.])\d[\d_]*(?:\.\d+)?(?![\w.])/g;
+
+function numericTokens(text) {
+  return (text.match(numericTokenPattern) ?? []).map((token) => Number(token.replace(/_/g, '')));
 }
 
-const numberWords = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+// The one number a bound source pattern carries, or null when it carries none or several.
+function sourceValue(pattern) {
+  const tokens = numericTokens(pattern);
+  return tokens.length === 1 ? tokens[0] : null;
+}
 
-// Requirement prose states millisecond constants in seconds and small counts as words.
-function renderRequirementSpellings(constant) {
-  const spellings = renderValueSpellings(constant.value);
-  if (constant.unit === 'milliseconds' && constant.value % 1000 === 0) {
-    spellings.push(String(constant.value / 1000));
+// The one number requirement wording states, in the constant's unit. Prose states millisecond constants in
+// seconds and small counts as words; number words count only when the wording has no digits.
+function requirementValue(constant) {
+  const tokens = numericTokens(constant.requirementText);
+  if (tokens.length === 1) {
+    return constant.unit === 'milliseconds' && /second/.test(constant.requirementText)
+      ? tokens[0] * 1000
+      : tokens[0];
   }
-  if (Number.isInteger(constant.value) && constant.value >= 0 && constant.value < numberWords.length) {
-    spellings.push(numberWords[constant.value]);
+  if (tokens.length > 1) {
+    return null;
   }
-  return spellings;
+  const words = numberWords.filter((word) => new RegExp(`\\b${word}\\b`, 'i').test(constant.requirementText));
+  return words.length === 1 ? numberWords.indexOf(words[0]) : null;
 }
 
 function findRequirementRow(text, requirementId) {
@@ -211,7 +230,6 @@ function checkSharedContractBindings(contract, root = repoRoot) {
   }));
 
   for (const [name, constant] of Object.entries(contract.constants)) {
-    const spellings = renderValueSpellings(constant.value);
     for (const binding of constant.boundTo ?? []) {
       const sourcePath = path.join(root, binding.path);
       if (!fs.existsSync(sourcePath)) {
@@ -222,13 +240,13 @@ function checkSharedContractBindings(contract, root = repoRoot) {
       if (occurrences !== 1) {
         mismatches.push(`${name}: ${binding.path} contains the bound pattern ${occurrences} times, expected 1.`);
       }
-      if (!spellings.some((spelling) => binding.pattern.includes(spelling))) {
-        mismatches.push(`${name}: the bound pattern in ${binding.path} does not carry the value ${constant.value}.`);
+      if (sourceValue(binding.pattern) !== constant.value) {
+        mismatches.push(`${name}: the bound pattern in ${binding.path} does not carry exactly the value ${constant.value}.`);
       }
     }
     if (constant.requirementText !== undefined) {
-      if (!renderRequirementSpellings(constant).some((spelling) => constant.requirementText.includes(spelling))) {
-        mismatches.push(`${name}: requirementText does not carry the value ${constant.value}.`);
+      if (requirementValue(constant) !== constant.value) {
+        mismatches.push(`${name}: requirementText does not state exactly the value ${constant.value}.`);
       }
       for (const source of requirementSources) {
         const row = findRequirementRow(source.text, constant.requirement);

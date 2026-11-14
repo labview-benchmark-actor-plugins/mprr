@@ -28,6 +28,7 @@ function binaryRecord(contract: SharedContract) {
   return contract.contracts.find((entry) => entry.kind === 'binary-record') as Record<string, unknown> & {
     fields: Array<{ name: string; offset: number; type: string }>;
     versionField: Record<string, unknown>;
+    reservedMilestoneIdRange: number[];
     aliases: string[];
   };
 }
@@ -83,6 +84,23 @@ describe('mprr shared contract fixture (TEST-UNIT-143)', () => {
     binaryRecord(failOpen).versionField.onOtherValue = 'ignore';
     expect(() => sharedContract.validateSharedContract(failOpen)).toThrow(/fail closed/);
 
+    const noMilestones = freshCopy();
+    delete (binaryRecord(noMilestones) as Record<string, unknown>).milestoneIds;
+    expect(() => sharedContract.validateSharedContract(noMilestones)).toThrow(/milestoneIds must be one non-empty map/);
+
+    const milestoneGap = freshCopy();
+    binaryRecord(milestoneGap).reservedMilestoneIdRange = [10, 255];
+    expect(() => sharedContract.validateSharedContract(milestoneGap)).toThrow(/start right after/);
+
+    const unbound = freshCopy();
+    unbound.constants.blocksPerHorizon = { value: 4, unit: 'logical time blocks', requirement: 'MPRR-REQ-106' } as never;
+    expect(() => sharedContract.validateSharedContract(unbound)).toThrow(/must be bound/);
+
+    const nullableOutside = freshCopy();
+    const launch = nullableOutside.contracts.find((entry) => entry.kind === 'json-record')!;
+    (launch.nullableFrameFields as string[]).push('counters');
+    expect(() => sharedContract.validateSharedContract(nullableOutside)).toThrow(/nullableFrameFields must be a subset/);
+
     const escaping = freshCopy();
     escaping.constants.defaultRingCapacityBytes.boundTo![0].path = '../outside.cs';
     expect(() => sharedContract.validateSharedContract(escaping)).toThrow(/inside the repository/);
@@ -95,7 +113,21 @@ describe('mprr shared contract fixture (TEST-UNIT-143)', () => {
       sharedContract.validateSharedContract(drifted)
     );
     expect(mismatches.length).toBeGreaterThan(0);
-    expect(mismatches.join('\n')).toContain('does not carry the value 46000');
+    expect(mismatches.join('\n')).toContain('does not carry exactly the value 46000');
+
+    // A pattern or wording edited to a number that merely contains the old value must still be reported.
+    const substringDrift = freshCopy();
+    substringDrift.constants.nonAuthoritativeBoundaryVariationPercent.boundTo![0].pattern =
+      '&& blockVariationPercentObserved <= 15.0';
+    (substringDrift.constants.normalLoadBoundaryVariationPercent as Record<string, unknown>).requirementText =
+      'no greater than `10 percent`';
+    substringDrift.constants.timingTicksPerMillisecond.boundTo![1].pattern = 'const timingTicksPerMillisecond = 100000;';
+    const substringMismatches = sharedContract.checkSharedContractBindings(
+      sharedContract.validateSharedContract(substringDrift)
+    ).join('\n');
+    expect(substringMismatches).toContain('nonAuthoritativeBoundaryVariationPercent: the bound pattern');
+    expect(substringMismatches).toContain('normalLoadBoundaryVariationPercent: requirementText does not state exactly the value 1');
+    expect(substringMismatches).toContain('timingTicksPerMillisecond: the bound pattern in scripts/vmLiveStopwatchTimingValidation.js');
 
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-shared-contract-'));
     try {
@@ -108,9 +140,14 @@ describe('mprr shared contract fixture (TEST-UNIT-143)', () => {
             .replace('with one `1.10` capacity safety factor over that horizon, ', '')
         );
       }
+      // Keep only the requirement-wording bindings; this temporary root holds no implementation sources.
       const withoutSources = freshCopy();
-      for (const constant of Object.values(withoutSources.constants)) {
-        delete constant.boundTo;
+      for (const [name, constant] of Object.entries(withoutSources.constants)) {
+        if ((constant as Record<string, unknown>).requirementText === undefined) {
+          delete withoutSources.constants[name];
+        } else {
+          delete constant.boundTo;
+        }
       }
       const textDrift = sharedContract.checkSharedContractBindings(
         sharedContract.validateSharedContract(withoutSources),
