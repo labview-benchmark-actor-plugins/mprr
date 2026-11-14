@@ -5,7 +5,9 @@ const path = require('node:path');
 
 const repoRoot = path.resolve(__dirname, '..');
 const defaultSharedContractPath = path.join(repoRoot, 'contracts', 'mprr-shared-contract.v1.json');
+const defaultBindingsPath = path.join(repoRoot, 'contracts', 'mprr-shared-contract.bindings.json');
 const expectedSchemaVersion = 'mprr-shared-contract-v1';
+const expectedBindingsSchemaVersion = 'mprr-shared-contract-bindings-v1';
 const fieldTypeBytes = Object.freeze({ u8: 1, u16: 2, u32: 4, u64: 8 });
 const requirementIdPattern = /^MPRR-REQ-\d{3}$/;
 const canonicalIdPattern = /^mprr\/[a-z0-9-]+@\d+$/;
@@ -36,6 +38,7 @@ function requireStringArray(value, label) {
   return value;
 }
 
+// The published contract carries values only; verification bindings stay in the private bindings file.
 function validateConstant(name, constant) {
   if (!constant || typeof constant !== 'object' || Array.isArray(constant)) {
     fail(`constants.${name} must be one object.`);
@@ -47,27 +50,62 @@ function validateConstant(name, constant) {
   if (!requirementIdPattern.test(constant.requirement ?? '')) {
     fail(`constants.${name}.requirement must be one MPRR-REQ-### identifier.`);
   }
-  if (constant.requirementText !== undefined) {
-    requireString(constant.requirementText, `constants.${name}.requirementText`);
+  for (const privateKey of ['boundTo', 'requirementText']) {
+    if (privateKey in constant) {
+      fail(`constants.${name}.${privateKey} belongs in the bindings file, not in the published contract.`);
+    }
   }
-  if ((constant.boundTo ?? []).length === 0 && constant.requirementText === undefined) {
+}
+
+function validateBinding(name, binding) {
+  if (!binding || typeof binding !== 'object' || Array.isArray(binding)) {
+    fail(`bindings for ${name} must be one object.`);
+  }
+  if (binding.requirementText !== undefined) {
+    requireString(binding.requirementText, `bindings for ${name}: requirementText`);
+  }
+  if ((binding.boundTo ?? []).length === 0 && binding.requirementText === undefined) {
     fail(`constants.${name} must be bound to an implementation source, to requirement wording, or to both.`);
   }
-  for (const [index, binding] of (constant.boundTo ?? []).entries()) {
-    requireString(binding?.path, `constants.${name}.boundTo[${index}].path`);
-    requireString(binding?.pattern, `constants.${name}.boundTo[${index}].pattern`);
-    if (path.isAbsolute(binding.path) || binding.path.split(/[\\/]/).includes('..')) {
+  for (const [index, sourceBinding] of (binding.boundTo ?? []).entries()) {
+    requireString(sourceBinding?.path, `constants.${name}.boundTo[${index}].path`);
+    requireString(sourceBinding?.pattern, `constants.${name}.boundTo[${index}].pattern`);
+    if (path.isAbsolute(sourceBinding.path) || sourceBinding.path.split(/[\\/]/).includes('..')) {
       fail(`constants.${name}.boundTo[${index}].path must stay inside the repository.`);
     }
     // The pattern must enclose its number between an identifier-and-operator prefix and a closing token, so a
     // source edit that extends the number on either side (145_000, 5.05, 45_000 * 2) no longer matches it.
-    const matches = [...binding.pattern.matchAll(numericTokenPattern)];
+    const matches = [...sourceBinding.pattern.matchAll(numericTokenPattern)];
     if (matches.length !== 1
-      || !operatorBeforeNumber.test(binding.pattern.slice(0, matches[0].index))
-      || !closingAfterNumber.test(binding.pattern.slice(matches[0].index + matches[0][0].length))) {
+      || !operatorBeforeNumber.test(sourceBinding.pattern.slice(0, matches[0].index))
+      || !closingAfterNumber.test(sourceBinding.pattern.slice(matches[0].index + matches[0][0].length))) {
       fail(`constants.${name}.boundTo[${index}].pattern must carry exactly one number, preceded by an identifier and an operator and followed by ; , ) } ] && or ||.`);
     }
   }
+}
+
+// Every published constant has exactly one bindings entry, and every bindings entry names a published constant.
+function validateSharedContractBindings(payload, contract) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    fail('bindings root must be one JSON object.');
+  }
+  if (payload.schemaVersion !== expectedBindingsSchemaVersion) {
+    fail(`bindings schemaVersion must be ${expectedBindingsSchemaVersion}, got ${payload.schemaVersion ?? 'unknown'}.`);
+  }
+  const published = Object.keys(contract.constants ?? {});
+  const bound = Object.keys(payload.constants ?? {});
+  const unbound = published.filter((name) => !bound.includes(name));
+  const unknown = bound.filter((name) => !published.includes(name));
+  if (unbound.length > 0) {
+    fail(`constants without bindings: ${unbound.join(', ')}.`);
+  }
+  if (unknown.length > 0) {
+    fail(`bindings for constants the contract does not publish: ${unknown.join(', ')}.`);
+  }
+  for (const name of published) {
+    validateBinding(name, payload.constants[name]);
+  }
+  return payload;
 }
 
 function validateBinaryRecord(contract) {
@@ -185,6 +223,14 @@ function validateSharedContract(payload) {
   return payload;
 }
 
+function readJson(filePath) {
+  return JSON.parse(fs.readFileSync(path.resolve(filePath), 'utf8').replace(/^\uFEFF/, ''));
+}
+
+function loadSharedContractBindings(contract, bindingsPath = defaultBindingsPath) {
+  return validateSharedContractBindings(readJson(bindingsPath), contract);
+}
+
 function loadSharedContract(contractPath = defaultSharedContractPath) {
   const raw = fs.readFileSync(path.resolve(contractPath), 'utf8').replace(/^\uFEFF/, '');
   return validateSharedContract(JSON.parse(raw));
@@ -233,14 +279,15 @@ function findRequirementRow(text, requirementId) {
 }
 
 // Every disagreement between the fixture, the implementation sources, and the requirement text.
-function checkSharedContractBindings(contract, root = repoRoot) {
+function checkSharedContractBindings(contract, bindings, root = repoRoot) {
   const mismatches = [];
   const requirementSources = ['docs/requirements/srs.md', 'docs/requirements/rtm.csv'].map((relativePath) => ({
     relativePath,
     text: fs.readFileSync(path.join(root, relativePath), 'utf8')
   }));
 
-  for (const [name, constant] of Object.entries(contract.constants)) {
+  for (const [name, published] of Object.entries(contract.constants)) {
+    const constant = { ...published, ...bindings.constants[name] };
     for (const binding of constant.boundTo ?? []) {
       const sourcePath = path.join(root, binding.path);
       if (!fs.existsSync(sourcePath)) {
@@ -276,7 +323,8 @@ function checkSharedContractBindings(contract, root = repoRoot) {
 if (require.main === module) {
   try {
     const contract = loadSharedContract(process.argv[2] ?? defaultSharedContractPath);
-    const mismatches = checkSharedContractBindings(contract);
+    const bindings = loadSharedContractBindings(contract, process.argv[3] ?? defaultBindingsPath);
+    const mismatches = checkSharedContractBindings(contract, bindings);
     if (mismatches.length > 0) {
       process.stderr.write(`${mismatches.join('\n')}\n`);
       process.exit(1);
@@ -290,9 +338,13 @@ if (require.main === module) {
 
 module.exports = {
   checkSharedContractBindings,
+  defaultBindingsPath,
   defaultSharedContractPath,
+  expectedBindingsSchemaVersion,
   expectedSchemaVersion,
   loadSharedContract,
+  loadSharedContractBindings,
   resolveContractId,
-  validateSharedContract
+  validateSharedContract,
+  validateSharedContractBindings
 };

@@ -1077,8 +1077,9 @@ The successor-runtime implementation verification package is anchored to
   `virtualbox-vm-guest-ready-from-zero` attempt with explicit authority-floor
   classification and synchronized graph-and-image evidence
 - `TEST-UNIT-143`: run `tests/unit/sharedContractFixture.test.ts` and prove the
-  shared contract fixture validates, agrees with the governing requirement text
-  and the bound implementation sources, keeps the downstream identifiers as
+  shared contract fixture validates, carries no verification bindings, agrees
+  through the unpublished bindings file with the governing requirement text and
+  the bound implementation sources, keeps the downstream identifiers as
   aliases of the canonical identifiers, and rejects a broken packet layout, a
   repeated identifier, a fail-open version rule, and drifted values
 - `TEST-UNIT-144`: run `tests/unit/lineEndingsAttributes.test.ts` and prove every

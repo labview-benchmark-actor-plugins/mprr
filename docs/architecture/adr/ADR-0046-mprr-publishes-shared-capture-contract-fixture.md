@@ -33,7 +33,8 @@ one reference fixture that downstream projects gate against.
   the three-block horizon, the `1 percent` and `5 percent` block-boundary
   limits, the `1.10` admission capacity safety factor, and the default and
   minimum ring capacities;
-- for each constant, the governing requirement and at least one binding: the
+- for each constant, the governing requirement, and, in the private bindings
+  file described below, at least one binding: the
   requirement wording that states the value, the source pattern in this
   repository that implements it, or both. The timing tick rate and the ring
   capacities are bound to sources only, because no requirement states them.
@@ -63,8 +64,18 @@ Evolution rules:
   aliases are never removed within a major version, so records that are
   already sealed stay valid.
 
-Downstream projects vendor the fixture from a tagged `mprr` release, record the
-tag and the fixture's SHA-256, and gate their own implementations against it.
+Publication boundary (`v0.1.1`): `mprr` is private, and some downstream
+projects are public. The published contract therefore carries only values,
+units, requirement identifiers and wire shapes. The verification bindings
+(requirement wording and implementation source patterns) live in
+`contracts/mprr-shared-contract.bindings.json`, which is never vendored.
+The validator rejects a published contract that carries `boundTo` or
+`requirementText`, and requires the bindings file to cover exactly the
+published constants.
+
+Downstream projects vendor only the contract file from a tagged `mprr` release,
+record the tag and the file's SHA-256, and gate their own implementations
+against it.
 The implementations stay downstream and dependency-free. Only the contract
 comes from `mprr`.
 
