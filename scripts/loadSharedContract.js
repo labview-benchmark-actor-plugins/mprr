@@ -11,6 +11,7 @@ const requirementIdPattern = /^MPRR-REQ-\d{3}$/;
 const canonicalIdPattern = /^mprr\/[a-z0-9-]+@\d+$/;
 const numericTokenPattern = /(?<![\w.])\d[\d_]*(?:\.\d+)?(?![\w.])/g;
 const closingAfterNumber = /^\s*(?:[;,)\]}]|&&|\|\|)/;
+const operatorBeforeNumber = /[A-Za-z_][\s\S]*[=<>*\/+:(,-]\s*$/;
 
 function fail(message) {
   throw new Error(`Shared contract: ${message}`);
@@ -57,11 +58,13 @@ function validateConstant(name, constant) {
     if (path.isAbsolute(binding.path) || binding.path.split(/[\\/]/).includes('..')) {
       fail(`constants.${name}.boundTo[${index}].path must stay inside the repository.`);
     }
-    // The pattern must close the expression after its number, so a source edit that extends the number
-    // (5.05, 45_000 * 2, 58_000_000) no longer matches it.
+    // The pattern must enclose its number between an identifier-and-operator prefix and a closing token, so a
+    // source edit that extends the number on either side (145_000, 5.05, 45_000 * 2) no longer matches it.
     const matches = [...binding.pattern.matchAll(numericTokenPattern)];
-    if (matches.length !== 1 || !closingAfterNumber.test(binding.pattern.slice(matches[0].index + matches[0][0].length))) {
-      fail(`constants.${name}.boundTo[${index}].pattern must carry exactly one number followed by ; , ) } ] && or ||.`);
+    if (matches.length !== 1
+      || !operatorBeforeNumber.test(binding.pattern.slice(0, matches[0].index))
+      || !closingAfterNumber.test(binding.pattern.slice(matches[0].index + matches[0][0].length))) {
+      fail(`constants.${name}.boundTo[${index}].pattern must carry exactly one number, preceded by an identifier and an operator and followed by ; , ) } ] && or ||.`);
     }
   }
 }

@@ -105,6 +105,10 @@ describe('mprr shared contract fixture (TEST-UNIT-143)', () => {
     unclosed.constants.defaultRingCapacityBytes.boundTo![1].pattern = 'configuredCapacityBytes: 58_000';
     expect(() => sharedContract.validateSharedContract(unclosed)).toThrow(/followed by/);
 
+    const unprefixed = freshCopy();
+    unprefixed.constants.defaultBlockDurationMilliseconds.boundTo![0].pattern = '45_000;';
+    expect(() => sharedContract.validateSharedContract(unprefixed)).toThrow(/preceded by an identifier and an operator/);
+
     const escaping = freshCopy();
     escaping.constants.defaultRingCapacityBytes.boundTo![0].path = '../outside.cs';
     expect(() => sharedContract.validateSharedContract(escaping)).toThrow(/inside the repository/);
