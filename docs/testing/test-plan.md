@@ -1081,3 +1081,6 @@ The successor-runtime implementation verification package is anchored to
   and the bound implementation sources, keeps the downstream identifiers as
   aliases of the canonical identifiers, and rejects a broken packet layout, a
   repeated identifier, a fail-open version rule, and drifted values
+- `TEST-UNIT-144`: run `tests/unit/lineEndingsAttributes.test.ts` and prove every
+  tracked shell or shebang script resolves to `eol=lf` through `git check-attr`,
+  and no tracked text file is stored with CRLF or mixed line endings

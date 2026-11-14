@@ -1,1 +1,6 @@
+# Check out text with LF on every platform: shell scripts run in Linux containers and VMs, and a CRLF
+# checkout breaks their shebang lines (MPRR-REQ-183).
+* text=auto eol=lf
+*.png binary
+*.pdf binary
 fixtures/windows-zero-copy-packet-harness-playback-corpora/** text eol=lf
