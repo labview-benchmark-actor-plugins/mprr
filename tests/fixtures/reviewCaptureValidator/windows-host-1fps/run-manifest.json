@@ -1,0 +1,53 @@
+{
+  "schemaVersion": "review-capture-benchmark-run-v1",
+  "runId": "windows-host-1fps",
+  "attemptId": "benchmark-attempt-windows-host-1fps",
+  "surfaceId": "windows-host-stopwatch-primary-monitor",
+  "validationSinkId": "review-capture-validator-container-v1",
+  "targetFps": 1,
+  "sampleStartedAtUtc": "2026-04-09T00:00:00Z",
+  "errorBounds": {
+    "maximumMeanAbsoluteIntervalErrorMilliseconds": 10,
+    "maximumAbsoluteIntervalErrorMilliseconds": 15,
+    "maximumEstimatedDroppedFrames": 0
+  },
+  "handshakeAnnotations": [
+    {
+      "cycleId": "cycle-001",
+      "edge": "intent-valid",
+      "relativeMilliseconds": 250
+    },
+    {
+      "cycleId": "cycle-001",
+      "edge": "path-ready",
+      "relativeMilliseconds": 500
+    },
+    {
+      "cycleId": "cycle-001",
+      "edge": "result-valid",
+      "relativeMilliseconds": 1500
+    },
+    {
+      "cycleId": "cycle-001",
+      "edge": "commit-acknowledged",
+      "relativeMilliseconds": 1750
+    }
+  ],
+  "frames": [
+    {
+      "index": 0,
+      "relativeMilliseconds": 0,
+      "imagePath": "frames/frame-0000.png"
+    },
+    {
+      "index": 1,
+      "relativeMilliseconds": 1004,
+      "imagePath": "frames/frame-0001.png"
+    },
+    {
+      "index": 2,
+      "relativeMilliseconds": 2000,
+      "imagePath": "frames/frame-0002.png"
+    }
+  ]
+}

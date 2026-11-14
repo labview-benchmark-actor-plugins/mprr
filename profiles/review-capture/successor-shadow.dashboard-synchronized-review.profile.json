@@ -1,0 +1,36 @@
+{
+  "schemaVersion": "mprr-successor-shadow-dashboard-synchronized-review-profile-v1",
+  "profileId": "successor-shadow-dashboard-synchronized-review-v1",
+  "profileDescription": "Governed sealed-only synchronized review surface profile for successor shadow dashboard navigation.",
+  "dashboardBoundary": {
+    "hostPlatform": "windows-workstation-local",
+    "consumerMode": "sealed-only",
+    "reviewMode": "read-only-local-dashboard",
+    "mutatesRetainedAttemptArtifactsInPlace": false,
+    "artifactRootSelectionMode": "single-root-path"
+  },
+  "synchronizedSurface": {
+    "surfaceMode": "local-static-html-synchronized-review",
+    "graphMetricField": "cpuUsagePercent",
+    "graphSelectionMode": "click-selects-timepoint",
+    "timestampNavigationMode": "vertical-slider-scrubs-timepoint",
+    "requireSameSegmentContext": true,
+    "showScreenshotFallbackPreview": true
+  },
+  "outputContract": {
+    "receiptFileName": "successor-shadow-dashboard-synchronized-review-receipt.json",
+    "retainedProfileFileName": "successor-shadow-dashboard-synchronized-review-profile.json",
+    "surfaceContractFileName": "successor-shadow-dashboard-synchronized-review.contract.json",
+    "surfaceStateFileName": "successor-shadow-dashboard-synchronized-review-state.json",
+    "surfaceHtmlFileName": "index.html",
+    "windowsShellDirectoryName": "windows-shell",
+    "packetDerivedImagesDirectoryName": "packet-derived-images"
+  },
+  "sourceRequirements": {
+    "requiredShellRequirement": "MPRR-REQ-174",
+    "requiredTimepointRequirement": "MPRR-REQ-173",
+    "requiredAdrs": [
+      "ADR-0044"
+    ]
+  }
+}

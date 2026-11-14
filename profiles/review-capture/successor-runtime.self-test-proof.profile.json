@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "mprr-successor-runtime-self-test-proof-profile-v1",
+  "profileId": "successor-runtime-self-test-proof-v1",
+  "profileDescription": "Governed machine-characterization proof for sealed feedback lag and successor runtime contract drift on the self-test surface.",
+  "outputContract": {
+    "receiptFileName": "successor-runtime-self-test-proof-receipt.json",
+    "retainedProfileFileName": "successor-runtime-self-test-proof-profile.json",
+    "characterizationFileName": "successor-runtime-feedback-lag-characterization.json"
+  },
+  "feedbackBudget": {
+    "maxFeedbackLagSeconds": 10,
+    "characterizationBasis": "published-readable-receipt-to-packet-derived-image-proof"
+  },
+  "contractExpectations": {
+    "requiredPublicationState": "published-readable",
+    "requiredWriterReceiptType": "published-readable-receipt",
+    "requiredReaderEvidenceType": "read-position",
+    "requiredImageReconstructionMode": "byte-equivalent",
+    "requiredPacketFamilyEmissionStatus": "packet-families-emitted",
+    "requiredSharedSegmentIdentityField": "segmentId",
+    "requiredRuntimeMode": "successor-experimental",
+    "requiredActivationMode": "explicit-opt-in-only",
+    "requiredGovernedTransportSchemaId": "1.0",
+    "requiredSuccessorExperimentalSchemaId": "successor-feedback-experimental-v1",
+    "requiredPhaseModel": "4-phase",
+    "requiredTargetSegmentDurationSeconds": 10,
+    "minimumRetainedSegmentCount": 2,
+    "requireSameSegmentCrossCheck": true,
+    "requireByteEquivalent": true
+  }
+}

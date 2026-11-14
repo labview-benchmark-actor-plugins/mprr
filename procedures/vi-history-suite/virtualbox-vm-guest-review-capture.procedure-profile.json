@@ -1,0 +1,34 @@
+{
+  "schemaVersion": "mprr-procedure-profile-v1",
+  "procedureId": "vi-history-suite.virtualbox-vm-guest-review-capture",
+  "procedureLabel": "VI History Suite VirtualBox VM guest review-capture lane",
+  "procedureKind": "virtualbox-vm-guest-review-capture",
+  "description": "Explicit vi-history-suite VirtualBox VM guest review-capture start/stop lane that requires Ubuntu guest readiness and the installed vi-history-suite extension before capture starts.",
+  "fixtureId": "vi-history-suite",
+  "fixtureProfilePath": "fixtures/vi-history-suite.fixture-profile.json",
+  "attemptIdPrefix": "vihs-vm-guest-capture",
+  "requiresLowerLayerSelfTestGate": true,
+  "supportedPhases": [
+    "start",
+    "stop"
+  ],
+  "defaults": {
+    "targetFps": 12,
+    "stopReason": "attempt-sealed",
+    "stopWaitMs": 300000,
+    "vmProfileId": "ubuntu-24.04-lts-desktop-amd64",
+    "vmName": "vi-history-suite-ubuntu-24.04.4"
+  },
+  "guestPrerequisites": {
+    "guestPlatformId": "virtualbox-ubuntu-24.04.4-desktop",
+    "vmProfileId": "ubuntu-24.04-lts-desktop-amd64",
+    "vmName": "vi-history-suite-ubuntu-24.04.4",
+    "installedExtensionId": "svelderrainruiz.vi-history-suite",
+    "readinessReceiptSchema": "virtualbox-vm-guest-ready-receipt-v1"
+  },
+  "operatorWorkflow": {
+    "canonicalLiveTarget": "windows-primary-laptop-screen",
+    "operatorObservationSurface": "secondary-monitor",
+    "requiresSecondaryMonitorForObservation": true
+  }
+}

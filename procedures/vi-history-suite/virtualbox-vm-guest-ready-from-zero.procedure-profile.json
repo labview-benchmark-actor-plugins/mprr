@@ -1,0 +1,42 @@
+{
+  "schemaVersion": "mprr-procedure-profile-v1",
+  "procedureId": "vi-history-suite.virtualbox-vm-guest-ready-from-zero",
+  "procedureLabel": "VI History Suite VirtualBox VM guest ready-from-zero lane",
+  "procedureKind": "virtualbox-vm-guest-ready-from-zero",
+  "description": "Zero-lineage vi-history-suite VirtualBox VM guest ready lane that creates a fresh Ubuntu VM shell, prepares the guest with VS Code plus the published Marketplace extension, and retains authoritative guest-ready evidence or destroys the poisoned lineage.",
+  "fixtureId": "vi-history-suite",
+  "fixtureProfilePath": "fixtures/vi-history-suite.fixture-profile.json",
+  "attemptIdPrefix": "vihs-vm-guest-ready-from-zero",
+  "defaults": {
+    "targetFps": 12,
+    "vmProfileId": "ubuntu-24.04-lts-desktop-amd64",
+    "vmName": "vi-history-suite-ubuntu-24.04.4",
+    "seedPort": 3080,
+    "guestHost": "10.0.2.2",
+    "guestPasswordFile": "/mnt/c/Users/sveld/.codex/.sandbox-secrets/vihs-linux-vm-rebuild-password.txt",
+    "waitTimeoutMs": 7200000,
+    "pollIntervalMs": 15000,
+    "installTimeoutMs": 1800000
+  },
+  "zeroLineageReady": {
+    "guestPlatformId": "virtualbox-ubuntu-24.04.4-desktop",
+    "installedExtensionId": "svelderrainruiz.vi-history-suite",
+    "kickoffProcedureProfilePath": "procedures/vi-history-suite/virtualbox-vm-guest-kickoff.procedure-profile.json",
+    "preparationProcedureProfilePath": "procedures/vi-history-suite/virtualbox-vm-guest-preparation.procedure-profile.json"
+  },
+  "operatorWorkflow": {
+    "canonicalLiveTarget": "windows-primary-laptop-screen",
+    "operatorObservationSurface": "secondary-monitor",
+    "requiresSecondaryMonitorForObservation": true,
+    "operatorControl": {
+      "requireStartGateBeforeKickoff": true,
+      "countdownSeconds": 5,
+      "startAcceptanceTimeoutMs": 7200000,
+      "surfaceReadyTimeoutMs": 15000,
+      "heartbeatStaleAfterMs": 5000,
+      "targetMonitorControlId": "target-monitor-start-control",
+      "offTargetStopControlId": "off-target-stop-control",
+      "emergencyAbortHotkey": "Ctrl+Shift+F12"
+    }
+  }
+}

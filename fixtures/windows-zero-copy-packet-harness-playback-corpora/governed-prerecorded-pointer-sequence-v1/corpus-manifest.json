@@ -1,0 +1,211 @@
+{
+  "schemaVersion": "mprr-windows-zero-copy-packet-harness-playback-corpus-v1",
+  "corpusId": "governed-prerecorded-pointer-sequence-v1",
+  "description": "Governed prerecorded payload corpus aligned to the four packet-harness generator scenarios.",
+  "payloadEncoding": "utf8-text",
+  "hashAlgorithm": "sha256",
+  "governingRequirement": "MPRR-REQ-117",
+  "governingAdr": "ADR-0032",
+  "scenarios": [
+    {
+      "scenarioId": "warmup-current-plus-next",
+      "frames": [
+        {
+          "frameOrdinal": 1,
+          "expectedLogicalBlockId": 0,
+          "expectedOffsetMilliseconds": 5000,
+          "expectedTriggerEventId": null,
+          "triggerText": null,
+          "payloadPath": "payloads/warmup-01.txt",
+          "payloadBytes": 111,
+          "payloadSha256": "fbeb642cca7521fc59d51aa9ce07dcd8454a2f47d5dca8e2314981e3825ceb9f"
+        },
+        {
+          "frameOrdinal": 2,
+          "expectedLogicalBlockId": 0,
+          "expectedOffsetMilliseconds": 22000,
+          "expectedTriggerEventId": "warmup-trigger",
+          "triggerText": "playback-warmup-trigger-anchor",
+          "payloadPath": "payloads/warmup-02.txt",
+          "payloadBytes": 126,
+          "payloadSha256": "692a431b0ecbb6302b77399a862f0a581e12e0863b5da1d32cbd8c4890e099b9"
+        },
+        {
+          "frameOrdinal": 3,
+          "expectedLogicalBlockId": 1,
+          "expectedOffsetMilliseconds": 8000,
+          "expectedTriggerEventId": null,
+          "triggerText": null,
+          "payloadPath": "payloads/warmup-03.txt",
+          "payloadBytes": 136,
+          "payloadSha256": "9014f726529d8229f9d36180c4e7b421cf3c5a1ba9e47eda5b81804c4b7f85fd"
+        },
+        {
+          "frameOrdinal": 4,
+          "expectedLogicalBlockId": 1,
+          "expectedOffsetMilliseconds": 28000,
+          "expectedTriggerEventId": null,
+          "triggerText": null,
+          "payloadPath": "payloads/warmup-04.txt",
+          "payloadBytes": 122,
+          "payloadSha256": "a29d34a1cc4d79f2a5d6a99f8d33757252ebdd24ca07fa8c3d7d399d030fc4fd"
+        }
+      ]
+    },
+    {
+      "scenarioId": "steady-state-current-plus-next",
+      "frames": [
+        {
+          "frameOrdinal": 1,
+          "expectedLogicalBlockId": 1,
+          "expectedOffsetMilliseconds": 5000,
+          "expectedTriggerEventId": null,
+          "triggerText": null,
+          "payloadPath": "payloads/steady-01.txt",
+          "payloadBytes": 124,
+          "payloadSha256": "a4886a0fa0778957f30f784a33d93a57369f5e2532c5f78b4cd7c33965d8bf88"
+        },
+        {
+          "frameOrdinal": 2,
+          "expectedLogicalBlockId": 2,
+          "expectedOffsetMilliseconds": 6000,
+          "expectedTriggerEventId": null,
+          "triggerText": null,
+          "payloadPath": "payloads/steady-02.txt",
+          "payloadBytes": 125,
+          "payloadSha256": "2a8f60afc607466187df3b6bfd32c4ae2a49b0b968c4c59d71630d13b8b9ce0b"
+        },
+        {
+          "frameOrdinal": 3,
+          "expectedLogicalBlockId": 2,
+          "expectedOffsetMilliseconds": 22500,
+          "expectedTriggerEventId": "steady-state-trigger",
+          "triggerText": "playback-steady-state-trigger-drag",
+          "payloadPath": "payloads/steady-03.txt",
+          "payloadBytes": 125,
+          "payloadSha256": "a4e46a37de957e7de6db062c590e5e6eb1d1032b677a2d08b3010da38d126f8a"
+        },
+        {
+          "frameOrdinal": 4,
+          "expectedLogicalBlockId": 2,
+          "expectedOffsetMilliseconds": 33000,
+          "expectedTriggerEventId": null,
+          "triggerText": null,
+          "payloadPath": "payloads/steady-04.txt",
+          "payloadBytes": 133,
+          "payloadSha256": "2c82a2f1ec426df6417059bd4b549aa6feae50782d573f03613268e9d3bb255c"
+        },
+        {
+          "frameOrdinal": 5,
+          "expectedLogicalBlockId": 3,
+          "expectedOffsetMilliseconds": 10000,
+          "expectedTriggerEventId": null,
+          "triggerText": null,
+          "payloadPath": "payloads/steady-05.txt",
+          "payloadBytes": 128,
+          "payloadSha256": "d743c46486310a1bb2aa578b053a8eb943622ca003edfb39896fe7f9040755a0"
+        }
+      ]
+    },
+    {
+      "scenarioId": "late-steady-state-current-plus-next",
+      "frames": [
+        {
+          "frameOrdinal": 1,
+          "expectedLogicalBlockId": 4,
+          "expectedOffsetMilliseconds": 4000,
+          "expectedTriggerEventId": null,
+          "triggerText": null,
+          "payloadPath": "payloads/late-01.txt",
+          "payloadBytes": 123,
+          "payloadSha256": "51475da3cf8549b2844e63c9f9ae8058f803c93f245b47015890f1d168086e09"
+        },
+        {
+          "frameOrdinal": 2,
+          "expectedLogicalBlockId": 5,
+          "expectedOffsetMilliseconds": 6000,
+          "expectedTriggerEventId": null,
+          "triggerText": null,
+          "payloadPath": "payloads/late-02.txt",
+          "payloadBytes": 127,
+          "payloadSha256": "25058cf3fd57816d95ed6e6b125f2dbf44d0da3b9ca3d170ecf6bb3c92850f15"
+        },
+        {
+          "frameOrdinal": 3,
+          "expectedLogicalBlockId": 5,
+          "expectedOffsetMilliseconds": 43000,
+          "expectedTriggerEventId": "late-steady-state-trigger",
+          "triggerText": "playback-late-steady-state-trigger-tail",
+          "payloadPath": "payloads/late-03.txt",
+          "payloadBytes": 127,
+          "payloadSha256": "3bd55ba23772b55432facb3f32ac5bc1d47ccf56102533dbeaee080ff81beeae"
+        },
+        {
+          "frameOrdinal": 4,
+          "expectedLogicalBlockId": 5,
+          "expectedOffsetMilliseconds": 44200,
+          "expectedTriggerEventId": null,
+          "triggerText": null,
+          "payloadPath": "payloads/late-04.txt",
+          "payloadBytes": 126,
+          "payloadSha256": "758ffab11eceb3707981f6c9a5a55a43b501d0abd6f8eb017d286ba8956bf16f"
+        },
+        {
+          "frameOrdinal": 5,
+          "expectedLogicalBlockId": 6,
+          "expectedOffsetMilliseconds": 9000,
+          "expectedTriggerEventId": null,
+          "triggerText": null,
+          "payloadPath": "payloads/late-05.txt",
+          "payloadBytes": 124,
+          "payloadSha256": "95e902e1c0e86870c29785e5141584c5424c3773642e540bed688ed4074cefeb"
+        }
+      ]
+    },
+    {
+      "scenarioId": "boundary-crossing-current-plus-next",
+      "frames": [
+        {
+          "frameOrdinal": 1,
+          "expectedLogicalBlockId": 6,
+          "expectedOffsetMilliseconds": 4000,
+          "expectedTriggerEventId": null,
+          "triggerText": null,
+          "payloadPath": "payloads/boundary-01.txt",
+          "payloadBytes": 121,
+          "payloadSha256": "bf8129382b64dd333511612f00594ad868a5802679ea21c111d79f81638ac818"
+        },
+        {
+          "frameOrdinal": 2,
+          "expectedLogicalBlockId": 7,
+          "expectedOffsetMilliseconds": 44900,
+          "expectedTriggerEventId": "boundary-crossing-trigger",
+          "triggerText": "playback-boundary-crossing-trigger-rollover",
+          "payloadPath": "payloads/boundary-02.txt",
+          "payloadBytes": 137,
+          "payloadSha256": "6ccb38bc1e7e0aec42ca2b032e6c10c7284e8ed307f77385145da42f4162fc44"
+        },
+        {
+          "frameOrdinal": 3,
+          "expectedLogicalBlockId": 8,
+          "expectedOffsetMilliseconds": 200,
+          "expectedTriggerEventId": null,
+          "triggerText": null,
+          "payloadPath": "payloads/boundary-03.txt",
+          "payloadBytes": 138,
+          "payloadSha256": "e64e4dab89223280462ec531dd8d3e8193a9f060f3e1c3733d11019f9341931d"
+        },
+        {
+          "frameOrdinal": 4,
+          "expectedLogicalBlockId": 8,
+          "expectedOffsetMilliseconds": 7500,
+          "expectedTriggerEventId": null,
+          "triggerText": null,
+          "payloadPath": "payloads/boundary-04.txt",
+          "payloadBytes": 121,
+          "payloadSha256": "2ae3fbb2f986b97d45c424f268c39ab02209839aac5d896d52ea18d874d25f6c"
+        }
+      ]
+    }
+  ]
+}

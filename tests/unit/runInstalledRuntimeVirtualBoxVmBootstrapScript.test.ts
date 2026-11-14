@@ -1,0 +1,141 @@
+import * as path from 'node:path';
+
+import { describe, expect, it } from 'vitest';
+
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const {
+  parseArgs,
+  resolveEffectiveOptions,
+  resolveIsoSurface,
+  runBootstrap
+} = require('../../scripts/runInstalledRuntimeVirtualBoxVmBootstrap.js');
+
+describe('runInstalledRuntimeVirtualBoxVmBootstrap script', () => {
+  it('prefers D over E for the governed basefolder and resolves the canonical ISO surface', async () => {
+    const options = resolveEffectiveOptions(parseArgs([]), {
+      existsSyncImpl: (candidatePath: string) =>
+        candidatePath === '/mnt/d/VirtualBox VMs' || candidatePath === '/mnt/d/ubuntu-24.04.4-desktop-amd64.iso'
+    });
+
+    expect(options.basefolder).toBe('D:\\VirtualBox VMs');
+
+    const isoSurface = await resolveIsoSurface(options, {
+      existsSyncImpl: (candidatePath: string) => candidatePath === '/mnt/d/ubuntu-24.04.4-desktop-amd64.iso',
+      hashFileImpl: async () => '3a4c9877b483ab46d7c3fbe165a0db275e1ae3cfe56a5657e5a47c2f99a99d1e'
+    });
+
+    expect(isoSurface.exists).toBe(true);
+    expect(isoSurface.resolvedPath).toBe('/mnt/d/ubuntu-24.04.4-desktop-amd64.iso');
+    expect(isoSurface.actualSha256).toBe(
+      '3a4c9877b483ab46d7c3fbe165a0db275e1ae3cfe56a5657e5a47c2f99a99d1e'
+    );
+  });
+
+  it('creates a governed VM shell, attaches the pinned ISO, and requests Guest Additions by default for unattended dry-run', async () => {
+    const commandLog: Array<string[]> = [];
+    const options = parseArgs(['--vm-name', 'attempt-vm', '--unattended-dry-run', '--user-password', 'secret']);
+
+    const receipt = await runBootstrap(options, {
+      existsSyncImpl: (candidatePath: string) =>
+        candidatePath === '/mnt/d/VirtualBox VMs' ||
+        candidatePath === '/mnt/d/ubuntu-24.04.4-desktop-amd64.iso' ||
+        candidatePath === '/mnt/e/vm/shared',
+      mkdirSyncImpl: () => {},
+      hashFileImpl: async () => '3a4c9877b483ab46d7c3fbe165a0db275e1ae3cfe56a5657e5a47c2f99a99d1e',
+      spawnSyncImpl: (command: string, args: string[]) => {
+        if (args.length === 1 && args[0] === '-v') {
+          return { status: 0, stdout: '7.1.0', stderr: '' };
+        }
+        commandLog.push(args);
+        if (args[0] === 'showvminfo' && commandLog.filter((entry) => entry[0] === 'showvminfo').length === 1) {
+          return { status: 1, stdout: '', stderr: 'Could not find a registered machine named attempt-vm' };
+        }
+        if (args[0] === 'showvminfo') {
+          return {
+            status: 0,
+            stdout: [
+              'name="attempt-vm"',
+              'memory="12288"',
+              'cpus="6"',
+              'graphicscontroller="vmsvga"',
+              '"SATA-1-0"="D:\\ubuntu-24.04.4-desktop-amd64.iso"'
+            ].join('\n'),
+            stderr: ''
+          };
+        }
+        return { status: 0, stdout: '', stderr: '' };
+      }
+    });
+
+    expect(receipt.options.vmName).toBe('attempt-vm');
+    expect(receipt.result.basefolder).toBe('D:\\VirtualBox VMs');
+    expect(receipt.result.vmPaths.diskPath).toBe(
+      'D:\\VirtualBox VMs\\attempt-vm\\disk.vdi'
+    );
+    expect(receipt.result.actions).toContain('Created VM attempt-vm in D:\\VirtualBox VMs.');
+    expect(commandLog.some((entry) => entry[0] === 'createvm')).toBe(true);
+    expect(
+      commandLog.some(
+        (entry) =>
+          entry[0] === 'storageattach' &&
+          entry.includes('--medium') &&
+          entry.includes('D:\\ubuntu-24.04.4-desktop-amd64.iso')
+      )
+    ).toBe(true);
+    const unattendedArgs = commandLog.find(
+      (entry) => entry[0] === 'unattended' && entry[1] === 'install'
+    );
+    expect(unattendedArgs).toBeDefined();
+    expect(unattendedArgs).toContain('--dry-run');
+    expect(unattendedArgs).toContain('--install-additions');
+    expect(unattendedArgs).not.toContain('--no-install-additions');
+    expect(unattendedArgs).toContain('--user-password=secret');
+  });
+
+  it('uses the explicit no-additions opt-out for unattended install with a password file', async () => {
+    const commandLog: Array<string[]> = [];
+    const options = parseArgs([
+      '--vm-name',
+      'attempt-vm',
+      '--unattended-install',
+      '--user-password-file',
+      '/mnt/c/secret.txt',
+      '--no-install-additions'
+    ]);
+
+    await runBootstrap(options, {
+      existsSyncImpl: (candidatePath: string) =>
+        candidatePath === '/mnt/d/VirtualBox VMs' ||
+        candidatePath === '/mnt/d/ubuntu-24.04.4-desktop-amd64.iso',
+      mkdirSyncImpl: () => {},
+      hashFileImpl: async () => '3a4c9877b483ab46d7c3fbe165a0db275e1ae3cfe56a5657e5a47c2f99a99d1e',
+      spawnSyncImpl: (command: string, args: string[]) => {
+        if (command === 'wslpath') {
+          return { status: 0, stdout: 'C:\\secret.txt\n', stderr: '' };
+        }
+        if (args.length === 1 && args[0] === '-v') {
+          return { status: 0, stdout: '7.1.0', stderr: '' };
+        }
+        commandLog.push(args);
+        if (args[0] === 'showvminfo') {
+          return { status: 0, stdout: 'name="attempt-vm"', stderr: '' };
+        }
+        return { status: 0, stdout: '', stderr: '' };
+      }
+    });
+
+    const unattendedArgs = commandLog.find(
+      (entry) => entry[0] === 'unattended' && entry[1] === 'install'
+    );
+    expect(unattendedArgs).toBeDefined();
+    expect(unattendedArgs).toContain('--no-install-additions');
+    expect(unattendedArgs).not.toContain('--install-additions');
+    expect(unattendedArgs).toContain('--user-password-file=C:\\secret.txt');
+  });
+
+  it('rejects unattended modes without an explicit password input', () => {
+    expect(() => parseArgs(['--unattended-install'])).toThrow(
+      'Unattended dry-run/install requires --user-password or --user-password-file.'
+    );
+  });
+});

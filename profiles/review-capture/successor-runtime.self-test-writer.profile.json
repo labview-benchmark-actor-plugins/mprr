@@ -1,0 +1,56 @@
+{
+  "schemaVersion": "mprr-successor-runtime-self-test-writer-profile-v1",
+  "profileId": "successor-runtime-self-test-writer-v1",
+  "profileDescription": "Explicit opt-in successor runtime self-test writer foundation for paired sealed successor segment emission.",
+  "runtimeBoundary": {
+    "runtimeScope": "governed-self-test-only",
+    "activationMode": "explicit-opt-in-only",
+    "defaultRuntimeMode": "governed-v1",
+    "successorRuntimeMode": "successor-experimental",
+    "governedTransportSchemaId": "1.0",
+    "successorExperimentalSchemaId": "successor-feedback-experimental-v1",
+    "mutatesGovernedTransportSchemaInPlace": false
+  },
+  "outputContract": {
+    "outputRoot": "/mnt/e/MPRR/review-capture-self-test-surface/successor-runtime-self-test",
+    "attemptIdPrefix": "mprr-successor-runtime-self-test",
+    "runtimeManifestFileName": "successor-runtime-manifest.json",
+    "retentionManifestFileName": "successor-runtime-retention-manifest.json",
+    "handshakeManifestFileName": "successor-runtime-handshake-manifest.json",
+    "receiptFileName": "successor-runtime-self-test-receipt.json",
+    "retainedProfileFileName": "successor-runtime-self-test-writer-profile.json",
+    "segmentsDirectoryName": "segments",
+    "segmentDirectoryPrefix": "segment-",
+    "evictionReceiptsDirectoryName": "eviction-receipts",
+    "writerPublicationReceiptsDirectoryName": "writer-publication-receipts",
+    "readerEvidenceReceiptsDirectoryName": "reader-evidence-receipts"
+  },
+  "segmentFoundation": {
+    "publicationMode": "sealed-only",
+    "targetSegmentDurationSeconds": 10,
+    "maxFeedbackLagSeconds": 10,
+    "sharedSegmentIdentityField": "segmentId",
+    "shortArtifactFileName": "successor-short.tdms",
+    "longArtifactFileName": "successor-long.tdms",
+    "segmentScreenshotFallbackFileName": "successor-segment-screenshot-fallback.png",
+    "segmentManifestFileName": "successor-segment-manifest.json",
+    "initialSegmentCount": 3,
+    "packetFamilyEmissionStatus": "foundation-only"
+  },
+  "continuousMeasurementRetention": {
+    "segmentationMode": "time-based",
+    "evictionMode": "storage-budget-based",
+    "storageBudgetScope": "successor-artifact-root",
+    "evictionPolicy": "delete-oldest-sealed-segment-first",
+    "storageBudgetBytes": 13200,
+    "minimumRetainedSegmentCount": 2,
+    "requiresEvictionReceipt": true
+  },
+  "sealedPublicationHandshakeRuntime": {
+    "publishedReadableState": "published-readable",
+    "writerReceiptType": "published-readable-receipt",
+    "readerEvidenceType": "read-position",
+    "readerConsumerId": "successor-self-test-reader-v1",
+    "requiresPerSegmentReadEvidence": true
+  }
+}

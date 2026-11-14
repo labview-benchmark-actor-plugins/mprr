@@ -1,0 +1,32 @@
+{
+  "schemaVersion": "mprr-successor-shadow-dashboard-proof-profile-v1",
+  "profileId": "successor-shadow-dashboard-proof-v1",
+  "profileDescription": "Governed real-attempt dashboard proof profile for the first sealed-only successor shadow review package on the Windows workstation.",
+  "outputContract": {
+    "proofDirectoryName": "successor-shadow-dashboard-proof",
+    "receiptFileName": "real-vm-successor-shadow-dashboard-proof.json",
+    "retainedProfileFileName": "successor-shadow-dashboard-proof-profile.json",
+    "characterizationFileName": "successor-shadow-dashboard-proof-characterization.json",
+    "synchronizedReviewDirectoryName": "synchronized-review-surface"
+  },
+  "prerequisiteProof": {
+    "proofDirectoryName": "successor-shadow-adoption-proof",
+    "receiptFileName": "real-vm-successor-shadow-adoption-proof.json"
+  },
+  "contractExpectations": {
+    "requiredAuthorityFloorClassification": "governed-capture-floor-only",
+    "requiredArtifactRootKind": "attempt-output-directory",
+    "requiredReviewMode": "read-only-local-dashboard",
+    "requiredConsumerMode": "sealed-only",
+    "requireShadowPromotionDisabled": true,
+    "requireReadOnlyBoundary": true,
+    "requireSynchronizedGraphAndImageEvidence": true
+  },
+  "sourceRequirements": {
+    "requiredAdoptionProofRequirement": "MPRR-REQ-171",
+    "requiredSynchronizedReviewRequirement": "MPRR-REQ-175",
+    "requiredAdrs": [
+      "ADR-0044"
+    ]
+  }
+}

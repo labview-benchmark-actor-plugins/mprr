@@ -1,0 +1,36 @@
+{
+  "schemaVersion": "mprr-successor-shadow-live-tail-timepoint-stream-resolver-profile-v1",
+  "profileId": "successor-shadow-live-tail-timepoint-stream-resolver-v1",
+  "profileDescription": "Governed advisory live-tail timepoint stream resolver profile for successor shadow dashboard review on the Windows workstation.",
+  "resolverBoundary": {
+    "hostPlatform": "windows-workstation-local",
+    "consumerMode": "live-tail-advisory",
+    "reviewMode": "advisory-live-dashboard",
+    "attemptScope": "single-attempt-root-only",
+    "unrelatedAttemptRescanPolicy": "forbidden",
+    "mutatesRetainedAttemptArtifactsInPlace": false
+  },
+  "streamContract": {
+    "requiredPublicationState": "published-readable",
+    "longPacketKind": "frame-payload",
+    "frameStartPacketKind": "frame-start",
+    "frameStartMetricField": "cpuUsagePercent",
+    "requireSameSegmentContext": true,
+    "requirePacketDerivedImages": true,
+    "requireScreenshotFallback": true
+  },
+  "outputContract": {
+    "receiptFileName": "successor-shadow-live-tail-timepoint-stream-resolver-receipt.json",
+    "retainedProfileFileName": "successor-shadow-live-tail-timepoint-stream-resolver-profile.json",
+    "streamContractFileName": "successor-shadow-live-tail-timepoint-stream-resolver.contract.json",
+    "streamStateFileName": "successor-shadow-live-tail-timepoint-stream-state.json",
+    "packetDerivedImagesDirectoryName": "packet-derived-images",
+    "watcherDirectoryName": "watcher-contract"
+  },
+  "sourceRequirements": {
+    "requiredWatcherRequirement": "MPRR-REQ-177",
+    "requiredAdrs": [
+      "ADR-0045"
+    ]
+  }
+}

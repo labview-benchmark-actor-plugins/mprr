@@ -1,0 +1,2 @@
+boundary frame 01 prerecorded boundary lead-in sample
+cursor=(401,226) buttons=none context=boundary pre-trigger lead-in

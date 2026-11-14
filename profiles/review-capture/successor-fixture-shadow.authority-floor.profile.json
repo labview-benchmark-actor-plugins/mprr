@@ -1,0 +1,27 @@
+{
+  "schemaVersion": "mprr-successor-fixture-shadow-authority-floor-profile-v1",
+  "profileId": "successor-fixture-shadow-authority-floor-v1",
+  "profileDescription": "Governed authority-floor profile for successor shadow adoption on the real VM ready-from-zero lane.",
+  "outputContract": {
+    "outputRoot": "/mnt/e/MPRR/review-capture-self-test-surface/successor-fixture-shadow-authority-floor-gate",
+    "attemptIdPrefix": "virtualbox-vm-guest-ready-from-zero-shadow-authority-floor",
+    "receiptFileName": "successor-fixture-shadow-authority-floor-gate-receipt.json",
+    "retainedProfileFileName": "successor-fixture-shadow-authority-floor-profile.json"
+  },
+  "authorityFloor": {
+    "authoritativeAttemptClassification": "governed-capture-floor-only",
+    "requiredAuthoritativeSurfaces": [
+      "current-governed-capture",
+      "raw-replay-family",
+      "stop-path-authority"
+    ],
+    "shadowPromotionAllowed": false
+  },
+  "shadowOutcomeRetention": {
+    "disabledStatus": "shadow-disabled",
+    "emissionNonAuthoritativeStatus": "shadow-emission-non-authoritative",
+    "feedbackMissingStatus": "shadow-feedback-missing",
+    "feedbackNonAuthoritativeStatus": "shadow-feedback-non-authoritative",
+    "advisoryAvailableStatus": "shadow-feedback-advisory-available"
+  }
+}

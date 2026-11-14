@@ -1,0 +1,2 @@
+late frame 02 prerecorded block-tail hover before action
+cursor=(346,188) buttons=none context=late active block tail approach

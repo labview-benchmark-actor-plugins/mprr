@@ -1,0 +1,44 @@
+{
+  "schemaVersion": "mprr-successor-shadow-dashboard-dataset-profile-v1",
+  "profileId": "successor-shadow-dashboard-dataset-v1",
+  "profileDescription": "Sealed-only Windows workstation dataset contract for the first successor shadow review dashboard package.",
+  "dashboardBoundary": {
+    "hostPlatform": "windows-workstation-local",
+    "consumerMode": "sealed-only",
+    "reviewMode": "read-only-local-dashboard",
+    "mutatesRetainedAttemptArtifactsInPlace": false,
+    "artifactRootSelectionMode": "single-root-path"
+  },
+  "datasetContract": {
+    "readyReceiptFileName": "virtualbox-vm-guest-ready-from-zero-receipt.json",
+    "shadowDirectoryName": "successor-shadow",
+    "shadowReceiptFileName": "successor-fixture-shadow-segment-emission-receipt.json",
+    "authorityFloorReceiptFileName": "successor-fixture-shadow-authority-floor-gate-receipt.json",
+    "runtimeManifestFileName": "successor-fixture-shadow-runtime-manifest.json",
+    "requiresSealedArtifactsOnly": true,
+    "requiresSameAttemptRoot": true
+  },
+  "authorityPresentation": {
+    "requiredAuthorityFloorClassification": "governed-capture-floor-only",
+    "requiredAuthoritativeSurfaces": [
+      "current-governed-capture",
+      "raw-replay-family",
+      "stop-path-authority"
+    ],
+    "requiredShadowClassification": "advisory-only",
+    "requireShadowPromotionDisabled": true
+  },
+  "outputContract": {
+    "receiptFileName": "successor-shadow-dashboard-dataset-contract-receipt.json",
+    "retainedProfileFileName": "successor-shadow-dashboard-dataset-profile.json",
+    "datasetBoundaryContractFileName": "successor-shadow-dashboard-dataset.contract.json",
+    "workstationBoundaryContractFileName": "successor-shadow-dashboard-workstation-boundary.contract.json"
+  },
+  "sourceProofRequirement": {
+    "requiredDashboardGateRequirement": "MPRR-REQ-171",
+    "requiredDashboardGateAdrs": [
+      "ADR-0043",
+      "ADR-0044"
+    ]
+  }
+}

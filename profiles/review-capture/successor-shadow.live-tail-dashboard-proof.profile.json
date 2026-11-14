@@ -1,0 +1,35 @@
+{
+  "schemaVersion": "mprr-successor-shadow-live-tail-dashboard-proof-profile-v1",
+  "profileId": "successor-shadow-live-tail-dashboard-proof-v1",
+  "profileDescription": "Governed real-attempt proof profile for the first advisory successor shadow live-tail dashboard package on the Windows workstation.",
+  "outputContract": {
+    "proofDirectoryName": "successor-shadow-live-tail-dashboard-proof",
+    "receiptFileName": "real-vm-successor-shadow-live-tail-dashboard-proof.json",
+    "retainedProfileFileName": "successor-shadow-live-tail-dashboard-proof-profile.json",
+    "characterizationFileName": "successor-shadow-live-tail-dashboard-proof-characterization.json",
+    "lagGateDirectoryName": "live-tail-lag-gate"
+  },
+  "contractExpectations": {
+    "allowedArtifactRootKinds": [
+      "attempt-output-directory"
+    ],
+    "allowedLiveTailModeClassifications": [
+      "healthy",
+      "degraded"
+    ],
+    "requiredAuthorityFloorClassification": "governed-capture-floor-only",
+    "requiredReviewMode": "advisory-live-dashboard",
+    "requiredConsumerMode": "live-tail-advisory",
+    "requireShadowPromotionDisabled": true,
+    "requireSynchronizedGraphAndImageEvidence": true,
+    "requirePublishedReadableEvidence": true,
+    "requireFailClosedFalse": true
+  },
+  "sourceRequirements": {
+    "requiredLagGateRequirement": "MPRR-REQ-180",
+    "requiredShellRequirement": "MPRR-REQ-179",
+    "requiredAdrs": [
+      "ADR-0045"
+    ]
+  }
+}

@@ -1,0 +1,2 @@
+late frame 05 prerecorded next block persistence confirmation
+cursor=(376,207) buttons=none context=late next block handoff

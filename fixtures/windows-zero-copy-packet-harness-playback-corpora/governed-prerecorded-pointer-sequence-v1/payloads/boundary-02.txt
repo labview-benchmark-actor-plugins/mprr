@@ -1,0 +1,2 @@
+boundary frame 02 prerecorded just-before-rollover trigger
+cursor=(415,233) buttons=left-down context=boundary trigger before next block

@@ -1,0 +1,55 @@
+{
+  "schemaVersion": "mprr-successor-shadow-dashboard-timepoint-resolver-profile-v1",
+  "profileId": "successor-shadow-dashboard-timepoint-resolver-v1",
+  "profileDescription": "Sealed-only dashboard timepoint resolver contract for retained successor shadow review artifacts.",
+  "dashboardBoundary": {
+    "hostPlatform": "windows-workstation-local",
+    "consumerMode": "sealed-only",
+    "reviewMode": "read-only-local-dashboard",
+    "mutatesRetainedAttemptArtifactsInPlace": false,
+    "artifactRootSelectionMode": "single-root-path"
+  },
+  "datasetContract": {
+    "readyReceiptFileName": "virtualbox-vm-guest-ready-from-zero-receipt.json",
+    "shadowDirectoryName": "successor-shadow",
+    "shadowReceiptFileName": "successor-fixture-shadow-segment-emission-receipt.json",
+    "authorityFloorReceiptFileName": "successor-fixture-shadow-authority-floor-gate-receipt.json",
+    "runtimeManifestFileName": "successor-fixture-shadow-runtime-manifest.json",
+    "requiredPublicationState": "published-readable",
+    "primaryLookupKey": "packetTimestamp",
+    "requiresSealedArtifactsOnly": true,
+    "requiresSameAttemptRoot": true
+  },
+  "timepointResolution": {
+    "longPacketKind": "frame-payload",
+    "shortFrameStartPacketKind": "frame-start",
+    "benchmarkSelectionMode": "nearest-preceding-frame-start",
+    "benchmarkFreshnessField": "samplingStatus",
+    "screenshotProofPolicy": "same-segment-proof",
+    "requiresByteEquivalentPacketDerivedImage": true
+  },
+  "authorityPresentation": {
+    "requiredAuthorityFloorClassification": "governed-capture-floor-only",
+    "requiredAuthoritativeSurfaces": [
+      "current-governed-capture",
+      "raw-replay-family",
+      "stop-path-authority"
+    ],
+    "requiredShadowClassification": "advisory-only",
+    "requireShadowPromotionDisabled": true
+  },
+  "outputContract": {
+    "receiptFileName": "successor-shadow-dashboard-timepoint-resolver-receipt.json",
+    "retainedProfileFileName": "successor-shadow-dashboard-timepoint-resolver-profile.json",
+    "timepointResolutionFileName": "successor-shadow-dashboard-timepoint-resolution.json",
+    "packetDerivedImageFileName": "successor-shadow-dashboard-packet-derived-image.png",
+    "screenshotProofFileName": "successor-shadow-dashboard-same-segment-screenshot.proof.json"
+  },
+  "sourceProofRequirement": {
+    "requiredDashboardGateRequirement": "MPRR-REQ-171",
+    "requiredDashboardGateAdrs": [
+      "ADR-0043",
+      "ADR-0044"
+    ]
+  }
+}
