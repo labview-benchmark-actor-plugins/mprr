@@ -116,7 +116,7 @@ can:
 
 5. `feature/successor-shadow-live-tail-dashboard-proof`
    Status:
-   Planned.
+   Groundwork implemented; live Windows proof pending.
    Requirements:
    `MPRR-REQ-181`
    Goal:
@@ -129,6 +129,13 @@ can:
    authority-floor classification, kept synchronized graph and image evidence,
    and stayed within the characterized live-tail refresh boundary on this
    machine.
+   Groundwork in:
+   `profiles/review-capture/successor-shadow.live-tail-dashboard-proof.profile.json`,
+   `scripts/loadSuccessorShadowLiveTailDashboardProofProfile.js`,
+   `scripts/runReviewCaptureSuccessorShadowLiveTailDashboardProof.js`,
+   and `package.json`.
+   The exit criteria remain open until one governed proof is retained from a
+   real attempt; `MPRR-REQ-181` stays planned until then.
 
 ## Notes
 

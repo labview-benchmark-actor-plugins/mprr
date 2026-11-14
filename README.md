@@ -884,6 +884,18 @@ sealed-only fallback, and fails closed honestly when published-readable
 successor shadow evidence, screenshot fallback, synchronized review state, or
 authority-floor classification becomes missing, stale, over-budget, or
 non-authoritative.
+The fifth roadmap branch has groundwork only:
+`npm run fixture:vihs:proof:real-vm-successor-shadow-live-tail-dashboard`
+evaluates one retained ready-from-zero attempt-output directory against the
+live-tail dashboard proof profile. It blocks unless the directory holds a
+`virtualbox-vm-guest-ready-from-zero-receipt.json` with an attempt id. It also
+requires an authoritative, non-fail-closed live-tail lag gate in healthy or
+degraded mode, explicit governed-capture-floor-only authority classification,
+synchronized graph and image evidence, and disabled shadow promotion. The
+receipt check cannot tell a real VM attempt from a synthetic fixture, so the
+operator must point the script at a real attempt. No governed live Windows
+workstation proof has been retained yet, so `MPRR-REQ-181` remains planned and
+authoritative successor dashboard promotion stays blocked.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one
