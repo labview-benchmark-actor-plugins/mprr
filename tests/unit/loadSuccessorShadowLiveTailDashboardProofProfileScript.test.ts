@@ -23,11 +23,7 @@ describe('loadSuccessorShadowLiveTailDashboardProofProfile helper', () => {
       lagGateDirectoryName: 'live-tail-lag-gate'
     });
     expect(profile.contractExpectations).toEqual({
-      allowedArtifactRootKinds: [
-        'attempt-output-directory',
-        'full-attempt-root',
-        'successor-shadow-directory'
-      ],
+      allowedArtifactRootKinds: ['attempt-output-directory'],
       allowedLiveTailModeClassifications: ['healthy', 'degraded'],
       requiredAuthorityFloorClassification: 'governed-capture-floor-only',
       requiredReviewMode: 'advisory-live-dashboard',
@@ -48,11 +44,7 @@ describe('loadSuccessorShadowLiveTailDashboardProofProfile helper', () => {
       profileId: 'successor-shadow-live-tail-dashboard-proof-v1',
       profilePath: defaultSuccessorShadowLiveTailDashboardProofProfilePath,
       proofDirectoryName: 'successor-shadow-live-tail-dashboard-proof',
-      allowedArtifactRootKinds: [
-        'attempt-output-directory',
-        'full-attempt-root',
-        'successor-shadow-directory'
-      ],
+      allowedArtifactRootKinds: ['attempt-output-directory'],
       allowedLiveTailModeClassifications: ['healthy', 'degraded'],
       requiredReviewMode: 'advisory-live-dashboard',
       requiredConsumerMode: 'live-tail-advisory',

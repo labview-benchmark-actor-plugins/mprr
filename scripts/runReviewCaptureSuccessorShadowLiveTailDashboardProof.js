@@ -16,6 +16,7 @@ const {
 } = require('./runReviewCaptureSuccessorShadowLiveTailLagGate.js');
 
 const readyReceiptFileName = 'virtualbox-vm-guest-ready-from-zero-receipt.json';
+const expectedReadyReceiptSchema = 'virtualbox-vm-guest-ready-from-zero-procedure-lane-v1';
 const expectedSuccessorShadowLiveTailDashboardProofReceiptSchema =
   'mprr-real-vm-successor-shadow-live-tail-dashboard-proof-receipt-v1';
 const defaultOutputRoot =
@@ -200,12 +201,48 @@ function findSelectedPoint(shellState) {
     ?? null;
 }
 
-function evaluateBoundary(profile, lagGateReceipt, lagGateState, shellReceipt, shellState) {
+function resolveReadyReceiptPath(lagGateReceipt) {
+  if (lagGateReceipt?.artifactRoot?.kind !== 'attempt-output-directory') {
+    return null;
+  }
+  if (typeof lagGateReceipt.artifactRoot.path !== 'string' || !lagGateReceipt.artifactRoot.path) {
+    return null;
+  }
+
+  return path.join(path.resolve(lagGateReceipt.artifactRoot.path), readyReceiptFileName);
+}
+
+function isRetainedReadyReceipt(readyReceipt) {
+  return Boolean(readyReceipt)
+    && typeof readyReceipt === 'object'
+    && !Array.isArray(readyReceipt)
+    && readyReceipt.schemaVersion === expectedReadyReceiptSchema
+    && typeof readyReceipt.attemptId === 'string'
+    && readyReceipt.attemptId.trim().length > 0;
+}
+
+function evaluateBoundary(
+  profile,
+  lagGateReceipt,
+  lagGateState,
+  shellReceipt,
+  shellState,
+  readyReceipt
+) {
   const blockingReasons = [];
   const allowedArtifactRootKinds = new Set(profile.contractExpectations.allowedArtifactRootKinds);
   const allowedLiveTailModes = new Set(
     profile.contractExpectations.allowedLiveTailModeClassifications
   );
+
+  // MPRR-REQ-181 requires evidence from one retained ready-from-zero attempt, independent of the profile allow-list.
+  if (!isRetainedReadyReceipt(readyReceipt)) {
+    blockingReasons.push(
+      buildBlockingReason('ready-receipt-missing', {
+        actualArtifactRootKind: lagGateReceipt.artifactRoot?.kind ?? null
+      })
+    );
+  }
 
   if (lagGateReceipt.authoritativeOutcome !== 'authoritative') {
     blockingReasons.push(
@@ -388,6 +425,8 @@ function runSuccessorShadowLiveTailDashboardProof(parsed) {
   let shellReceipt = {};
   let shellState = {};
   let selectedPoint = null;
+  let readyReceiptPath = null;
+  let readyReceipt = null;
   let blockingReasons = [];
 
   try {
@@ -400,13 +439,16 @@ function runSuccessorShadowLiveTailDashboardProof(parsed) {
       readJsonIfExists(lagGateReceipt.sourceArtifacts?.liveTailShellReceiptPath) ?? {};
     shellState =
       readJsonIfExists(lagGateReceipt.sourceArtifacts?.liveTailShellStatePath) ?? {};
+    readyReceiptPath = resolveReadyReceiptPath(lagGateReceipt);
+    readyReceipt = readJsonIfExists(readyReceiptPath);
 
     const evaluation = evaluateBoundary(
       proofProfile,
       lagGateReceipt,
       lagGateState,
       shellReceipt,
-      shellState
+      shellState,
+      readyReceipt
     );
     blockingReasons = evaluation.blockingReasons;
     selectedPoint = evaluation.selectedPoint;
@@ -452,6 +494,7 @@ function runSuccessorShadowLiveTailDashboardProof(parsed) {
   writeJson(characterizationPath, characterization);
 
   const proofBoundary = {
+    consumedFromRetainedReadyFromZeroAttempt: isRetainedReadyReceipt(readyReceipt),
     liveTailSegmentsConsumedFromArtifactRoot: (shellState.integratedSegmentCount ?? 0) > 0,
     explicitAuthorityFloorClassification:
       lagGateReceipt?.authorityPresentation?.authoritativeAttemptClassification
@@ -494,6 +537,7 @@ function runSuccessorShadowLiveTailDashboardProof(parsed) {
     },
     refreshBoundary: lagGateReceipt?.refreshBoundary ?? null,
     sourceArtifacts: {
+      readyReceiptPath: readyReceipt ? readyReceiptPath : null,
       lagGateReceiptPath: lagGateReceipt?.outputDirectory
         ? path.join(lagGateReceipt.outputDirectory, 'successor-shadow-live-tail-lag-gate-receipt.json')
         : null,

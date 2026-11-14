@@ -11,9 +11,7 @@
   },
   "contractExpectations": {
     "allowedArtifactRootKinds": [
-      "attempt-output-directory",
-      "full-attempt-root",
-      "successor-shadow-directory"
+      "attempt-output-directory"
     ],
     "allowedLiveTailModeClassifications": [
       "healthy",
