@@ -101,6 +101,10 @@ describe('mprr shared contract fixture (TEST-UNIT-143)', () => {
     (launch.nullableFrameFields as string[]).push('counters');
     expect(() => sharedContract.validateSharedContract(nullableOutside)).toThrow(/nullableFrameFields must be a subset/);
 
+    const unclosed = freshCopy();
+    unclosed.constants.defaultRingCapacityBytes.boundTo![1].pattern = 'configuredCapacityBytes: 58_000';
+    expect(() => sharedContract.validateSharedContract(unclosed)).toThrow(/followed by/);
+
     const escaping = freshCopy();
     escaping.constants.defaultRingCapacityBytes.boundTo![0].path = '../outside.cs';
     expect(() => sharedContract.validateSharedContract(escaping)).toThrow(/inside the repository/);
@@ -117,8 +121,8 @@ describe('mprr shared contract fixture (TEST-UNIT-143)', () => {
 
     // A pattern or wording edited to a number that merely contains the old value must still be reported.
     const substringDrift = freshCopy();
-    substringDrift.constants.nonAuthoritativeBoundaryVariationPercent.boundTo![0].pattern =
-      '&& blockVariationPercentObserved <= 15.0';
+    const fiveBinding = substringDrift.constants.nonAuthoritativeBoundaryVariationPercent.boundTo![0];
+    fiveBinding.pattern = fiveBinding.pattern.replace('<= 5.0', '<= 15.0');
     (substringDrift.constants.normalLoadBoundaryVariationPercent as Record<string, unknown>).requirementText =
       'no greater than `10 percent`';
     substringDrift.constants.timingTicksPerMillisecond.boundTo![1].pattern = 'const timingTicksPerMillisecond = 100000;';
@@ -128,6 +132,46 @@ describe('mprr shared contract fixture (TEST-UNIT-143)', () => {
     expect(substringMismatches).toContain('nonAuthoritativeBoundaryVariationPercent: the bound pattern');
     expect(substringMismatches).toContain('normalLoadBoundaryVariationPercent: requirementText does not state exactly the value 1');
     expect(substringMismatches).toContain('timingTicksPerMillisecond: the bound pattern in scripts/vmLiveStopwatchTimingValidation.js');
+
+    // Source edits that extend a bound number must break the binding.
+    const extendedRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-shared-contract-src-'));
+    try {
+      const contract = sharedContract.loadSharedContract();
+      const extensions: Array<[string, string, string]> = [
+        ['tools/review-capture-windows-zero-copy-ring/Program.cs', '<= 5.0\n', '<= 5.05\n'],
+        ['scripts/reviewCaptureWindowsZeroCopyEventWindowClassifier.js', ': 45_000\n', ': 45_000 * 2\n'],
+        ['scripts/runReviewCaptureWindowsZeroCopyShortRing.js', ': 58_000,', ': 58_000_000,']
+      ];
+      const boundPaths = new Set(
+        Object.values(contract.constants).flatMap((constant) => (constant.boundTo ?? []).map((binding) => binding.path))
+      );
+      for (const relativePath of [...boundPaths, 'docs/requirements/srs.md', 'docs/requirements/rtm.csv']) {
+        const target = path.join(extendedRoot, relativePath);
+        fs.mkdirSync(path.dirname(target), { recursive: true });
+        let text = fs.readFileSync(path.join(repoRoot, relativePath), 'utf8');
+        for (const [extendedPath, from, to] of extensions) {
+          if (extendedPath === relativePath) {
+            expect(text.includes(from)).toBe(true);
+            text = text.replace(from, to);
+          }
+        }
+        fs.writeFileSync(target, text);
+      }
+      const extended = sharedContract.checkSharedContractBindings(contract, extendedRoot).join('\n');
+      expect(extended).toContain('nonAuthoritativeBoundaryVariationPercent: tools/review-capture-windows-zero-copy-ring/Program.cs contains the bound pattern 0 times');
+      expect(extended).toContain('defaultBlockDurationMilliseconds: scripts/reviewCaptureWindowsZeroCopyEventWindowClassifier.js contains the bound pattern 0 times');
+      expect(extended).toContain('defaultRingCapacityBytes: scripts/runReviewCaptureWindowsZeroCopyShortRing.js contains the bound pattern 0 times');
+    } finally {
+      fs.rmSync(extendedRoot, { recursive: true, force: true });
+    }
+
+    // "milliseconds" is not "seconds": 45 milliseconds must not satisfy 45000.
+    const millisecondWording = freshCopy();
+    (millisecondWording.constants.defaultBlockDurationMilliseconds as Record<string, unknown>).requirementText =
+      '`45 milliseconds`';
+    expect(sharedContract.checkSharedContractBindings(
+      sharedContract.validateSharedContract(millisecondWording)
+    ).join('\n')).toContain('defaultBlockDurationMilliseconds: requirementText does not state exactly the value 45000');
 
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-shared-contract-'));
     try {

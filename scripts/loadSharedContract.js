@@ -9,6 +9,8 @@ const expectedSchemaVersion = 'mprr-shared-contract-v1';
 const fieldTypeBytes = Object.freeze({ u8: 1, u16: 2, u32: 4, u64: 8 });
 const requirementIdPattern = /^MPRR-REQ-\d{3}$/;
 const canonicalIdPattern = /^mprr\/[a-z0-9-]+@\d+$/;
+const numericTokenPattern = /(?<![\w.])\d[\d_]*(?:\.\d+)?(?![\w.])/g;
+const closingAfterNumber = /^\s*(?:[;,)\]}]|&&|\|\|)/;
 
 function fail(message) {
   throw new Error(`Shared contract: ${message}`);
@@ -54,6 +56,12 @@ function validateConstant(name, constant) {
     requireString(binding?.pattern, `constants.${name}.boundTo[${index}].pattern`);
     if (path.isAbsolute(binding.path) || binding.path.split(/[\\/]/).includes('..')) {
       fail(`constants.${name}.boundTo[${index}].path must stay inside the repository.`);
+    }
+    // The pattern must close the expression after its number, so a source edit that extends the number
+    // (5.05, 45_000 * 2, 58_000_000) no longer matches it.
+    const matches = [...binding.pattern.matchAll(numericTokenPattern)];
+    if (matches.length !== 1 || !closingAfterNumber.test(binding.pattern.slice(matches[0].index + matches[0][0].length))) {
+      fail(`constants.${name}.boundTo[${index}].pattern must carry exactly one number followed by ; , ) } ] && or ||.`);
     }
   }
 }
@@ -187,7 +195,6 @@ function resolveContractId(contract, identifier) {
 }
 
 const numberWords = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
-const numericTokenPattern = /(?<![\w.])\d[\d_]*(?:\.\d+)?(?![\w.])/g;
 
 function numericTokens(text) {
   return (text.match(numericTokenPattern) ?? []).map((token) => Number(token.replace(/_/g, '')));
@@ -204,7 +211,7 @@ function sourceValue(pattern) {
 function requirementValue(constant) {
   const tokens = numericTokens(constant.requirementText);
   if (tokens.length === 1) {
-    return constant.unit === 'milliseconds' && /second/.test(constant.requirementText)
+    return constant.unit === 'milliseconds' && /\bseconds?\b/.test(constant.requirementText)
       ? tokens[0] * 1000
       : tokens[0];
   }
@@ -236,7 +243,8 @@ function checkSharedContractBindings(contract, root = repoRoot) {
         mismatches.push(`${name}: ${binding.path} does not exist.`);
         continue;
       }
-      const occurrences = fs.readFileSync(sourcePath, 'utf8').split(binding.pattern).length - 1;
+      const sourceText = fs.readFileSync(sourcePath, 'utf8').replace(/\r\n/g, '\n');
+      const occurrences = sourceText.split(binding.pattern).length - 1;
       if (occurrences !== 1) {
         mismatches.push(`${name}: ${binding.path} contains the bound pattern ${occurrences} times, expected 1.`);
       }

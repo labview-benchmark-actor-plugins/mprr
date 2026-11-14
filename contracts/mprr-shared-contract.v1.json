@@ -21,7 +21,7 @@
       "requirementText": "`45 seconds`",
       "boundTo": [
         { "path": "tools/review-capture-windows-zero-copy-ring/Program.cs", "pattern": "private const int GovernedDefaultBlockDurationMilliseconds = 45_000;" },
-        { "path": "scripts/reviewCaptureWindowsZeroCopyEventWindowClassifier.js", "pattern": "blockDurationMilliseconds: 45_000" },
+        { "path": "scripts/reviewCaptureWindowsZeroCopyEventWindowClassifier.js", "pattern": "blockDurationMilliseconds: 45_000\n});" },
         { "path": "scripts/runReviewCaptureWindowsZeroCopyPacketHarnessGenerator.js", "pattern": "const defaultBlockDurationMilliseconds = 45_000;" }
       ]
     },
@@ -46,7 +46,7 @@
       "requirement": "MPRR-REQ-106",
       "requirementText": "exceeds `5 percent`",
       "boundTo": [
-        { "path": "tools/review-capture-windows-zero-copy-ring/Program.cs", "pattern": "&& blockVariationPercentObserved <= 5.0" }
+        { "path": "tools/review-capture-windows-zero-copy-ring/Program.cs", "pattern": "&& blockVariationPercentObserved <= 5.0\n            && string.Equals(" }
       ]
     },
     "admissionCapacitySafetyFactor": {
@@ -64,7 +64,7 @@
       "requirement": "MPRR-REQ-110",
       "boundTo": [
         { "path": "tools/review-capture-windows-zero-copy-ring/Program.cs", "pattern": "public int ConfiguredCapacityBytes { get; init; } = 58_000;" },
-        { "path": "scripts/runReviewCaptureWindowsZeroCopyShortRing.js", "pattern": "configuredCapacityBytes: 58_000" }
+        { "path": "scripts/runReviewCaptureWindowsZeroCopyShortRing.js", "pattern": "configuredCapacityBytes: 58_000," }
       ]
     },
     "minimumRingCapacityBytes": {
