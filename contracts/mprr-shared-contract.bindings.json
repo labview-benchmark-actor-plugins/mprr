@@ -1,0 +1,86 @@
+{
+  "schemaVersion": "mprr-shared-contract-bindings-v1",
+  "description": "Private verification metadata for contracts/mprr-shared-contract.v1.json: the requirement wording and implementation source patterns that carry each constant. Not part of the published contract; downstream projects vendor only the contract file (ADR-0046).",
+  "contract": "contracts/mprr-shared-contract.v1.json",
+  "constants": {
+    "timingTicksPerMillisecond": {
+      "boundTo": [
+        {
+          "path": "tools/review-capture-windows-zero-copy-packet-harness-generator/Program.cs",
+          "pattern": "private const ulong TicksPerMillisecond = 10_000;"
+        },
+        {
+          "path": "scripts/vmLiveStopwatchTimingValidation.js",
+          "pattern": "const timingTicksPerMillisecond = 10_000;"
+        }
+      ]
+    },
+    "defaultBlockDurationMilliseconds": {
+      "requirementText": "`45 seconds`",
+      "boundTo": [
+        {
+          "path": "tools/review-capture-windows-zero-copy-ring/Program.cs",
+          "pattern": "private const int GovernedDefaultBlockDurationMilliseconds = 45_000;"
+        },
+        {
+          "path": "scripts/reviewCaptureWindowsZeroCopyEventWindowClassifier.js",
+          "pattern": "blockDurationMilliseconds: 45_000\n});"
+        },
+        {
+          "path": "scripts/runReviewCaptureWindowsZeroCopyPacketHarnessGenerator.js",
+          "pattern": "const defaultBlockDurationMilliseconds = 45_000;"
+        }
+      ]
+    },
+    "blocksPerHorizon": {
+      "requirementText": "three logical time blocks",
+      "boundTo": [
+        {
+          "path": "tools/review-capture-windows-zero-copy-ring/Program.cs",
+          "pattern": "offset < 3;"
+        }
+      ]
+    },
+    "normalLoadBoundaryVariationPercent": {
+      "requirementText": "no greater than `1 percent`"
+    },
+    "nonAuthoritativeBoundaryVariationPercent": {
+      "requirementText": "exceeds `5 percent`",
+      "boundTo": [
+        {
+          "path": "tools/review-capture-windows-zero-copy-ring/Program.cs",
+          "pattern": "&& blockVariationPercentObserved <= 5.0\n            && string.Equals("
+        }
+      ]
+    },
+    "admissionCapacitySafetyFactor": {
+      "requirementText": "`1.10` capacity safety factor",
+      "boundTo": [
+        {
+          "path": "tools/review-capture-windows-zero-copy-ring/Program.cs",
+          "pattern": "return checked((long)Math.Ceiling(maximumThreeBlockWindowBytes * 1.10));"
+        }
+      ]
+    },
+    "defaultRingCapacityBytes": {
+      "boundTo": [
+        {
+          "path": "tools/review-capture-windows-zero-copy-ring/Program.cs",
+          "pattern": "public int ConfiguredCapacityBytes { get; init; } = 58_000;"
+        },
+        {
+          "path": "scripts/runReviewCaptureWindowsZeroCopyShortRing.js",
+          "pattern": "configuredCapacityBytes: 58_000,"
+        }
+      ]
+    },
+    "minimumRingCapacityBytes": {
+      "boundTo": [
+        {
+          "path": "tools/review-capture-windows-zero-copy-ring/Program.cs",
+          "pattern": "if (parsed.ConfiguredCapacityBytes < 4_096)"
+        }
+      ]
+    }
+  }
+}
