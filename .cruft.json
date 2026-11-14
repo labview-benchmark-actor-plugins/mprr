@@ -1,0 +1,28 @@
+{
+  "template": "https://github.com/svelderrainruiz/repo-standards-review-consumer-kit",
+  "commit": "8ac070be65bd2e83e65371104918ad18ffb1c2ef",
+  "checkout": "v0.4.0",
+  "context": {
+    "cookiecutter": {
+      "repo_name": "mprr",
+      "forge": "gitlab",
+      "github_runs_on": "ubuntu-latest",
+      "default_branches": "main,develop",
+      "gitlab_stage": "verify",
+      "script_dirs": "scripts",
+      "lf_paths": "",
+      "exempt_paths": "",
+      "rsr_tag": "v0.4.0",
+      "rsr_commit": "dac0cdb36f4ef14fc4c60de876368089e303c1d6",
+      "workbench_image": "registry.gitlab.com/svelderrainruiz/repo-standards-review/assurance-workbench@sha256:3d8845518fa6950abe90929069ca3bbb19cbbb53bc1fe2c9326e84384e2cfccb",
+      "__kit_dir": "mprr",
+      "_copy_without_render": [
+        ".repo-standards-review/check_consumer.py"
+      ],
+      "_gitattributes": ".gitattributes",
+      "_template": "https://github.com/svelderrainruiz/repo-standards-review-consumer-kit",
+      "_commit": "8ac070be65bd2e83e65371104918ad18ffb1c2ef"
+    }
+  },
+  "directory": null
+}

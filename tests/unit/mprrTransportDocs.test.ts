@@ -1625,7 +1625,8 @@ describe('MPRR transport docs alignment', () => {
       'MPRR-REQ-180',
       'MPRR-REQ-181',
       'MPRR-REQ-182',
-      'MPRR-REQ-183'
+      'MPRR-REQ-183',
+      'MPRR-REQ-184'
     ]) {
       expect(srs).toContain(reqId);
       expect(rtm).toContain(reqId);
@@ -2018,6 +2019,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('TEST-UNIT-142');
     expect(testPlan).toContain('TEST-UNIT-143');
     expect(testPlan).toContain('TEST-UNIT-144');
+    expect(testPlan).toContain('TEST-UNIT-145');
     expect(normalizeWhitespace(srs)).toContain('one `1.10` capacity safety factor over that horizon');
     expect(normalizeWhitespace(srs)).toContain('one machine-readable shared contract fixture');
     expect(testPlan).toContain('TEST-UNIT-076');
