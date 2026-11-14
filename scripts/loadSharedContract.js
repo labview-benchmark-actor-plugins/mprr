@@ -11,7 +11,8 @@ const requirementIdPattern = /^MPRR-REQ-\d{3}$/;
 const canonicalIdPattern = /^mprr\/[a-z0-9-]+@\d+$/;
 const numericTokenPattern = /(?<![\w.])\d[\d_]*(?:\.\d+)?(?![\w.])/g;
 const closingAfterNumber = /^\s*(?:[;,)\]}]|&&|\|\|)/;
-const operatorBeforeNumber = /[A-Za-z_][\s\S]*[=<>*\/+:(,-]\s*$/;
+// No minus: the number extractor reads -5.0 as 5, so a sign flip must not satisfy a binding.
+const operatorBeforeNumber = /[A-Za-z_][\s\S]*[=<>*\/+:(,]\s*$/;
 
 function fail(message) {
   throw new Error(`Shared contract: ${message}`);

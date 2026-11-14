@@ -109,6 +109,11 @@ describe('mprr shared contract fixture (TEST-UNIT-143)', () => {
     unprefixed.constants.defaultBlockDurationMilliseconds.boundTo![0].pattern = '45_000;';
     expect(() => sharedContract.validateSharedContract(unprefixed)).toThrow(/preceded by an identifier and an operator/);
 
+    const signFlip = freshCopy();
+    const fiveSite = signFlip.constants.nonAuthoritativeBoundaryVariationPercent.boundTo![0];
+    fiveSite.pattern = fiveSite.pattern.replace('<= 5.0', '<= -5.0');
+    expect(() => sharedContract.validateSharedContract(signFlip)).toThrow(/preceded by an identifier and an operator/);
+
     const escaping = freshCopy();
     escaping.constants.defaultRingCapacityBytes.boundTo![0].path = '../outside.cs';
     expect(() => sharedContract.validateSharedContract(escaping)).toThrow(/inside the repository/);
