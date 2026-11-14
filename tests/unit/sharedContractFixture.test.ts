@@ -147,6 +147,11 @@ describe('mprr shared contract fixture (TEST-UNIT-143)', () => {
     unclosedDirect.constants.defaultRingCapacityBytes.boundTo![1].pattern = 'configuredCapacityBytes: 58_000';
     expect(() => sharedContract.checkSharedContractBindings(contract, unclosedDirect)).toThrow(/followed by/);
 
+    const unvalidatedContract = freshCopy();
+    unvalidatedContract.constants.defaultRingCapacityBytes.boundTo = [];
+    expect(() => sharedContract.checkSharedContractBindings(unvalidatedContract, freshBindings()))
+      .toThrow(/belongs in the bindings file/);
+
     const unclosed = freshBindings();
     unclosed.constants.defaultRingCapacityBytes.boundTo![1].pattern = 'configuredCapacityBytes: 58_000';
     expect(() => validateBindings(unclosed)).toThrow(/followed by/);

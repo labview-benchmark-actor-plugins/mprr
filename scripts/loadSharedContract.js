@@ -284,6 +284,7 @@ function findRequirementRow(text, requirementId) {
 
 // Every disagreement between the fixture, the implementation sources, and the requirement text.
 function checkSharedContractBindings(contract, bindings, root = repoRoot) {
+  validateSharedContract(contract);
   validateSharedContractBindings(bindings, contract);
   const mismatches = [];
   const requirementSources = ['docs/requirements/srs.md', 'docs/requirements/rtm.csv'].map((relativePath) => ({
