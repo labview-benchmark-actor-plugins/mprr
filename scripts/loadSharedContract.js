@@ -61,6 +61,10 @@ function validateBinding(name, binding) {
   if (!binding || typeof binding !== 'object' || Array.isArray(binding)) {
     fail(`bindings for ${name} must be one object.`);
   }
+  const unexpected = Object.keys(binding).filter((key) => key !== 'requirementText' && key !== 'boundTo');
+  if (unexpected.length > 0) {
+    fail(`bindings for ${name} may carry only requirementText and boundTo, not ${unexpected.join(', ')}.`);
+  }
   if (binding.requirementText !== undefined) {
     requireString(binding.requirementText, `bindings for ${name}: requirementText`);
   }
@@ -280,6 +284,7 @@ function findRequirementRow(text, requirementId) {
 
 // Every disagreement between the fixture, the implementation sources, and the requirement text.
 function checkSharedContractBindings(contract, bindings, root = repoRoot) {
+  validateSharedContractBindings(bindings, contract);
   const mismatches = [];
   const requirementSources = ['docs/requirements/srs.md', 'docs/requirements/rtm.csv'].map((relativePath) => ({
     relativePath,
@@ -287,7 +292,8 @@ function checkSharedContractBindings(contract, bindings, root = repoRoot) {
   }));
 
   for (const [name, published] of Object.entries(contract.constants)) {
-    const constant = { ...published, ...bindings.constants[name] };
+    // Published keys last: a binding can never replace the value it is checked against.
+    const constant = { ...bindings.constants[name], ...published };
     for (const binding of constant.boundTo ?? []) {
       const sourcePath = path.join(root, binding.path);
       if (!fs.existsSync(sourcePath)) {

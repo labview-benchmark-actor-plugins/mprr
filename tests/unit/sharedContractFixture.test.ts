@@ -135,6 +135,18 @@ describe('mprr shared contract fixture (TEST-UNIT-143)', () => {
     (launch.nullableFrameFields as string[]).push('counters');
     expect(() => sharedContract.validateSharedContract(nullableOutside)).toThrow(/nullableFrameFields must be a subset/);
 
+    const overriding = freshBindings();
+    (overriding.constants.defaultBlockDurationMilliseconds as Record<string, unknown>).value = 45_000;
+    expect(() => validateBindings(overriding)).toThrow(/may carry only requirementText and boundTo, not value/);
+
+    // The exported checker validates its bindings itself, so a direct caller cannot skip the rules.
+    const emptyBindings = { ...freshBindings(), constants: {} };
+    expect(() => sharedContract.checkSharedContractBindings(contract, emptyBindings))
+      .toThrow(/constants without bindings/);
+    const unclosedDirect = freshBindings();
+    unclosedDirect.constants.defaultRingCapacityBytes.boundTo![1].pattern = 'configuredCapacityBytes: 58_000';
+    expect(() => sharedContract.checkSharedContractBindings(contract, unclosedDirect)).toThrow(/followed by/);
+
     const unclosed = freshBindings();
     unclosed.constants.defaultRingCapacityBytes.boundTo![1].pattern = 'configuredCapacityBytes: 58_000';
     expect(() => validateBindings(unclosed)).toThrow(/followed by/);
