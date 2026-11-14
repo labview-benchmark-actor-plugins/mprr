@@ -884,6 +884,15 @@ sealed-only fallback, and fails closed honestly when published-readable
 successor shadow evidence, screenshot fallback, synchronized review state, or
 authority-floor classification becomes missing, stale, over-budget, or
 non-authoritative.
+The fifth roadmap branch has groundwork only:
+`npm run fixture:vihs:proof:real-vm-successor-shadow-live-tail-dashboard`
+validates one real-attempt live-tail dashboard proof against its governed
+profile. It requires an authoritative, non-fail-closed live-tail lag gate in
+healthy or degraded mode, explicit governed-capture-floor-only authority
+classification, synchronized graph and image evidence, and disabled shadow
+promotion. No governed live Windows
+workstation proof has been retained yet, so `MPRR-REQ-181` remains planned and
+authoritative successor dashboard promotion stays blocked.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one
