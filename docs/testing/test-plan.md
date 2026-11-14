@@ -1085,3 +1085,9 @@ The successor-runtime implementation verification package is anchored to
 - `TEST-UNIT-144`: run `tests/unit/lineEndingsAttributes.test.ts` and prove every
   tracked shell or shebang script resolves to `eol=lf` through `git check-attr`,
   and no tracked text file is stored with CRLF or mixed line endings
+- `TEST-UNIT-145`: run `tests/unit/rsrConsumerKit.test.ts` and prove the RSR
+  consumer-kit pin names one release (semantic tag, full commit, digest-pinned
+  workbench image), `.cruft.json` links the public kit at that same tag, the
+  included `repo-standards-review-consumer-check` job runs in the `verify` stage
+  without the npm `default:` settings, and the vendored check passes offline. The
+  CI job runs the same check online against the published release manifest.
