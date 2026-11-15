@@ -1,6 +1,6 @@
 # Managed by the repo-standards-review consumer kit (templates/consumer). Change
 # the answers in .cruft.json and run `cruft update` rather than editing these
-# rules; cruft keeps repository-specific rules added after the last line.
+# rules. Add repository-specific rules below the closing line; cruft keeps them.
 #
 # Executable scripts check out with LF on every platform, including Windows with
 # core.autocrlf=true, because a CR breaks their interpreter line. text=auto
@@ -11,7 +11,12 @@ githooks/** text=auto eol=lf
 git-hooks/** text=auto eol=lf
 .husky/** text=auto eol=lf
 .repo-standards-review/** text eol=lf
+# The kit's root files keep LF too, so a tree that is hashed or packaged has the
+# same bytes on every platform.
+.repo-standards-review.json text eol=lf
+.cruft.json text eol=lf
 scripts/** text=auto eol=lf
+# End of the repo-standards-review consumer-kit rules.
 
 # mprr rules (MPRR-REQ-183). They come after the kit rules above, so they win for the paths they match.
 * text=auto eol=lf
