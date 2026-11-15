@@ -1089,5 +1089,8 @@ The successor-runtime implementation verification package is anchored to
   consumer-kit pin names one release (semantic tag, full commit, digest-pinned
   workbench image), `.cruft.json` links the public kit at that same tag, the
   included `repo-standards-review-consumer-check` job runs in the `verify` stage
-  without the npm `default:` settings, and the vendored check passes offline. The
-  CI job runs the same check online against the published release manifest.
+  without the npm `default:` settings (checked with line-anchored patterns, so a
+  commented-out include or setting fails), the kit block above its closing line
+  carries the LF rules for the kit's own files and `git check-attr` resolves them
+  to `eol=lf`, and the vendored check passes offline. The CI job runs the same
+  check online against the published release manifest.
