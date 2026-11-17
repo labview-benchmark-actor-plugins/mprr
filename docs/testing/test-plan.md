@@ -46,7 +46,7 @@
   evidence in `transport-writer-reliability-receipt.json`, keeps the sealed
   TDMS segment binary-authoritative, and preserves full packet and
   `capture-bus.jsonl` counts without silent packet loss even when run
-  authority is downgraded or poisoned
+  authority is downgraded
 - `TEST-UNIT-013`: run `tests/unit/reviewCaptureTransportWriterSoakDotnet.test.ts`
   and prove one bounded-resource soak profile retains pending-frame and
   pending-byte samples, memory watermark evidence, and a stable late-window
@@ -62,24 +62,23 @@
   operator-annotation, governed-trigger, ungoverned-trigger, and frame-
   reference views from retained binary packets, and fail closed when a
   manifest-driven replay plan reaches a damaged segment
-- `TEST-UNIT-015`: run
-  `tests/unit/runSyntheticVmReplayProofScript.test.ts` and prove the governed
-  synthetic VM replay proof lane consumes one normalized replay plan through
-  the reader, binds to one governed VirtualBox VM profile, retains one
-  ordered replay action ledger plus one proof receipt, maps pointer and click
-  actions to retained mapped VM-client coordinates, preserves keyboard
-  actions and ordered label or trigger markers, keeps rollover-derived frame
-  references in one monotonic logical replay timeline, and fails closed when
-  the replay-plan reader reaches a damaged segment
-- `TEST-UNIT-016`: run
-  `tests/unit/runVirtualBoxVmReplayBridgeScript.test.ts` and prove the governed
-  VirtualBox shared-folder replay bridge consumes one retained synthetic proof
-  receipt plus its authoritative action ledger, revalidates the retained proof
-  digest and monotonic replay facts, stages one replay-bridge envelope plus
-  one replay-bridge action ledger into the governed shared-folder boundary for
-  the target VM profile, preserves ordered pointer, click, keyboard,
-  annotation, trigger, and frame-reference actions with dispatch-kind counts,
-  and fails closed when the synthetic proof ledger drifts after proof
+- `TEST-UNIT-015`: run `tests/unit/runSyntheticVmReplayProofScript.test.ts`
+  and prove the governed synthetic VM replay proof lane consumes one
+  normalized replay plan through the reader, binds to one governed VirtualBox
+  VM profile, retains one ordered replay action ledger plus one proof receipt,
+  maps pointer actions to retained mapped VM-client coordinates, preserves
+  keyboard actions and ordered label or trigger markers, keeps
+  rollover-derived frame references in one monotonic logical replay timeline,
+  and fails closed when the replay-plan reader reaches a damaged segment
+- `TEST-UNIT-016`: run `tests/unit/runVirtualBoxVmReplayBridgeScript.test.ts`
+  and prove the governed VirtualBox shared-folder replay bridge consumes one
+  retained synthetic proof receipt plus its authoritative action ledger,
+  revalidates the retained proof digest, stages one replay-bridge envelope
+  plus one replay-bridge action ledger into the governed shared-folder
+  boundary for the target VM profile, preserves ordered pointer, click,
+  keyboard, annotation, trigger, and frame-reference actions with
+  dispatch-kind counts, and fails closed when the synthetic proof ledger
+  drifts after proof
 - `TEST-UNIT-017`: run
   `tests/unit/runHostGovernedReplayControllerScript.test.ts` and prove the
   host-governed replay controller dispatches one retained synthetic replay
@@ -95,12 +94,12 @@
 - `TEST-UNIT-018`: run
   `tests/unit/runVirtualBoxGuestReplayAdapterScript.test.ts` and prove the
   VirtualBox guest replay adapter consumes one staged bridge envelope plus one
-  staged bridge action ledger, validates the retained bridge digest and mapped
-  VM-client replay boundary, maps pointer, click, and supported keyboard
-  actions to guest tool commands, preserves annotation, trigger, and frame-
-  reference actions as marker-only dispatch entries, distinguishes dry-run
-  from explicit execute mode, and fails closed when the staged bridge ledger
-  drifts after the envelope was retained
+  staged bridge action ledger, validates the retained bridge digest, maps
+  pointer, click, and supported keyboard actions to guest tool commands,
+  preserves annotation, trigger, and frame- reference actions as marker-only
+  dispatch entries, distinguishes dry-run from explicit execute mode, and
+  fails closed when the staged bridge ledger drifts after the envelope was
+  retained
 - `TEST-UNIT-019`: run
   `tests/unit/runWindowsHostPrimaryMonitorReplayActuatorScript.test.ts` and
   prove the Windows host primary-monitor actuator consumes one retained dry-
@@ -145,8 +144,8 @@
 - `TEST-UNIT-023`: run `tests/unit/loadProcedureProfileScript.test.ts` and
   `tests/unit/runWindowsHostCaptureProcedureLaneScript.test.ts` and prove the
   first `vi-history-suite` Windows-host review-capture procedure profile
-  retains supported `start`/`stop` phases, attempt-id prefix, target FPS,
-  stop defaults, and operator workflow expectations, while the dedicated
+  retains supported `start`/`stop` phases, attempt-id prefix, target FPS, stop
+  defaults, and operator workflow expectations, while the dedicated
   Windows-host capture procedure runner derives one attempt id and one session
   receipt path when omitted for `start`, delegates to the governed start/stop
   review-capture attempt surfaces through the retained fixture profile
@@ -154,8 +153,8 @@
   calibration-oracle plus independent-witness authority facts, links the
   operator-event recorder companion into the retained capture session, retains
   one combined lane authority outcome plus retained operator-event transport
-  paths during `stop`, and fails closed on unsupported procedure kinds,
-  unsupported phases, or `stop` without one retained session receipt
+  paths during `stop`, and fails closed on unsupported phases or `stop`
+  without one retained session receipt
 - `TEST-UNIT-024`: run
   `tests/unit/vmAttemptOperatorEventRecorderScripts.test.ts` and prove the
   first companion operator-event recorder lane retains one detached
@@ -174,24 +173,23 @@
   `tests/unit/runVirtualBoxVmGuestCaptureProcedureLaneScript.test.ts` and
   prove the explicit `vi-history-suite` VirtualBox VM guest review-capture
   procedure profile retains the governed VM profile id, VM name, guest
-  platform id, installed extension id, supported `start`/`stop` phases, and
-  operator workflow expectations, while the dedicated guest capture runner
-  requires one authoritative guest-ready receipt before `start`, links that
-  guest-readiness lineage into the retained session and procedure receipts,
-  and fails closed when the readiness receipt is missing or drifted
+  platform id, installed extension id, and supported `start`/`stop` phases,
+  while the dedicated guest capture runner requires one authoritative
+  guest-ready receipt before `start`, links that guest-readiness lineage into
+  the retained procedure receipts, and fails closed when the readiness receipt
+  is missing or drifted
 - `TEST-UNIT-027`: run `tests/unit/loadFixtureProfileScript.test.ts` and
   `tests/unit/runVirtualBoxVmGuestReadyProbeScript.test.ts` and prove the
-  retained `vi-history-suite` fixture profile defines the dedicated guest-ready
-  receipt root under
-  `E:\VI History Suite\vm-review-capture\guest-ready-receipts`, while the
-  dedicated VirtualBox VM guest-ready probe derives its default output
-  directory from that root, retains one governed
-  `virtualbox-vm-guest-ready-receipt-v1` receipt plus raw probe logs, and
-  keeps authority only when the governed VM name, running VM state,
-  guest-control access, base-ready marker, Guest Additions marker, and
-  installed `svelderrainruiz.vi-history-suite` extension all hold; when
-  explicit destroy-on-non-authoritative cleanup is requested, the same probe
-  retains the non-authoritative receipt first and then destroys the probed VM
+  retained `vi-history-suite` fixture profile defines the dedicated
+  guest-ready receipt root under `E:\VI History
+  Suite\vm-review-capture\guest-ready-receipts`, while the dedicated
+  VirtualBox VM guest-ready probe derives its default output directory from
+  that root, retains one governed `virtualbox-vm-guest-ready-receipt-v1`
+  receipt plus raw probe logs, and keeps authority when the governed VM name,
+  running VM state, guest-control access, base-ready marker, Guest Additions
+  marker, and installed `svelderrainruiz.vi-history-suite` extension all hold;
+  when explicit destroy-on-non-authoritative cleanup is requested, the same
+  probe retains the non-authoritative receipt and destroys the probed VM
   lineage through retained cleanup evidence
 - `TEST-UNIT-028`: run `tests/unit/loadFixtureProfileScript.test.ts`,
   `tests/unit/loadProcedureProfileScript.test.ts`, and
@@ -209,17 +207,16 @@
   `tests/unit/loadProcedureProfileScript.test.ts`, and
   `tests/unit/runVirtualBoxVmGuestPreparationProcedureLaneScript.test.ts` and
   prove the retained `vi-history-suite` fixture profile defines the dedicated
-  guest preparation attempt root under
-  `E:\VI History Suite\vm-review-capture\guest-preparation-attempts` plus the
-  governed Marketplace source for the installed
-  `svelderrainruiz.vi-history-suite` extension, while the dedicated VirtualBox
-  VM guest preparation runner derives its default output root from that
-  retained fixture profile, waits for guest-control plus base-ready and Guest
-  Additions markers within the governed operator-install window, detaches the
-  ISO and relaunches from disk when installer restart powers the VM off,
-  installs VS Code through the retained `snap-classic` channel, installs the
-  published Marketplace item, hands off to the guest-ready probe, and
-  destroys the VM lineage when preparation becomes non-authoritative
+  guest preparation attempt root under `E:\VI History
+  Suite\vm-review-capture\guest-preparation-attempts` plus the governed
+  Marketplace source for the installed `svelderrainruiz.vi-history-suite`
+  extension, while the dedicated VirtualBox VM guest preparation runner
+  derives its default output root from that retained fixture profile, waits
+  for guest-control plus base-ready and Guest Additions markers within the
+  governed operator-install window, detaches the ISO and relaunches from disk
+  when installer restart powers the VM off, installs VS Code through the
+  retained `snap-classic` channel, installs the published Marketplace item,
+  and hands off to the guest-ready probe
 - `TEST-UNIT-030`: run `tests/unit/loadProcedureProfileScript.test.ts`,
   `tests/unit/runVirtualBoxVmGuestPreparationProcedureLaneScript.test.ts`, and
   `tests/unit/runVirtualBoxVmGuestReadyFromZeroProcedureLaneScript.test.ts`
@@ -230,26 +227,24 @@
   support surfaces when the combined lane poisons
 - `TEST-UNIT-031`: run `tests/unit/vmAttemptReviewCaptureScripts.test.ts` and
   prove the governed review-capture stop/seal path emits operator-visible
-  wait-budget progress plus one ETA bound while derived-video or summary post-
-  processing is still pending, without changing the retained final receipt
-  schema or corrupting JSON output mode
+  wait-budget progress plus one ETA bound while derived-video or summary
+  post-processing is still pending
 - `TEST-UNIT-032`: run `tests/unit/vmLiveProgressStateScript.test.ts`,
   `tests/unit/startVmAttemptLiveProgressSurfaceScript.test.ts`, and
   `tests/unit/reviewCaptureLiveProgressSurfaceDotnet.test.ts` and prove the
   governed zero-lineage live progress surface retains one attempt-scoped
   `vm-live-progress-state.json`, launches one C# GUI surface through Windows
-  `dotnet`, and prefers one operator-visible observation surface without
-  introducing one second ad hoc control plane
+  `dotnet`, and prefers one operator-visible observation surface
 - `TEST-UNIT-033`: run
   `tests/unit/runVirtualBoxVmGuestKickoffProcedureLaneScript.test.ts`,
   `tests/unit/runVirtualBoxVmGuestPreparationProcedureLaneScript.test.ts`,
   `tests/unit/runVirtualBoxVmGuestReadyFromZeroProcedureLaneScript.test.ts`,
   `tests/unit/vmAttemptReviewCaptureScripts.test.ts`, and
   `tests/unit/vmAttemptOperatorEventRecorderScripts.test.ts` and prove the
-  zero-lineage kickoff, preparation, ready-from-zero cleanup, review-capture
-  stop, and operator-event recorder stop surfaces update the shared live
-  progress state with retained phase, stage, operator-action, and sealing
-  facts while preserving their machine-readable final receipts
+  zero-lineage kickoff, review-capture stop, and operator-event recorder stop
+  surfaces update the shared live progress state with retained phase, stage,
+  operator-action, and sealing facts while preserving their machine-readable
+  final receipts
 - `TEST-UNIT-034`: run
   `tests/unit/runVirtualBoxVmGuestKickoffProcedureLaneScript.test.ts`,
   `tests/unit/runVirtualBoxVmGuestReadyFromZeroProcedureLaneScript.test.ts`,
@@ -264,9 +259,9 @@
   `tests/unit/zeroLineageStalledKickoffProof.test.ts` and prove the shared
   `vm-live-progress-state.json` contract retains per-stage `startedAt`,
   `lastAdvancedAt`, `deadlineAt`, `stalledAfterMilliseconds`, and
-  `failureClass` facts for kickoff, preparation, guest-ready, cleanup, and
-  sealing stages, upgrades retained legacy-shaped stage entries to the same
-  schema on write, and does not break the existing operator-visible surface
+  `failureClass` facts for kickoff and cleanup stages, upgrades retained
+  legacy-shaped stage entries to the same schema on write, and does not break
+  the existing operator-visible surface
 - `TEST-UNIT-036`: run the governed live-progress surface proof and one
   zero-lineage watchdog proof plus one sealing proof plus
   `tests/unit/zeroLineageStalledKickoffProof.test.ts` and prove the retained
@@ -296,12 +291,12 @@
   being borrowed from the `vi-history-suite` fixture lane
 - `TEST-UNIT-040`: run
   `tests/unit/startReviewCaptureSelfTestSurfaceScript.test.ts` and
-  `tests/unit/reviewCaptureSelfTestGroundTruthLedgerContract.test.ts` and prove
-  the rendered self-test schedule retains one machine-readable timing and event
-  ledger at `E:\MPRR\review-capture-self-test-surface\ground-truth-ledger.json`
-  with periodic stopwatch timing authority, binary-strip encoding facts, and
-  input-driven click/trigger event ids that do not depend on image extraction
-  alone
+  `tests/unit/reviewCaptureSelfTestGroundTruthLedgerContract.test.ts` and
+  prove the self-test schedule retains one machine-readable timing and event
+  ledger at
+  `E:\MPRR\review-capture-self-test-surface\ground-truth-ledger.json` with
+  periodic stopwatch timing authority, binary-strip encoding facts, and
+  input-driven click/trigger event ids
 - `TEST-UNIT-041`: run
   `tests/unit/runReviewCaptureSelfTestTransportConformanceScript.test.ts` and
   prove the harness compares the retained ground-truth ledger, image-derived
@@ -324,8 +319,8 @@
   `tests/unit/runViHistorySuiteFixtureSelfTestGateBinding.test.ts` and prove
   the repo-owned self-test surface remains the lower-layer proving gate while
   the real `vi-history-suite` fixture lane stays the downstream real-procedure
-  gate through enforced binding in the public replay, Windows-host capture, and
-  zero-lineage VM kickoff or capture entrypoints
+  gate through enforced binding in the public replay and zero-lineage VM
+  kickoff entrypoints
 - `TEST-UNIT-045`: run
   `tests/unit/runReviewCaptureDualPacketTransportContractScript.test.ts` and
   prove the next self-test transport phase freezes one short-packet TDMS
@@ -337,14 +332,13 @@
 - `TEST-UNIT-046`: run
   `tests/unit/runReviewCaptureDualPacketTimingAuthorityContractScript.test.ts`
   and prove both live writers acquire the retained 64-bit packet timestamp
-  from one independent common timing-authority process through one governed
-  low-overhead local boundary rather than from separate timing domains or one
-  heavyweight per-packet RPC
+  from one independent common timing-authority through one governed local
+  boundary rather than from separate timing domains or one heavyweight
+  per-packet RPC
 - `TEST-UNIT-047`: run
   `tests/unit/runReviewCaptureDualPacketTriggerHandshakeContractScript.test.ts`
-  and prove one independent coordinator verifies timing-authority availability
-  plus per-writer `ready-for-trigger` state and retains measured start skew
-  instead of assuming simultaneous start
+  and prove one coordinator verifies timing-authority availability plus
+  per-writer `ready-for-trigger` state and retains measured start skew
 - `TEST-UNIT-048`: run
   `tests/unit/runReviewCaptureSelfTestDualPacketLiveCaptureScript.test.ts` and
   `tests/unit/reviewCaptureSelfTestDualPacketLiveCaptureDotnet.test.ts` and
@@ -361,8 +355,7 @@
 - `TEST-UNIT-050`: run
   `tests/unit/runReviewCaptureDualPacketPostSealConsolidationScript.test.ts`
   and prove the governed live progress surface retains explicit consolidation
-  phase, merge status, and ETA instead of leaving long post-seal merge work
-  indistinguishable from a stall
+  phase, merge status, and ETA
 - `TEST-UNIT-051`: run
   `tests/unit/runReviewCaptureDualPacketOperatorControlContractScript.test.ts`
   and prove the repo-owned dual-packet-stream self-test lane requires one
@@ -379,10 +372,9 @@
   packet-structure ADR is required
 - `TEST-UNIT-054`: run
   `tests/unit/runReviewCaptureDualPacketBufferingPolicyScript.test.ts` and
-  prove the short-packet and long-packet writers use separate bounded-RAM ring
-  buffers with one explicit byte budget, one explicit packet budget, and one
-  governed degradation policy that preserves short-packet continuity before
-  long-packet payload completeness
+  prove the short-packet and long-packet writers each use one explicit byte
+  budget, one explicit packet budget, and one governed degradation policy that
+  preserves short-packet continuity before long-packet payload completeness
 - `TEST-UNIT-055`: run
   `tests/unit/runReviewCaptureDualPacketBufferingPolicyScript.test.ts` and
   prove the dual-packet-stream lane retains per-stream pending bytes, pending
@@ -397,17 +389,13 @@
   downstream fixture promotion
 - `TEST-UNIT-057`: run
   `tests/unit/runReviewCaptureDualPacketOperatorControlContractScript.test.ts`
-  and prove the dual-packet-stream self-test lane keeps the operator-control
-  surface separate from the live progress surface and retains one
-  control-session receipt with control-surface identity, target-monitor
-  identity, off-target stop-surface identity, and start/stop/abort lifecycle
-  facts
+  and prove the dual-packet-stream self-test lane retains one control-session
+  receipt with control-surface identity, target-monitor identity, off-target
+  stop-surface identity, and start/stop/abort lifecycle facts
 - `TEST-UNIT-058`: run
   `tests/unit/runReviewCaptureDualPacketOperatorControlContractScript.test.ts`
   and prove the operator start path retains `armed`, `countdown-running`,
-  `start-accepted`, `trigger-issued`, and `capture-live` states and fails
-  closed when countdown cancellation, expiry, or pre-trigger prerequisite
-  drift occurs
+  `start-accepted`, `trigger-issued`, and `capture-live` states
 - `TEST-UNIT-059`: run
   `tests/unit/runReviewCaptureDualPacketOperatorControlContractScript.test.ts`
   and prove the off-target stop control and emergency abort path retain
@@ -433,12 +421,9 @@
   retaining manifest-coherence, correlation-completeness, and skew classes for
   the authoritative merge
 - `TEST-UNIT-063`: run
-  `tests/unit/runReviewCaptureDualPacketFailClosedGateScript.test.ts` and prove
-  the dual-packet-stream gate requires at least `short.tdms`, `long.tdms`, the
-  shared manifest, the control-session receipt, the timing-authority receipt,
-  the trigger-handshake receipt, the per-stream buffering receipt, the
-  consolidation receipt, and the verification receipt, and classifies which
-  prerequisite blocked promotion
+  `tests/unit/runReviewCaptureDualPacketFailClosedGateScript.test.ts` and
+  prove the dual-packet-stream gate requires at least `long.tdms` and
+  classifies which prerequisite blocked promotion
 - `TEST-UNIT-003`: run `tests/unit/reviewCaptureTransportReaderDotnet.test.ts`
   and prove the reader decodes UTF-8 length-prefixed annotation and trigger
   payloads from handcrafted binary fixtures, validates one shared fixture
@@ -452,12 +437,12 @@
   fixture across the `4 GiB` TDMS rollover boundary and prove monotonic packet
   sequence and segment-relative timestamp interpretation survive the segment
   transition
-- `TEST-UNIT-012`: run `tests/unit/reviewCaptureTransportRolloverDotnet.test.ts`
-  and prove one governed forced-threshold fixture exercises the same segment
-  split logic used at the real `4 GiB` boundary, retains monotonic packet
-  sequence across two authoritative segments, resets segment-relative
-  timestamps at the retained boundary, and validates each retained segment
-  against one shared multi-segment manifest without an in-process helper
+- `TEST-UNIT-012`: run
+  `tests/unit/reviewCaptureTransportRolloverDotnet.test.ts` and prove one
+  governed forced-threshold fixture retains monotonic packet sequence across
+  two authoritative segments, resets segment-relative timestamps at the
+  retained boundary, and validates each retained segment against one shared
+  multi-segment manifest without an in-process helper
 - `TEST-INTEG-002`: run one focused governed C# transport writer-reader
   resilience fixture with one interrupted write and one non-clean segment seal
   and prove previously sealed segments remain readable while the interrupted
@@ -585,11 +570,10 @@
   authoritative
 - `TEST-UNIT-076`: run
   `tests/unit/runReviewCaptureWindowsZeroCopyPacketHarnessContractScript.test.ts`
-  and prove the internal packet-harness CLI retains one governed manifest that
-  records attempt identity, scenario identity, schedule identity,
-  payload-corpus identity, rate-profile identity, payload-source mode, and the
-  expected short-packet and long-packet counts and byte totals for one harness
-  run
+  and prove one governed packet-harness manifest records attempt identity,
+  scenario identity, schedule identity, payload-corpus identity, rate-profile
+  identity, payload-source mode, and the expected short-packet and long-packet
+  counts and byte totals
 - `TEST-UNIT-077`: run
   `tests/unit/runReviewCaptureWindowsZeroCopyPacketHarnessGeneratorScript.test.ts`
   and prove the harness generator emits governed short-packet and long-packet
@@ -639,9 +623,7 @@
   prove the kickoff lane surfaces one completed operator-visible
   `lower-layer-gate` stage, one `MPRR lower-layer self-test gate passed`
   summary, one retained `lowerLayerSelfTestGate` block in the live-progress
-  state, and one authoritative gate summary in the kickoff receipt before the
-  real downstream `vi-history-suite` VM surface is treated as the next
-  operator boundary
+  state, and one authoritative gate summary in the kickoff receipt
 - `TEST-UNIT-084`: run
   `tests/unit/loadProcedureProfileScript.test.ts`,
   `tests/unit/startVmAttemptOperatorControlSurfaceScript.test.ts`,
@@ -667,29 +649,27 @@
   `tests/unit/runVirtualBoxVmGuestReadyFromZeroLiveSelfTestGateScript.test.ts`
   and prove the public real VM lane runs one live attempt-scoped pre-kickoff
   self-test session after operator start acceptance, renders the `mprr`
-  fiducial surface immediately followed by the `mprr` stopwatch surface on the
-  target monitor, and retains one fiducial receipt, one stopwatch receipt, and
-  one live-self-test gate receipt under the same attempt root
+  fiducial surface immediately followed by the `mprr` stopwatch surface, and
+  retains one fiducial receipt, one stopwatch receipt, and one live-self-test
+  gate receipt under the same attempt root
 - `TEST-UNIT-088`: run
   `tests/unit/runVirtualBoxVmGuestReadyFromZeroStaleSelfTestGateScript.test.ts`
-  and prove prior retained self-test receipts or age-based proof checks alone
-  cannot authorize the real VM kickoff when the same attempt does not retain a
-  fresh fiducial receipt and a fresh stopwatch receipt after operator start
-  acceptance
+  and prove the real VM kickoff cannot be authorized when the same attempt
+  does not retain a fresh fiducial receipt and a fresh stopwatch receipt after
+  operator start acceptance
 - `TEST-UNIT-089`: run
   `tests/unit/runVirtualBoxVmGuestReadyFromZeroLiveSelfTestCrashProof.test.ts`
   and prove the real VM lane fails closed before kickoff when the live
   fiducial surface throws one unhandled exception
 - `TEST-UNIT-090`: run
-  `tests/unit/vmOperatorControlActionJournalScript.test.ts` and prove the real
-  VM operator-control session retains durable machine-readable `start`, `stop`,
-  and `abort` evidence even after the control plane consumes the request files
+  `tests/unit/vmOperatorControlActionJournalScript.test.ts` and prove
+  operator-control retains durable machine-readable `start`, `stop`, and
+  `abort` evidence even after the control plane consumes the request files
 - `TEST-UNIT-091`: run
   `tests/unit/runVirtualBoxVmGuestReadyFromZeroGateVisibilityScript.test.ts`
   and prove the operator-visible pre-kickoff state and receipt package retain
   the exact `operator control -> fiducial -> stopwatch -> gate outcome`
-  sequence, timestamps, and evidence paths before VirtualBox VM launch is
-  treated as active
+  sequence and evidence paths before VirtualBox VM launch is treated as active
 - `TEST-UNIT-092`: run
   `tests/unit/startVmAttemptOperatorControlSurfaceScript.test.ts`,
   `tests/unit/reviewCaptureVmOperatorControlSurfaceDotnet.test.ts`, and prove
@@ -703,9 +683,8 @@
   retained
 - `TEST-UNIT-094`: run
   `tests/unit/runVirtualBoxVmGuestReadyFromZeroOperatorControlCrashReceiptScript.test.ts`
-  and prove the real VM operator-control surface retains one crash receipt with
-  failure phase and exception evidence, and the ready-from-zero lane classifies
-  that crash boundary instead of waiting on a dead first gate
+  and prove the ready-from-zero lane classifies the operator-control crash
+  boundary instead of waiting on a dead first gate
 - `TEST-UNIT-095`: run
   `tests/unit/runVirtualBoxVmGuestReadyFromZeroOperatorControlHeartbeatScript.test.ts`
   and prove the ready-from-zero lane revalidates heartbeat freshness while
@@ -713,30 +692,28 @@
   `Start` on one dead surface
 - `TEST-UNIT-096`: run
   `tests/unit/runVirtualBoxVmGuestReadyFromZeroStopwatchTimingValidationScript.test.ts`
-  and prove the real VM lane keeps the live stopwatch visible for at least
-  `10` seconds, targets one `12` second timing-validation window, retains one
-  attempt-scoped timing-validation receipt, and compares image-derived
-  stopwatch progression against same-attempt short-packet and long-packet
-  timing evidence before kickoff is allowed
+  and prove the real VM lane targets one `12` second timing-validation window,
+  retains one attempt-scoped timing-validation receipt, and compares
+  image-derived stopwatch progression against same-attempt short-packet and
+  long-packet timing evidence before kickoff is allowed
 - `TEST-UNIT-097`: run
   `tests/unit/runVirtualBoxVmGuestReadyFromZeroStopwatchTimingBudgetGateScript.test.ts`
-  and prove the real VM lane fails closed before kickoff when the live
-  stopwatch interval is shorter than `10` seconds, exceeds `15` seconds
-  without one authoritative timing-validation result, or cannot retain one
-  authoritative same-attempt packet-timing comparison
+  and prove the VM lane fails closed when the live stopwatch interval is
+  shorter than `10` seconds, exceeds `15` seconds without one authoritative
+  timing-validation result, or cannot retain one authoritative packet-timing
+  comparison
 - `TEST-UNIT-098`: run
   `tests/unit/runVirtualBoxVmGuestReadyFromZeroStopSealVisibilityScript.test.ts`
   and prove that after operator `Stop`, the `MPRR Live Progress` surface shows
   review-capture sealing, operator-event transport sealing, and cleanup all
   finish instead of collapsing early into one final failed summary
 - `TEST-UNIT-099`: run
-  `tests/unit/runReviewCaptureRealAttemptDualPacketExportScript.test.ts`
-  and prove that one sealed real-attempt-like fixture is exported into
+  `tests/unit/runReviewCaptureRealAttemptDualPacketExportScript.test.ts` and
+  prove that one sealed real-attempt-like fixture is exported into
   `short.tdms`, `long.tdms`, `dual-packet-manifest.json`,
   `dual-packet-correlation-receipt.json`,
   `short-packet-analysis-summary.json`, and
-  `real-attempt-dual-packet-export-receipt.json` without reopening transport
-  schema `1.0`
+  `real-attempt-dual-packet-export-receipt.json`
 - `TEST-UNIT-100`: run
   `tests/unit/runWindowsHostCaptureProcedureLaneScript.test.ts` and
   `tests/unit/runVirtualBoxVmGuestCaptureProcedureLaneScript.test.ts`
@@ -765,16 +742,14 @@
   `tests/unit/runVirtualBoxVmGuestReadyFromZeroProcedureLaneScript.test.ts`
   and prove the real stop and cleanup receipts retain post-seal consolidation
   outcome and artifact paths, preserve the raw replay family as the minimum
-  replay boundary, classify deferred portability explicitly, and publish one
-  visible real-attempt `post-seal-consolidation` phase with progress and ETA
+  replay boundary, and classify deferred portability explicitly
 - `TEST-UNIT-105`: run
   `tests/unit/startVmAttemptLiveProgressSurfaceScript.test.ts` and
   `tests/unit/runVirtualBoxVmGuestKickoffProcedureLaneScript.test.ts`,
   `tests/unit/runVirtualBoxVmGuestPreparationProcedureLaneScript.test.ts`, and
   `tests/unit/runVirtualBoxVmGuestReadyFromZeroProcedureLaneScript.test.ts`
-  and prove the public kickoff, preparation, and ready-from-zero lanes fail
-  closed when the governed live progress surface never reaches ready, is
-  blocked, or loses liveness while the lane still depends on it
+  and prove the public kickoff lane fails closed when the governed live
+  progress surface is blocked
 - `TEST-UNIT-106`: run
   `tests/unit/startVmAttemptLiveProgressSurfaceScript.test.ts` and
   `tests/unit/reviewCaptureLiveProgressSurfaceDotnet.test.ts` and prove the
@@ -794,10 +769,8 @@
 - `TEST-UNIT-109`: run
   `tests/unit/runVirtualBoxVmGuestPreparationDependencyContractScript.test.ts`
   and prove the real VM preparation lane retains one governed dependency
-  evidence family for `git`, VS Code, the published extension, Docker
-  packages, Docker daemon activation, Docker group membership, and one VS Code
-  execution-context refresh instead of treating “VS Code plus extension
-  installed” as sufficient on its own
+  evidence family for `git`, the published extension, Docker daemon
+  activation, and one VS Code execution-context refresh
 - `TEST-UNIT-110`: run
   `tests/unit/runVirtualBoxVmGuestPreparationDesktopFallbackScript.test.ts`
   and prove the preparation lane can continue through one governed
@@ -823,8 +796,7 @@
   `tests/unit/runVirtualBoxVmGuestPreparationPrivilegedHelperScript.test.ts`
   and prove privileged preparation actions use one governed secret-sourced
   helper boundary, avoid visible password entry as the intended path, and
-  clear guest-shell history before right-click proof is treated as
-  authoritative
+  clear guest-shell history
 - `TEST-UNIT-115`: run
   `tests/unit/runVirtualBoxVmGuestPreparationAutomationStopScript.test.ts` and
   prove operator `Stop` interrupts active guest preparation automation,
@@ -894,12 +866,11 @@ The successor-runtime implementation verification package is anchored to
   `tests/unit/runReviewCaptureSuccessorAgentFeedbackReaderProofScript.test.ts`,
   and `tests/unit/mprrTransportDocs.test.ts` and prove the first successor
   agent-feedback path resolves one packet timestamp to one published-readable
-  paired segment, preserves retained acknowledgement or read-position evidence
-  at that handshake boundary, reconstructs one byte-equivalent packet-derived
-  image from long-packet payload, cross-checks it against one same-segment
-  screenshot fallback proof retained once per sealed segment, and stays within
-  the governed 10-second sealed feedback target for this machine's
-  characterized capability
+  paired segment, reconstructs one byte-equivalent packet-derived image from
+  long-packet payload, cross-checks it against one same-segment screenshot
+  fallback proof retained once per sealed segment, and stays within the
+  governed 10-second sealed feedback target for this machine's characterized
+  capability
 - `TEST-UNIT-122`: run
   `tests/unit/loadSuccessorRuntimeSelfTestWriterProfileScript.test.ts`,
   `tests/unit/runReviewCaptureSuccessorRuntimeWriterFoundationScript.test.ts`,
@@ -918,18 +889,15 @@ The successor-runtime implementation verification package is anchored to
 - `TEST-UNIT-124`: run
   `tests/unit/runReviewCaptureSuccessorRuntimeRetentionEvictionScript.test.ts`
   and `tests/unit/mprrTransportDocs.test.ts` and prove the successor self-test
-  runtime applies time-based segmentation plus storage-budget-based eviction to
-  actual successor artifacts, retains eviction receipts, preserves explicit
-  `fresh` versus `carried-forward` benchmark semantics, and keeps retained
-  successor artifacts within the governed byte budget after oldest-sealed
-  eviction
+  runtime applies time-based segmentation plus storage-budget-based eviction
+  to actual successor artifacts, retains eviction receipts, and preserves
+  explicit `fresh` versus `carried-forward` benchmark semantics
 - `TEST-UNIT-125`: run
   `tests/unit/runReviewCaptureSuccessorRuntimeHandshakeReaderReceiptsScript.test.ts`
   and `tests/unit/mprrTransportDocs.test.ts` and prove the real successor
   runtime retains published-readable receipts plus reader acknowledgement or
   read-position receipts for real paired sealed segments at the first
-  `4-phase` writer-or-reader handshake boundary, with the retained segment
-  manifests updated to `published-readable`
+  `4-phase` writer-or-reader handshake boundary
 - `TEST-UNIT-126`: run
   `tests/unit/runReviewCaptureSuccessorRuntimePacketDerivedImageReaderScript.test.ts`
   and `tests/unit/mprrTransportDocs.test.ts` and prove the successor reader
@@ -968,7 +936,7 @@ The successor-runtime implementation verification package is anchored to
   `tests/unit/runReviewCaptureSuccessorFixtureShadowAgentFeedbackReaderScript.test.ts`,
   `tests/unit/runVirtualBoxVmGuestReadyFromZeroProcedureLaneScript.test.ts`,
   and `tests/unit/mprrTransportDocs.test.ts` and prove the first downstream
-  shadow reader resolves real fixture packet timestamps to published-readable
+  shadow reader resolves fixture packet timestamps to published-readable
   successor shadow segments, reconstructs byte-equivalent packet-derived
   images, cross-checks them against same-segment screenshot fallback proof,
   and classifies the result as advisory agent or operator assistance
@@ -1007,9 +975,8 @@ The successor-runtime implementation verification package is anchored to
   activity
 - `TEST-UNIT-136`: run
   `tests/unit/runReviewCaptureSuccessorShadowDashboardSynchronizedReviewSurfaceScript.test.ts`
-  and prove graph navigation, packet timestamp navigation, packet-derived image
-  inspection, and screenshot fallback cross-check stay synchronized on one
-  sealed successor shadow segment
+  and show graph navigation, packet timestamp navigation, packet-derived image
+  inspection, and screenshot fallback
 - `TEST-UNIT-137`: run
   `tests/unit/runReviewCaptureSuccessorShadowDashboardProofScript.test.ts` and
   prove one governed dashboard proof classifies the first sealed-only

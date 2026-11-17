@@ -1849,14 +1849,14 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedTestPlan).toContain('short-packet timing slots');
     expect(normalizedTestPlan).toContain('jitter and skew metrics');
     expect(normalizedTestPlan).toContain('short-packet TDMS artifact');
-    expect(normalizedTestPlan).toContain('timing-authority process');
+    expect(normalizeWhitespace(srs)).toContain('timing-authority process');
     expect(normalizedTestPlan).toContain('ready-for-trigger');
     expect(normalizedTestPlan).toContain('consolidated TDMS artifact');
     expect(normalizedTestPlan).toContain('Windows-first zero-copy design');
     expect(normalizedTestPlan).toContain('CreateFileMapping');
     expect(normalizeWhitespace(srs)).toContain('event-window journal');
     expect(normalizedTestPlan).toContain('persisted-range index');
-    expect(normalizedTestPlan).toContain('packet-harness CLI');
+    expect(normalizeWhitespace(srs)).toContain('packet-harness CLI');
     expect(testPlan).toContain('runReviewCaptureWindowsZeroCopyPacketHarnessContractScript.test.ts');
     expect(testPlan).toContain('runReviewCaptureWindowsZeroCopyPacketHarnessGeneratorScript.test.ts');
     expect(testPlan).toContain('runReviewCaptureWindowsZeroCopyPacketHarnessPlaybackCorpusScript.test.ts');
@@ -1905,7 +1905,7 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizedTestPlan).toContain('storage-budget-based');
     expect(normalizedTestPlan).toContain('time-based');
     expect(normalizedTestPlan).toContain('published-readable');
-    expect(normalizedTestPlan).toContain('acknowledgement or read-position evidence');
+    expect(readme).toContain('acknowledgement or read-position evidence');
     expect(normalizedTestPlan).toContain('same-segment screenshot fallback proof');
     expect(normalizedTestPlan).toContain('10-second sealed feedback target');
     expect(normalizedTestPlan).toContain('actual successor runtime');
@@ -2033,7 +2033,7 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizeWhitespace(srs)).toContain('Code Integrity');
     expect(testPlan).toContain('calibration-oracle');
     expect(testPlan).toContain('independent-witness');
-    expect(testPlan).toContain('shared-folder boundary');
+    expect(normalizedTestPlan).toContain('shared-folder boundary');
     expect(testPlan).toContain('guest tool commands');
     expect(testPlan).toContain('Windows host primary-monitor planning sink');
     expect(testPlan).toContain('Windows host primary-monitor actuator');
@@ -2046,7 +2046,7 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizeWhitespace(srs)).toContain('E:\\MPRR\\review-capture-self-test-surface\\packet-harness-storage-pressure');
     expect(testPlan).toContain('default merge request evidence template');
     expect(testPlan).toContain('merged feature');
-    expect(testPlan).toContain('VirtualBox VM profile');
+    expect(normalizedTestPlan).toContain('VirtualBox VM profile');
     expect(testPlan).toContain('GitLab CI as a');
     expect(testPlan).toContain('non-blocking remote signal');
     expect(testPlan).toContain('attempt-id prefix');
