@@ -43,29 +43,29 @@ describe('captureWindowsHostSetupProfile', () => {
       '--output-path',
       '/tmp/setup-profile.json',
       '--path-roles-json',
-      '{"artifactRoot":"/mnt/e/VI History Suite"}',
+      '{"artifactRoot":"/mnt/d/VI History Suite"}',
       '--json'
     ]);
 
     expect(parsed.outputPath).toBe('/tmp/setup-profile.json');
-    expect(parsed.pathRolesJson).toBe('{"artifactRoot":"/mnt/e/VI History Suite"}');
+    expect(parsed.pathRolesJson).toBe('{"artifactRoot":"/mnt/d/VI History Suite"}');
     expect(parsed.json).toBe(true);
   });
 
   it('normalizes linux path roles into windows paths', () => {
     const normalized = script.normalizePathRoles(
       {
-        artifactRoot: '/mnt/e/VI History Suite/output',
+        artifactRoot: '/mnt/d/VI History Suite/output',
         systemRoot: 'C:\\Windows'
       },
       (candidate) =>
-        candidate === '/mnt/e/VI History Suite/output'
-          ? 'E:\\VI History Suite\\output'
+        candidate === '/mnt/d/VI History Suite/output'
+          ? 'D:\\VI History Suite\\output'
           : 'ignored'
     );
 
     expect(normalized).toEqual({
-      artifactRoot: 'E:\\VI History Suite\\output',
+      artifactRoot: 'D:\\VI History Suite\\output',
       systemRoot: 'C:\\Windows'
     });
   });
@@ -76,7 +76,7 @@ describe('captureWindowsHostSetupProfile', () => {
       {
         outputPath: '/tmp/setup-profile.json',
         pathRoles: {
-          artifactRoot: '/mnt/e/VI History Suite/output'
+          artifactRoot: '/mnt/d/VI History Suite/output'
         }
       },
       {
@@ -90,7 +90,7 @@ describe('captureWindowsHostSetupProfile', () => {
                   ? 'C:\\Repo\\captureWindowsHostSetupProfile.ps1\n'
                   : args[1] === '/tmp/setup-profile.json'
                     ? 'C:\\Temp\\setup-profile.json\n'
-                    : 'E:\\VI History Suite\\output\n',
+                    : 'D:\\VI History Suite\\output\n',
               stderr: ''
             };
           }
@@ -136,7 +136,7 @@ describe('captureWindowsHostSetupProfile', () => {
     });
     expect(calls[2]).toEqual({
       command: 'wslpath',
-      args: ['-w', '/mnt/e/VI History Suite/output']
+      args: ['-w', '/mnt/d/VI History Suite/output']
     });
     expect(calls[3]?.command).toBe('powershell.exe');
     expect(calls[3]?.args).toContain('-ExecutionPolicy');

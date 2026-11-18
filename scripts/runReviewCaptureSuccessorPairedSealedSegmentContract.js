@@ -15,8 +15,9 @@ const expectedLookupContractSchema =
   'mprr-successor-paired-sealed-segment-lookup-contract-v1';
 const expectedArtifactContractSchema =
   'mprr-successor-paired-sealed-segment-artifact-contract-v1';
+const { resolvePortableSelfTestSurfaceRoot } = require('./resolvePortableSelfTestSurfaceRoot.js');
 const defaultOutputRoot =
-  '/mnt/e/MPRR/review-capture-self-test-surface/successor-paired-sealed-segment-contract';
+  resolvePortableSelfTestSurfaceRoot('successor-paired-sealed-segment-contract');
 
 function getUsage() {
   return [

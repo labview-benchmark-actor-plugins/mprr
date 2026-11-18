@@ -3,7 +3,7 @@
   "procedureId": "vi-history-suite.windows-host-review-capture",
   "procedureLabel": "VI History Suite Windows host review-capture lane",
   "procedureKind": "windows-host-review-capture",
-  "description": "Governed vi-history-suite Windows host review-capture start/stop lane for the canonical laptop-screen procedure surface under E:\\VI History Suite\\vm-review-capture.",
+  "description": "Governed vi-history-suite Windows host review-capture start/stop lane for the canonical laptop-screen procedure surface under ${MPRR_VHS_ROOT}/vm-review-capture.",
   "fixtureId": "vi-history-suite",
   "fixtureProfilePath": "fixtures/vi-history-suite.fixture-profile.json",
   "attemptIdPrefix": "vihs-windows-host-capture",

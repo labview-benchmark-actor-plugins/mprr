@@ -55,7 +55,8 @@ const conformanceModulePath = path.join(repoRoot, 'scripts', 'runReviewCaptureSe
 const conformance = require(conformanceModulePath);
 
 const expectedReceiptSchema = 'mprr-self-test-stress-profile-receipt-v1';
-const defaultStressProfileRoot = '/mnt/e/MPRR/review-capture-self-test-surface/stress-profiles';
+const { resolvePortableSelfTestSurfaceRoot } = require('./resolvePortableSelfTestSurfaceRoot.js');
+const defaultStressProfileRoot = resolvePortableSelfTestSurfaceRoot('stress-profiles');
 const supportedProfiles = ['short-run', 'burst', 'soak', 'resource-pressure'];
 const defaultScreenBounds = { x: 0, y: 0, width: 1280, height: 800 };
 const profileDefinitions = {

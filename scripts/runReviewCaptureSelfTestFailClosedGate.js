@@ -10,7 +10,8 @@ const stressProfiles = require(stressProfilesModulePath);
 
 const expectedReceiptSchema = 'mprr-self-test-fail-closed-gate-receipt-v1';
 const defaultStressEvidenceRoot = stressProfiles.defaultStressProfileRoot;
-const defaultGateOutputRoot = '/mnt/e/MPRR/review-capture-self-test-surface/fail-closed-gate';
+const { resolvePortableSelfTestSurfaceRoot } = require('./resolvePortableSelfTestSurfaceRoot.js');
+const defaultGateOutputRoot = resolvePortableSelfTestSurfaceRoot('fail-closed-gate');
 const defaultMaxAgeHours = 24;
 
 function getUsage() {

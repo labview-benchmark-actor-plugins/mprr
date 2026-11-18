@@ -8,8 +8,8 @@ const expectedInterfaceContractSchema =
   'mprr-dual-packet-timing-authority-interface-contract-v1';
 const expectedHeartbeatContractSchema =
   'mprr-dual-packet-timing-authority-heartbeat-contract-v1';
-const defaultOutputRoot =
-  '/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-timing-authority';
+const { resolvePortableSelfTestSurfaceRoot } = require('./resolvePortableSelfTestSurfaceRoot.js');
+const defaultOutputRoot = resolvePortableSelfTestSurfaceRoot('dual-packet-timing-authority');
 
 function getUsage() {
   return [

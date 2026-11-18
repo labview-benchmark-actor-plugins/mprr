@@ -6,8 +6,8 @@ const path = require('node:path');
 const expectedReceiptSchema = 'mprr-dual-packet-trigger-handshake-contract-receipt-v1';
 const expectedReadinessContractSchema = 'mprr-dual-packet-trigger-readiness-contract-v1';
 const expectedHandshakeContractSchema = 'mprr-dual-packet-trigger-handshake-contract-v1';
-const defaultOutputRoot =
-  '/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-trigger-handshake';
+const { resolvePortableSelfTestSurfaceRoot } = require('./resolvePortableSelfTestSurfaceRoot.js');
+const defaultOutputRoot = resolvePortableSelfTestSurfaceRoot('dual-packet-trigger-handshake');
 
 function getUsage() {
   return [

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const {
+  GovernedProfiles,
+  readVmxSharedFolderHostPath,
   parseArgs,
   resolveEffectiveOptions,
   resolveIsoSurface,
@@ -18,13 +20,20 @@ interface SpawnResult {
 }
 
 describe('runInstalledRuntimeVmwareVmBootstrap script', () => {
-  it('prefers D over E for the governed basefolder and resolves the canonical ISO surface', async () => {
+  it('prefers D over C for the governed basefolder and resolves the canonical ISO surface', async () => {
     const options = resolveEffectiveOptions(parseArgs([]), {
       existsSyncImpl: (candidatePath: string) =>
-        candidatePath === '/mnt/d/VMware VMs' || candidatePath === '/mnt/d/ubuntu-24.04.4-desktop-amd64.iso'
+        candidatePath === '/mnt/d/VMware VMs' ||
+        candidatePath === '/mnt/c/VMware VMs' ||
+        candidatePath === '/mnt/d/ubuntu-24.04.4-desktop-amd64.iso'
     });
 
+    expect(GovernedProfiles['ubuntu-24.04-lts-desktop-amd64'].basefolderCandidates).toEqual([
+      'D:\\VMware VMs',
+      'C:\\VMware VMs'
+    ]);
     expect(options.basefolder).toBe('D:\\VMware VMs');
+    expect(options.sharedFolderWindowsPath).toBe('D:\\vm\\shared');
 
     const isoSurface = await resolveIsoSurface(options, {
       existsSyncImpl: (candidatePath: string) => candidatePath === '/mnt/d/ubuntu-24.04.4-desktop-amd64.iso',
@@ -34,6 +43,15 @@ describe('runInstalledRuntimeVmwareVmBootstrap script', () => {
     expect(isoSurface.exists).toBe(true);
     expect(isoSurface.resolvedPath).toBe('/mnt/d/ubuntu-24.04.4-desktop-amd64.iso');
     expect(isoSurface.actualSha256).toBe(PINNED_ISO_SHA);
+  });
+
+  it('puts the basefolder and the shared folder on C: for a C:-only host', () => {
+    const options = resolveEffectiveOptions(parseArgs([]), {
+      existsSyncImpl: (candidatePath: string) => candidatePath === '/mnt/c/VMware VMs'
+    });
+
+    expect(options.basefolder).toBe('C:\\VMware VMs');
+    expect(options.sharedFolderWindowsPath).toBe('C:\\vm\\shared');
   });
 
   it('writes a governed .vmx, creates the VMDK, and builds a cidata seed ISO for unattended dry-run (without starting the VM)', async () => {
@@ -46,7 +64,7 @@ describe('runInstalledRuntimeVmwareVmBootstrap script', () => {
       existsSyncImpl: (candidatePath: string) =>
         candidatePath === '/mnt/d/VMware VMs' ||
         candidatePath === '/mnt/d/ubuntu-24.04.4-desktop-amd64.iso' ||
-        candidatePath === '/mnt/e/vm/shared',
+        candidatePath === '/mnt/d/vm/shared',
       mkdirSyncImpl: () => {},
       writeFileSyncImpl: (target: string, content: string) => {
         writes[target] = content;
@@ -78,6 +96,12 @@ describe('runInstalledRuntimeVmwareVmBootstrap script', () => {
     expect(receipt.result.vmPaths.diskPath).toBe('D:\\VMware VMs\\attempt-vm\\disk.vmdk');
     expect(receipt.result.vmPaths.vmxPath).toBe('D:\\VMware VMs\\attempt-vm\\attempt-vm.vmx');
     expect(receipt.result.actions).toContain('Created governed VMDK at D:\\VMware VMs\\attempt-vm\\disk.vmdk.');
+    expect(receipt.result.actions).toContain('Attached governed shared folder D:\\vm\\shared.');
+    expect(
+      commandLog.some(
+        (entry) => entry.args.includes('addSharedFolder') && entry.args.includes('D:\\vm\\shared')
+      )
+    ).toBe(true);
 
     // VMDK created via vmware-vdiskmanager -c growable lsilogic.
     expect(
@@ -279,5 +303,58 @@ describe('resolveVmwareGuestSshTarget', () => {
 
   it('fails closed on an empty vmx path', () => {
     expect(() => resolveVmwareGuestSshTarget('   ', {}, {})).toThrow(/non-empty vmx path/);
+  });
+
+  describe('when the governed shared folder already exists', () => {
+    async function reconcile(existingVmx: string) {
+      return runBootstrap(parseArgs(['--vm-name', 'attempt-vm']), {
+        existsSyncImpl: (candidatePath: string) =>
+          candidatePath === '/mnt/d/VMware VMs' ||
+          candidatePath === '/mnt/d/ubuntu-24.04.4-desktop-amd64.iso' ||
+          candidatePath === '/mnt/d/vm/shared',
+        mkdirSyncImpl: () => {},
+        writeFileSyncImpl: () => {},
+        readFileSyncImpl: () => existingVmx,
+        hashFileImpl: async () => PINNED_ISO_SHA,
+        spawnSyncImpl: (_command: string, args: string[]): SpawnResult => {
+          if (args.includes('addSharedFolder')) {
+            return { status: 1, stdout: 'Error: A shared folder with this name already exists', stderr: '' };
+          }
+          return { status: 0, stdout: '', stderr: '' };
+        }
+      });
+    }
+
+    it('reads the existing host path from the .vmx shared-folder entry', () => {
+      expect(
+        readVmxSharedFolderHostPath(
+          [
+            'sharedFolder0.guestName = "other"',
+            'sharedFolder0.hostPath = "C:\\other"',
+            'sharedFolder1.hostPath = "D:\\vm\\shared"',
+            'sharedFolder1.guestName = "shared"'
+          ].join('\n'),
+          'shared'
+        )
+      ).toBe('D:\\vm\\shared');
+      expect(readVmxSharedFolderHostPath('displayName = "attempt-vm"', 'shared')).toBeNull();
+    });
+
+    it('reconciles when the existing mapping is the derived shared folder', async () => {
+      const receipt = await reconcile(
+        'sharedFolder0.guestName = "shared"\nsharedFolder0.hostPath = "d:\\vm\\shared"'
+      );
+
+      expect(receipt.result.actions).toContain('Reconciled governed shared folder D:\\vm\\shared.');
+    });
+
+    it('fails closed when the existing mapping points elsewhere or cannot be read', async () => {
+      await expect(
+        reconcile('sharedFolder0.guestName = "shared"\nsharedFolder0.hostPath = "C:\\elsewhere"')
+      ).rejects.toThrow('maps to C:\\elsewhere, not D:\\vm\\shared.');
+      await expect(reconcile('displayName = "attempt-vm"')).rejects.toThrow(
+        'maps to no readable host path, not D:\\vm\\shared.'
+      );
+    });
   });
 });

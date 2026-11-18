@@ -15,8 +15,9 @@ const expectedReceiptSchema =
   'mprr-successor-shadow-live-tail-dataset-watcher-contract-receipt-v1';
 const expectedWatcherContractSchema =
   'mprr-successor-shadow-live-tail-dataset-watcher-contract-v1';
+const { resolvePortableSelfTestSurfaceRoot } = require('./resolvePortableSelfTestSurfaceRoot.js');
 const defaultOutputRoot =
-  '/mnt/e/MPRR/review-capture-self-test-surface/successor-shadow-live-tail-dataset-watcher-contract';
+  resolvePortableSelfTestSurfaceRoot('successor-shadow-live-tail-dataset-watcher-contract');
 
 function getUsage() {
   return [

@@ -262,7 +262,6 @@ function summarizeVmInfo(vmInfo, governedProfile) {
     sharedFolderPath:
       vmInfo.SharedFolderPathMachineMapping1 ??
       vmInfo.SharedFolderPathGlobalMapping1 ??
-      governedProfile.sharedFolderWindowsPath ??
       null
   };
 }

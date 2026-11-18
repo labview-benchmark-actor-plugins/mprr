@@ -333,10 +333,13 @@ describe('MPRR transport docs alignment', () => {
 
     expect(readme).toContain('Manual Procedure Record and Replay');
     expect(readme).toContain('vi-history-suite');
-    expect(readme).toContain('E:\\VI History Suite');
-    expect(readme).toContain('E:\\VI History Suite\\vm-review-capture');
-    expect(readme).toContain('E:\\VI History Suite\\vm-review-capture\\guest-kickoff-attempts');
-    expect(readme).toContain('E:\\VI History Suite\\vm-review-capture\\guest-preparation-attempts');
+    expect(readme).toContain('${MPRR_VHS_ROOT}');
+    expect(readme).toContain('`MPRR_VHS_ROOT` when set');
+    expect(readme).toContain('MPRR_VHS_WINDOWS_ROOT');
+    expect(readme).toContain('`MPRR_SELF_TEST_SURFACE_ROOT` when set');
+    expect(readme).toContain('${MPRR_VHS_ROOT}/vm-review-capture');
+    expect(readme).toContain('${MPRR_VHS_ROOT}/vm-review-capture/guest-kickoff-attempts');
+    expect(readme).toContain('${MPRR_VHS_ROOT}/vm-review-capture/guest-preparation-attempts');
     expect(readme).toContain('vm-live-progress-state.json');
     expect(readme).toContain('watchdog supervision');
     expect(readme).toContain('zero-lineage-watchdog-supervision-roadmap.md');
@@ -554,12 +557,12 @@ describe('MPRR transport docs alignment', () => {
     expect(adr).toContain('`mprr` is the authority repo');
     expect(adr).toContain('fixture repos');
     expect(adr).toContain('`vi-history-suite` is the first governed fixture repo');
-    expect(adr).toContain('E:\\VI History Suite');
-    expect(adr).toContain('E:\\VI History Suite\\vm-review-capture');
-    expect(adr).toContain('E:\\VI History Suite\\review-capture-stopwatch-surface');
-    expect(adr).toContain('E:\\VI History Suite\\review-capture-calibration-surface');
-    expect(adr).toContain('E:\\VI History Suite\\review-capture-benchmark');
-    expect(adr).toContain('E:\\VI History Suite\\docker-diagnostics');
+    expect(adr).toContain('${MPRR_VHS_ROOT}');
+    expect(adr).toContain('${MPRR_VHS_ROOT}/vm-review-capture');
+    expect(adr).toContain('${MPRR_VHS_ROOT}/review-capture-stopwatch-surface');
+    expect(adr).toContain('${MPRR_VHS_ROOT}/review-capture-calibration-surface');
+    expect(adr).toContain('${MPRR_VHS_ROOT}/review-capture-benchmark');
+    expect(adr).toContain('${MPRR_VHS_ROOT}/docker-diagnostics');
     expect(adr).toContain('transport schema `1.0` is the frozen governed replay contract');
     expect(adr).toContain('24-byte');
     expect(adr).toContain('72-byte');
@@ -1334,45 +1337,45 @@ describe('MPRR transport docs alignment', () => {
     );
 
     expect(fixtureProfile).toContain('"fixtureId": "vi-history-suite"');
-    expect(fixtureProfile).toContain('"windowsArtifactRoot": "E:\\\\VI History Suite"');
+    expect(fixtureProfile).toContain('"windowsArtifactRoot": "${MPRR_VHS_WINDOWS_ROOT}"');
     expect(fixtureProfile).toContain(
-      '"vmGuestReadyReceiptRoot": "/mnt/e/VI History Suite/vm-review-capture/guest-ready-receipts"'
+      '"vmGuestReadyReceiptRoot": "${MPRR_VHS_ROOT}/vm-review-capture/guest-ready-receipts"'
     );
     expect(fixtureProfile).toContain(
-      '"vmGuestKickoffAttemptRoot": "/mnt/e/VI History Suite/vm-review-capture/guest-kickoff-attempts"'
+      '"vmGuestKickoffAttemptRoot": "${MPRR_VHS_ROOT}/vm-review-capture/guest-kickoff-attempts"'
     );
     expect(fixtureProfile).toContain(
-      '"vmGuestPreparationAttemptRoot": "/mnt/e/VI History Suite/vm-review-capture/guest-preparation-attempts"'
+      '"vmGuestPreparationAttemptRoot": "${MPRR_VHS_ROOT}/vm-review-capture/guest-preparation-attempts"'
     );
     expect(fixtureProfile).toContain('"viHistorySuiteMarketplaceItemName": "svelderrainruiz.vi-history-suite"');
     expect(fixtureProfile).toContain(
       '"viHistorySuiteMarketplaceUrl": "https://marketplace.visualstudio.com/items?itemName=svelderrainruiz.vi-history-suite"'
     );
-    expect(fixtureProfile).toContain('"syntheticProofRoot": "/mnt/e/VI History Suite/vm-review-capture/replay-proofs"');
-    expect(fixtureProfile).toContain('"windowsHostReplayAttemptRoot": "/mnt/e/VI History Suite/vm-review-capture/windows-host-primary-monitor-replay-attempts"');
+    expect(fixtureProfile).toContain('"syntheticProofRoot": "${MPRR_VHS_ROOT}/vm-review-capture/replay-proofs"');
+    expect(fixtureProfile).toContain('"windowsHostReplayAttemptRoot": "${MPRR_VHS_ROOT}/vm-review-capture/windows-host-primary-monitor-replay-attempts"');
     expect(fixtureProfile).toContain('"canonicalLiveTarget": "windows-primary-laptop-screen"');
     expect(fixtureProfile).toContain('"operatorObservationSurface": "secondary-monitor"');
-    expect(fixtureProfile).toContain('"stressEvidenceRoot": "/mnt/e/MPRR/review-capture-self-test-surface/stress-profiles"');
+    expect(fixtureProfile).toContain('"stressEvidenceRoot": "${MPRR_SELF_TEST_SURFACE_ROOT}/stress-profiles"');
     expect(fixtureProfile).toContain('"gateType": "dual-packet-proof-set"');
     expect(fixtureProfile).toContain(
-      '"liveCaptureRoot": "/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-live-capture"'
+      '"liveCaptureRoot": "${MPRR_SELF_TEST_SURFACE_ROOT}/dual-packet-live-capture"'
     );
     expect(fixtureProfile).toContain(
-      '"operatorControlRoot": "/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-operator-control"'
+      '"operatorControlRoot": "${MPRR_SELF_TEST_SURFACE_ROOT}/dual-packet-operator-control"'
     );
     expect(fixtureProfile).toContain(
-      '"timingAuthorityRoot": "/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-timing-authority"'
+      '"timingAuthorityRoot": "${MPRR_SELF_TEST_SURFACE_ROOT}/dual-packet-timing-authority"'
     );
     expect(fixtureProfile).toContain(
-      '"triggerHandshakeRoot": "/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-trigger-handshake"'
+      '"triggerHandshakeRoot": "${MPRR_SELF_TEST_SURFACE_ROOT}/dual-packet-trigger-handshake"'
     );
     expect(fixtureProfile).toContain(
-      '"bufferingEvidenceRoot": "/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-optimization-telemetry"'
+      '"bufferingEvidenceRoot": "${MPRR_SELF_TEST_SURFACE_ROOT}/dual-packet-optimization-telemetry"'
     );
     expect(fixtureProfile).toContain(
-      '"consolidationRoot": "/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-post-seal-consolidation"'
+      '"consolidationRoot": "${MPRR_SELF_TEST_SURFACE_ROOT}/dual-packet-post-seal-consolidation"'
     );
-    expect(fixtureProfile).toContain('"fixtureGateReceiptRoot": "/mnt/e/VI History Suite/vm-review-capture/self-test-gate"');
+    expect(fixtureProfile).toContain('"fixtureGateReceiptRoot": "${MPRR_VHS_ROOT}/vm-review-capture/self-test-gate"');
 
     expect(procedureProfile).toContain('"procedureId": "vi-history-suite.windows-host-primary-monitor-replay"');
     expect(procedureProfile).toContain('"procedureKind": "windows-host-primary-monitor-replay-attempt"');
@@ -1917,7 +1920,7 @@ describe('MPRR transport docs alignment', () => {
     expect(testPlan).toContain('separate packet-structure ADR');
     expect(testPlan).toContain('capture-bus.jsonl');
     expect(testPlan).toContain('reader replay projection');
-    expect(testPlan).toContain('E:\\MPRR\\review-capture-self-test-surface\\surface-metadata.json');
+    expect(testPlan).toContain('${MPRR_SELF_TEST_SURFACE_ROOT}/surface-metadata.json');
     expect(normalizedTestPlan).toContain('fail-closed gate proof');
     expect(testPlan).toContain('ADR-0002');
     expect(testPlan).toContain('ADR-0003');
@@ -2043,7 +2046,7 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizeWhitespace(srs)).toContain('Task Manager');
     expect(normalizeWhitespace(srs)).toContain('agent instructions');
     expect(testPlan).toContain('canonical laptop/');
-    expect(normalizeWhitespace(srs)).toContain('E:\\MPRR\\review-capture-self-test-surface\\packet-harness-storage-pressure');
+    expect(normalizeWhitespace(srs)).toContain('named by `--storage-root` or `MPRR_STORAGE_PRESSURE_ROOT`');
     expect(testPlan).toContain('default merge request evidence template');
     expect(testPlan).toContain('merged feature');
     expect(normalizedTestPlan).toContain('VirtualBox VM profile');

@@ -18,17 +18,18 @@ fixture lane, not to the reusable engine itself.
 - Product or procedure repos are governed fixture repos consumed by `mprr`.
 - `vi-history-suite` is the first governed fixture repo.
 - The canonical output root for the `vi-history-suite` fixture is
-  `E:\VI History Suite`.
+  `${MPRR_VHS_ROOT}`: `MPRR_VHS_ROOT` when set, else the WSL form of
+  `MPRR_VHS_WINDOWS_ROOT` when set, else `os.tmpdir()/vi-history-suite`.
 - The canonical VM review-capture output root for the `vi-history-suite`
-  fixture is `E:\VI History Suite\vm-review-capture`.
+  fixture is `${MPRR_VHS_ROOT}/vm-review-capture`.
 - The canonical Windows-host stopwatch surface root for the `vi-history-suite`
-  fixture is `E:\VI History Suite\review-capture-stopwatch-surface`.
+  fixture is `${MPRR_VHS_ROOT}/review-capture-stopwatch-surface`.
 - The canonical calibration-surface root for the `vi-history-suite` fixture is
-  `E:\VI History Suite\review-capture-calibration-surface`.
+  `${MPRR_VHS_ROOT}/review-capture-calibration-surface`.
 - The canonical stopwatch benchmark root for the `vi-history-suite` fixture is
-  `E:\VI History Suite\review-capture-benchmark`.
+  `${MPRR_VHS_ROOT}/review-capture-benchmark`.
 - Retained validator diagnostics for the `vi-history-suite` fixture live under
-  `E:\VI History Suite\docker-diagnostics`.
+  `${MPRR_VHS_ROOT}/docker-diagnostics`.
 - Each fixture repo may define a different governed output root without
   changing the core `mprr` transport contract.
 - `mprr` owns the host-side VirtualBox VM manipulation and attempt-scoped
@@ -96,13 +97,13 @@ contract:
 ## VM Review-Capture Runtime Rules
 
 - the first governed fixture lane uses attempt-scoped review-capture artifacts
-  under `E:\VI History Suite\vm-review-capture`
+  under `${MPRR_VHS_ROOT}/vm-review-capture`
 - the first governed fixture lane also retains governed stopwatch-surface,
   calibration-surface, benchmark, and validator-diagnostics artifacts under
-  `E:\VI History Suite\review-capture-stopwatch-surface`,
-  `E:\VI History Suite\review-capture-calibration-surface`,
-  `E:\VI History Suite\review-capture-benchmark`, and
-  `E:\VI History Suite\docker-diagnostics`
+  `${MPRR_VHS_ROOT}/review-capture-stopwatch-surface`,
+  `${MPRR_VHS_ROOT}/review-capture-calibration-surface`,
+  `${MPRR_VHS_ROOT}/review-capture-benchmark`, and
+  `${MPRR_VHS_ROOT}/docker-diagnostics`
 - host-side review-capture start/stop orchestration, setup-profile capture,
   primary-monitor screenshot capture, Windows-host stopwatch-surface launch,
   calibration-oracle preflight, governed stopwatch benchmark execution, and

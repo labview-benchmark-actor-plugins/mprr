@@ -3,6 +3,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { expandPortableRootPlaceholder } = require('./expandPortableRootPlaceholder.js');
+
 const repoRoot = path.resolve(__dirname, '..');
 const defaultSuccessorRuntimeSelfTestWriterProfilePath = path.join(
   repoRoot,
@@ -99,7 +101,10 @@ function normalizeSuccessorRuntimeSelfTestWriterProfile(payload, profilePath) {
       )
     },
     outputContract: {
-      outputRoot: requireNonEmptyString(outputContract.outputRoot, 'outputContract.outputRoot'),
+      outputRoot: requireNonEmptyString(
+        expandPortableRootPlaceholder(outputContract.outputRoot, 'outputContract.outputRoot'),
+        'outputContract.outputRoot'
+      ),
       attemptIdPrefix: requireNonEmptyString(
         outputContract.attemptIdPrefix,
         'outputContract.attemptIdPrefix'

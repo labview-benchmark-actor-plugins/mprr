@@ -8,8 +8,9 @@ const generator = require('./runReviewCaptureWindowsZeroCopyPacketHarnessGenerat
 const repoRoot = path.resolve(path.dirname(fs.realpathSync.native(__filename)), '..');
 const expectedReceiptSetSchema =
   'mprr-windows-zero-copy-packet-harness-playback-corpus-receipt-set-v1';
+const { resolvePortableSelfTestSurfaceRoot } = require('./resolvePortableSelfTestSurfaceRoot.js');
 const defaultOutputRoot =
-  '/mnt/e/MPRR/review-capture-self-test-surface/windows-zero-copy-packet-harness-playback-corpus';
+  resolvePortableSelfTestSurfaceRoot('windows-zero-copy-packet-harness-playback-corpus');
 const defaultPlaybackCorpusId = 'governed-prerecorded-pointer-sequence-v1';
 const defaultPlaybackCorpusRoot = path.join(
   repoRoot,

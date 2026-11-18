@@ -3,35 +3,46 @@
 const os = require('node:os');
 const path = require('node:path');
 
+const selfTestSurfaceRootEnvKey = 'MPRR_SELF_TEST_SURFACE_ROOT';
+const selfTestSurfaceTempDirectoryName = 'mprr-self-test-surface';
+
 /**
- * Resolve a portable default output root for review-capture self-test surfaces.
+ * Resolve the portable root shared by every review-capture self-test surface.
  *
- * Several self-test scripts bake a WSL-style POSIX-absolute default root such as
- * "/mnt/e/MPRR/review-capture-self-test-surface/<leaf>". On a platform where a
- * leading "/" is not a usable absolute root (win32 resolves it drive-relative,
- * e.g. C:\mnt\e\...), a no-argument run would silently litter the current drive.
- * This derives a portable per-OS default while preserving the baked value on
- * Linux/WSL for back-compatibility.
+ * Resolution order, on every platform:
+ *   1. MPRR_SELF_TEST_SURFACE_ROOT environment override.
+ *   2. os.tmpdir()/mprr-self-test-surface.
  *
- * Resolution order:
- *   1. MPRR_SELF_TEST_SURFACE_ROOT environment override (baked leaf appended).
- *   2. An os.tmpdir()-based scratch root when the baked POSIX-absolute root is
- *      not usable on the current platform (win32).
- *   3. The baked root unchanged (Linux/WSL back-compatibility).
+ * No drive letter or mount point is baked in.
  */
-function resolvePortableSelfTestSurfaceRoot(bakedRoot) {
-  const leaf = bakedRoot.split('/').filter(Boolean).pop();
-
-  const override = process.env.MPRR_SELF_TEST_SURFACE_ROOT;
+function resolvePortableSelfTestSurfaceBaseRoot() {
+  const override = process.env[selfTestSurfaceRootEnvKey];
   if (typeof override === 'string' && override.trim().length > 0) {
-    return path.join(override.trim(), leaf);
+    return override.trim();
   }
 
-  if (process.platform === 'win32' && bakedRoot.startsWith('/')) {
-    return path.join(os.tmpdir(), 'mprr-self-test-surface', leaf);
-  }
-
-  return bakedRoot;
+  return path.join(os.tmpdir(), selfTestSurfaceTempDirectoryName);
 }
 
-module.exports = { resolvePortableSelfTestSurfaceRoot };
+/**
+ * Resolve the default output root (or a file beneath it) for one self-test surface leaf.
+ *
+ * `leaf` names the surface directory, for example "dual-packet-live-capture". A legacy
+ * slash-separated root is still accepted and reduced to its last segment. Optional
+ * `segments` name a path beneath the leaf, for example
+ * resolvePortableSelfTestSurfaceRoot('dual-packet-live-inputs', 'surface-metadata.json').
+ */
+function resolvePortableSelfTestSurfaceRoot(leaf, ...segments) {
+  const leafName = String(leaf).split('/').filter(Boolean).pop();
+  if (!leafName) {
+    throw new Error('resolvePortableSelfTestSurfaceRoot requires one non-empty surface leaf.');
+  }
+
+  return path.join(resolvePortableSelfTestSurfaceBaseRoot(), leafName, ...segments);
+}
+
+module.exports = {
+  resolvePortableSelfTestSurfaceBaseRoot,
+  resolvePortableSelfTestSurfaceRoot,
+  selfTestSurfaceRootEnvKey
+};

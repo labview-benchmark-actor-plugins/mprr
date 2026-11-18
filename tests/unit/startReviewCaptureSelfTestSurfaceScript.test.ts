@@ -49,7 +49,19 @@ const script = require(scriptPath) as {
   };
 };
 
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { resolvePortableSelfTestSurfaceRoot } = require('../../scripts/resolvePortableSelfTestSurfaceRoot.js') as {
+  resolvePortableSelfTestSurfaceRoot: (leaf: string, ...segments: string[]) => string;
+};
+
 describe('startReviewCaptureSelfTestSurface script', () => {
+  it('defaults the metadata and ledger paths to the portable self-test surface root', () => {
+    expect(script.defaultMetadataPath).toBe(resolvePortableSelfTestSurfaceRoot('surface-metadata.json'));
+    expect(script.defaultGroundTruthLedgerPath).toBe(
+      resolvePortableSelfTestSurfaceRoot('ground-truth-ledger.json')
+    );
+  });
+
   it('parses the governed defaults for metadata path and window title', () => {
     expect(script.parseArgs([])).toEqual({
       helpRequested: false,
@@ -63,12 +75,12 @@ describe('startReviewCaptureSelfTestSurface script', () => {
     expect(
       script.buildLaunchCommand(
         'C:\\tmp\\ReviewCaptureSelfTestSurface.dll',
-        'E:\\MPRR\\review-capture-self-test-surface\\surface-metadata.json',
-        'E:\\MPRR\\review-capture-self-test-surface\\ground-truth-ledger.json',
+        'D:\\MPRR\\review-capture-self-test-surface\\surface-metadata.json',
+        'D:\\MPRR\\review-capture-self-test-surface\\ground-truth-ledger.json',
         'MPRR Self-Test Surface'
       )
     ).toBe(
-      "$existing = Get-Process dotnet -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq 'MPRR Self-Test Surface' }; if ($existing) { $existing | Stop-Process -Force; Start-Sleep -Milliseconds 250 }; Start-Process -FilePath 'dotnet' -ArgumentList @('C:\\tmp\\ReviewCaptureSelfTestSurface.dll','--metadata-path','E:\\MPRR\\review-capture-self-test-surface\\surface-metadata.json','--ground-truth-ledger-path','E:\\MPRR\\review-capture-self-test-surface\\ground-truth-ledger.json','--window-title','MPRR Self-Test Surface')"
+      "$existing = Get-Process dotnet -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq 'MPRR Self-Test Surface' }; if ($existing) { $existing | Stop-Process -Force; Start-Sleep -Milliseconds 250 }; Start-Process -FilePath 'dotnet' -ArgumentList @('C:\\tmp\\ReviewCaptureSelfTestSurface.dll','--metadata-path','D:\\MPRR\\review-capture-self-test-surface\\surface-metadata.json','--ground-truth-ledger-path','D:\\MPRR\\review-capture-self-test-surface\\ground-truth-ledger.json','--window-title','MPRR Self-Test Surface')"
     );
   });
 
@@ -94,17 +106,17 @@ describe('startReviewCaptureSelfTestSurface script', () => {
     script.main([], {
       parseArgsImpl: {
         helpRequested: false,
-        metadataPath: '/mnt/e/MPRR/review-capture-self-test-surface/surface-metadata.json',
-        groundTruthLedgerPath: '/mnt/e/MPRR/review-capture-self-test-surface/ground-truth-ledger.json',
+        metadataPath: '/mnt/d/MPRR/review-capture-self-test-surface/surface-metadata.json',
+        groundTruthLedgerPath: '/mnt/d/MPRR/review-capture-self-test-surface/ground-truth-ledger.json',
         windowTitle: 'MPRR Self-Test Surface'
       },
       buildSurfaceExecutableImpl: () => '/tmp/ReviewCaptureSelfTestSurface.dll',
       toWindowsPathImpl: (linuxPath) =>
         linuxPath === '/tmp/ReviewCaptureSelfTestSurface.dll'
           ? 'C:\\tmp\\ReviewCaptureSelfTestSurface.dll'
-          : linuxPath === '/mnt/e/MPRR/review-capture-self-test-surface/surface-metadata.json'
-            ? 'E:\\MPRR\\review-capture-self-test-surface\\surface-metadata.json'
-            : 'E:\\MPRR\\review-capture-self-test-surface\\ground-truth-ledger.json',
+          : linuxPath === '/mnt/d/MPRR/review-capture-self-test-surface/surface-metadata.json'
+            ? 'D:\\MPRR\\review-capture-self-test-surface\\surface-metadata.json'
+            : 'D:\\MPRR\\review-capture-self-test-surface\\ground-truth-ledger.json',
       spawnImpl,
       stdout
     });
@@ -114,12 +126,12 @@ describe('startReviewCaptureSelfTestSurface script', () => {
       [
         '-NoProfile',
         '-Command',
-        "$existing = Get-Process dotnet -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq 'MPRR Self-Test Surface' }; if ($existing) { $existing | Stop-Process -Force; Start-Sleep -Milliseconds 250 }; Start-Process -FilePath 'dotnet' -ArgumentList @('C:\\tmp\\ReviewCaptureSelfTestSurface.dll','--metadata-path','E:\\MPRR\\review-capture-self-test-surface\\surface-metadata.json','--ground-truth-ledger-path','E:\\MPRR\\review-capture-self-test-surface\\ground-truth-ledger.json','--window-title','MPRR Self-Test Surface')"
+        "$existing = Get-Process dotnet -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq 'MPRR Self-Test Surface' }; if ($existing) { $existing | Stop-Process -Force; Start-Sleep -Milliseconds 250 }; Start-Process -FilePath 'dotnet' -ArgumentList @('C:\\tmp\\ReviewCaptureSelfTestSurface.dll','--metadata-path','D:\\MPRR\\review-capture-self-test-surface\\surface-metadata.json','--ground-truth-ledger-path','D:\\MPRR\\review-capture-self-test-surface\\ground-truth-ledger.json','--window-title','MPRR Self-Test Surface')"
       ],
       expect.objectContaining({ cwd: '/mnt/c', shell: false })
     );
     expect(stdout.write).toHaveBeenCalledWith(
-      '[mprr-self-test-surface] launched on the Windows primary monitor with metadata at /mnt/e/MPRR/review-capture-self-test-surface/surface-metadata.json and ground-truth ledger at /mnt/e/MPRR/review-capture-self-test-surface/ground-truth-ledger.json.\n'
+      '[mprr-self-test-surface] launched on the Windows primary monitor with metadata at /mnt/d/MPRR/review-capture-self-test-surface/surface-metadata.json and ground-truth ledger at /mnt/d/MPRR/review-capture-self-test-surface/ground-truth-ledger.json.\n'
     );
   });
 });

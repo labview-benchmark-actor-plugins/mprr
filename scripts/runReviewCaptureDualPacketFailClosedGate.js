@@ -14,8 +14,8 @@ const expectedReceiptSchema = 'mprr-dual-packet-fail-closed-gate-receipt-v1';
 const expectedLiveCaptureReceiptSchema = 'mprr-self-test-dual-packet-live-capture-v1';
 const expectedConsolidationReceiptSchema = 'mprr-dual-packet-consolidation-receipt-v1';
 const expectedVerificationReceiptSchema = 'mprr-dual-packet-verification-receipt-v1';
-const defaultGateOutputRoot =
-  '/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-fail-closed-gate';
+const { resolvePortableSelfTestSurfaceRoot } = require('./resolvePortableSelfTestSurfaceRoot.js');
+const defaultGateOutputRoot = resolvePortableSelfTestSurfaceRoot('dual-packet-fail-closed-gate');
 const defaultMaxAgeHours = 24;
 
 const requiredProofIds = [

@@ -14,8 +14,9 @@ const expectedBenchmarkContractSchema =
   'mprr-successor-benchmark-overlay-contract-v1';
 const expectedRetentionContractSchema =
   'mprr-successor-retention-policy-contract-v1';
+const { resolvePortableSelfTestSurfaceRoot } = require('./resolvePortableSelfTestSurfaceRoot.js');
 const defaultOutputRoot =
-  '/mnt/e/MPRR/review-capture-self-test-surface/successor-benchmark-overlay-retention-contract';
+  resolvePortableSelfTestSurfaceRoot('successor-benchmark-overlay-retention-contract');
 
 function getUsage() {
   return [

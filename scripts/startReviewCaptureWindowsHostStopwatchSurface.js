@@ -20,8 +20,13 @@ const assemblyPath = path.join(
   'net8.0-windows',
   'ReviewCaptureStopwatchSurface.dll'
 );
+const {
+  requireViHistorySuiteWindowsRoot,
+  resolveViHistorySuiteRoot,
+  viHistorySuiteWindowsRootEnvKey
+} = require('./resolvePortableViHistorySuiteRoot.js');
 const defaultSurfaceMetadataPath =
-  '/mnt/e/VI History Suite/review-capture-stopwatch-surface/surface-metadata.json';
+  resolveViHistorySuiteRoot('review-capture-stopwatch-surface', 'surface-metadata.json');
 
 function resetSurfaceMetadataFile(
   metadataPath = defaultSurfaceMetadataPath,
@@ -87,9 +92,10 @@ function buildSurfaceExecutable(spawnImpl = spawnSync, existsImpl = fs.existsSyn
   return assemblyPath;
 }
 
-function buildLaunchCommand(windowsAssemblyPath) {
+function buildLaunchCommand(windowsAssemblyPath, windowsViHistorySuiteRoot) {
   const escapedAssemblyPath = windowsAssemblyPath.replace(/'/g, "''");
   return [
+    `$env:${viHistorySuiteWindowsRootEnvKey} = '${windowsViHistorySuiteRoot.replace(/'/g, "''")}';`,
     "$existing = Get-Process dotnet -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq 'VIHS Review Capture Stopwatch' };",
     'if ($existing) { $existing | Stop-Process -Force; Start-Sleep -Milliseconds 250 };',
     "$process = Start-Process -FilePath 'dotnet'",
@@ -103,6 +109,9 @@ function buildLaunchCommand(windowsAssemblyPath) {
 }
 
 function startReviewCaptureWindowsHostStopwatchSurface(deps = {}) {
+  // The Windows form of the same root the WSL readers use; fail closed before building without one.
+  const windowsViHistorySuiteRoot =
+    deps.windowsViHistorySuiteRoot ?? requireViHistorySuiteWindowsRoot();
   const buildSurfaceExecutableImpl = deps.buildSurfaceExecutableImpl ?? buildSurfaceExecutable;
   const toWindowsPathImpl = deps.toWindowsPathImpl ?? toWindowsPath;
   const spawnImpl = deps.spawnImpl ?? spawnSync;
@@ -117,7 +126,7 @@ function startReviewCaptureWindowsHostStopwatchSurface(deps = {}) {
     [
       '-NoProfile',
       '-Command',
-      buildLaunchCommand(windowsAssemblyPath)
+      buildLaunchCommand(windowsAssemblyPath, windowsViHistorySuiteRoot)
     ],
     {
       cwd: '/mnt/c',

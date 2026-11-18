@@ -11,8 +11,9 @@ const expectedReceiptSetSchema =
   'mprr-windows-zero-copy-packet-harness-rate-profile-receipt-set-v1';
 const expectedProfileReceiptSchema =
   'mprr-windows-zero-copy-packet-harness-rate-profile-receipt-v1';
+const { resolvePortableSelfTestSurfaceRoot } = require('./resolvePortableSelfTestSurfaceRoot.js');
 const defaultOutputRoot =
-  '/mnt/e/MPRR/review-capture-self-test-surface/windows-zero-copy-packet-harness-rate-profiles';
+  resolvePortableSelfTestSurfaceRoot('windows-zero-copy-packet-harness-rate-profiles');
 
 const nonStorageProfileDefinitions = {
   steady: {
@@ -118,7 +119,7 @@ function parseArgs(argv) {
     outputDirectory: null,
     attemptId: null,
     profiles: [],
-    storageRoot: realEStorage.defaultOutputRoot,
+    storageRoot: realEStorage.resolveConfiguredStorageRoot(),
     targetFreeBytes: realEStorage.defaultTargetFreeBytes,
     benchmarkRateBytesPerSecond: realEStorage.defaultBenchmarkRateBytesPerSecond,
     benchmarkDurationMilliseconds: 10_000,
@@ -322,7 +323,8 @@ function runStorageProfile(parsed, profileName, rootAttemptId, outputDirectory, 
     storageArgs,
     profileName,
     helperAttemptId,
-    helperOutputDirectory
+    helperOutputDirectory,
+    deps
   );
 
   return {

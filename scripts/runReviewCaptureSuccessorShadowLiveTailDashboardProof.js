@@ -19,8 +19,9 @@ const readyReceiptFileName = 'virtualbox-vm-guest-ready-from-zero-receipt.json';
 const expectedReadyReceiptSchema = 'virtualbox-vm-guest-ready-from-zero-procedure-lane-v1';
 const expectedSuccessorShadowLiveTailDashboardProofReceiptSchema =
   'mprr-real-vm-successor-shadow-live-tail-dashboard-proof-receipt-v1';
+const { resolvePortableSelfTestSurfaceRoot } = require('./resolvePortableSelfTestSurfaceRoot.js');
 const defaultOutputRoot =
-  '/mnt/e/MPRR/review-capture-self-test-surface/successor-shadow-live-tail-dashboard-proof';
+  resolvePortableSelfTestSurfaceRoot('successor-shadow-live-tail-dashboard-proof');
 
 function getUsage() {
   return [

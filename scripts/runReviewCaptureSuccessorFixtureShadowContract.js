@@ -14,8 +14,8 @@ const {
   initializeVmSuccessorShadowContract
 } = require('./vmSuccessorShadowState.js');
 
-const defaultOutputRoot =
-  '/mnt/e/MPRR/review-capture-self-test-surface/successor-fixture-shadow-contract';
+const { resolvePortableSelfTestSurfaceRoot } = require('./resolvePortableSelfTestSurfaceRoot.js');
+const defaultOutputRoot = resolvePortableSelfTestSurfaceRoot('successor-fixture-shadow-contract');
 
 function getUsage() {
   return [

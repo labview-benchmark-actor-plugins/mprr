@@ -5,12 +5,13 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const repoRoot = path.resolve(path.dirname(fs.realpathSync.native(__filename)), '..');
+const { resolveViHistorySuiteRoot } = require('./resolvePortableViHistorySuiteRoot.js');
 const defaultOutputRoot =
-  '/mnt/e/VI History Suite/review-capture-benchmark/windows-host-stopwatch-primary-monitor';
+  resolveViHistorySuiteRoot('review-capture-benchmark', 'windows-host-stopwatch-primary-monitor');
 const defaultValidationSinkId = 'review-capture-validator-container-v1';
 const defaultSurfaceId = 'windows-host-stopwatch-primary-monitor';
 const defaultSurfaceMetadataPath =
-  '/mnt/e/VI History Suite/review-capture-stopwatch-surface/surface-metadata.json';
+  resolveViHistorySuiteRoot('review-capture-stopwatch-surface', 'surface-metadata.json');
 const defaultMaxRamMiB = 512;
 const defaultTargetTailHorizonSeconds = 10;
 const defaultMinTailHorizonSeconds = 5;

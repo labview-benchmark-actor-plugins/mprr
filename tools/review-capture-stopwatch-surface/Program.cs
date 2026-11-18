@@ -24,7 +24,10 @@ internal static class NativeMethods
 
 internal sealed class StopwatchSurfaceForm : Form
 {
-    private const string SurfaceMetadataPath = @"E:\VI History Suite\review-capture-stopwatch-surface\surface-metadata.json";
+    private static readonly string SurfaceMetadataPath = Path.Combine(
+        ResolveViHistorySuiteWindowsRoot(),
+        "review-capture-stopwatch-surface",
+        "surface-metadata.json");
     private readonly Stopwatch stopwatch = Stopwatch.StartNew();
     private readonly System.Windows.Forms.Timer timer = new() { Interval = 1 };
     private readonly Screen primaryScreen = Screen.PrimaryScreen ?? throw new InvalidOperationException("Primary screen is unavailable.");
@@ -143,6 +146,14 @@ internal sealed class StopwatchSurfaceForm : Form
             (int)Math.Round(height * 0.05d, 0));
 
         return new LayoutMetrics(width, height, stripRect, timeRect, unitsRect, hintRect);
+    }
+
+    private static string ResolveViHistorySuiteWindowsRoot()
+    {
+        var overrideRoot = Environment.GetEnvironmentVariable("MPRR_VHS_WINDOWS_ROOT");
+        return string.IsNullOrWhiteSpace(overrideRoot)
+            ? Path.Combine(Path.GetTempPath(), "vi-history-suite")
+            : overrideRoot.Trim();
     }
 
     private void WriteSurfaceMetadata()

@@ -4,31 +4,31 @@
   "fixtureRepoSlug": "svelderrainruiz/vi-history-suite",
   "fixtureRepoUrl": "https://gitlab.com/svelderrainruiz/vi-history-suite.git",
   "artifactRoots": {
-    "linuxArtifactRoot": "/mnt/e/VI History Suite",
-    "windowsArtifactRoot": "E:\\VI History Suite",
-    "vmReviewCaptureRoot": "/mnt/e/VI History Suite/vm-review-capture",
-    "vmAttemptReviewCaptureRoot": "/mnt/e/VI History Suite/vm-review-capture/attempts",
-    "vmGuestKickoffAttemptRoot": "/mnt/e/VI History Suite/vm-review-capture/guest-kickoff-attempts",
-    "vmGuestPreparationAttemptRoot": "/mnt/e/VI History Suite/vm-review-capture/guest-preparation-attempts",
-    "vmGuestReadyReceiptRoot": "/mnt/e/VI History Suite/vm-review-capture/guest-ready-receipts",
-    "reviewCaptureStopwatchSurfaceRoot": "/mnt/e/VI History Suite/review-capture-stopwatch-surface",
-    "reviewCaptureCalibrationSurfaceRoot": "/mnt/e/VI History Suite/review-capture-calibration-surface",
-    "reviewCaptureBenchmarkRoot": "/mnt/e/VI History Suite/review-capture-benchmark",
-    "dockerDiagnosticsRoot": "/mnt/e/VI History Suite/docker-diagnostics",
-    "vmAutoinstallSeedRoot": "/mnt/e/VI History Suite/vm-autoinstall-seeds"
+    "linuxArtifactRoot": "${MPRR_VHS_ROOT}",
+    "windowsArtifactRoot": "${MPRR_VHS_WINDOWS_ROOT}",
+    "vmReviewCaptureRoot": "${MPRR_VHS_ROOT}/vm-review-capture",
+    "vmAttemptReviewCaptureRoot": "${MPRR_VHS_ROOT}/vm-review-capture/attempts",
+    "vmGuestKickoffAttemptRoot": "${MPRR_VHS_ROOT}/vm-review-capture/guest-kickoff-attempts",
+    "vmGuestPreparationAttemptRoot": "${MPRR_VHS_ROOT}/vm-review-capture/guest-preparation-attempts",
+    "vmGuestReadyReceiptRoot": "${MPRR_VHS_ROOT}/vm-review-capture/guest-ready-receipts",
+    "reviewCaptureStopwatchSurfaceRoot": "${MPRR_VHS_ROOT}/review-capture-stopwatch-surface",
+    "reviewCaptureCalibrationSurfaceRoot": "${MPRR_VHS_ROOT}/review-capture-calibration-surface",
+    "reviewCaptureBenchmarkRoot": "${MPRR_VHS_ROOT}/review-capture-benchmark",
+    "dockerDiagnosticsRoot": "${MPRR_VHS_ROOT}/docker-diagnostics",
+    "vmAutoinstallSeedRoot": "${MPRR_VHS_ROOT}/vm-autoinstall-seeds"
   },
   "governedPackageSources": {
     "viHistorySuiteMarketplaceItemName": "svelderrainruiz.vi-history-suite",
     "viHistorySuiteMarketplaceUrl": "https://marketplace.visualstudio.com/items?itemName=svelderrainruiz.vi-history-suite"
   },
   "replay": {
-    "syntheticProofRoot": "/mnt/e/VI History Suite/vm-review-capture/replay-proofs",
-    "hostGovernedControllerRoot": "/mnt/e/VI History Suite/vm-review-capture/host-governed-replay-controller",
-    "virtualBoxSharedFolderBridgeRoot": "/mnt/e/VI History Suite/vm-review-capture/replay-bridges",
-    "virtualBoxGuestReplayRoot": "/mnt/e/VI History Suite/vm-review-capture/vm-guest-replay-runs",
-    "windowsHostReplayPlanRoot": "/mnt/e/VI History Suite/vm-review-capture/windows-host-primary-monitor-replay-plans",
-    "windowsHostReplayRunRoot": "/mnt/e/VI History Suite/vm-review-capture/windows-host-primary-monitor-replay-runs",
-    "windowsHostReplayAttemptRoot": "/mnt/e/VI History Suite/vm-review-capture/windows-host-primary-monitor-replay-attempts"
+    "syntheticProofRoot": "${MPRR_VHS_ROOT}/vm-review-capture/replay-proofs",
+    "hostGovernedControllerRoot": "${MPRR_VHS_ROOT}/vm-review-capture/host-governed-replay-controller",
+    "virtualBoxSharedFolderBridgeRoot": "${MPRR_VHS_ROOT}/vm-review-capture/replay-bridges",
+    "virtualBoxGuestReplayRoot": "${MPRR_VHS_ROOT}/vm-review-capture/vm-guest-replay-runs",
+    "windowsHostReplayPlanRoot": "${MPRR_VHS_ROOT}/vm-review-capture/windows-host-primary-monitor-replay-plans",
+    "windowsHostReplayRunRoot": "${MPRR_VHS_ROOT}/vm-review-capture/windows-host-primary-monitor-replay-runs",
+    "windowsHostReplayAttemptRoot": "${MPRR_VHS_ROOT}/vm-review-capture/windows-host-primary-monitor-replay-attempts"
   },
   "monitorPolicy": {
     "canonicalLiveTarget": "windows-primary-laptop-screen",
@@ -39,16 +39,16 @@
   "lowerLayerSelfTestGate": {
     "gateType": "dual-packet-proof-set",
     "requiredForFixtureProcedures": true,
-    "stressEvidenceRoot": "/mnt/e/MPRR/review-capture-self-test-surface/stress-profiles",
-    "liveCaptureRoot": "/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-live-capture",
-    "operatorControlRoot": "/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-operator-control",
-    "timingAuthorityRoot": "/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-timing-authority",
-    "triggerHandshakeRoot": "/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-trigger-handshake",
-    "bufferingEvidenceRoot": "/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-optimization-telemetry",
-    "consolidationRoot": "/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-post-seal-consolidation",
-    "windowsZeroCopyProofRoot": "/mnt/e/MPRR/review-capture-self-test-surface/windows-zero-copy-short-ring",
-    "windowsZeroCopyPressureRoot": "/mnt/e/MPRR/review-capture-self-test-surface/windows-zero-copy-pressure-profiles",
-    "fixtureGateReceiptRoot": "/mnt/e/VI History Suite/vm-review-capture/self-test-gate",
+    "stressEvidenceRoot": "${MPRR_SELF_TEST_SURFACE_ROOT}/stress-profiles",
+    "liveCaptureRoot": "${MPRR_SELF_TEST_SURFACE_ROOT}/dual-packet-live-capture",
+    "operatorControlRoot": "${MPRR_SELF_TEST_SURFACE_ROOT}/dual-packet-operator-control",
+    "timingAuthorityRoot": "${MPRR_SELF_TEST_SURFACE_ROOT}/dual-packet-timing-authority",
+    "triggerHandshakeRoot": "${MPRR_SELF_TEST_SURFACE_ROOT}/dual-packet-trigger-handshake",
+    "bufferingEvidenceRoot": "${MPRR_SELF_TEST_SURFACE_ROOT}/dual-packet-optimization-telemetry",
+    "consolidationRoot": "${MPRR_SELF_TEST_SURFACE_ROOT}/dual-packet-post-seal-consolidation",
+    "windowsZeroCopyProofRoot": "${MPRR_SELF_TEST_SURFACE_ROOT}/windows-zero-copy-short-ring",
+    "windowsZeroCopyPressureRoot": "${MPRR_SELF_TEST_SURFACE_ROOT}/windows-zero-copy-pressure-profiles",
+    "fixtureGateReceiptRoot": "${MPRR_VHS_ROOT}/vm-review-capture/self-test-gate",
     "maxAgeHours": 24
   }
 }

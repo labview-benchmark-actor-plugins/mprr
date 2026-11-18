@@ -4,7 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const DEFAULT_OUTPUT_ROOT = '/mnt/e/VI History Suite/vm-autoinstall-seeds';
+const { resolveViHistorySuiteRoot } = require('./resolvePortableViHistorySuiteRoot.js');
+const DEFAULT_OUTPUT_ROOT = resolveViHistorySuiteRoot('vm-autoinstall-seeds');
 const DEFAULT_GUEST_HOST = '10.0.2.2';
 const DEFAULT_PORT = 3080;
 const DEFAULT_REAL_NAME = 'VI History Suite';

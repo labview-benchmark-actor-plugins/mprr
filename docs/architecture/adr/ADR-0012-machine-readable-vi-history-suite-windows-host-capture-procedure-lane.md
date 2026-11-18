@@ -57,7 +57,7 @@ The first real `vi-history-suite` Windows-host recording lane now has one
 retained machine-readable procedure boundary instead of only low-level
 start/stop commands. Future sessions can start and stop the governed
 Windows-host capture lane through one explicit procedure profile, inherit the
-canonical `E:\VI History Suite` artifact roots automatically, and preserve
+canonical `${MPRR_VHS_ROOT}` artifact roots automatically, and preserve
 calibration-oracle preflight plus independent-witness authority within one
 procedure lineage.
 

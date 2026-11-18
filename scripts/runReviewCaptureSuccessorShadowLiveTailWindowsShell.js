@@ -17,8 +17,9 @@ const expectedShellContractSchema =
   'mprr-successor-shadow-live-tail-windows-shell-contract-v1';
 const expectedShellStateSchema =
   'mprr-successor-shadow-live-tail-windows-shell-state-v1';
+const { resolvePortableSelfTestSurfaceRoot } = require('./resolvePortableSelfTestSurfaceRoot.js');
 const defaultOutputRoot =
-  '/mnt/e/MPRR/review-capture-self-test-surface/successor-shadow-live-tail-windows-shell';
+  resolvePortableSelfTestSurfaceRoot('successor-shadow-live-tail-windows-shell');
 
 function getUsage() {
   return [
