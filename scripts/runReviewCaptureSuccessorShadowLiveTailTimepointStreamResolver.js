@@ -17,8 +17,9 @@ const expectedStreamContractSchema =
   'mprr-successor-shadow-live-tail-timepoint-stream-resolver-contract-v1';
 const expectedStreamStateSchema =
   'mprr-successor-shadow-live-tail-timepoint-stream-state-v1';
+const { resolvePortableSelfTestSurfaceRoot } = require('./resolvePortableSelfTestSurfaceRoot.js');
 const defaultOutputRoot =
-  '/mnt/e/MPRR/review-capture-self-test-surface/successor-shadow-live-tail-timepoint-stream-resolver';
+  resolvePortableSelfTestSurfaceRoot('successor-shadow-live-tail-timepoint-stream-resolver');
 
 function getUsage() {
   return [

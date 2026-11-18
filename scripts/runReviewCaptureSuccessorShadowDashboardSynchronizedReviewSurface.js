@@ -20,9 +20,8 @@ const expectedSurfaceStateSchema =
 const {
   resolvePortableSelfTestSurfaceRoot
 } = require('./resolvePortableSelfTestSurfaceRoot.js');
-const defaultOutputRoot = resolvePortableSelfTestSurfaceRoot(
-  '/mnt/e/MPRR/review-capture-self-test-surface/successor-shadow-dashboard-synchronized-review-surface'
-);
+const defaultOutputRoot =
+  resolvePortableSelfTestSurfaceRoot('successor-shadow-dashboard-synchronized-review-surface');
 
 function getUsage() {
   return [

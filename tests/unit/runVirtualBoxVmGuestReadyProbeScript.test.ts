@@ -133,7 +133,7 @@ describe('runVirtualBoxVmGuestReadyProbe script', () => {
                 'memory=12288',
                 'cpus=6',
                 'SharedFolderNameMachineMapping1="shared"',
-                'SharedFolderPathMachineMapping1="E:\\\\vm\\\\shared"'
+                'SharedFolderPathMachineMapping1="D:\\\\vm\\\\shared"'
               ].join('\n'),
               stderr: ''
             };

@@ -23,9 +23,8 @@ const expectedShellStateSchema =
 const {
   resolvePortableSelfTestSurfaceRoot
 } = require('./resolvePortableSelfTestSurfaceRoot.js');
-const defaultOutputRoot = resolvePortableSelfTestSurfaceRoot(
-  '/mnt/e/MPRR/review-capture-self-test-surface/successor-shadow-dashboard-windows-shell'
-);
+const defaultOutputRoot =
+  resolvePortableSelfTestSurfaceRoot('successor-shadow-dashboard-windows-shell');
 
 function getUsage() {
   return [

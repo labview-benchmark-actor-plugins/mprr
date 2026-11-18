@@ -20,9 +20,9 @@ const consolidatorAssembly = path.join(
   'net8.0',
   'ReviewCaptureDualPacketConsolidator.dll'
 );
-const defaultInputRoot = '/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-live-capture';
-const defaultOutputRoot =
-  '/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-post-seal-consolidation';
+const { resolvePortableSelfTestSurfaceRoot } = require('./resolvePortableSelfTestSurfaceRoot.js');
+const defaultInputRoot = resolvePortableSelfTestSurfaceRoot('dual-packet-live-capture');
+const defaultOutputRoot = resolvePortableSelfTestSurfaceRoot('dual-packet-post-seal-consolidation');
 
 const {
   buildVmLiveProgressPaths,

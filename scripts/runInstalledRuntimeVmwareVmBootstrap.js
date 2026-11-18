@@ -16,7 +16,7 @@ const { spawnSync } = require('node:child_process');
 const GovernedProfiles = {
   'ubuntu-24.04-lts-desktop-amd64': {
     vmName: 'actor-ubuntu-24.04.4',
-    basefolderCandidates: ['D:\\VMware VMs', 'E:\\VMware VMs', 'C:\\VMware VMs'],
+    basefolderCandidates: ['D:\\VMware VMs', 'C:\\VMware VMs'],
     diskSizeMB: 81920,
     guestOS: 'ubuntu-64',
     // Default guest identity is "actor" (cross-plane symmetry with the native VirtualBox bootstrap);
@@ -31,7 +31,8 @@ const GovernedProfiles = {
     startVm: 'headless',
     installAdditions: true,
     sharedFolderName: 'shared',
-    sharedFolderWindowsPath: 'E:\\vm\\shared',
+    // Joined to the drive root of the chosen basefolder, e.g. C:\vm\shared on a C:-only host.
+    sharedFolderRelativePath: 'vm\\shared',
     isoWindowsPath: 'D:\\ubuntu-24.04.4-desktop-amd64.iso',
     isoSha256: '3a4c9877b483ab46d7c3fbe165a0db275e1ae3cfe56a5657e5a47c2f99a99d1e',
     // .vmx key/value equivalent of the governed VBoxManage modifyvm profile.
@@ -351,13 +352,26 @@ function resolveProfile(profileId) {
   return profile;
 }
 
+function resolveBasefolder(profile, explicitBasefolder, deps = {}) {
+  const existsSyncImpl = deps.existsSyncImpl ?? fs.existsSync;
+  return (
+    explicitBasefolder ??
+    profile.basefolderCandidates.find((candidate) => existsSyncImpl(translateWindowsPathToWsl(candidate))) ??
+    profile.basefolderCandidates[profile.basefolderCandidates.length - 1]
+  );
+}
+
+function resolveSharedFolderWindowsPath(profile, basefolder, deps = {}) {
+  const chosenBasefolder = basefolder ?? resolveBasefolder(profile, null, deps);
+  const driveRoot =
+    path.win32.parse(chosenBasefolder).root ||
+    path.win32.parse(profile.basefolderCandidates[profile.basefolderCandidates.length - 1]).root;
+  return path.win32.join(driveRoot, profile.sharedFolderRelativePath);
+}
+
 function resolveEffectiveOptions(parsed, deps = {}) {
   const profile = resolveProfile(parsed.profile);
-  const existsSyncImpl = deps.existsSyncImpl ?? fs.existsSync;
-  const basefolder =
-    parsed.basefolder ??
-    profile.basefolderCandidates.find((candidate) => existsSyncImpl(translateWindowsPathToWsl(candidate))) ??
-    profile.basefolderCandidates[profile.basefolderCandidates.length - 1];
+  const basefolder = resolveBasefolder(profile, parsed.basefolder, deps);
 
   // Login-screen display name (GECOS) follows the resolved username unless --full-user-name is given,
   // mirroring the native VirtualBox bootstrap default (LBA_VM_FULLNAME:-$GUEST_USER).
@@ -369,6 +383,7 @@ function resolveEffectiveOptions(parsed, deps = {}) {
     profile: parsed.profile,
     vmName: parsed.vmName ?? profile.vmName,
     basefolder,
+    sharedFolderWindowsPath: resolveSharedFolderWindowsPath(profile, basefolder),
     diskSizeMB: parsed.diskSizeMB ?? profile.diskSizeMB,
     unattendedMode: parsed.unattendedMode,
     user: resolvedUser,
@@ -658,7 +673,7 @@ async function runBootstrap(parsedOptions, deps = {}) {
   const vmDirectoryWsl = translateWindowsPathToWsl(vmDirectory);
   const vmxPathWsl = translateWindowsPathToWsl(vmxPath);
   const diskPathWsl = translateWindowsPathToWsl(diskPath);
-  const sharedFolderWsl = translateWindowsPathToWsl(profile.sharedFolderWindowsPath);
+  const sharedFolderWsl = translateWindowsPathToWsl(options.sharedFolderWindowsPath);
   if (sharedFolderWsl) {
     maybeCreateDirectory(sharedFolderWsl, deps);
   }
@@ -722,13 +737,13 @@ async function runBootstrap(parsedOptions, deps = {}) {
   if (sharedFolderWsl && existsSyncImpl(sharedFolderWsl)) {
     const sharedFolderResult = runCommand(
       vmrunCommand,
-      ['-T', 'ws', 'addSharedFolder', vmxPath, profile.sharedFolderName, profile.sharedFolderWindowsPath],
+      ['-T', 'ws', 'addSharedFolder', vmxPath, profile.sharedFolderName, options.sharedFolderWindowsPath],
       deps
     );
     if (sharedFolderResult.status === 0) {
-      actions.push(`Attached governed shared folder ${profile.sharedFolderWindowsPath}.`);
+      actions.push(`Attached governed shared folder ${options.sharedFolderWindowsPath}.`);
     } else if (isAlreadyExistsError(sharedFolderResult)) {
-      actions.push(`Reconciled governed shared folder ${profile.sharedFolderWindowsPath}.`);
+      actions.push(`Reconciled governed shared folder ${options.sharedFolderWindowsPath}.`);
     } else {
       throw new Error(`sharedfolder add failed: ${summarizeResult(sharedFolderResult)}`);
     }
@@ -800,8 +815,10 @@ if (require.main === module) {
 module.exports = {
   GovernedProfiles,
   parseArgs,
+  resolveBasefolder,
   resolveEffectiveOptions,
   resolveIsoSurface,
+  resolveSharedFolderWindowsPath,
   resolveVmrunCommand,
   resolveVmwareVdiskManagerCommand,
   resolveVmwareGuestSshTarget,

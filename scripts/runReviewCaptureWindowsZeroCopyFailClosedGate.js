@@ -9,8 +9,9 @@ const pressureProfiles = require('./runReviewCaptureWindowsZeroCopyPressureProfi
 const expectedReceiptSchema = 'mprr-windows-zero-copy-fail-closed-gate-receipt-v1';
 const defaultProofRoot = shortRing.defaultOutputRoot;
 const defaultPressureRoot = pressureProfiles.defaultOutputRoot;
+const { resolvePortableSelfTestSurfaceRoot } = require('./resolvePortableSelfTestSurfaceRoot.js');
 const defaultGateOutputRoot =
-  '/mnt/e/MPRR/review-capture-self-test-surface/windows-zero-copy-fail-closed-gate';
+  resolvePortableSelfTestSurfaceRoot('windows-zero-copy-fail-closed-gate');
 const defaultMaxAgeHours = 24;
 
 const requiredProofIds = [

@@ -17,7 +17,10 @@ internal static class NativeMethods
 
 internal sealed class CalibrationSurfaceForm : Form
 {
-    private const string SurfaceMetadataPath = @"E:\VI History Suite\review-capture-calibration-surface\surface-metadata.json";
+    private static readonly string SurfaceMetadataPath = Path.Combine(
+        ResolveViHistorySuiteWindowsRoot(),
+        "review-capture-calibration-surface",
+        "surface-metadata.json");
     private const string SurfaceId = "windows-host-primary-monitor-calibration-surface";
     private readonly Screen primaryScreen = Screen.PrimaryScreen ?? throw new InvalidOperationException("Primary screen is unavailable.");
 
@@ -67,6 +70,14 @@ internal sealed class CalibrationSurfaceForm : Form
                 Close();
             }
         };
+    }
+
+    private static string ResolveViHistorySuiteWindowsRoot()
+    {
+        var overrideRoot = Environment.GetEnvironmentVariable("MPRR_VHS_WINDOWS_ROOT");
+        return string.IsNullOrWhiteSpace(overrideRoot)
+            ? Path.Combine(Path.GetTempPath(), "vi-history-suite")
+            : overrideRoot.Trim();
     }
 
     private void WriteSurfaceMetadata()

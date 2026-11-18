@@ -9,8 +9,8 @@ const bufferingPolicy = require('./runReviewCaptureDualPacketBufferingPolicy.js'
 const expectedReceiptSetSchema = 'mprr-dual-packet-optimization-receipt-set-v1';
 const expectedProfileReceiptSchema = 'mprr-dual-packet-optimization-profile-receipt-v1';
 const expectedRuntimeTelemetrySchema = 'mprr-dual-packet-buffering-telemetry-v1';
-const defaultOutputRoot =
-  '/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-optimization-telemetry';
+const { resolvePortableSelfTestSurfaceRoot } = require('./resolvePortableSelfTestSurfaceRoot.js');
+const defaultOutputRoot = resolvePortableSelfTestSurfaceRoot('dual-packet-optimization-telemetry');
 
 const profileDefinitions = {
   burst: {

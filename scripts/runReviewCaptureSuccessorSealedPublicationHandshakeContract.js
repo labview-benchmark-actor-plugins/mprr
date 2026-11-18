@@ -14,8 +14,9 @@ const expectedSynchronizationContractSchema =
   'mprr-successor-synchronization-pattern-authority-contract-v1';
 const expectedHandshakeContractSchema =
   'mprr-successor-sealed-publication-handshake-contract-v1';
+const { resolvePortableSelfTestSurfaceRoot } = require('./resolvePortableSelfTestSurfaceRoot.js');
 const defaultOutputRoot =
-  '/mnt/e/MPRR/review-capture-self-test-surface/successor-sealed-publication-handshake-contract';
+  resolvePortableSelfTestSurfaceRoot('successor-sealed-publication-handshake-contract');
 
 function getUsage() {
   return [

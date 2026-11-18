@@ -16,9 +16,8 @@ const expectedTimepointResolutionSchema =
 const {
   resolvePortableSelfTestSurfaceRoot
 } = require('./resolvePortableSelfTestSurfaceRoot.js');
-const defaultOutputRoot = resolvePortableSelfTestSurfaceRoot(
-  '/mnt/e/MPRR/review-capture-self-test-surface/successor-shadow-dashboard-timepoint-resolver'
-);
+const defaultOutputRoot =
+  resolvePortableSelfTestSurfaceRoot('successor-shadow-dashboard-timepoint-resolver');
 
 function getUsage() {
   return [

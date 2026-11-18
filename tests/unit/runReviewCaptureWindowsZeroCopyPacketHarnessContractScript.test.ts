@@ -22,6 +22,17 @@ const script = require(scriptPath) as {
   expectedRateProfileContractSchema: string;
 };
 
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const storageProfilesScript = require(
+  path.resolve(
+    __dirname,
+    '..',
+    '..',
+    'scripts',
+    'runReviewCaptureWindowsZeroCopyPacketHarnessRealEStorageProfiles.js'
+  )
+) as { defaultOutputRoot: string };
+
 function readJson(filePath: string) {
   return JSON.parse(fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '')) as Record<string, unknown>;
 }
@@ -150,8 +161,7 @@ describe('runReviewCaptureWindowsZeroCopyPacketHarnessContract script', () => {
       schemaVersion: script.expectedRateProfileContractSchema,
       runtimeFileName: 'packet-harness-rate-profile.json',
       storagePressureProfiles: {
-        storageTargetRoot:
-          'E:\\MPRR\\review-capture-self-test-surface\\packet-harness-storage-pressure',
+        storageTargetRoot: storageProfilesScript.defaultOutputRoot,
         reserveFileStrategy: 'reclaimable-reserve-file',
         realENearFullRemainingFreeSpaceGb: 100,
         sustainedBenchmarkMegabytesPerSecond: 150

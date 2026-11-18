@@ -12,6 +12,7 @@ const {
 } = require('./loadProcedureProfile.js');
 const {
   GovernedProfiles,
+  resolveSharedFolderWindowsPath,
   parseMachineReadableOutput,
   resolveVBoxManageCommand,
   translateAnyPathToWindows
@@ -262,8 +263,7 @@ function summarizeVmInfo(vmInfo, governedProfile) {
     sharedFolderPath:
       vmInfo.SharedFolderPathMachineMapping1 ??
       vmInfo.SharedFolderPathGlobalMapping1 ??
-      governedProfile.sharedFolderWindowsPath ??
-      null
+      (governedProfile.basefolderCandidates ? resolveSharedFolderWindowsPath(governedProfile) : null)
   };
 }
 

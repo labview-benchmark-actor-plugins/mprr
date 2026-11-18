@@ -6,7 +6,7 @@
   ADR-0020, ADR-0021, ADR-0022, ADR-0023, ADR-0024, ADR-0025, ADR-0026,
   ADR-0027, ADR-0029, ADR-0030, SRS, RTM, and
   test plan remain aligned on the `mprr` authority boundary, the `vi-history-suite`
-  first-fixture designation, the `E:\VI History Suite` fixture output root,
+  first-fixture designation, the `${MPRR_VHS_ROOT}` fixture output root,
   the TDMS-compatible transport contract, the `vm-review-capture`,
   `review-capture-stopwatch-surface`, `review-capture-calibration-surface`,
   `review-capture-benchmark`, and `docker-diagnostics` artifact families, the
@@ -181,8 +181,8 @@
 - `TEST-UNIT-027`: run `tests/unit/loadFixtureProfileScript.test.ts` and
   `tests/unit/runVirtualBoxVmGuestReadyProbeScript.test.ts` and prove the
   retained `vi-history-suite` fixture profile defines the dedicated
-  guest-ready receipt root under `E:\VI History
-  Suite\vm-review-capture\guest-ready-receipts`, while the dedicated
+  guest-ready receipt root under
+  `${MPRR_VHS_ROOT}/vm-review-capture/guest-ready-receipts`, while the dedicated
   VirtualBox VM guest-ready probe derives its default output directory from
   that root, retains one governed `virtualbox-vm-guest-ready-receipt-v1`
   receipt plus raw probe logs, and keeps authority when the governed VM name,
@@ -195,8 +195,8 @@
   `tests/unit/loadProcedureProfileScript.test.ts`, and
   `tests/unit/runVirtualBoxVmGuestKickoffProcedureLaneScript.test.ts` and
   prove the retained `vi-history-suite` fixture profile defines the dedicated
-  guest kickoff attempt root under `E:\VI History
-  Suite\vm-review-capture\guest-kickoff-attempts`, while the dedicated
+  guest kickoff attempt root under
+  `${MPRR_VHS_ROOT}/vm-review-capture/guest-kickoff-attempts`, while the dedicated
   zero-lineage guest kickoff runner derives its default output root from that
   retained fixture profile, creates a fresh governed VM shell, starts seed
   delivery plus review capture and one companion operator-event recorder
@@ -207,8 +207,8 @@
   `tests/unit/loadProcedureProfileScript.test.ts`, and
   `tests/unit/runVirtualBoxVmGuestPreparationProcedureLaneScript.test.ts` and
   prove the retained `vi-history-suite` fixture profile defines the dedicated
-  guest preparation attempt root under `E:\VI History
-  Suite\vm-review-capture\guest-preparation-attempts` plus the governed
+  guest preparation attempt root under
+  `${MPRR_VHS_ROOT}/vm-review-capture/guest-preparation-attempts` plus the governed
   Marketplace source for the installed `svelderrainruiz.vi-history-suite`
   extension, while the dedicated VirtualBox VM guest preparation runner
   derives its default output root from that retained fixture profile, waits
@@ -287,14 +287,14 @@
   `tests/unit/reviewCaptureSelfTestSurfaceDotnet.test.ts` and prove one
   repo-owned self-test surface is built under `mprr` authority and launched
   through the governed host entrypoint with its metadata path set to
-  `E:\MPRR\review-capture-self-test-surface\surface-metadata.json` instead of
+  `${MPRR_SELF_TEST_SURFACE_ROOT}/surface-metadata.json` instead of
   being borrowed from the `vi-history-suite` fixture lane
 - `TEST-UNIT-040`: run
   `tests/unit/startReviewCaptureSelfTestSurfaceScript.test.ts` and
   `tests/unit/reviewCaptureSelfTestGroundTruthLedgerContract.test.ts` and
   prove the self-test schedule retains one machine-readable timing and event
   ledger at
-  `E:\MPRR\review-capture-self-test-surface\ground-truth-ledger.json` with
+  `${MPRR_SELF_TEST_SURFACE_ROOT}/ground-truth-ledger.json` with
   periodic stopwatch timing authority, binary-strip encoding facts, and
   input-driven click/trigger event ids
 - `TEST-UNIT-041`: run
@@ -462,7 +462,8 @@
 - `TEST-UNIT-005`: run
   `tests/unit/runInstalledRuntimeVirtualBoxVmBootstrapScript.test.ts` and
   prove the first governed VirtualBox bootstrap surface stays in `mprr`,
-  selects `D:` for the VM basefolder when `D:` is available, resolves the
+  selects `D:` for the VM basefolder when `D:` is available, else `C:`, puts
+  the shared folder on that basefolder's drive, resolves the
   pinned ISO surface, and supports unattended dry-run or install
 - `TEST-UNIT-006`: run `tests/unit/runInstalledRuntimeUbuntuAutoinstallSeedScript.test.ts`
   and `tests/unit/runInstalledRuntimeUbuntuAutoinstallSeedServerScript.test.ts`
@@ -489,8 +490,8 @@
   `tests/unit/runReviewCaptureWindowsHostStopwatchBenchmark.test.ts` and prove
   the governed Windows-host stopwatch surface and the
   `windows-host-stopwatch-primary-monitor` benchmark lane remain `mprr`-owned,
-  the stopwatch surface targets `E:\VI History
-  Suite\review-capture-stopwatch-surface`, and the benchmark lane reuses the
+  the stopwatch surface targets
+  `${MPRR_VHS_ROOT}/review-capture-stopwatch-surface`, and the benchmark lane reuses the
   shared validator sink and retains setup-profile evidence alongside the
   benchmark output
 - `TEST-UNIT-064`: run

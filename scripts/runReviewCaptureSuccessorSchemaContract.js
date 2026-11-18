@@ -12,7 +12,8 @@ const expectedReceiptSchema = 'mprr-successor-schema-contract-receipt-v1';
 const expectedActivationContractSchema = 'mprr-successor-schema-activation-contract-v1';
 const expectedAuthorityContractSchema = 'mprr-successor-schema-authority-surface-contract-v1';
 const expectedMigrationContractSchema = 'mprr-successor-schema-migration-boundary-contract-v1';
-const defaultOutputRoot = '/mnt/e/MPRR/review-capture-self-test-surface/successor-schema-contract';
+const { resolvePortableSelfTestSurfaceRoot } = require('./resolvePortableSelfTestSurfaceRoot.js');
+const defaultOutputRoot = resolvePortableSelfTestSurfaceRoot('successor-schema-contract');
 
 function getUsage() {
   return [

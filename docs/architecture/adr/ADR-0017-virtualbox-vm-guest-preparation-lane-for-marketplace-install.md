@@ -30,7 +30,7 @@ governed extension source.
 
 - the first `vi-history-suite` fixture profile shall define one dedicated guest
   preparation attempt root under
-  `E:\VI History Suite\vm-review-capture\guest-preparation-attempts`
+  `${MPRR_VHS_ROOT}/vm-review-capture/guest-preparation-attempts`
 - that same fixture profile shall retain the governed Marketplace item name
   `svelderrainruiz.vi-history-suite` and Marketplace URL
   `https://marketplace.visualstudio.com/items?itemName=svelderrainruiz.vi-history-suite`

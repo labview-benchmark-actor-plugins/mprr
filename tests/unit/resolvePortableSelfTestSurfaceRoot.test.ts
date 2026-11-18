@@ -12,14 +12,16 @@ const scriptPath = path.resolve(
 );
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { resolvePortableSelfTestSurfaceRoot } = require(scriptPath) as {
-  resolvePortableSelfTestSurfaceRoot: (bakedRoot: string) => string;
+const { resolvePortableSelfTestSurfaceBaseRoot, resolvePortableSelfTestSurfaceRoot } = require(
+  scriptPath
+) as {
+  resolvePortableSelfTestSurfaceBaseRoot: () => string;
+  resolvePortableSelfTestSurfaceRoot: (leaf: string, ...segments: string[]) => string;
 };
 
-const bakedRoot =
-  '/mnt/e/MPRR/review-capture-self-test-surface/successor-shadow-dashboard-windows-shell';
 const leaf = 'successor-shadow-dashboard-windows-shell';
 const envKey = 'MPRR_SELF_TEST_SURFACE_ROOT';
+const platforms: NodeJS.Platform[] = ['linux', 'win32', 'darwin'];
 
 describe('resolvePortableSelfTestSurfaceRoot', () => {
   const originalPlatform = Object.getOwnPropertyDescriptor(process, 'platform');
@@ -48,37 +50,51 @@ describe('resolvePortableSelfTestSurfaceRoot', () => {
     });
   }
 
-  it('joins the baked leaf under an explicit environment override root', () => {
-    stubPlatform('linux');
+  it.each(platforms)('joins the leaf under an explicit environment override root on %s', (platform) => {
+    stubPlatform(platform);
     const overrideRoot = path.join(os.tmpdir(), 'operator-chosen-surface-root');
-    process.env[envKey] = overrideRoot;
+    process.env[envKey] = `  ${overrideRoot}  `;
 
-    expect(resolvePortableSelfTestSurfaceRoot(bakedRoot)).toBe(
-      path.join(overrideRoot, leaf)
-    );
+    expect(resolvePortableSelfTestSurfaceBaseRoot()).toBe(overrideRoot);
+    expect(resolvePortableSelfTestSurfaceRoot(leaf)).toBe(path.join(overrideRoot, leaf));
   });
 
-  it('honours the environment override even on win32', () => {
-    stubPlatform('win32');
-    const overrideRoot = path.join(os.tmpdir(), 'operator-chosen-surface-root');
-    process.env[envKey] = overrideRoot;
+  it.each(platforms)('defaults to an os.tmpdir scratch root on %s', (platform) => {
+    stubPlatform(platform);
 
-    expect(resolvePortableSelfTestSurfaceRoot(bakedRoot)).toBe(
-      path.join(overrideRoot, leaf)
+    expect(resolvePortableSelfTestSurfaceBaseRoot()).toBe(
+      path.join(os.tmpdir(), 'mprr-self-test-surface')
     );
-  });
-
-  it('redirects a POSIX-absolute baked root to an os.tmpdir scratch root on win32', () => {
-    stubPlatform('win32');
-
-    expect(resolvePortableSelfTestSurfaceRoot(bakedRoot)).toBe(
+    expect(resolvePortableSelfTestSurfaceRoot(leaf)).toBe(
       path.join(os.tmpdir(), 'mprr-self-test-surface', leaf)
     );
   });
 
-  it('preserves the baked root unchanged on Linux/WSL', () => {
-    stubPlatform('linux');
+  it('ignores a blank environment override', () => {
+    process.env[envKey] = '   ';
 
-    expect(resolvePortableSelfTestSurfaceRoot(bakedRoot)).toBe(bakedRoot);
+    expect(resolvePortableSelfTestSurfaceRoot(leaf)).toBe(
+      path.join(os.tmpdir(), 'mprr-self-test-surface', leaf)
+    );
+  });
+
+  it('names a file beneath the leaf', () => {
+    expect(
+      resolvePortableSelfTestSurfaceRoot('dual-packet-live-inputs', 'surface-metadata.json')
+    ).toBe(
+      path.join(os.tmpdir(), 'mprr-self-test-surface', 'dual-packet-live-inputs', 'surface-metadata.json')
+    );
+  });
+
+  it('keeps accepting a legacy slash-separated root by reducing it to its last segment', () => {
+    expect(resolvePortableSelfTestSurfaceRoot(`/legacy/review-capture-self-test-surface/${leaf}`)).toBe(
+      path.join(os.tmpdir(), 'mprr-self-test-surface', leaf)
+    );
+  });
+
+  it('rejects an empty leaf', () => {
+    expect(() => resolvePortableSelfTestSurfaceRoot('')).toThrow(
+      'resolvePortableSelfTestSurfaceRoot requires one non-empty surface leaf.'
+    );
   });
 });

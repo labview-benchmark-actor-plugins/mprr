@@ -3,6 +3,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { expandPortableRootPlaceholder } = require('./expandPortableRootPlaceholder.js');
+
 const repoRoot = path.resolve(__dirname, '..');
 const defaultViHistorySuiteFixtureProfilePath = path.join(
   repoRoot,
@@ -19,12 +21,32 @@ function requireNonEmptyString(value, label) {
 }
 
 function requireAbsoluteLinuxPath(value, label) {
-  const resolved = path.resolve(requireNonEmptyString(value, label));
+  const resolved = path.resolve(
+    requireNonEmptyString(expandPortableRootPlaceholder(value, label), label)
+  );
   if (!path.isAbsolute(resolved)) {
     throw new Error(`Fixture profile requires ${label} to be one absolute path.`);
   }
 
   return resolved;
+}
+
+function resolveWindowsArtifactRoot(value, label) {
+  // A placeholder whose Windows-side root cannot be derived stays null; see requireWindowsArtifactRoot.
+  const expanded = expandPortableRootPlaceholder(requireNonEmptyString(value, label), label);
+  return expanded === null ? null : requireNonEmptyString(expanded, label);
+}
+
+function requireWindowsArtifactRoot(profile) {
+  const windowsArtifactRoot = profile?.artifactRoots?.windowsArtifactRoot;
+  if (typeof windowsArtifactRoot !== 'string' || windowsArtifactRoot.trim().length === 0) {
+    throw new Error(
+      'Fixture profile requires artifactRoots.windowsArtifactRoot to be one non-empty string. ' +
+        'Set MPRR_VHS_WINDOWS_ROOT, or set MPRR_VHS_ROOT to a /mnt/<drive>/... path.'
+    );
+  }
+
+  return windowsArtifactRoot;
 }
 
 function requireHttpsUrl(value, label) {
@@ -87,7 +109,7 @@ function normalizeFixtureProfile(payload, profilePath) {
         artifactRoots.linuxArtifactRoot,
         'artifactRoots.linuxArtifactRoot'
       ),
-      windowsArtifactRoot: requireNonEmptyString(
+      windowsArtifactRoot: resolveWindowsArtifactRoot(
         artifactRoots.windowsArtifactRoot,
         'artifactRoots.windowsArtifactRoot'
       ),
@@ -282,5 +304,6 @@ function summarizeFixtureProfile(profile) {
 module.exports = {
   defaultViHistorySuiteFixtureProfilePath,
   loadFixtureProfile,
+  requireWindowsArtifactRoot,
   summarizeFixtureProfile
 };

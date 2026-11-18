@@ -12,8 +12,9 @@ const expectedPayloadCorpusContractSchema =
   'mprr-windows-zero-copy-packet-harness-payload-corpus-contract-v1';
 const expectedRateProfileContractSchema =
   'mprr-windows-zero-copy-packet-harness-rate-profile-contract-v1';
+const { resolvePortableSelfTestSurfaceRoot } = require('./resolvePortableSelfTestSurfaceRoot.js');
 const defaultOutputRoot =
-  '/mnt/e/MPRR/review-capture-self-test-surface/windows-zero-copy-packet-harness-contract';
+  resolvePortableSelfTestSurfaceRoot('windows-zero-copy-packet-harness-contract');
 
 const governedScenarioIds = [
   'warmup-current-plus-next',
@@ -202,7 +203,7 @@ function buildRateProfileContract() {
       'realizedRateReceiptFields'
     ],
     storagePressureProfiles: {
-      storageTargetRoot: 'E:\\MPRR\\review-capture-self-test-surface\\packet-harness-storage-pressure',
+      storageTargetRoot: resolvePortableSelfTestSurfaceRoot('packet-harness-storage-pressure'),
       reserveFileStrategy: 'reclaimable-reserve-file',
       realENearFullRemainingFreeSpaceGb: 100,
       sustainedBenchmarkMegabytesPerSecond: 150

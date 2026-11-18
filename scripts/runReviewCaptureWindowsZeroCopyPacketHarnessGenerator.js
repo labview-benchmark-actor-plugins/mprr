@@ -22,8 +22,9 @@ const assemblyPath = path.join(
 );
 
 const expectedReceiptSetSchema = 'mprr-windows-zero-copy-packet-harness-generator-receipt-set-v1';
+const { resolvePortableSelfTestSurfaceRoot } = require('./resolvePortableSelfTestSurfaceRoot.js');
 const defaultOutputRoot =
-  '/mnt/e/MPRR/review-capture-self-test-surface/windows-zero-copy-packet-harness-generator';
+  resolvePortableSelfTestSurfaceRoot('windows-zero-copy-packet-harness-generator');
 const defaultBlockDurationMilliseconds = 45_000;
 const defaultPayloadCorpusId = 'generated-synthetic-v1';
 const defaultPayloadSourceMode = 'generated-synthetic';

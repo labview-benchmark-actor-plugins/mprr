@@ -21,11 +21,12 @@ const writerAssembly = path.join(
   'net8.0',
   'ReviewCaptureDualPacketSelfTestWriter.dll'
 );
+const { resolvePortableSelfTestSurfaceRoot } = require('./resolvePortableSelfTestSurfaceRoot.js');
 const defaultMetadataPath =
-  '/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-live-inputs/surface-metadata.json';
+  resolvePortableSelfTestSurfaceRoot('dual-packet-live-inputs', 'surface-metadata.json');
 const defaultGroundTruthLedgerPath =
-  '/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-live-inputs/ground-truth-ledger.json';
-const defaultOutputRoot = '/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-live-capture';
+  resolvePortableSelfTestSurfaceRoot('dual-packet-live-inputs', 'ground-truth-ledger.json');
+const defaultOutputRoot = resolvePortableSelfTestSurfaceRoot('dual-packet-live-capture');
 
 function getUsage() {
   return [

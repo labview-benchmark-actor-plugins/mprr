@@ -11,8 +11,9 @@ const expectedReceiptSetSchema =
   'mprr-windows-zero-copy-packet-harness-rate-profile-receipt-set-v1';
 const expectedProfileReceiptSchema =
   'mprr-windows-zero-copy-packet-harness-rate-profile-receipt-v1';
+const { resolvePortableSelfTestSurfaceRoot } = require('./resolvePortableSelfTestSurfaceRoot.js');
 const defaultOutputRoot =
-  '/mnt/e/MPRR/review-capture-self-test-surface/windows-zero-copy-packet-harness-rate-profiles';
+  resolvePortableSelfTestSurfaceRoot('windows-zero-copy-packet-harness-rate-profiles');
 
 const nonStorageProfileDefinitions = {
   steady: {

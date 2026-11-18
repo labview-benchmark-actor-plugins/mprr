@@ -8,8 +8,8 @@ const shortRing = require('./runReviewCaptureWindowsZeroCopyShortRing.js');
 const expectedReceiptSetSchema = 'mprr-windows-zero-copy-pressure-receipt-set-v1';
 const expectedProfileReceiptSchema = 'mprr-windows-zero-copy-pressure-profile-receipt-v1';
 const expectedPressureClassificationSchema = 'mprr-windows-zero-copy-pressure-classification-v1';
-const defaultOutputRoot =
-  '/mnt/e/MPRR/review-capture-self-test-surface/windows-zero-copy-pressure-profiles';
+const { resolvePortableSelfTestSurfaceRoot } = require('./resolvePortableSelfTestSurfaceRoot.js');
+const defaultOutputRoot = resolvePortableSelfTestSurfaceRoot('windows-zero-copy-pressure-profiles');
 
 const profileDefinitions = {
   'overflow-pressure': {

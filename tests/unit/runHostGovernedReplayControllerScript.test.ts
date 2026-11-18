@@ -13,6 +13,15 @@ const {
   resolveEffectiveOptions,
   runHostGovernedReplayController
 } = require('../../scripts/runHostGovernedReplayController.js');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const {
+  GovernedProfiles,
+  resolveSharedFolderWindowsPath
+} = require('../../scripts/runInstalledRuntimeVirtualBoxVmBootstrap.js');
+// The governed shared folder follows the drive of the first existing basefolder candidate.
+const expectedSharedFolderWindowsPath = resolveSharedFolderWindowsPath(
+  GovernedProfiles['ubuntu-24.04-lts-desktop-amd64']
+);
 
 const writerProject = path.resolve(
   __dirname,
@@ -115,7 +124,7 @@ describe('runHostGovernedReplayController script', () => {
       delivery: {
         targetController: 'virtualbox-shared-folder-guest-adapter',
         replayCoordinateSpace: 'mapped-vm-client-primary',
-        governedSharedFolderWindowsPath: 'E:\\vm\\shared',
+        governedSharedFolderWindowsPath: expectedSharedFolderWindowsPath,
         sharedFolderInboxRelativePath: expect.stringContaining('mprr-replay-bridge/inbox/fixture-vm-')
       },
       sinkReceiptSchemaVersion: 'virtualbox-vm-replay-bridge-v1'

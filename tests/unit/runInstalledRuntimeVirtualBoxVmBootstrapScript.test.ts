@@ -4,20 +4,29 @@ import { describe, expect, it } from 'vitest';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const {
+  GovernedProfiles,
   parseArgs,
   resolveEffectiveOptions,
   resolveIsoSurface,
+  resolveSharedFolderWindowsPath,
   runBootstrap
 } = require('../../scripts/runInstalledRuntimeVirtualBoxVmBootstrap.js');
 
 describe('runInstalledRuntimeVirtualBoxVmBootstrap script', () => {
-  it('prefers D over E for the governed basefolder and resolves the canonical ISO surface', async () => {
+  it('prefers D over C for the governed basefolder and resolves the canonical ISO surface', async () => {
     const options = resolveEffectiveOptions(parseArgs([]), {
       existsSyncImpl: (candidatePath: string) =>
-        candidatePath === '/mnt/d/VirtualBox VMs' || candidatePath === '/mnt/d/ubuntu-24.04.4-desktop-amd64.iso'
+        candidatePath === '/mnt/d/VirtualBox VMs' ||
+        candidatePath === '/mnt/c/VirtualBox VMs' ||
+        candidatePath === '/mnt/d/ubuntu-24.04.4-desktop-amd64.iso'
     });
 
+    expect(GovernedProfiles['ubuntu-24.04-lts-desktop-amd64'].basefolderCandidates).toEqual([
+      'D:\\VirtualBox VMs',
+      'C:\\VirtualBox VMs'
+    ]);
     expect(options.basefolder).toBe('D:\\VirtualBox VMs');
+    expect(options.sharedFolderWindowsPath).toBe('D:\\vm\\shared');
 
     const isoSurface = await resolveIsoSurface(options, {
       existsSyncImpl: (candidatePath: string) => candidatePath === '/mnt/d/ubuntu-24.04.4-desktop-amd64.iso',
@@ -31,6 +40,40 @@ describe('runInstalledRuntimeVirtualBoxVmBootstrap script', () => {
     );
   });
 
+  it('puts the basefolder and the shared folder on C: for a C:-only host', () => {
+    const options = resolveEffectiveOptions(parseArgs([]), {
+      existsSyncImpl: (candidatePath: string) => candidatePath === '/mnt/c/VirtualBox VMs'
+    });
+
+    expect(options.basefolder).toBe('C:\\VirtualBox VMs');
+    expect(options.sharedFolderWindowsPath).toBe('C:\\vm\\shared');
+  });
+
+  it('derives the shared folder drive from an explicit basefolder', () => {
+    const options = resolveEffectiveOptions(parseArgs(['--basefolder', 'F:\\VMs']), {
+      existsSyncImpl: () => false
+    });
+
+    expect(options.basefolder).toBe('F:\\VMs');
+    expect(options.sharedFolderWindowsPath).toBe('F:\\vm\\shared');
+  });
+
+  it('derives the shared folder from the first existing basefolder candidate when none is chosen', () => {
+    const profile = GovernedProfiles['ubuntu-24.04-lts-desktop-amd64'];
+
+    expect(
+      resolveSharedFolderWindowsPath(profile, null, {
+        existsSyncImpl: (candidatePath: string) =>
+          candidatePath === '/mnt/d/VirtualBox VMs' || candidatePath === '/mnt/c/VirtualBox VMs'
+      })
+    ).toBe('D:\\vm\\shared');
+    expect(
+      resolveSharedFolderWindowsPath(profile, null, {
+        existsSyncImpl: (candidatePath: string) => candidatePath === '/mnt/c/VirtualBox VMs'
+      })
+    ).toBe('C:\\vm\\shared');
+  });
+
   it('creates a governed VM shell, attaches the pinned ISO, and requests Guest Additions by default for unattended dry-run', async () => {
     const commandLog: Array<string[]> = [];
     const options = parseArgs(['--vm-name', 'attempt-vm', '--unattended-dry-run', '--user-password', 'secret']);
@@ -39,7 +82,7 @@ describe('runInstalledRuntimeVirtualBoxVmBootstrap script', () => {
       existsSyncImpl: (candidatePath: string) =>
         candidatePath === '/mnt/d/VirtualBox VMs' ||
         candidatePath === '/mnt/d/ubuntu-24.04.4-desktop-amd64.iso' ||
-        candidatePath === '/mnt/e/vm/shared',
+        candidatePath === '/mnt/d/vm/shared',
       mkdirSyncImpl: () => {},
       hashFileImpl: async () => '3a4c9877b483ab46d7c3fbe165a0db275e1ae3cfe56a5657e5a47c2f99a99d1e',
       spawnSyncImpl: (command: string, args: string[]) => {
@@ -73,6 +116,17 @@ describe('runInstalledRuntimeVirtualBoxVmBootstrap script', () => {
       'D:\\VirtualBox VMs\\attempt-vm\\disk.vdi'
     );
     expect(receipt.result.actions).toContain('Created VM attempt-vm in D:\\VirtualBox VMs.');
+    expect(receipt.result.actions).toContain('Attached governed shared folder D:\\vm\\shared.');
+    expect(commandLog).toContainEqual([
+      'sharedfolder',
+      'add',
+      'attempt-vm',
+      '--name',
+      'shared',
+      '--hostpath',
+      'D:\\vm\\shared',
+      '--automount'
+    ]);
     expect(commandLog.some((entry) => entry[0] === 'createvm')).toBe(true);
     expect(
       commandLog.some(

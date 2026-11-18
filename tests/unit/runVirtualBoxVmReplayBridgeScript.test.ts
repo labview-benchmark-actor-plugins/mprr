@@ -13,6 +13,15 @@ const {
   resolveEffectiveOptions,
   runVirtualBoxVmReplayBridge
 } = require('../../scripts/runVirtualBoxVmReplayBridge.js');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const {
+  GovernedProfiles,
+  resolveSharedFolderWindowsPath
+} = require('../../scripts/runInstalledRuntimeVirtualBoxVmBootstrap.js');
+// The governed shared folder follows the drive of the first existing basefolder candidate.
+const expectedSharedFolderWindowsPath = resolveSharedFolderWindowsPath(
+  GovernedProfiles['ubuntu-24.04-lts-desktop-amd64']
+);
 
 const writerProject = path.resolve(
   __dirname,
@@ -119,7 +128,7 @@ describe('runVirtualBoxVmReplayBridge script', () => {
       lastLogicalReplayTimestamp: 8000,
       delivery: {
         targetController: 'virtualbox-shared-folder-guest-adapter',
-        governedSharedFolderWindowsPath: 'E:\\vm\\shared',
+        governedSharedFolderWindowsPath: expectedSharedFolderWindowsPath,
         sharedFolderRoot,
         sharedFolderInboxRelativePath: 'mprr-replay-bridge/inbox/fixture-vm-20260410-172000z',
         stagedActionCount: 8,
@@ -185,7 +194,7 @@ describe('runVirtualBoxVmReplayBridge script', () => {
         vmProfileId: 'ubuntu-24.04-lts-desktop-amd64',
         vmName: 'fixture-vm',
         sharedFolderName: 'shared',
-        governedSharedFolderWindowsPath: 'E:\\vm\\shared',
+        governedSharedFolderWindowsPath: expectedSharedFolderWindowsPath,
         sharedFolderRoot,
         sharedFolderInboxPath: path.join(sharedFolderRoot, 'mprr-replay-bridge', 'inbox', 'fixture-vm-20260410-172000z'),
         sharedFolderInboxRelativePath: 'mprr-replay-bridge/inbox/fixture-vm-20260410-172000z',

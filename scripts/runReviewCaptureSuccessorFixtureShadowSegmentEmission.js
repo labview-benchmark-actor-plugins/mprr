@@ -28,8 +28,9 @@ const defaultSuccessorFixtureShadowSegmentEmissionProfilePath = path.join(
 );
 const expectedShadowSegmentEmissionReceiptSchema =
   'mprr-successor-fixture-shadow-segment-emission-receipt-v1';
+const { resolvePortableSelfTestSurfaceRoot } = require('./resolvePortableSelfTestSurfaceRoot.js');
 const defaultOutputRoot =
-  '/mnt/e/MPRR/review-capture-self-test-surface/successor-fixture-shadow-segment-emission';
+  resolvePortableSelfTestSurfaceRoot('successor-fixture-shadow-segment-emission');
 
 function getUsage() {
   return [

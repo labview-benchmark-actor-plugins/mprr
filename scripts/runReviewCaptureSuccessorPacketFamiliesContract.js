@@ -13,8 +13,8 @@ const expectedShortPacketContractSchema = 'mprr-successor-short-packet-family-co
 const expectedLongPacketContractSchema = 'mprr-successor-long-packet-family-contract-v1';
 const expectedSynchronizationPatternContractSchema =
   'mprr-successor-synchronization-pattern-family-contract-v1';
-const defaultOutputRoot =
-  '/mnt/e/MPRR/review-capture-self-test-surface/successor-packet-families-contract';
+const { resolvePortableSelfTestSurfaceRoot } = require('./resolvePortableSelfTestSurfaceRoot.js');
+const defaultOutputRoot = resolvePortableSelfTestSurfaceRoot('successor-packet-families-contract');
 
 function getUsage() {
   return [

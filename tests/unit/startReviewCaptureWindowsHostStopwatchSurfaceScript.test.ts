@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -15,7 +15,7 @@ const scriptPath = path.resolve(
 const script = require(scriptPath) as {
   assemblyPath: string;
   defaultSurfaceMetadataPath: string;
-  buildLaunchCommand: (windowsAssemblyPath: string) => string;
+  buildLaunchCommand: (windowsAssemblyPath: string, windowsViHistorySuiteRoot: string) => string;
   buildSurfaceExecutable: (
     spawnImpl?: typeof vi.fn,
     existsImpl?: (path: string) => boolean
@@ -67,6 +67,10 @@ const script = require(scriptPath) as {
 };
 
 describe('startReviewCaptureWindowsHostStopwatchSurface script', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it('writes stopwatch metadata only after a forced refresh on shown and resize', () => {
     const programSource = fs.readFileSync(
       path.resolve(
@@ -95,9 +99,24 @@ describe('startReviewCaptureWindowsHostStopwatchSurface script', () => {
   });
 
   it('stops an older governed stopwatch window before launching a fresh one', () => {
-    expect(script.buildLaunchCommand('C:\\tmp\\ReviewCaptureStopwatchSurface.dll')).toBe(
-      "$existing = Get-Process dotnet -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq 'VIHS Review Capture Stopwatch' }; if ($existing) { $existing | Stop-Process -Force; Start-Sleep -Milliseconds 250 }; $process = Start-Process -FilePath 'dotnet' -ArgumentList @('C:\\tmp\\ReviewCaptureStopwatchSurface.dll') -PassThru; [pscustomobject]@{   processId = $process.Id;   metadataPath = '/mnt/e/VI History Suite/review-capture-stopwatch-surface/surface-metadata.json'; } | ConvertTo-Json -Compress"
+    expect(
+      script.buildLaunchCommand('C:\\tmp\\ReviewCaptureStopwatchSurface.dll', 'D:\\VI History Suite')
+    ).toBe(
+      `$env:MPRR_VHS_WINDOWS_ROOT = 'D:\\VI History Suite'; $existing = Get-Process dotnet -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq 'VIHS Review Capture Stopwatch' }; if ($existing) { $existing | Stop-Process -Force; Start-Sleep -Milliseconds 250 }; $process = Start-Process -FilePath 'dotnet' -ArgumentList @('C:\\tmp\\ReviewCaptureStopwatchSurface.dll') -PassThru; [pscustomobject]@{   processId = $process.Id;   metadataPath = '${script.defaultSurfaceMetadataPath}'; } | ConvertTo-Json -Compress`
     );
+  });
+
+  it('fails closed before building when the Windows-side VI History Suite root cannot be derived', () => {
+    vi.stubEnv('MPRR_VHS_ROOT', '/var/lib/vi-history-suite');
+    vi.stubEnv('MPRR_VHS_WINDOWS_ROOT', '');
+    const buildSurfaceExecutableImpl = vi.fn(() => '/tmp/ReviewCaptureStopwatchSurface.dll');
+
+    expect(() =>
+      script.startReviewCaptureWindowsHostStopwatchSurface({ buildSurfaceExecutableImpl })
+    ).toThrow(
+      'The Windows-side VI History Suite root cannot be derived from /var/lib/vi-history-suite.'
+    );
+    expect(buildSurfaceExecutableImpl).not.toHaveBeenCalled();
   });
 
   it('builds the governed stopwatch surface assembly and verifies the retained dll exists', () => {
@@ -116,6 +135,8 @@ describe('startReviewCaptureWindowsHostStopwatchSurface script', () => {
   });
 
   it('launches the built assembly through Windows dotnet with Start-Process and retains one session payload', () => {
+    vi.stubEnv('MPRR_VHS_ROOT', '/mnt/d/VI History Suite');
+    vi.stubEnv('MPRR_VHS_WINDOWS_ROOT', '');
     const spawnImpl = vi.fn(() => ({
       status: 0,
       stdout: JSON.stringify({ processId: 4242, metadataPath: script.defaultSurfaceMetadataPath }),
@@ -141,7 +162,7 @@ describe('startReviewCaptureWindowsHostStopwatchSurface script', () => {
       [
         '-NoProfile',
         '-Command',
-        "$existing = Get-Process dotnet -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq 'VIHS Review Capture Stopwatch' }; if ($existing) { $existing | Stop-Process -Force; Start-Sleep -Milliseconds 250 }; $process = Start-Process -FilePath 'dotnet' -ArgumentList @('C:\\tmp\\ReviewCaptureStopwatchSurface.dll') -PassThru; [pscustomobject]@{   processId = $process.Id;   metadataPath = '/mnt/e/VI History Suite/review-capture-stopwatch-surface/surface-metadata.json'; } | ConvertTo-Json -Compress"
+        `$env:MPRR_VHS_WINDOWS_ROOT = 'D:\\VI History Suite'; $existing = Get-Process dotnet -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq 'VIHS Review Capture Stopwatch' }; if ($existing) { $existing | Stop-Process -Force; Start-Sleep -Milliseconds 250 }; $process = Start-Process -FilePath 'dotnet' -ArgumentList @('C:\\tmp\\ReviewCaptureStopwatchSurface.dll') -PassThru; [pscustomobject]@{   processId = $process.Id;   metadataPath = '${script.defaultSurfaceMetadataPath}'; } | ConvertTo-Json -Compress`
       ],
       expect.objectContaining({ cwd: '/mnt/c', shell: false })
     );

@@ -17,8 +17,8 @@ const expectedCharacterizationSchema =
   'mprr-successor-shadow-live-tail-refresh-characterization-v1';
 const expectedGateStateSchema =
   'mprr-successor-shadow-live-tail-lag-gate-state-v1';
-const defaultOutputRoot =
-  '/mnt/e/MPRR/review-capture-self-test-surface/successor-shadow-live-tail-lag-gate';
+const { resolvePortableSelfTestSurfaceRoot } = require('./resolvePortableSelfTestSurfaceRoot.js');
+const defaultOutputRoot = resolvePortableSelfTestSurfaceRoot('successor-shadow-live-tail-lag-gate');
 
 function getUsage() {
   return [

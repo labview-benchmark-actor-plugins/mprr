@@ -7,8 +7,8 @@ const expectedReceiptSetSchema =
   'mprr-windows-zero-copy-packet-harness-real-e-storage-receipt-set-v1';
 const expectedProfileReceiptSchema =
   'mprr-windows-zero-copy-packet-harness-real-e-storage-profile-receipt-v1';
-const defaultOutputRoot =
-  '/mnt/e/MPRR/review-capture-self-test-surface/packet-harness-storage-pressure';
+const { resolvePortableSelfTestSurfaceRoot } = require('./resolvePortableSelfTestSurfaceRoot.js');
+const defaultOutputRoot = resolvePortableSelfTestSurfaceRoot('packet-harness-storage-pressure');
 const defaultTargetFreeBytes = 100 * 1_000 * 1_000 * 1_000;
 const defaultBenchmarkRateBytesPerSecond = 150 * 1_000 * 1_000;
 const defaultBenchmarkDurationMilliseconds = 10_000;

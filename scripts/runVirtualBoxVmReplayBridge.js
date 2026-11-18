@@ -6,6 +6,7 @@ const path = require('node:path');
 
 const {
   GovernedProfiles,
+  resolveSharedFolderWindowsPath,
   translateWindowsPathToWsl
 } = require('./runInstalledRuntimeVirtualBoxVmBootstrap.js');
 const { defaultSyntheticSinkId } = require('./runSyntheticVmReplayProof.js');
@@ -153,11 +154,12 @@ function resolveEffectiveOptions(parsed, proofReceipt, deps = {}) {
     );
   }
 
+  const governedSharedFolderWindowsPath = resolveSharedFolderWindowsPath(profile, null, deps);
   const sharedFolderRoot =
-    parsed.sharedFolderRoot ?? translateWindowsPathToWsl(profile.sharedFolderWindowsPath);
+    parsed.sharedFolderRoot ?? translateWindowsPathToWsl(governedSharedFolderWindowsPath);
   if (!sharedFolderRoot) {
     throw new Error(
-      `VirtualBox replay bridge could not resolve a shared-folder root from ${profile.sharedFolderWindowsPath}.`
+      `VirtualBox replay bridge could not resolve a shared-folder root from ${governedSharedFolderWindowsPath}.`
     );
   }
 
@@ -183,9 +185,9 @@ function resolveEffectiveOptions(parsed, proofReceipt, deps = {}) {
     vmName,
     bridgeSinkId: defaultBridgeSinkId,
     sharedFolderName: profile.sharedFolderName,
-    governedSharedFolderWindowsPath: profile.sharedFolderWindowsPath,
+    governedSharedFolderWindowsPath,
     governedSharedFolderInboxWindowsPath: path.win32.join(
-      profile.sharedFolderWindowsPath,
+      governedSharedFolderWindowsPath,
       ...defaultInboxSegments,
       stageId
     ),

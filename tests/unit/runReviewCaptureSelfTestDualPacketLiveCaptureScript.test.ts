@@ -58,7 +58,22 @@ const script = require(scriptPath) as {
   };
 };
 
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { resolvePortableSelfTestSurfaceRoot } = require('../../scripts/resolvePortableSelfTestSurfaceRoot.js') as {
+  resolvePortableSelfTestSurfaceRoot: (leaf: string, ...segments: string[]) => string;
+};
+
 describe('runReviewCaptureSelfTestDualPacketLiveCapture script', () => {
+  it('defaults the surface inputs and output root to the portable self-test surface root', () => {
+    expect(script.defaultMetadataPath).toBe(
+      resolvePortableSelfTestSurfaceRoot('dual-packet-live-inputs', 'surface-metadata.json')
+    );
+    expect(script.defaultGroundTruthLedgerPath).toBe(
+      resolvePortableSelfTestSurfaceRoot('dual-packet-live-inputs', 'ground-truth-ledger.json')
+    );
+    expect(script.defaultOutputRoot).toBe(resolvePortableSelfTestSurfaceRoot('dual-packet-live-capture'));
+  });
+
   it('parses the governed metadata, ledger, and capture defaults', () => {
     expect(script.parseArgs([])).toEqual({
       helpRequested: false,
@@ -83,9 +98,9 @@ describe('runReviewCaptureSelfTestDualPacketLiveCapture script', () => {
     const result = script.ensureSurfaceArtifacts(
       {
         surfaceMetadataPath:
-          '/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-live-inputs/surface-metadata.json',
+          '/mnt/d/MPRR/review-capture-self-test-surface/dual-packet-live-inputs/surface-metadata.json',
         groundTruthLedgerPath:
-          '/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-live-inputs/ground-truth-ledger.json'
+          '/mnt/d/MPRR/review-capture-self-test-surface/dual-packet-live-inputs/ground-truth-ledger.json'
       },
       {
         existsImpl,
@@ -100,9 +115,9 @@ describe('runReviewCaptureSelfTestDualPacketLiveCapture script', () => {
       [
         expect.stringContaining('startReviewCaptureSelfTestSurface.js'),
         '--metadata-path',
-        '/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-live-inputs/surface-metadata.json',
+        '/mnt/d/MPRR/review-capture-self-test-surface/dual-packet-live-inputs/surface-metadata.json',
         '--ground-truth-ledger-path',
-        '/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-live-inputs/ground-truth-ledger.json'
+        '/mnt/d/MPRR/review-capture-self-test-surface/dual-packet-live-inputs/ground-truth-ledger.json'
       ],
       expect.objectContaining({ shell: false })
     );

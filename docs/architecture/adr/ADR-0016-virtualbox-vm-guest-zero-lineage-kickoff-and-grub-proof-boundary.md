@@ -29,7 +29,7 @@ proof, and destroys poisoned lineages automatically.
 
 - the first `vi-history-suite` fixture profile shall define one dedicated
   kickoff artifact root under
-  `E:\VI History Suite\vm-review-capture\guest-kickoff-attempts`
+  `${MPRR_VHS_ROOT}/vm-review-capture/guest-kickoff-attempts`
 - `mprr` shall retain one machine-readable kickoff procedure profile at
   `procedures/vi-history-suite/virtualbox-vm-guest-kickoff.procedure-profile.json`
 - `mprr` shall provide one dedicated kickoff runner at

@@ -12,7 +12,7 @@
     "mutatesGovernedTransportSchemaInPlace": false
   },
   "outputContract": {
-    "outputRoot": "/mnt/e/VI History Suite/vm-review-capture/guest-kickoff-attempts",
+    "outputRoot": "${MPRR_VHS_ROOT}/vm-review-capture/guest-kickoff-attempts",
     "attemptIdPrefix": "vihs-successor-shadow-segment-emission",
     "runtimeManifestFileName": "successor-fixture-shadow-runtime-manifest.json",
     "retentionManifestFileName": "successor-fixture-shadow-retention-manifest.json",
