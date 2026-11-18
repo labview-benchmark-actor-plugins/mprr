@@ -119,7 +119,7 @@ function parseArgs(argv) {
     outputDirectory: null,
     attemptId: null,
     profiles: [],
-    storageRoot: realEStorage.defaultOutputRoot,
+    storageRoot: realEStorage.resolveConfiguredStorageRoot(),
     targetFreeBytes: realEStorage.defaultTargetFreeBytes,
     benchmarkRateBytesPerSecond: realEStorage.defaultBenchmarkRateBytesPerSecond,
     benchmarkDurationMilliseconds: 10_000,

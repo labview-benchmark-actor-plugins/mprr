@@ -2046,7 +2046,7 @@ describe('MPRR transport docs alignment', () => {
     expect(normalizeWhitespace(srs)).toContain('Task Manager');
     expect(normalizeWhitespace(srs)).toContain('agent instructions');
     expect(testPlan).toContain('canonical laptop/');
-    expect(normalizeWhitespace(srs)).toContain('${MPRR_SELF_TEST_SURFACE_ROOT}/packet-harness-storage-pressure');
+    expect(normalizeWhitespace(srs)).toContain('named by `--storage-root` or `MPRR_STORAGE_PRESSURE_ROOT`');
     expect(testPlan).toContain('default merge request evidence template');
     expect(testPlan).toContain('merged feature');
     expect(normalizedTestPlan).toContain('VirtualBox VM profile');

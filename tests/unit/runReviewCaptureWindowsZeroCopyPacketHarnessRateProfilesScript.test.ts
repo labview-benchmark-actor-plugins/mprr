@@ -91,4 +91,21 @@ describe('runReviewCaptureWindowsZeroCopyPacketHarnessRateProfiles script', () =
       }
     }
   );
+
+  it('fails closed on a storage-pressure profile when no storage root is named', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-zero-copy-rate-profiles-no-root-'));
+    const env = { ...process.env };
+    delete env.MPRR_STORAGE_PRESSURE_ROOT;
+
+    const result = spawnSync(
+      'node',
+      [scriptPath, '--output-dir', path.join(tempRoot, 'out'), '--profile', 'real-E-full', '--json'],
+      { cwd: tempRoot, encoding: 'utf8', env, shell: false }
+    );
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain(
+      'Name a dedicated root with --storage-root <path> or MPRR_STORAGE_PRESSURE_ROOT.'
+    );
+  });
 });

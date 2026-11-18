@@ -111,7 +111,7 @@ describe('loadFixtureProfile helper', () => {
     expect(profile.artifactRoots.windowsArtifactRoot).toBeNull();
     expect(summarizeFixtureProfile(profile).windowsArtifactRoot).toBeNull();
     expect(() => requireWindowsArtifactRoot(profile)).toThrow(
-      'Fixture profile requires artifactRoots.windowsArtifactRoot to be one non-empty string. Set MPRR_VHS_WINDOWS_ROOT, or set MPRR_VHS_ROOT to a /mnt/<drive>/... path.'
+      'Fixture profile requires artifactRoots.windowsArtifactRoot to be one non-empty string. Set MPRR_VHS_ROOT to a /mnt/<drive>/... path; mprr derives the Windows form from it.'
     );
   });
 
@@ -122,6 +122,8 @@ describe('loadFixtureProfile helper', () => {
 
     expect(profile.artifactRoots.windowsArtifactRoot).toBe('F:\\VHS');
     expect(requireWindowsArtifactRoot(profile)).toBe('F:\\VHS');
+    expect(profile.artifactRoots.linuxArtifactRoot).toBe('/mnt/f/VHS');
+    expect(profile.artifactRoots.vmReviewCaptureRoot).toBe('/mnt/f/VHS/vm-review-capture');
   });
 
   it('fails closed on an unsupported root placeholder or an empty Windows-side root', () => {

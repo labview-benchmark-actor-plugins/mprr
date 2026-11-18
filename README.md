@@ -30,13 +30,17 @@ defect-discovery surface.
   governed artifact/output root.
 - The first governed fixture repo is `vi-history-suite`.
 - The canonical output root for the `vi-history-suite` fixture is
-  `${MPRR_VHS_ROOT}`: `MPRR_VHS_ROOT` when set, else
-  `os.tmpdir()/vi-history-suite`. No drive letter is baked in.
-- The Windows-side counterpart is `MPRR_VHS_WINDOWS_ROOT` when set, else it is
-  derived from a `/mnt/<drive>/...` `${MPRR_VHS_ROOT}` (`/mnt/d/x` is
-  `D:\x`). The Windows-host stopwatch and calibration surfaces read
-  `MPRR_VHS_WINDOWS_ROOT`, else `Path.GetTempPath()/vi-history-suite`; their
-  launchers pass it through and fail closed when it cannot be derived.
+  `${MPRR_VHS_ROOT}`: `MPRR_VHS_ROOT` when set, else the WSL form of
+  `MPRR_VHS_WINDOWS_ROOT` when set, else `os.tmpdir()/vi-history-suite`. No
+  drive letter is baked in.
+- `${MPRR_VHS_ROOT}` is the single source of truth. When only
+  `MPRR_VHS_WINDOWS_ROOT` is set, `${MPRR_VHS_ROOT}` is its WSL form
+  (`D:\x` is `/mnt/d/x`, else `wslpath -u`); when both are set they must name
+  the same directory. The Windows form of `${MPRR_VHS_ROOT}` (`/mnt/d/x` is
+  `D:\x`) is what the Windows-host stopwatch and calibration surfaces receive
+  as `MPRR_VHS_WINDOWS_ROOT` from their launchers, which fail closed when the
+  root has no Windows form. Run directly, those surfaces fall back to
+  `Path.GetTempPath()/vi-history-suite`.
 - The `mprr` self-test surface root is `${MPRR_SELF_TEST_SURFACE_ROOT}`:
   `MPRR_SELF_TEST_SURFACE_ROOT` when set, else
   `os.tmpdir()/mprr-self-test-surface`. The fixture profile and the
@@ -46,7 +50,9 @@ defect-discovery surface.
 - The VM bootstrap basefolder is the first existing of `D:\VirtualBox VMs` and
   `C:\VirtualBox VMs` (VMware: `D:\VMware VMs`, `C:\VMware VMs`), and the
   governed shared folder is `vm\shared` on the chosen basefolder's drive, so a
-  C:-only host uses `C:\vm\shared`.
+  C:-only host uses `C:\vm\shared`. An existing `shared` mapping must match it.
+  The VirtualBox replay bridge reads the VM's actual `shared` mapping from
+  `VBoxManage showvminfo` and fails closed without one.
 - The canonical VM review-capture output root for the `vi-history-suite`
   fixture is `${MPRR_VHS_ROOT}/vm-review-capture`.
 - The canonical VM guest kickoff attempt root for the `vi-history-suite`
@@ -1047,8 +1053,9 @@ same bounded-memory short-ring substrate while retaining
 `LongPacketIncompleteBlockIds`, `LongPacketLiveBlockPaths`, and
 `PinnedShortOverwritePrevented` inside the governed pressure proof set. The
 harness package
-also now reserves one dedicated real-`E:` storage-pressure target under
-`${MPRR_SELF_TEST_SURFACE_ROOT}/packet-harness-storage-pressure`,
+also now reserves one dedicated real-`E:` storage-pressure target, named by
+`--storage-root` or `MPRR_STORAGE_PRESSURE_ROOT` with no default and refused on
+the `os.tmpdir()` filesystem,
 with one `100 GB` remaining near-full threshold, one `150 MB/s` benchmark
 profile, and one reclaimable reserve-file strategy so real `E:` exhaustion
 behavior is characterized before a live VM capture depends on it. The first

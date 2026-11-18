@@ -32,7 +32,7 @@ function requireAbsoluteLinuxPath(value, label) {
 }
 
 function resolveWindowsArtifactRoot(value, label) {
-  // A placeholder whose Windows-side root cannot be derived stays null; see requireWindowsArtifactRoot.
+  // A root with no Windows form stays null; see requireWindowsArtifactRoot.
   const expanded = expandPortableRootPlaceholder(requireNonEmptyString(value, label), label);
   return expanded === null ? null : requireNonEmptyString(expanded, label);
 }
@@ -42,7 +42,7 @@ function requireWindowsArtifactRoot(profile) {
   if (typeof windowsArtifactRoot !== 'string' || windowsArtifactRoot.trim().length === 0) {
     throw new Error(
       'Fixture profile requires artifactRoots.windowsArtifactRoot to be one non-empty string. ' +
-        'Set MPRR_VHS_WINDOWS_ROOT, or set MPRR_VHS_ROOT to a /mnt/<drive>/... path.'
+        'Set MPRR_VHS_ROOT to a /mnt/<drive>/... path; mprr derives the Windows form from it.'
     );
   }
 

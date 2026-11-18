@@ -106,7 +106,7 @@ describe('startReviewCaptureWindowsHostStopwatchSurface script', () => {
     );
   });
 
-  it('fails closed before building when the Windows-side VI History Suite root cannot be derived', () => {
+  it('fails closed before building when the VI History Suite root has no Windows form', () => {
     vi.stubEnv('MPRR_VHS_ROOT', '/var/lib/vi-history-suite');
     vi.stubEnv('MPRR_VHS_WINDOWS_ROOT', '');
     const buildSurfaceExecutableImpl = vi.fn(() => '/tmp/ReviewCaptureStopwatchSurface.dll');
@@ -114,7 +114,7 @@ describe('startReviewCaptureWindowsHostStopwatchSurface script', () => {
     expect(() =>
       script.startReviewCaptureWindowsHostStopwatchSurface({ buildSurfaceExecutableImpl })
     ).toThrow(
-      'The Windows-side VI History Suite root cannot be derived from /var/lib/vi-history-suite.'
+      'The VI History Suite root /var/lib/vi-history-suite has no Windows form.'
     );
     expect(buildSurfaceExecutableImpl).not.toHaveBeenCalled();
   });

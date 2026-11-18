@@ -13,15 +13,15 @@ const {
   resolveEffectiveOptions,
   runHostGovernedReplayController
 } = require('../../scripts/runHostGovernedReplayController.js');
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const {
-  GovernedProfiles,
-  resolveSharedFolderWindowsPath
-} = require('../../scripts/runInstalledRuntimeVirtualBoxVmBootstrap.js');
-// The governed shared folder follows the drive of the first existing basefolder candidate.
-const expectedSharedFolderWindowsPath = resolveSharedFolderWindowsPath(
-  GovernedProfiles['ubuntu-24.04-lts-desktop-amd64']
-);
+// The VM's actual shared-folder mapping, read through a mocked VBoxManage showvminfo.
+const vmSharedFolderDeps = {
+  resolveVBoxManageCommandImpl: () => 'VBoxManage.exe',
+  runVBoxManageImpl: () => ({
+    status: 0,
+    stdout: 'SharedFolderNameMachineMapping1="shared"\nSharedFolderPathMachineMapping1="F:\\vm\\shared"',
+    stderr: ''
+  })
+};
 
 const writerProject = path.resolve(
   __dirname,
@@ -105,12 +105,15 @@ describe('runHostGovernedReplayController script', () => {
       vmName: 'fixture-vm'
     });
 
-    const controllerReceipt = runHostGovernedReplayController({
-      syntheticProofReceiptPath: proofReceipt.files.receiptPath,
-      sink: 'virtualbox-shared-folder-bridge',
-      outputDir: controllerOutputDirectory,
-      sharedFolderRoot
-    });
+    const controllerReceipt = runHostGovernedReplayController(
+      {
+        syntheticProofReceiptPath: proofReceipt.files.receiptPath,
+        sink: 'virtualbox-shared-folder-bridge',
+        outputDir: controllerOutputDirectory,
+        sharedFolderRoot
+      },
+      vmSharedFolderDeps
+    );
 
     expect(controllerReceipt).toMatchObject({
       schemaVersion: 'host-governed-replay-controller-v1',
@@ -124,7 +127,7 @@ describe('runHostGovernedReplayController script', () => {
       delivery: {
         targetController: 'virtualbox-shared-folder-guest-adapter',
         replayCoordinateSpace: 'mapped-vm-client-primary',
-        governedSharedFolderWindowsPath: expectedSharedFolderWindowsPath,
+        governedSharedFolderWindowsPath: 'F:\\vm\\shared',
         sharedFolderInboxRelativePath: expect.stringContaining('mprr-replay-bridge/inbox/fixture-vm-')
       },
       sinkReceiptSchemaVersion: 'virtualbox-vm-replay-bridge-v1'

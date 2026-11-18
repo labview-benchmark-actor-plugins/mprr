@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 
 const expectedReceiptSetSchema =
   'mprr-windows-zero-copy-packet-harness-real-e-storage-receipt-set-v1';
 const expectedProfileReceiptSchema =
   'mprr-windows-zero-copy-packet-harness-real-e-storage-profile-receipt-v1';
-const { resolvePortableSelfTestSurfaceRoot } = require('./resolvePortableSelfTestSurfaceRoot.js');
-const defaultOutputRoot = resolvePortableSelfTestSurfaceRoot('packet-harness-storage-pressure');
+const storagePressureRootEnvKey = 'MPRR_STORAGE_PRESSURE_ROOT';
 const defaultTargetFreeBytes = 100 * 1_000 * 1_000 * 1_000;
 const defaultBenchmarkRateBytesPerSecond = 150 * 1_000 * 1_000;
 const defaultBenchmarkDurationMilliseconds = 10_000;
@@ -25,6 +25,65 @@ const storageProfiles = {
   }
 };
 const supportedProfiles = Object.keys(storageProfiles);
+
+// The drills write reserve files until the volume is nearly or completely full, so the
+// root has no default: the operator names it with --storage-root or MPRR_STORAGE_PRESSURE_ROOT.
+function resolveConfiguredStorageRoot() {
+  const value = process.env[storagePressureRootEnvKey];
+  return typeof value === 'string' && value.trim().length > 0 ? path.resolve(value.trim()) : null;
+}
+
+function statNearestExistingPath(targetPath, statSyncImpl) {
+  let candidate = path.resolve(targetPath);
+  for (;;) {
+    try {
+      return { existingPath: candidate, stat: statSyncImpl(candidate) };
+    } catch (error) {
+      const parent = path.dirname(candidate);
+      if (!error || error.code !== 'ENOENT' || parent === candidate) {
+        throw error;
+      }
+      candidate = parent;
+    }
+  }
+}
+
+/**
+ * Fail closed unless the storage root was named explicitly and cannot fill the temp volume.
+ *
+ * A root on the same filesystem as os.tmpdir() is refused for a real drill. A
+ * --writable-byte-budget run writes at most its budget, so it may use that filesystem only
+ * when the budget plus the full-drill headroom fits in the filesystem's free space.
+ */
+function assertStoragePressureRoot(storageRoot, options = {}, deps = {}) {
+  if (typeof storageRoot !== 'string' || storageRoot.trim().length === 0) {
+    throw new Error(
+      `The real-E storage-pressure drills fill their storage root's volume, so the root has no default. ` +
+        `Name a dedicated root with --storage-root <path> or ${storagePressureRootEnvKey}.`
+    );
+  }
+
+  const statSyncImpl = deps.statSyncImpl ?? fs.statSync;
+  const tempDirectory = deps.tempDirectory ?? os.tmpdir();
+  const root = statNearestExistingPath(storageRoot, statSyncImpl);
+  if (root.stat.dev !== statSyncImpl(tempDirectory).dev) {
+    return storageRoot;
+  }
+
+  const writableByteBudget = options.writableByteBudget ?? null;
+  const headroomBytes = options.fullHeadroomBytes ?? defaultFullHeadroomBytes;
+  if (writableByteBudget != null) {
+    const stat = (deps.statfsSyncImpl ?? fs.statfsSync)(root.existingPath, { bigint: true });
+    if (writableByteBudget + headroomBytes <= Number(stat.bavail * stat.bsize)) {
+      return storageRoot;
+    }
+  }
+
+  throw new Error(
+    `Refusing storage root ${storageRoot}: it is on the same filesystem as the temp directory ` +
+      `${tempDirectory}, which the drill would fill. Name a root on a dedicated volume.`
+  );
+}
 
 function classifyStorageExhaustionError(error) {
   if (!error || typeof error !== 'object') {
@@ -53,6 +112,9 @@ function getUsage() {
     '',
     'Retain governed real-E storage pressure receipts for near-full and full packet-harness drills.',
     '',
+    `The storage root has no default: pass --storage-root <path> or set ${storagePressureRootEnvKey}.`,
+    'A root on the os.tmpdir() filesystem is refused unless a --writable-byte-budget run fits in its free space.',
+    '',
     `Supported profiles: ${supportedProfiles.join(', ')}, all`
   ].join('\n');
 }
@@ -73,7 +135,7 @@ function parseArgs(argv) {
     outputDirectory: null,
     attemptId: null,
     profiles: [],
-    storageRoot: defaultOutputRoot,
+    storageRoot: resolveConfiguredStorageRoot(),
     targetFreeBytes: defaultTargetFreeBytes,
     benchmarkRateBytesPerSecond: defaultBenchmarkRateBytesPerSecond,
     benchmarkDurationMilliseconds: defaultBenchmarkDurationMilliseconds,
@@ -196,6 +258,10 @@ function resolveAttemptId(parsed, date = new Date()) {
 function resolveOutputDirectory(parsed, attemptId) {
   if (parsed.outputDirectory) {
     return parsed.outputDirectory;
+  }
+
+  if (!parsed.storageRoot) {
+    throw new Error(`No storage root: pass --storage-root <path> or set ${storagePressureRootEnvKey}.`);
   }
 
   return path.join(parsed.storageRoot, attemptId);
@@ -510,6 +576,7 @@ function runStorageProfile(parsed, profileName, attemptId, outputDirectory, deps
     throw new Error(`Unsupported storage profile: ${profileName}`);
   }
 
+  assertStoragePressureRoot(parsed.storageRoot, parsed, deps);
   if (profileName === 'real-E-near-full') {
     return runNearFullProfile(parsed, profile, attemptId, outputDirectory, deps);
   }
@@ -524,6 +591,7 @@ function main(argv = process.argv.slice(2), deps = {}) {
     return;
   }
 
+  assertStoragePressureRoot(parsed.storageRoot, parsed, deps);
   const attemptId = deps.resolveAttemptIdImpl
     ? deps.resolveAttemptIdImpl(parsed)
     : resolveAttemptId(parsed);
@@ -537,7 +605,8 @@ function main(argv = process.argv.slice(2), deps = {}) {
       parsed,
       profileName,
       `${attemptId}-${profileName}`,
-      path.join(outputDirectory, profileName)
+      path.join(outputDirectory, profileName),
+      deps
     )
   );
 
@@ -576,7 +645,9 @@ if (require.main === module) {
 module.exports = {
   expectedReceiptSetSchema,
   expectedProfileReceiptSchema,
-  defaultOutputRoot,
+  assertStoragePressureRoot,
+  resolveConfiguredStorageRoot,
+  storagePressureRootEnvKey,
   defaultTargetFreeBytes,
   defaultBenchmarkRateBytesPerSecond,
   supportedProfiles,

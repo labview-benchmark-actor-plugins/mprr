@@ -117,9 +117,9 @@ not reopen the higher-layer packet or export contracts.
 
 The real `E:` storage-fault drills shall:
 
-- target one dedicated self-test root under
-  `${MPRR_SELF_TEST_SURFACE_ROOT}/packet-harness-storage-pressure`
-  instead of the `${MPRR_VHS_ROOT}` fixture roots
+- target one dedicated self-test root named by `--storage-root` or
+  `MPRR_STORAGE_PRESSURE_ROOT`, with no default and not on the `os.tmpdir()`
+  filesystem, instead of the `${MPRR_VHS_ROOT}` fixture roots
 - use one reclaimable reserve-file strategy so the harness can drive the real
   volume beneath that root to governed thresholds and recover quickly
 - default `real-E-near-full` to `100 GB` remaining free space

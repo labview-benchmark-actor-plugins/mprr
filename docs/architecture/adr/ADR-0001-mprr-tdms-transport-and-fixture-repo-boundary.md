@@ -18,8 +18,8 @@ fixture lane, not to the reusable engine itself.
 - Product or procedure repos are governed fixture repos consumed by `mprr`.
 - `vi-history-suite` is the first governed fixture repo.
 - The canonical output root for the `vi-history-suite` fixture is
-  `${MPRR_VHS_ROOT}`: `MPRR_VHS_ROOT` when set, else
-  `os.tmpdir()/vi-history-suite`.
+  `${MPRR_VHS_ROOT}`: `MPRR_VHS_ROOT` when set, else the WSL form of
+  `MPRR_VHS_WINDOWS_ROOT` when set, else `os.tmpdir()/vi-history-suite`.
 - The canonical VM review-capture output root for the `vi-history-suite`
   fixture is `${MPRR_VHS_ROOT}/vm-review-capture`.
 - The canonical Windows-host stopwatch surface root for the `vi-history-suite`

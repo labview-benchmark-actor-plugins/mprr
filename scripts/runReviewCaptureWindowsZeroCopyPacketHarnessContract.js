@@ -13,6 +13,7 @@ const expectedPayloadCorpusContractSchema =
 const expectedRateProfileContractSchema =
   'mprr-windows-zero-copy-packet-harness-rate-profile-contract-v1';
 const { resolvePortableSelfTestSurfaceRoot } = require('./resolvePortableSelfTestSurfaceRoot.js');
+const realEStorage = require('./runReviewCaptureWindowsZeroCopyPacketHarnessRealEStorageProfiles.js');
 const defaultOutputRoot =
   resolvePortableSelfTestSurfaceRoot('windows-zero-copy-packet-harness-contract');
 
@@ -190,6 +191,13 @@ function buildPayloadCorpusContract() {
   };
 }
 
+// The storage-pressure drills have no default root. The contract records the explicitly
+// configured root, or null when none is set, and refuses one on the temp filesystem.
+function resolveContractStorageTargetRoot() {
+  const storageRoot = realEStorage.resolveConfiguredStorageRoot();
+  return storageRoot === null ? null : realEStorage.assertStoragePressureRoot(storageRoot);
+}
+
 function buildRateProfileContract() {
   return {
     schemaVersion: expectedRateProfileContractSchema,
@@ -203,7 +211,8 @@ function buildRateProfileContract() {
       'realizedRateReceiptFields'
     ],
     storagePressureProfiles: {
-      storageTargetRoot: resolvePortableSelfTestSurfaceRoot('packet-harness-storage-pressure'),
+      storageTargetRoot: resolveContractStorageTargetRoot(),
+      storageTargetRootSource: `--storage-root or ${realEStorage.storagePressureRootEnvKey}; no default`,
       reserveFileStrategy: 'reclaimable-reserve-file',
       realENearFullRemainingFreeSpaceGb: 100,
       sustainedBenchmarkMegabytesPerSecond: 150

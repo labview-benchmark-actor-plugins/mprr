@@ -477,6 +477,24 @@ function runCommand(command, args, deps = {}) {
   };
 }
 
+// Read the host path of the .vmx shared folder whose guestName matches, or null when it has none.
+function readVmxSharedFolderHostPath(vmxText, sharedFolderName) {
+  const entries = {};
+  for (const line of String(vmxText ?? '').split(/\r?\n/)) {
+    const match = /^\s*(sharedFolder\d+)\.(guestName|hostPath)\s*=\s*"(.*)"\s*$/i.exec(line);
+    if (match) {
+      entries[match[1]] = { ...entries[match[1]], [match[2].toLowerCase()]: match[3] };
+    }
+  }
+  const entry = Object.values(entries).find((candidate) => candidate.guestname === sharedFolderName);
+  return entry?.hostpath || null;
+}
+
+function isSameWindowsPath(left, right) {
+  const normalize = (value) => path.win32.normalize(String(value)).replace(/\\+$/, '').toLowerCase();
+  return normalize(left) === normalize(right);
+}
+
 function isAlreadyExistsError(result) {
   const combined = `${result.stdout}\n${result.stderr}`.toLowerCase();
   return combined.includes('already exists') || combined.includes('already attached');
@@ -743,6 +761,16 @@ async function runBootstrap(parsedOptions, deps = {}) {
     if (sharedFolderResult.status === 0) {
       actions.push(`Attached governed shared folder ${options.sharedFolderWindowsPath}.`);
     } else if (isAlreadyExistsError(sharedFolderResult)) {
+      const readFileSyncImpl = deps.readFileSyncImpl ?? fs.readFileSync;
+      const existingHostPath = readVmxSharedFolderHostPath(
+        readFileSyncImpl(vmxPathWsl ?? vmxPath, 'utf8'),
+        profile.sharedFolderName
+      );
+      if (!existingHostPath || !isSameWindowsPath(existingHostPath, options.sharedFolderWindowsPath)) {
+        throw new Error(
+          `Governed shared folder ${profile.sharedFolderName} in ${vmxPath} maps to ${existingHostPath ?? 'no readable host path'}, not ${options.sharedFolderWindowsPath}.`
+        );
+      }
       actions.push(`Reconciled governed shared folder ${options.sharedFolderWindowsPath}.`);
     } else {
       throw new Error(`sharedfolder add failed: ${summarizeResult(sharedFolderResult)}`);
@@ -826,6 +854,7 @@ module.exports = {
   translateWindowsPathToWsl,
   translateWslPathToWindows,
   parseMachineReadableOutput,
+  readVmxSharedFolderHostPath,
   renderVmxContent,
   buildCidataSeedIso,
   runBootstrap

@@ -31,7 +31,7 @@ const placeholderResolvers = {
  * resolvePortableSelfTestSurfaceRoot.js and resolvePortableViHistorySuiteRoot.js).
  *
  * A value without "${" is returned unchanged. An unknown or embedded placeholder throws.
- * A placeholder whose root cannot be derived (MPRR_VHS_WINDOWS_ROOT) expands to null so
+ * A placeholder whose root has no Windows form (MPRR_VHS_WINDOWS_ROOT) expands to null so
  * the caller's own validation fails closed.
  */
 function expandPortableRootPlaceholder(value, label) {

@@ -378,6 +378,31 @@ function parseMachineReadableOutput(text) {
   return parsed;
 }
 
+function findMachineSharedFolderHostPath(vmInfo, sharedFolderName) {
+  for (const [key, value] of Object.entries(vmInfo ?? {})) {
+    const match = /^SharedFolderNameMachineMapping(\d+)$/.exec(key);
+    if (match && value === sharedFolderName) {
+      const hostPath = vmInfo[`SharedFolderPathMachineMapping${match[1]}`];
+      // --machinereadable may escape backslashes; normalize collapses the doubled separators.
+      return hostPath ? path.win32.normalize(hostPath) : null;
+    }
+  }
+  return null;
+}
+
+// Read the host path of the VM's named machine shared folder, or null when it has none.
+function readVmSharedFolderHostPath(vboxManageCommand, vmName, sharedFolderName, deps = {}) {
+  const runVBoxManageImpl = deps.runVBoxManageImpl ?? runVBoxManage;
+  const result = runVBoxManageImpl(vboxManageCommand, ['showvminfo', vmName, '--machinereadable'], deps);
+  ensureSuccess(result, 'showvminfo failed');
+  return findMachineSharedFolderHostPath(parseMachineReadableOutput(result.stdout), sharedFolderName);
+}
+
+function isSameWindowsPath(left, right) {
+  const normalize = (value) => path.win32.normalize(String(value)).replace(/\\+$/, '').toLowerCase();
+  return normalize(left) === normalize(right);
+}
+
 function runVBoxManage(vboxManageCommand, args, deps = {}) {
   const spawnSyncImpl = deps.spawnSyncImpl ?? spawnSync;
   const result = spawnSyncImpl(vboxManageCommand, args, {
@@ -588,6 +613,17 @@ async function runBootstrap(parsedOptions, deps = {}) {
     if (sharedFolderResult.status === 0) {
       actions.push(`Attached governed shared folder ${options.sharedFolderWindowsPath}.`);
     } else if (isAlreadyExistsError(sharedFolderResult)) {
+      const existingHostPath = readVmSharedFolderHostPath(
+        vboxManageCommand,
+        options.vmName,
+        profile.sharedFolderName,
+        deps
+      );
+      if (!existingHostPath || !isSameWindowsPath(existingHostPath, options.sharedFolderWindowsPath)) {
+        throw new Error(
+          `Governed shared folder ${profile.sharedFolderName} on ${options.vmName} maps to ${existingHostPath ?? 'no readable host path'}, not ${options.sharedFolderWindowsPath}.`
+        );
+      }
       actions.push(`Reconciled governed shared folder ${options.sharedFolderWindowsPath}.`);
     } else {
       throw new Error(`sharedfolder add failed: ${summarizeResult(sharedFolderResult)}`);
@@ -675,5 +711,6 @@ module.exports = {
   translateWindowsPathToWsl,
   translateWslPathToWindows,
   parseMachineReadableOutput,
+  readVmSharedFolderHostPath,
   runBootstrap
 };

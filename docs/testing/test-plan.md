@@ -607,7 +607,8 @@
   `tests/unit/runReviewCaptureWindowsZeroCopyPacketHarnessRealEStorageProfilesScript.test.ts`
   and prove the harness can drive governed `real-E-near-full` and
   `real-E-full` drills beneath one storage root using one reclaimable
-  reserve-file strategy, and classify the first failed write stage, observed
+  reserve-file strategy, refuse a missing storage root or an unbudgeted one on
+  the `os.tmpdir()` filesystem, and classify the first failed write stage, observed
   `failureErrorCode`, and recovery outcome
 - `TEST-UNIT-082`: run
   `tests/unit/runReviewCaptureWindowsZeroCopyPressureProfilesScript.test.ts`

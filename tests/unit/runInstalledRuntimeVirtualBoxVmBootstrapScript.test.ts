@@ -192,4 +192,52 @@ describe('runInstalledRuntimeVirtualBoxVmBootstrap script', () => {
       'Unattended dry-run/install requires --user-password or --user-password-file.'
     );
   });
+
+  describe('when the governed shared folder already exists', () => {
+    function reconcile(existingMapping: string | null) {
+      return runBootstrap(parseArgs(['--vm-name', 'attempt-vm']), {
+        existsSyncImpl: (candidatePath: string) =>
+          candidatePath === '/mnt/d/VirtualBox VMs' ||
+          candidatePath === '/mnt/d/ubuntu-24.04.4-desktop-amd64.iso' ||
+          candidatePath === '/mnt/d/vm/shared',
+        mkdirSyncImpl: () => {},
+        hashFileImpl: async () => '3a4c9877b483ab46d7c3fbe165a0db275e1ae3cfe56a5657e5a47c2f99a99d1e',
+        spawnSyncImpl: (_command: string, args: string[]) => {
+          if (args.length === 1 && args[0] === '-v') {
+            return { status: 0, stdout: '7.1.0', stderr: '' };
+          }
+          if (args[0] === 'sharedfolder') {
+            return {
+              status: 1,
+              stdout: '',
+              stderr: "VBoxManage: error: Shared folder named 'shared' already exists"
+            };
+          }
+          if (args[0] === 'showvminfo') {
+            const mapping =
+              existingMapping === null
+                ? []
+                : ['SharedFolderNameMachineMapping1="shared"', `SharedFolderPathMachineMapping1="${existingMapping}"`];
+            return { status: 0, stdout: ['name="attempt-vm"', ...mapping].join('\n'), stderr: '' };
+          }
+          return { status: 0, stdout: '', stderr: '' };
+        }
+      });
+    }
+
+    it('reconciles when the existing mapping is the derived shared folder', async () => {
+      const receipt = await reconcile('D:\\\\vm\\\\shared\\\\');
+
+      expect(receipt.result.actions).toContain('Reconciled governed shared folder D:\\vm\\shared.');
+    });
+
+    it('fails closed when the existing mapping points elsewhere or cannot be read', async () => {
+      await expect(reconcile('C:\\\\elsewhere\\\\shared')).rejects.toThrow(
+        'Governed shared folder shared on attempt-vm maps to C:\\elsewhere\\shared, not D:\\vm\\shared.'
+      );
+      await expect(reconcile(null)).rejects.toThrow(
+        'Governed shared folder shared on attempt-vm maps to no readable host path, not D:\\vm\\shared.'
+      );
+    });
+  });
 });

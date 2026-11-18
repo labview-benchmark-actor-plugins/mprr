@@ -6,7 +6,8 @@ const path = require('node:path');
 
 const {
   GovernedProfiles,
-  resolveSharedFolderWindowsPath,
+  readVmSharedFolderHostPath,
+  resolveVBoxManageCommand,
   translateWindowsPathToWsl
 } = require('./runInstalledRuntimeVirtualBoxVmBootstrap.js');
 const { defaultSyntheticSinkId } = require('./runSyntheticVmReplayProof.js');
@@ -154,7 +155,22 @@ function resolveEffectiveOptions(parsed, proofReceipt, deps = {}) {
     );
   }
 
-  const governedSharedFolderWindowsPath = resolveSharedFolderWindowsPath(profile, null, deps);
+  // The VM's own shared-folder mapping is the source of truth, not a re-derived default.
+  const vboxManageCommand = (deps.resolveVBoxManageCommandImpl ?? resolveVBoxManageCommand)(deps);
+  if (!vboxManageCommand) {
+    throw new Error('VirtualBox replay bridge requires VBoxManage to read the VM shared-folder mapping.');
+  }
+  const governedSharedFolderWindowsPath = readVmSharedFolderHostPath(
+    vboxManageCommand,
+    vmName,
+    profile.sharedFolderName,
+    deps
+  );
+  if (!governedSharedFolderWindowsPath) {
+    throw new Error(
+      `VirtualBox replay bridge found no '${profile.sharedFolderName}' shared-folder mapping on VM ${vmName}.`
+    );
+  }
   const sharedFolderRoot =
     parsed.sharedFolderRoot ?? translateWindowsPathToWsl(governedSharedFolderWindowsPath);
   if (!sharedFolderRoot) {

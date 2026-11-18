@@ -58,7 +58,7 @@ describe('startReviewCaptureWindowsHostCalibrationSurface script', () => {
     vi.unstubAllEnvs();
   });
 
-  it('fails closed before building when the Windows-side VI History Suite root cannot be derived', () => {
+  it('fails closed before building when the VI History Suite root has no Windows form', () => {
     vi.stubEnv('MPRR_VHS_ROOT', '/var/lib/vi-history-suite');
     vi.stubEnv('MPRR_VHS_WINDOWS_ROOT', '');
     const buildSurfaceExecutableImpl = vi.fn(() => '/tmp/ReviewCaptureCalibrationSurface.dll');
@@ -66,7 +66,7 @@ describe('startReviewCaptureWindowsHostCalibrationSurface script', () => {
     expect(() =>
       script.startReviewCaptureWindowsHostCalibrationSurface({ buildSurfaceExecutableImpl })
     ).toThrow(
-      'The Windows-side VI History Suite root cannot be derived from /var/lib/vi-history-suite.'
+      'The VI History Suite root /var/lib/vi-history-suite has no Windows form.'
     );
     expect(buildSurfaceExecutableImpl).not.toHaveBeenCalled();
   });
@@ -87,7 +87,7 @@ describe('startReviewCaptureWindowsHostCalibrationSurface script', () => {
   });
 
   it('launches the built calibration surface through Windows dotnet with Start-Process', () => {
-    vi.stubEnv('MPRR_VHS_ROOT', '/var/lib/vi-history-suite');
+    vi.stubEnv('MPRR_VHS_ROOT', '');
     vi.stubEnv('MPRR_VHS_WINDOWS_ROOT', 'F:\\VI History Suite');
     const spawnImpl = vi.fn(() => ({
       status: 0,
@@ -133,5 +133,16 @@ describe('startReviewCaptureWindowsHostCalibrationSurface script', () => {
     expect(stdout.write).toHaveBeenCalledWith(
       '[review-capture-calibration-surface] launched on the Windows primary monitor pid=4242.\n'
     );
+  });
+
+  it('fails closed before building when MPRR_VHS_ROOT and MPRR_VHS_WINDOWS_ROOT disagree', () => {
+    vi.stubEnv('MPRR_VHS_ROOT', '/mnt/d/VI History Suite');
+    vi.stubEnv('MPRR_VHS_WINDOWS_ROOT', 'F:\\VI History Suite');
+    const buildSurfaceExecutableImpl = vi.fn(() => '/tmp/ReviewCaptureCalibrationSurface.dll');
+
+    expect(() =>
+      script.startReviewCaptureWindowsHostCalibrationSurface({ buildSurfaceExecutableImpl })
+    ).toThrow('name different directories');
+    expect(buildSurfaceExecutableImpl).not.toHaveBeenCalled();
   });
 });

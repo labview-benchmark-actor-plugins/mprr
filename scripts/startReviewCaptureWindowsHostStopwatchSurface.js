@@ -109,7 +109,7 @@ function buildLaunchCommand(windowsAssemblyPath, windowsViHistorySuiteRoot) {
 }
 
 function startReviewCaptureWindowsHostStopwatchSurface(deps = {}) {
-  // The Windows surface writes its metadata under this root; fail closed before building when it cannot be derived.
+  // The Windows form of the same root the WSL readers use; fail closed before building without one.
   const windowsViHistorySuiteRoot =
     deps.windowsViHistorySuiteRoot ?? requireViHistorySuiteWindowsRoot();
   const buildSurfaceExecutableImpl = deps.buildSurfaceExecutableImpl ?? buildSurfaceExecutable;
