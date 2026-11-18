@@ -6,18 +6,44 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const {
-  defaultLocalProofReceiptPath
+  localProofReceiptEnvKey,
+  localProofReceiptProfileSegments,
+  readEnvPath,
+  resolveDefaultLocalProofReceiptPath,
+  sourceRootEnvKey
 } = require('./runViHistorySuiteCliProviderSelectionSourceProof.js');
 
 const receiptSchemaVersion = 'vi-history-suite-runtime-provider-cli-local-proof-v1';
-const defaultSourceRoot = '/mnt/c/home/sveld/code/standards/vi-history-suite-source';
 
 function getUsage() {
   return [
     'Usage: node scripts/runViHistorySuiteCliProviderSelectionLocalProof.js [--source-root <path>] [--output-path <path>] [--settings-file <path>] [--skip-compile] [--skip-npm-ci] [--json] [--help]',
     '',
-    'Retain one local host+docker provider-switch proof receipt by executing the vi-history-suite runtime-settings CLI.'
+    'Retain one local host+docker provider-switch proof receipt by executing the vi-history-suite runtime-settings CLI.',
+    `The source root is --source-root, else ${sourceRootEnvKey}; there is no default.`,
+    `The receipt is written to --output-path, else ${localProofReceiptEnvKey}, else`,
+    `${localProofReceiptProfileSegments.join('/')} under the current Windows user's profile.`
   ].join('\n');
+}
+
+function requireSourceRoot(sourceRoot) {
+  if (sourceRoot) {
+    return sourceRoot;
+  }
+
+  throw new Error(
+    `No vi-history-suite source root: pass --source-root or set ${sourceRootEnvKey}.\n\n${getUsage()}`
+  );
+}
+
+function resolveOutputPath(parsed, deps = {}) {
+  return (
+    parsed.outputPath ??
+    resolveDefaultLocalProofReceiptPath({
+      flag: '--output-path',
+      resolveWindowsUserProfileImpl: deps.resolveWindowsUserProfileImpl
+    })
+  );
 }
 
 function requireValue(flag, value) {
@@ -31,10 +57,8 @@ function parseArgs(argv) {
   const parsed = {
     helpRequested: false,
     json: false,
-    sourceRoot: path.resolve(process.env.MPRR_VIHS_SOURCE_ROOT || defaultSourceRoot),
-    outputPath: path.resolve(
-      process.env.MPRR_VIHS_LOCAL_PROVIDER_PROOF_RECEIPT || defaultLocalProofReceiptPath
-    ),
+    sourceRoot: readEnvPath(process.env, sourceRootEnvKey),
+    outputPath: readEnvPath(process.env, localProofReceiptEnvKey),
     settingsFilePath: null,
     skipCompile: false,
     skipNpmCi: false
@@ -75,6 +99,10 @@ function parseArgs(argv) {
     }
 
     throw new Error(`Unknown argument: ${current}\n\n${getUsage()}`);
+  }
+
+  if (!parsed.helpRequested) {
+    parsed.sourceRoot = requireSourceRoot(parsed.sourceRoot);
   }
 
   return parsed;
@@ -271,9 +299,11 @@ function buildLocalProofReceipt(parsed, deps = {}) {
 }
 
 function runViHistorySuiteCliProviderSelectionLocalProof(parsed, deps = {}) {
+  // Resolve the receipt path first, so a host without one fails closed before any command runs.
+  const outputPath = resolveOutputPath(parsed, deps);
   const receipt = buildLocalProofReceipt(parsed, deps);
-  fs.mkdirSync(path.dirname(parsed.outputPath), { recursive: true });
-  fs.writeFileSync(parsed.outputPath, `${JSON.stringify(receipt, null, 2)}\n`, 'utf8');
+  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+  fs.writeFileSync(outputPath, `${JSON.stringify(receipt, null, 2)}\n`, 'utf8');
   return receipt;
 }
 
@@ -296,11 +326,12 @@ function main(argv = process.argv.slice(2)) {
       return 0;
     }
 
-    const receipt = runViHistorySuiteCliProviderSelectionLocalProof(parsed);
+    const outputPath = resolveOutputPath(parsed);
+    const receipt = runViHistorySuiteCliProviderSelectionLocalProof({ ...parsed, outputPath });
     if (parsed.json) {
       process.stdout.write(`${JSON.stringify(receipt, null, 2)}\n`);
     } else {
-      process.stdout.write(`${formatSummary(receipt, parsed.outputPath)}\n`);
+      process.stdout.write(`${formatSummary(receipt, outputPath)}\n`);
     }
     return receipt.status === 'passed' ? 0 : 1;
   } catch (error) {
@@ -311,11 +342,11 @@ function main(argv = process.argv.slice(2)) {
 
 module.exports = {
   buildLocalProofReceipt,
-  defaultSourceRoot,
   evaluateProviderRun,
   getUsage,
   parseArgs,
   parseKeyValueLines,
+  resolveOutputPath,
   runViHistorySuiteCliProviderSelectionLocalProof
 };
 

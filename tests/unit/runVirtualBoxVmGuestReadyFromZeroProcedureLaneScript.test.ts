@@ -421,6 +421,31 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane script', () => {
     });
   });
 
+  it('fails closed before kickoff when no guest password file is given or derivable', () => {
+    const profile = buildReadyFromZeroProfile();
+    // The loader leaves an underivable ${MPRR_GUEST_PASSWORD_FILE} default as null.
+    const underivableProfile = { ...profile, defaults: { ...profile.defaults, guestPasswordFile: null } };
+    const deps = { loadProcedureProfileImpl: () => underivableProfile };
+
+    expect(() =>
+      resolveEffectiveOptions(
+        parseArgs(['--procedure-profile', '/tmp/vihs-vm-guest-ready-from-zero-procedure-profile.json']),
+        deps
+      )
+    ).toThrow(/No guest password file: pass --guest-password-file or set MPRR_GUEST_PASSWORD_FILE/);
+    expect(
+      resolveEffectiveOptions(
+        parseArgs([
+          '--procedure-profile',
+          '/tmp/vihs-vm-guest-ready-from-zero-procedure-profile.json',
+          '--guest-password-file',
+          '/tmp/explicit-guest-password.txt'
+        ]),
+        deps
+      ).guestPasswordFilePath
+    ).toBe(path.resolve('/tmp/explicit-guest-password.txt'));
+  });
+
   it('launches the VM operator-control surface and requires start acceptance before kickoff begins', async () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-ready-from-zero-gate-'));
     const attemptRoot = path.join(tempRoot, 'vihs-vm-guest-ready-from-zero-gate');

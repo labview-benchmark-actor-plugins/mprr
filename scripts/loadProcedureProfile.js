@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { expandPortableRootPlaceholder } = require('./expandPortableRootPlaceholder.js');
 const { loadFixtureProfile, summarizeFixtureProfile } = require('./loadFixtureProfile.js');
 
 const repoRoot = path.resolve(__dirname, '..');
@@ -87,6 +88,13 @@ function requireHttpsUrl(value, label) {
   }
 
   return parsed.toString();
+}
+
+function resolveGuestPasswordFileDefault(value, label) {
+  // A ${MPRR_GUEST_PASSWORD_FILE} default that cannot be derived on this host stays null; the
+  // lanes that need it fail closed through requireGuestPasswordFile.
+  const expanded = expandPortableRootPlaceholder(requireNonEmptyString(value, label), label);
+  return expanded === null ? null : requireNonEmptyString(expanded, label);
 }
 
 function resolveRepoRelativePath(candidate, label) {
@@ -208,7 +216,7 @@ function normalizeVmGuestKickoffProfile(base, payload) {
       vmName: requireNonEmptyString(defaults.vmName, 'defaults.vmName'),
       seedPort: requireInteger(defaults.seedPort, 'defaults.seedPort', 1),
       guestHost: requireNonEmptyString(defaults.guestHost, 'defaults.guestHost'),
-      guestPasswordFile: requireNonEmptyString(
+      guestPasswordFile: resolveGuestPasswordFileDefault(
         defaults.guestPasswordFile,
         'defaults.guestPasswordFile'
       )
@@ -353,7 +361,7 @@ function normalizeVmGuestReadyFromZeroProfile(base, payload) {
       vmName: requireNonEmptyString(defaults.vmName, 'defaults.vmName'),
       seedPort: requireInteger(defaults.seedPort, 'defaults.seedPort', 1),
       guestHost: requireNonEmptyString(defaults.guestHost, 'defaults.guestHost'),
-      guestPasswordFile: requireNonEmptyString(
+      guestPasswordFile: resolveGuestPasswordFileDefault(
         defaults.guestPasswordFile,
         'defaults.guestPasswordFile'
       ),

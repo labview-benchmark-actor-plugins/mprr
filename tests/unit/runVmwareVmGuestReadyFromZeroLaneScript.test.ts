@@ -168,6 +168,20 @@ describe('runVmwareVmGuestReadyFromZeroLane', () => {
     expect(events).toContain('cleanupHostSurface');
   });
 
+  it('fails closed before the start gate when the profile guestPasswordFile could not be derived', async () => {
+    const events: string[] = [];
+    await expect(
+      runVmwareVmGuestReadyFromZeroLane(
+        { procedureProfilePath: 'x' },
+        makeDeps(events, {
+          // The loader leaves an underivable ${MPRR_GUEST_PASSWORD_FILE} default as null.
+          loadProcedureProfileImpl: () => makeProfile({ defaults: { guestPasswordFile: null } })
+        })
+      )
+    ).rejects.toThrow(/No guest password file: pass --guest-password-file or set MPRR_GUEST_PASSWORD_FILE/);
+    expect(events).toEqual([]);
+  });
+
   it('fails closed on a non-vmware procedureKind', async () => {
     const events: string[] = [];
     await expect(

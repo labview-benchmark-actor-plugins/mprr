@@ -22,6 +22,7 @@ const {
   DEFAULT_PORT,
   generateAutoinstallSeed
 } = require('./runInstalledRuntimeUbuntuAutoinstallSeed.js');
+const { requireGuestPasswordFile } = require('./resolvePortableGuestPasswordFile.js');
 const { startVmAttemptReviewCapture } = require('./startVmAttemptReviewCapture.js');
 const { stopVmAttemptReviewCapture } = require('./stopVmAttemptReviewCapture.js');
 const {
@@ -1301,8 +1302,9 @@ function resolveEffectiveOptions(parsed, deps = {}) {
     attemptOutputDirectory,
     kickoffDirectory,
     targetFps: parsed.targetFps ?? procedureProfile.defaults.targetFps,
-    guestPasswordFile:
-      parsed.guestPasswordFile ?? procedureProfile.defaults.guestPasswordFile ?? null,
+    guestPasswordFile: requireGuestPasswordFile(
+      parsed.guestPasswordFile ?? procedureProfile.defaults.guestPasswordFile
+    ),
     seedRoot: procedureProfile.fixtureArtifactRoots.vmAutoinstallSeedRoot,
     seedPort: parsed.seedPort ?? procedureProfile.defaults.seedPort ?? DEFAULT_PORT,
     guestHost: procedureProfile.defaults.guestHost ?? DEFAULT_GUEST_HOST,

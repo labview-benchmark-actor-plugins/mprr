@@ -12,6 +12,10 @@ const {
   viHistorySuiteRootEnvKey,
   viHistorySuiteWindowsRootEnvKey
 } = require('./resolvePortableViHistorySuiteRoot.js');
+const {
+  guestPasswordFileEnvKey,
+  resolveGuestPasswordFile
+} = require('./resolvePortableGuestPasswordFile.js');
 
 const placeholderResolvers = {
   [selfTestSurfaceRootEnvKey]: { resolve: resolvePortableSelfTestSurfaceBaseRoot, pathApi: path },
@@ -19,7 +23,8 @@ const placeholderResolvers = {
   [viHistorySuiteWindowsRootEnvKey]: {
     resolve: () => resolveViHistorySuiteWindowsRoot(),
     pathApi: path.win32
-  }
+  },
+  [guestPasswordFileEnvKey]: { resolve: () => resolveGuestPasswordFile(), pathApi: path }
 };
 
 /**
@@ -29,10 +34,14 @@ const placeholderResolvers = {
  * "${MPRR_VHS_WINDOWS_ROOT}", optionally followed by "/"-separated segments. Each
  * placeholder resolves to its environment override or its temp-based default (see
  * resolvePortableSelfTestSurfaceRoot.js and resolvePortableViHistorySuiteRoot.js).
+ * "${MPRR_GUEST_PASSWORD_FILE}" names the guest password file itself: its environment
+ * override, else the file under the current Windows user's profile (see
+ * resolvePortableGuestPasswordFile.js).
  *
  * A value without "${" is returned unchanged. An unknown or embedded placeholder throws.
- * A placeholder whose root has no Windows form (MPRR_VHS_WINDOWS_ROOT) expands to null so
- * the caller's own validation fails closed.
+ * A placeholder that cannot be derived on this host (MPRR_VHS_WINDOWS_ROOT without a Windows
+ * form, MPRR_GUEST_PASSWORD_FILE without a Windows user profile) expands to null so the
+ * caller's own validation fails closed.
  */
 function expandPortableRootPlaceholder(value, label) {
   if (typeof value !== 'string' || !value.includes('${')) {

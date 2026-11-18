@@ -3,17 +3,71 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { resolveWindowsUserProfile } = require('./resolveWindowsUserProfile.js');
+
 const receiptSchemaVersion = 'vi-history-suite-cli-provider-selection-source-proof-v1';
-const defaultSourceRoot = '/mnt/c/home/sveld/code/standards/vi-history-suite';
-const defaultLocalProofReceiptPath =
-  '/mnt/c/Users/sveld/AppData/Local/VI History Suite/acceptance/runtime-provider-cli-proof/latest.json';
+const sourceRootEnvKey = 'MPRR_VIHS_SOURCE_ROOT';
+const localProofReceiptEnvKey = 'MPRR_VIHS_LOCAL_PROVIDER_PROOF_RECEIPT';
+const localProofReceiptProfileSegments = [
+  'AppData',
+  'Local',
+  'VI History Suite',
+  'acceptance',
+  'runtime-provider-cli-proof',
+  'latest.json'
+];
 
 function getUsage() {
   return [
     'Usage: node scripts/runViHistorySuiteCliProviderSelectionSourceProof.js [--source-root <path>] [--require-local-proof] [--local-proof-receipt <path>] [--output-path <path>] [--json] [--help]',
     '',
-    'Fail-closed source-proof gate for vi-history-suite CLI provider selection (docker vs host).'
+    'Fail-closed source-proof gate for vi-history-suite CLI provider selection (docker vs host).',
+    `The source root is --source-root, else ${sourceRootEnvKey}; there is no default.`,
+    `The local proof receipt is --local-proof-receipt, else ${localProofReceiptEnvKey}, else`,
+    `${localProofReceiptProfileSegments.join('/')} under the current Windows user's profile.`
   ].join('\n');
+}
+
+function readEnvPath(env, key) {
+  const value = env[key];
+  return typeof value === 'string' && value.trim().length > 0 ? path.resolve(value.trim()) : null;
+}
+
+function requireSourceRoot(sourceRoot) {
+  if (sourceRoot) {
+    return sourceRoot;
+  }
+
+  throw new Error(
+    `No vi-history-suite source root: pass --source-root or set ${sourceRootEnvKey}.\n\n${getUsage()}`
+  );
+}
+
+/**
+ * Resolve the default local provider-switch proof receipt path:
+ *   1. MPRR_VIHS_LOCAL_PROVIDER_PROOF_RECEIPT when set.
+ *   2. Else AppData/Local/VI History Suite/acceptance/runtime-provider-cli-proof/latest.json
+ *      under the current Windows user's profile, derived at run time.
+ * Throws when neither is available. `flag` names the explicit option in that error.
+ */
+function resolveDefaultLocalProofReceiptPath(options = {}) {
+  const override = readEnvPath(options.env ?? process.env, localProofReceiptEnvKey);
+  if (override) {
+    return override;
+  }
+
+  const resolveWindowsUserProfileImpl =
+    options.resolveWindowsUserProfileImpl ?? resolveWindowsUserProfile;
+  const { profilePath, failure } = resolveWindowsUserProfileImpl(options);
+  if (!profilePath) {
+    throw new Error(
+      `No local provider-proof receipt path: pass ${options.flag ?? '--local-proof-receipt'} or set ` +
+        `${localProofReceiptEnvKey}. mprr could not derive it from the current Windows user's profile` +
+        `${failure ? ` (${failure})` : ''}.`
+    );
+  }
+
+  return path.join(profilePath, ...localProofReceiptProfileSegments);
 }
 
 function requireValue(flag, value) {
@@ -27,11 +81,9 @@ function parseArgs(argv) {
   const parsed = {
     helpRequested: false,
     json: false,
-    sourceRoot: path.resolve(process.env.MPRR_VIHS_SOURCE_ROOT || defaultSourceRoot),
+    sourceRoot: readEnvPath(process.env, sourceRootEnvKey),
     requireLocalProof: false,
-    localProofReceiptPath: path.resolve(
-      process.env.MPRR_VIHS_LOCAL_PROVIDER_PROOF_RECEIPT || defaultLocalProofReceiptPath
-    ),
+    localProofReceiptPath: readEnvPath(process.env, localProofReceiptEnvKey),
     outputPath: null
   };
 
@@ -66,6 +118,13 @@ function parseArgs(argv) {
     }
 
     throw new Error(`Unknown argument: ${current}\n\n${getUsage()}`);
+  }
+
+  if (!parsed.helpRequested) {
+    parsed.sourceRoot = requireSourceRoot(parsed.sourceRoot);
+    if (parsed.requireLocalProof && !parsed.localProofReceiptPath) {
+      parsed.localProofReceiptPath = resolveDefaultLocalProofReceiptPath();
+    }
   }
 
   return parsed;
@@ -299,12 +358,15 @@ function main(argv = process.argv.slice(2)) {
 
 module.exports = {
   classifySourceProof,
-  defaultLocalProofReceiptPath,
-  defaultSourceRoot,
   findProviderSelectionEvidence,
   getUsage,
+  localProofReceiptEnvKey,
+  localProofReceiptProfileSegments,
   parseArgs,
-  runViHistorySuiteCliProviderSelectionSourceProof
+  readEnvPath,
+  resolveDefaultLocalProofReceiptPath,
+  runViHistorySuiteCliProviderSelectionSourceProof,
+  sourceRootEnvKey
 };
 
 if (require.main === module) {

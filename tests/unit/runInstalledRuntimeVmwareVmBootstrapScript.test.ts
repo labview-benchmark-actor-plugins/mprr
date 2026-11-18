@@ -25,7 +25,7 @@ describe('runInstalledRuntimeVmwareVmBootstrap script', () => {
       existsSyncImpl: (candidatePath: string) =>
         candidatePath === '/mnt/d/VMware VMs' ||
         candidatePath === '/mnt/c/VMware VMs' ||
-        candidatePath === '/mnt/d/ubuntu-24.04.4-desktop-amd64.iso'
+        candidatePath === '/mnt/c/ubuntu-24.04.4-desktop-amd64.iso'
     });
 
     expect(GovernedProfiles['ubuntu-24.04-lts-desktop-amd64'].basefolderCandidates).toEqual([
@@ -36,12 +36,12 @@ describe('runInstalledRuntimeVmwareVmBootstrap script', () => {
     expect(options.sharedFolderWindowsPath).toBe('D:\\vm\\shared');
 
     const isoSurface = await resolveIsoSurface(options, {
-      existsSyncImpl: (candidatePath: string) => candidatePath === '/mnt/d/ubuntu-24.04.4-desktop-amd64.iso',
+      existsSyncImpl: (candidatePath: string) => candidatePath === '/mnt/c/ubuntu-24.04.4-desktop-amd64.iso',
       hashFileImpl: async () => PINNED_ISO_SHA
     });
 
     expect(isoSurface.exists).toBe(true);
-    expect(isoSurface.resolvedPath).toBe('/mnt/d/ubuntu-24.04.4-desktop-amd64.iso');
+    expect(isoSurface.resolvedPath).toBe('/mnt/c/ubuntu-24.04.4-desktop-amd64.iso');
     expect(isoSurface.actualSha256).toBe(PINNED_ISO_SHA);
   });
 
@@ -63,7 +63,7 @@ describe('runInstalledRuntimeVmwareVmBootstrap script', () => {
       saltImpl: () => 'testsalt',
       existsSyncImpl: (candidatePath: string) =>
         candidatePath === '/mnt/d/VMware VMs' ||
-        candidatePath === '/mnt/d/ubuntu-24.04.4-desktop-amd64.iso' ||
+        candidatePath === '/mnt/c/ubuntu-24.04.4-desktop-amd64.iso' ||
         candidatePath === '/mnt/d/vm/shared',
       mkdirSyncImpl: () => {},
       writeFileSyncImpl: (target: string, content: string) => {
@@ -114,7 +114,7 @@ describe('runInstalledRuntimeVmwareVmBootstrap script', () => {
     expect(vmx).toContain('guestOS = "ubuntu-64"');
     expect(vmx).toContain('memsize = "12288"');
     expect(vmx).toContain('ethernet0.connectionType = "nat"');
-    expect(vmx).toContain('sata0:0.fileName = "D:\\ubuntu-24.04.4-desktop-amd64.iso"');
+    expect(vmx).toContain('sata0:0.fileName = "C:\\ubuntu-24.04.4-desktop-amd64.iso"');
     expect(vmx).toContain('sata0:1.fileName = "D:\\VMware VMs\\attempt-vm\\seed-cidata.iso"');
 
     // Cidata seed built with xorriso and open-vm-tools baked into the autoinstall user-data.
@@ -151,7 +151,7 @@ describe('runInstalledRuntimeVmwareVmBootstrap script', () => {
     const receipt = await runBootstrap(options, {
       saltImpl: () => 'testsalt',
       existsSyncImpl: (candidatePath: string) =>
-        candidatePath === '/mnt/d/VMware VMs' || candidatePath === '/mnt/d/ubuntu-24.04.4-desktop-amd64.iso',
+        candidatePath === '/mnt/d/VMware VMs' || candidatePath === '/mnt/c/ubuntu-24.04.4-desktop-amd64.iso',
       mkdirSyncImpl: () => {},
       writeFileSyncImpl: () => {},
       readFileSyncImpl: () => 'filepassword\n',
@@ -200,7 +200,7 @@ describe('runInstalledRuntimeVmwareVmBootstrap script', () => {
     await expect(
       runBootstrap(parseArgs([]), {
         existsSyncImpl: (candidatePath: string) =>
-          candidatePath === '/mnt/d/VMware VMs' || candidatePath === '/mnt/d/ubuntu-24.04.4-desktop-amd64.iso',
+          candidatePath === '/mnt/d/VMware VMs' || candidatePath === '/mnt/c/ubuntu-24.04.4-desktop-amd64.iso',
         hashFileImpl: async () => 'deadbeef',
         spawnSyncImpl: (command: string, args: string[]): SpawnResult => {
           if (args[0] === '-T' && args.includes('list')) {
@@ -310,7 +310,7 @@ describe('resolveVmwareGuestSshTarget', () => {
       return runBootstrap(parseArgs(['--vm-name', 'attempt-vm']), {
         existsSyncImpl: (candidatePath: string) =>
           candidatePath === '/mnt/d/VMware VMs' ||
-          candidatePath === '/mnt/d/ubuntu-24.04.4-desktop-amd64.iso' ||
+          candidatePath === '/mnt/c/ubuntu-24.04.4-desktop-amd64.iso' ||
           candidatePath === '/mnt/d/vm/shared',
         mkdirSyncImpl: () => {},
         writeFileSyncImpl: () => {},

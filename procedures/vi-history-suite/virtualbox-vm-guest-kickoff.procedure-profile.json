@@ -14,7 +14,7 @@
     "vmName": "vi-history-suite-ubuntu-24.04.4",
     "seedPort": 3080,
     "guestHost": "10.0.2.2",
-    "guestPasswordFile": "/mnt/c/Users/sveld/.codex/.sandbox-secrets/vihs-linux-vm-rebuild-password.txt"
+    "guestPasswordFile": "${MPRR_GUEST_PASSWORD_FILE}"
   },
   "guestKickoff": {
     "guestPlatformId": "virtualbox-ubuntu-24.04.4-desktop",

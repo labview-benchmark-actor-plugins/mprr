@@ -16,6 +16,7 @@
 
 const { loadProcedureProfile } = require('./loadProcedureProfile.js');
 const { runVmGuestReadyFromZeroThinCore } = require('./runVmGuestReadyFromZeroThinCore.js');
+const { requireGuestPasswordFile } = require('./resolvePortableGuestPasswordFile.js');
 
 function requireFn(fn, label) {
   if (typeof fn !== 'function') {
@@ -44,6 +45,10 @@ async function runVmwareVmGuestReadyFromZeroLane(options = {}, deps = {}) {
   const startEventRecorder = deps.startEventRecorderImpl;
   const stopEventRecorder = deps.stopEventRecorderImpl;
   const requestOperatorStart = deps.requestOperatorStartImpl;
+  // Fail closed before the start gate when no guest password file is given or derivable.
+  const credentialsFile = requireGuestPasswordFile(
+    options.credentialsFile ?? profile.defaults?.guestPasswordFile
+  );
 
   const operatorControl = profile.operatorWorkflow?.operatorControl ?? null;
   const attemptId = options.attemptId ?? `${profile.attemptIdPrefix}-${Date.now()}`;
@@ -101,7 +106,7 @@ async function runVmwareVmGuestReadyFromZeroLane(options = {}, deps = {}) {
     coreReceipt = await runCoreImpl(
       {
         procedureKind,
-        credentialsFile: options.credentialsFile ?? profile.defaults.guestPasswordFile,
+        credentialsFile,
         createInput: options.createInput ?? {},
         provisionScripts: options.provisionScripts ?? [],
         waitOptions: options.waitOptions ?? {},

@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import * as path from 'node:path';
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const {
@@ -12,8 +14,27 @@ const {
   loadProcedureProfile,
   summarizeProcedureProfile
 } = require('../../scripts/loadProcedureProfile.js');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const {
+  resolveGuestPasswordFile
+} = require('../../scripts/resolvePortableGuestPasswordFile.js');
+
+const repoRoot = path.resolve(__dirname, '..', '..');
+const guestPasswordFile = '/run/mprr-test/vihs-linux-vm-rebuild-password.txt';
+
+function repoProcedureProfilePath(fileName: string) {
+  return path.join(repoRoot, 'procedures', 'vi-history-suite', fileName);
+}
 
 describe('loadProcedureProfile helper', () => {
+  beforeEach(() => {
+    vi.stubEnv('MPRR_GUEST_PASSWORD_FILE', guestPasswordFile);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it('loads the governed vi-history-suite Windows-host replay procedure profile', () => {
     const profile = loadProcedureProfile();
 
@@ -140,8 +161,7 @@ describe('loadProcedureProfile helper', () => {
       vmName: 'vi-history-suite-ubuntu-24.04.4',
       seedPort: 3080,
       guestHost: '10.0.2.2',
-      guestPasswordFile:
-        '/mnt/c/Users/sveld/.codex/.sandbox-secrets/vihs-linux-vm-rebuild-password.txt'
+      guestPasswordFile
     });
     expect(profile.guestKickoff).toEqual({
       guestPlatformId: 'virtualbox-ubuntu-24.04.4-desktop',
@@ -179,8 +199,9 @@ describe('loadProcedureProfile helper', () => {
       extensionMarketplaceItemName: 'svelderrainruiz.vi-history-suite',
       extensionMarketplaceUrl:
         'https://marketplace.visualstudio.com/items?itemName=svelderrainruiz.vi-history-suite',
-      readyProcedureProfilePath:
-        '/mnt/c/home/sveld/code/standards/mprr/procedures/vi-history-suite/virtualbox-vm-guest-review-capture.procedure-profile.json',
+      readyProcedureProfilePath: repoProcedureProfilePath(
+        'virtualbox-vm-guest-review-capture.procedure-profile.json'
+      ),
       codeInstallChannel: 'snap-classic',
       enforceRepoTargetAndRightClickProof: true,
       governedRepoUrl: 'https://github.com/ni/labview-icon-editor.git',
@@ -209,8 +230,7 @@ describe('loadProcedureProfile helper', () => {
       vmName: 'vi-history-suite-ubuntu-24.04.4',
       seedPort: 3080,
       guestHost: '10.0.2.2',
-      guestPasswordFile:
-        '/mnt/c/Users/sveld/.codex/.sandbox-secrets/vihs-linux-vm-rebuild-password.txt',
+      guestPasswordFile,
       waitTimeoutMs: 7200000,
       pollIntervalMs: 15000,
       installTimeoutMs: 1800000
@@ -218,10 +238,12 @@ describe('loadProcedureProfile helper', () => {
     expect(profile.zeroLineageReady).toEqual({
       guestPlatformId: 'virtualbox-ubuntu-24.04.4-desktop',
       installedExtensionId: 'svelderrainruiz.vi-history-suite',
-      kickoffProcedureProfilePath:
-        '/mnt/c/home/sveld/code/standards/mprr/procedures/vi-history-suite/virtualbox-vm-guest-kickoff.procedure-profile.json',
-      preparationProcedureProfilePath:
-        '/mnt/c/home/sveld/code/standards/mprr/procedures/vi-history-suite/virtualbox-vm-guest-preparation.procedure-profile.json'
+      kickoffProcedureProfilePath: repoProcedureProfilePath(
+        'virtualbox-vm-guest-kickoff.procedure-profile.json'
+      ),
+      preparationProcedureProfilePath: repoProcedureProfilePath(
+        'virtualbox-vm-guest-preparation.procedure-profile.json'
+      )
     });
     expect(profile.operatorWorkflow).toEqual({
       canonicalLiveTarget: 'windows-primary-laptop-screen',
@@ -259,8 +281,7 @@ describe('loadProcedureProfile helper', () => {
       vmName: 'vi-history-suite-ubuntu-24.04.4-vmware',
       seedPort: 3080,
       guestHost: 'vmrun-getguestipaddress',
-      guestPasswordFile:
-        '/mnt/c/Users/sveld/.codex/.sandbox-secrets/vihs-linux-vm-rebuild-password.txt',
+      guestPasswordFile,
       waitTimeoutMs: 7200000,
       pollIntervalMs: 15000,
       installTimeoutMs: 1800000
@@ -275,5 +296,19 @@ describe('loadProcedureProfile helper', () => {
       profile.zeroLineageReady.preparationProcedureProfilePath.replace(/\\/g, '/')
     ).toContain('procedures/vi-history-suite/vmware-vm-guest-preparation.procedure-profile.json');
     expect(profile.operatorWorkflow.operatorControl?.requireStartGateBeforeKickoff).toBe(true);
+  });
+
+  it('expands the guest password file default through the portable resolver when MPRR_GUEST_PASSWORD_FILE is unset', () => {
+    vi.stubEnv('MPRR_GUEST_PASSWORD_FILE', '');
+
+    // The Windows user's profile file under WSL, else null so the lanes fail closed.
+    const expected = resolveGuestPasswordFile();
+    for (const profilePath of [
+      defaultViHistorySuiteVirtualBoxVmGuestKickoffProcedureProfilePath,
+      defaultViHistorySuiteVirtualBoxVmGuestReadyFromZeroProcedureProfilePath,
+      defaultViHistorySuiteVmwareVmGuestReadyFromZeroProcedureProfilePath
+    ]) {
+      expect(loadProcedureProfile(profilePath).defaults.guestPasswordFile).toBe(expected);
+    }
   });
 });

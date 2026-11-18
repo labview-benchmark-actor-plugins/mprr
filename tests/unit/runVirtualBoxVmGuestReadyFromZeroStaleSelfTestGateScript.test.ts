@@ -105,6 +105,7 @@ describe('runVirtualBoxVmGuestReadyFromZero stale live self-test gate', () => {
             countdownSeconds: 5
           };
         }),
+        waitForVmOperatorControlSurfaceReadyImpl: vi.fn(),
         waitForVmOperatorStartAcceptanceImpl: vi.fn(),
         runVmLiveSelfTestSequenceImpl: vi.fn((options: Record<string, unknown>) => ({
           liveSelfTestDirectory: options.liveSelfTestPaths.liveSelfTestDirectory,

@@ -2,12 +2,13 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const {
   classifySourceProof,
   parseArgs,
+  resolveDefaultLocalProofReceiptPath,
   runViHistorySuiteCliProviderSelectionSourceProof
 } = require('../../scripts/runViHistorySuiteCliProviderSelectionSourceProof.js');
 
@@ -16,6 +17,47 @@ function makeTempRoot(prefix: string) {
 }
 
 describe('runViHistorySuiteCliProviderSelectionSourceProof script', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('takes the source root from MPRR_VIHS_SOURCE_ROOT and fails closed without one', () => {
+    vi.stubEnv('MPRR_VIHS_SOURCE_ROOT', '');
+    expect(() => parseArgs([])).toThrow(
+      'No vi-history-suite source root: pass --source-root or set MPRR_VIHS_SOURCE_ROOT.'
+    );
+    expect(parseArgs(['--help']).helpRequested).toBe(true);
+
+    vi.stubEnv('MPRR_VIHS_SOURCE_ROOT', '/srv/vi-history-suite');
+    expect(parseArgs([]).sourceRoot).toBe(path.resolve('/srv/vi-history-suite'));
+  });
+
+  it('defaults the local proof receipt to the Windows user profile, after its environment override', () => {
+    const resolveWindowsUserProfileImpl = () => ({
+      profilePath: '/mnt/c/Users/runner',
+      failure: null
+    });
+
+    expect(resolveDefaultLocalProofReceiptPath({ env: {}, resolveWindowsUserProfileImpl })).toBe(
+      '/mnt/c/Users/runner/AppData/Local/VI History Suite/acceptance/runtime-provider-cli-proof/latest.json'
+    );
+    expect(
+      resolveDefaultLocalProofReceiptPath({
+        env: { MPRR_VIHS_LOCAL_PROVIDER_PROOF_RECEIPT: '/srv/proof/latest.json' },
+        resolveWindowsUserProfileImpl
+      })
+    ).toBe(path.resolve('/srv/proof/latest.json'));
+    expect(() =>
+      resolveDefaultLocalProofReceiptPath({
+        env: {},
+        resolveWindowsUserProfileImpl: () => ({ profilePath: null, failure: 'no Windows host' })
+      })
+    ).toThrow(
+      'No local provider-proof receipt path: pass --local-proof-receipt or set ' +
+        "MPRR_VIHS_LOCAL_PROVIDER_PROOF_RECEIPT. mprr could not derive it from the current Windows user's profile (no Windows host)."
+    );
+  });
+
   it('parses explicit source-root, local-proof, and output-path arguments', () => {
     const parsed = parseArgs([
       '--source-root',
