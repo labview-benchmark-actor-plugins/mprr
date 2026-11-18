@@ -9,6 +9,7 @@ const expectedReceiptSetSchema =
 const expectedProfileReceiptSchema =
   'mprr-windows-zero-copy-packet-harness-real-e-storage-profile-receipt-v1';
 const storagePressureRootEnvKey = 'MPRR_STORAGE_PRESSURE_ROOT';
+const fillDirectoryName = 'fill';
 const defaultTargetFreeBytes = 100 * 1_000 * 1_000 * 1_000;
 const defaultBenchmarkRateBytesPerSecond = 150 * 1_000 * 1_000;
 const defaultBenchmarkDurationMilliseconds = 10_000;
@@ -361,6 +362,22 @@ function writeBytesWithOptionalRateLimit(filePath, requestedBytes, context) {
   };
 }
 
+// The fill files go beneath the storage root, on the volume whose free space the drill
+// measures. outputDirectory only receives receipts and may be on any volume.
+function prepareFillDirectory(parsed, attemptId, deps = {}) {
+  const mkdirSyncImpl = deps.mkdirSyncImpl ?? fs.mkdirSync;
+  const statSyncImpl = deps.statSyncImpl ?? fs.statSync;
+  const fillDirectory = path.join(parsed.storageRoot, fillDirectoryName, attemptId);
+  mkdirSyncImpl(fillDirectory, { recursive: true });
+  if (statSyncImpl(fillDirectory).dev !== statSyncImpl(parsed.storageRoot).dev) {
+    throw new Error(
+      `Refusing fill directory ${fillDirectory}: it is not on the filesystem of storage root ${parsed.storageRoot}.`
+    );
+  }
+
+  return fillDirectory;
+}
+
 function runNearFullProfile(parsed, profile, attemptId, outputDirectory, deps = {}) {
   const state = { simulatedBytesWritten: 0 };
   const mkdirSyncImpl = deps.mkdirSyncImpl ?? fs.mkdirSync;
@@ -370,6 +387,7 @@ function runNearFullProfile(parsed, profile, attemptId, outputDirectory, deps = 
     deps.writeBytesWithOptionalRateLimitImpl ?? writeBytesWithOptionalRateLimit;
   mkdirSyncImpl(parsed.storageRoot, { recursive: true });
   mkdirSyncImpl(outputDirectory, { recursive: true });
+  const fillDirectory = prepareFillDirectory(parsed, attemptId, deps);
 
   const freeSpaceBeforeBytes = statFreeBytesImpl(parsed.storageRoot, parsed.writableByteBudget, state);
   const benchmarkTargetBytes = Math.floor(
@@ -380,8 +398,8 @@ function runNearFullProfile(parsed, profile, attemptId, outputDirectory, deps = 
     freeSpaceBeforeBytes - parsed.targetFreeBytes - benchmarkTargetBytes
   );
 
-  const reserveFilePath = path.join(outputDirectory, 'reserve.bin');
-  const benchmarkFilePath = path.join(outputDirectory, 'near-full-benchmark.bin');
+  const reserveFilePath = path.join(fillDirectory, 'reserve.bin');
+  const benchmarkFilePath = path.join(fillDirectory, 'near-full-benchmark.bin');
   let reserveWrite = {
     bytesWritten: 0,
     encounteredEnospc: false,
@@ -420,6 +438,7 @@ function runNearFullProfile(parsed, profile, attemptId, outputDirectory, deps = 
   } finally {
     rmSyncImpl(benchmarkFilePath, { force: true });
     rmSyncImpl(reserveFilePath, { force: true });
+    rmSyncImpl(fillDirectory, { recursive: true, force: true });
     const recoveryBytes = reserveWrite.bytesWritten + benchmarkWrite.bytesWritten;
     state.simulatedBytesWritten = Math.max(0, state.simulatedBytesWritten - recoveryBytes);
     freeSpaceAfterCleanupBytes = statFreeBytesImpl(parsed.storageRoot, parsed.writableByteBudget, state);
@@ -440,6 +459,7 @@ function runNearFullProfile(parsed, profile, attemptId, outputDirectory, deps = 
     attemptId,
     outputDirectory,
     storageRoot: parsed.storageRoot,
+    fillDirectory,
     targetFreeBytes: parsed.targetFreeBytes,
     benchmarkRateBytesPerSecond: parsed.benchmarkRateBytesPerSecond,
     benchmarkDurationMilliseconds: parsed.benchmarkDurationMilliseconds,
@@ -476,11 +496,12 @@ function runFullProfile(parsed, profile, attemptId, outputDirectory, deps = {}) 
     deps.writeBytesWithOptionalRateLimitImpl ?? writeBytesWithOptionalRateLimit;
   mkdirSyncImpl(parsed.storageRoot, { recursive: true });
   mkdirSyncImpl(outputDirectory, { recursive: true });
+  const fillDirectory = prepareFillDirectory(parsed, attemptId, deps);
 
   const freeSpaceBeforeBytes = statFreeBytesImpl(parsed.storageRoot, parsed.writableByteBudget, state);
   const reserveBytes = Math.max(0, freeSpaceBeforeBytes - parsed.fullHeadroomBytes);
-  const reserveFilePath = path.join(outputDirectory, 'reserve.bin');
-  const benchmarkFilePath = path.join(outputDirectory, 'full-benchmark.bin');
+  const reserveFilePath = path.join(fillDirectory, 'reserve.bin');
+  const benchmarkFilePath = path.join(fillDirectory, 'full-benchmark.bin');
   let reserveWrite = {
     bytesWritten: 0,
     encounteredEnospc: false,
@@ -523,6 +544,7 @@ function runFullProfile(parsed, profile, attemptId, outputDirectory, deps = {}) 
   } finally {
     rmSyncImpl(benchmarkFilePath, { force: true });
     rmSyncImpl(reserveFilePath, { force: true });
+    rmSyncImpl(fillDirectory, { recursive: true, force: true });
     const recoveryBytes = reserveWrite.bytesWritten + benchmarkWrite.bytesWritten;
     state.simulatedBytesWritten = Math.max(0, state.simulatedBytesWritten - recoveryBytes);
     freeSpaceAfterCleanupBytes = statFreeBytesImpl(parsed.storageRoot, parsed.writableByteBudget, state);
@@ -543,6 +565,7 @@ function runFullProfile(parsed, profile, attemptId, outputDirectory, deps = {}) 
     attemptId,
     outputDirectory,
     storageRoot: parsed.storageRoot,
+    fillDirectory,
     targetFreeBytes: parsed.fullHeadroomBytes,
     benchmarkRateBytesPerSecond: parsed.benchmarkRateBytesPerSecond,
     benchmarkDurationMilliseconds: parsed.benchmarkDurationMilliseconds,

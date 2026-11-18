@@ -591,8 +591,9 @@
   `tests/unit/runReviewCaptureWindowsZeroCopyPacketHarnessRateProfilesScript.test.ts`
   and prove the harness can retain governed `steady`, `burst`, `jittered`,
   `boundary-crossing`, `reclaim-pressure`, and `asymmetric-short-vs-long`
-  profile evidence, and lists `real-E-near-full` and `real-E-full` as
-  supported profiles
+  profile evidence, lists `real-E-near-full` and `real-E-full` as
+  supported profiles, and writes their fill files beneath the storage root
+  rather than the output directory
 - `TEST-UNIT-080`: run
   `tests/unit/runReviewCaptureWindowsZeroCopyRingConsumesHarnessScript.test.ts`,
   `tests/unit/reviewCaptureWindowsZeroCopyShortRingDotnet.test.ts`, and
@@ -607,8 +608,10 @@
   `tests/unit/runReviewCaptureWindowsZeroCopyPacketHarnessRealEStorageProfilesScript.test.ts`
   and prove the harness can drive governed `real-E-near-full` and
   `real-E-full` drills beneath one storage root using one reclaimable
-  reserve-file strategy, refuse a missing storage root or an unbudgeted one on
-  the `os.tmpdir()` filesystem, and classify the first failed write stage, observed
+  reserve-file strategy, write the fill files beneath that root whatever the
+  output directory, refuse a missing storage root, an unbudgeted one on the
+  `os.tmpdir()` filesystem, or a fill directory on another filesystem, and
+  classify the first failed write stage, observed
   `failureErrorCode`, and recovery outcome
 - `TEST-UNIT-082`: run
   `tests/unit/runReviewCaptureWindowsZeroCopyPressureProfilesScript.test.ts`

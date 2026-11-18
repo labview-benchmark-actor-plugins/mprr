@@ -323,7 +323,8 @@ function runStorageProfile(parsed, profileName, rootAttemptId, outputDirectory, 
     storageArgs,
     profileName,
     helperAttemptId,
-    helperOutputDirectory
+    helperOutputDirectory,
+    deps
   );
 
   return {
