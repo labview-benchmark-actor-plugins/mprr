@@ -16,18 +16,18 @@ const {
   resolveVBoxManageCommand,
   translateAnyPathToWindows
 } = require('./runInstalledRuntimeVirtualBoxVmBootstrap.js');
+const {
+  guestPasswordFileEnvKey,
+  guestPasswordFileProfileSegments,
+  resolveGuestPasswordFile
+} = require('./resolvePortableGuestPasswordFile.js');
 
 const receiptFileName = 'virtualbox-vm-guest-ready-receipt.json';
 const vmInfoFileName = 'virtualbox-showvminfo-machinereadable.txt';
 const guestProbeStdoutFileName = 'virtualbox-vm-guest-ready-probe.stdout.log';
 const guestProbeStderrFileName = 'virtualbox-vm-guest-ready-probe.stderr.log';
 const defaultGuestProbeTimeoutMs = 30000;
-const defaultGuestPasswordFilePath = path.join(
-  os.homedir(),
-  '.codex',
-  '.sandbox-secrets',
-  'vihs-linux-vm-rebuild-password.txt'
-);
+const defaultGuestPasswordFilePath = path.join(os.homedir(), ...guestPasswordFileProfileSegments);
 
 function usage() {
   return [
@@ -266,14 +266,32 @@ function summarizeVmInfo(vmInfo, governedProfile) {
   };
 }
 
+/**
+ * Resolve the guest password file when no --guest-password-file is given:
+ *   1. MPRR_GUEST_PASSWORD_FILE when set.
+ *   2. Else ~/.codex/.sandbox-secrets/vihs-linux-vm-rebuild-password.txt when it exists.
+ *   3. Else the same file under the current Windows user's profile when it exists.
+ *   4. Else the home-directory path, so the probe fails closed on guest-password-file-missing.
+ */
 function resolveDefaultGuestPasswordFile(deps = {}) {
   const existsSyncImpl = deps.existsSyncImpl ?? fs.existsSync;
-  const candidates = [
-    defaultGuestPasswordFilePath,
-    path.join('/mnt/c/Users', process.env.USER ?? '', '.codex', '.sandbox-secrets', 'vihs-linux-vm-rebuild-password.txt')
-  ].filter(Boolean);
+  const env = deps.env ?? process.env;
+  const override = env[guestPasswordFileEnvKey];
+  if (typeof override === 'string' && override.trim().length > 0) {
+    return override.trim();
+  }
 
-  return candidates.find((candidate) => existsSyncImpl(candidate)) ?? defaultGuestPasswordFilePath;
+  if (existsSyncImpl(defaultGuestPasswordFilePath)) {
+    return defaultGuestPasswordFilePath;
+  }
+
+  const windowsProfileCandidate = resolveGuestPasswordFile({
+    env,
+    resolveWindowsUserProfileImpl: deps.resolveWindowsUserProfileImpl
+  });
+  return windowsProfileCandidate && existsSyncImpl(windowsProfileCandidate)
+    ? windowsProfileCandidate
+    : defaultGuestPasswordFilePath;
 }
 
 function resolveEffectiveOptions(parsed, deps = {}) {

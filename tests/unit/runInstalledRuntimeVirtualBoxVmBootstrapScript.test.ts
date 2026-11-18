@@ -18,7 +18,7 @@ describe('runInstalledRuntimeVirtualBoxVmBootstrap script', () => {
       existsSyncImpl: (candidatePath: string) =>
         candidatePath === '/mnt/d/VirtualBox VMs' ||
         candidatePath === '/mnt/c/VirtualBox VMs' ||
-        candidatePath === '/mnt/d/ubuntu-24.04.4-desktop-amd64.iso'
+        candidatePath === '/mnt/c/ubuntu-24.04.4-desktop-amd64.iso'
     });
 
     expect(GovernedProfiles['ubuntu-24.04-lts-desktop-amd64'].basefolderCandidates).toEqual([
@@ -29,12 +29,12 @@ describe('runInstalledRuntimeVirtualBoxVmBootstrap script', () => {
     expect(options.sharedFolderWindowsPath).toBe('D:\\vm\\shared');
 
     const isoSurface = await resolveIsoSurface(options, {
-      existsSyncImpl: (candidatePath: string) => candidatePath === '/mnt/d/ubuntu-24.04.4-desktop-amd64.iso',
+      existsSyncImpl: (candidatePath: string) => candidatePath === '/mnt/c/ubuntu-24.04.4-desktop-amd64.iso',
       hashFileImpl: async () => '3a4c9877b483ab46d7c3fbe165a0db275e1ae3cfe56a5657e5a47c2f99a99d1e'
     });
 
     expect(isoSurface.exists).toBe(true);
-    expect(isoSurface.resolvedPath).toBe('/mnt/d/ubuntu-24.04.4-desktop-amd64.iso');
+    expect(isoSurface.resolvedPath).toBe('/mnt/c/ubuntu-24.04.4-desktop-amd64.iso');
     expect(isoSurface.actualSha256).toBe(
       '3a4c9877b483ab46d7c3fbe165a0db275e1ae3cfe56a5657e5a47c2f99a99d1e'
     );
@@ -81,7 +81,7 @@ describe('runInstalledRuntimeVirtualBoxVmBootstrap script', () => {
     const receipt = await runBootstrap(options, {
       existsSyncImpl: (candidatePath: string) =>
         candidatePath === '/mnt/d/VirtualBox VMs' ||
-        candidatePath === '/mnt/d/ubuntu-24.04.4-desktop-amd64.iso' ||
+        candidatePath === '/mnt/c/ubuntu-24.04.4-desktop-amd64.iso' ||
         candidatePath === '/mnt/d/vm/shared',
       mkdirSyncImpl: () => {},
       hashFileImpl: async () => '3a4c9877b483ab46d7c3fbe165a0db275e1ae3cfe56a5657e5a47c2f99a99d1e',
@@ -101,7 +101,7 @@ describe('runInstalledRuntimeVirtualBoxVmBootstrap script', () => {
               'memory="12288"',
               'cpus="6"',
               'graphicscontroller="vmsvga"',
-              '"SATA-1-0"="D:\\ubuntu-24.04.4-desktop-amd64.iso"'
+              '"SATA-1-0"="C:\\ubuntu-24.04.4-desktop-amd64.iso"'
             ].join('\n'),
             stderr: ''
           };
@@ -133,7 +133,7 @@ describe('runInstalledRuntimeVirtualBoxVmBootstrap script', () => {
         (entry) =>
           entry[0] === 'storageattach' &&
           entry.includes('--medium') &&
-          entry.includes('D:\\ubuntu-24.04.4-desktop-amd64.iso')
+          entry.includes('C:\\ubuntu-24.04.4-desktop-amd64.iso')
       )
     ).toBe(true);
     const unattendedArgs = commandLog.find(
@@ -160,7 +160,7 @@ describe('runInstalledRuntimeVirtualBoxVmBootstrap script', () => {
     await runBootstrap(options, {
       existsSyncImpl: (candidatePath: string) =>
         candidatePath === '/mnt/d/VirtualBox VMs' ||
-        candidatePath === '/mnt/d/ubuntu-24.04.4-desktop-amd64.iso',
+        candidatePath === '/mnt/c/ubuntu-24.04.4-desktop-amd64.iso',
       mkdirSyncImpl: () => {},
       hashFileImpl: async () => '3a4c9877b483ab46d7c3fbe165a0db275e1ae3cfe56a5657e5a47c2f99a99d1e',
       spawnSyncImpl: (command: string, args: string[]) => {
@@ -198,7 +198,7 @@ describe('runInstalledRuntimeVirtualBoxVmBootstrap script', () => {
       return runBootstrap(parseArgs(['--vm-name', 'attempt-vm']), {
         existsSyncImpl: (candidatePath: string) =>
           candidatePath === '/mnt/d/VirtualBox VMs' ||
-          candidatePath === '/mnt/d/ubuntu-24.04.4-desktop-amd64.iso' ||
+          candidatePath === '/mnt/c/ubuntu-24.04.4-desktop-amd64.iso' ||
           candidatePath === '/mnt/d/vm/shared',
         mkdirSyncImpl: () => {},
         hashFileImpl: async () => '3a4c9877b483ab46d7c3fbe165a0db275e1ae3cfe56a5657e5a47c2f99a99d1e',

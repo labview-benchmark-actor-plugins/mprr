@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const {
@@ -15,6 +15,16 @@ const {
 // profile file drives the real orchestration end-to-end (procedureKind, operator start-gate, and the
 // guestPasswordFile -> contract.credentialsFile default all flow correctly).
 describe('vmware ready-from-zero lane integration (real profile -> real lane -> real core)', () => {
+  const guestPasswordFile = '/run/mprr-test/vihs-linux-vm-rebuild-password.txt';
+
+  beforeEach(() => {
+    vi.stubEnv('MPRR_GUEST_PASSWORD_FILE', guestPasswordFile);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it('loads the shipped vmware profile and runs the full lane spine', async () => {
     const events: string[] = [];
     const fakeAdapter = {
@@ -54,10 +64,8 @@ describe('vmware ready-from-zero lane integration (real profile -> real lane -> 
     expect(receipt.ready).toBe(true);
     expect(receipt.procedureKind).toBe('vmware-vm-guest-ready-from-zero');
     expect(receipt.coreReceipt.providerId).toBe('vmware');
-    // The real profile's guestPasswordFile default flows into the shared contract's credentialsFile.
-    expect(receipt.coreReceipt.contract.credentialsFile).toBe(
-      '/mnt/c/Users/sveld/.codex/.sandbox-secrets/vihs-linux-vm-rebuild-password.txt'
-    );
+    // The real profile's ${MPRR_GUEST_PASSWORD_FILE} default flows into the shared contract's credentialsFile.
+    expect(receipt.coreReceipt.contract.credentialsFile).toBe(guestPasswordFile);
     expect(receipt.coreReceipt.contract.guestUser).toBe('vihs');
     expect(receipt.coreReceipt.contract.sshHost).toBe('192.168.174.128');
     // The real profile requires an operator start gate; the lane must run it first, then the bracket.

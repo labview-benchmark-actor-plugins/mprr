@@ -254,6 +254,31 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
     expect(options.seedPort).toBe(3080);
   });
 
+  it('fails closed before kickoff when no guest password file is given or derivable', () => {
+    const profile = buildKickoffProfile();
+    // The loader leaves an underivable ${MPRR_GUEST_PASSWORD_FILE} default as null.
+    const underivableProfile = { ...profile, defaults: { ...profile.defaults, guestPasswordFile: null } };
+    const deps = { loadProcedureProfileImpl: () => underivableProfile };
+
+    expect(() =>
+      resolveEffectiveOptions(
+        parseArgs(['--procedure-profile', '/tmp/vihs-vm-guest-kickoff-procedure-profile.json']),
+        deps
+      )
+    ).toThrow(/No guest password file: pass --guest-password-file or set MPRR_GUEST_PASSWORD_FILE/);
+    expect(
+      resolveEffectiveOptions(
+        parseArgs([
+          '--procedure-profile',
+          '/tmp/vihs-vm-guest-kickoff-procedure-profile.json',
+          '--guest-password-file',
+          '/tmp/explicit-guest-password.txt'
+        ]),
+        deps
+      ).guestPasswordFile
+    ).toBe(path.resolve('/tmp/explicit-guest-password.txt'));
+  });
+
   it('fails closed before kickoff bootstrapping when the shared VM operator-control session requests stop', async () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-guest-kickoff-stop-'));
     const operatorControlStatePath = path.join(
@@ -374,7 +399,7 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
               diskPath: 'D:\\VirtualBox VMs\\vi-history-suite-ubuntu-24.04.4\\disk.vdi'
             },
             isoSurface: {
-              expectedWindowsPath: 'D:\\ubuntu-24.04.4-desktop-amd64.iso'
+              expectedWindowsPath: 'C:\\ubuntu-24.04.4-desktop-amd64.iso'
             },
             finalVmInfo: {
               VMState: 'poweroff'
@@ -633,7 +658,7 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
               diskPath: 'D:\\VirtualBox VMs\\vi-history-suite-ubuntu-24.04.4\\disk.vdi'
             },
             isoSurface: {
-              expectedWindowsPath: 'D:\\ubuntu-24.04.4-desktop-amd64.iso'
+              expectedWindowsPath: 'C:\\ubuntu-24.04.4-desktop-amd64.iso'
             },
             finalVmInfo: {
               VMState: 'poweroff'
@@ -818,7 +843,7 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
               diskPath: 'D:\\VirtualBox VMs\\vi-history-suite-ubuntu-24.04.4\\disk.vdi'
             },
             isoSurface: {
-              expectedWindowsPath: 'D:\\ubuntu-24.04.4-desktop-amd64.iso'
+              expectedWindowsPath: 'C:\\ubuntu-24.04.4-desktop-amd64.iso'
             },
             finalVmInfo: {
               VMState: 'poweroff'
@@ -1059,7 +1084,7 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
               diskPath: 'D:\\VirtualBox VMs\\vi-history-suite-ubuntu-24.04.4\\disk.vdi'
             },
             isoSurface: {
-              expectedWindowsPath: 'D:\\ubuntu-24.04.4-desktop-amd64.iso'
+              expectedWindowsPath: 'C:\\ubuntu-24.04.4-desktop-amd64.iso'
             },
             finalVmInfo: {
               VMState: 'poweroff'
@@ -1281,7 +1306,7 @@ describe('runVirtualBoxVmGuestKickoffProcedureLane script', () => {
               diskPath: 'D:\\VirtualBox VMs\\vi-history-suite-ubuntu-24.04.4\\disk.vdi'
             },
             isoSurface: {
-              expectedWindowsPath: 'D:\\ubuntu-24.04.4-desktop-amd64.iso'
+              expectedWindowsPath: 'C:\\ubuntu-24.04.4-desktop-amd64.iso'
             },
             finalVmInfo: {
               VMState: 'poweroff'

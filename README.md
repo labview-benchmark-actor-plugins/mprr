@@ -53,6 +53,15 @@ defect-discovery surface.
   C:-only host uses `C:\vm\shared`. An existing `shared` mapping must match it.
   The VirtualBox replay bridge reads the VM's actual `shared` mapping from
   `VBoxManage showvminfo` and fails closed without one.
+- Both VM bootstraps read the governed ISO from
+  `C:\ubuntu-24.04.4-desktop-amd64.iso`.
+- The guest kickoff and ready-from-zero procedure profiles name the guest
+  password file `${MPRR_GUEST_PASSWORD_FILE}`: `MPRR_GUEST_PASSWORD_FILE` when
+  set, else `.codex/.sandbox-secrets/vihs-linux-vm-rebuild-password.txt` under
+  the current Windows user's profile (`powershell.exe -NoProfile -Command
+  $env:USERPROFILE`, then `wslpath -u`). No user name is baked in. Without
+  either, and without `--guest-password-file`, those lanes fail closed before
+  kickoff.
 - The canonical VM review-capture output root for the `vi-history-suite`
   fixture is `${MPRR_VHS_ROOT}/vm-review-capture`.
 - The canonical VM guest kickoff attempt root for the `vi-history-suite`
@@ -376,8 +385,10 @@ downstream readiness proof is still produced by
 `scripts/runVirtualBoxVmGuestReadyProbe.js`, which retains receipts under
 `${MPRR_VHS_ROOT}/vm-review-capture/guest-ready-receipts` and defaults the
 guest credential source to
-`~/.codex/.sandbox-secrets/vihs-linux-vm-rebuild-password.txt` unless the
-operator overrides it explicitly. That direct probe remains a diagnostic proof
+`~/.codex/.sandbox-secrets/vihs-linux-vm-rebuild-password.txt`, else the same
+file under the current Windows user's profile, unless the operator overrides
+it with `--guest-password-file` or `MPRR_GUEST_PASSWORD_FILE`. That direct
+probe remains a diagnostic proof
 surface, not the public zero-lineage live entrypoint. When the retained receipt is
 non-authoritative, that same probe can destroy the failed VM lineage through
 `--destroy-on-non-authoritative` so the next session does not reuse it.
@@ -691,6 +702,13 @@ Run `npm run fixture:vihs:proof:cli-provider-selection-local-refresh` to
 retain one local host-plus-docker provider-switch receipt on this host.
 Run `npm run fixture:vihs:proof:cli-provider-selection-local` to fail closed
 until one retained local host-plus-docker provider-switch receipt is present.
+These proofs read the `vi-history-suite` checkout from `--source-root` or
+`MPRR_VIHS_SOURCE_ROOT` and fail closed without one. The local proof receipt is
+`--local-proof-receipt` (`--output-path` for the refresh), else
+`MPRR_VIHS_LOCAL_PROVIDER_PROOF_RECEIPT`, else
+`AppData/Local/VI History Suite/acceptance/runtime-provider-cli-proof/latest.json`
+under the current Windows user's profile; without any of them the proof fails
+closed.
 The next proposed successor feedback package now lives in
 `docs/architecture/adr/ADR-0041-successor-schema-paired-sealed-segments-and-deterministic-agent-feedback.md`
 and `docs/architecture/roadmaps/successor-schema-feedback-roadmap.md`. That

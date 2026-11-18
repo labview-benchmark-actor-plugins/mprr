@@ -33,7 +33,7 @@ const GovernedProfiles = {
     sharedFolderName: 'shared',
     // Joined to the drive root of the chosen basefolder, e.g. C:\vm\shared on a C:-only host.
     sharedFolderRelativePath: 'vm\\shared',
-    isoWindowsPath: 'D:\\ubuntu-24.04.4-desktop-amd64.iso',
+    isoWindowsPath: 'C:\\ubuntu-24.04.4-desktop-amd64.iso',
     isoSha256: '3a4c9877b483ab46d7c3fbe165a0db275e1ae3cfe56a5657e5a47c2f99a99d1e',
     // .vmx key/value equivalent of the governed VBoxManage modifyvm profile.
     vmxSettings: {
