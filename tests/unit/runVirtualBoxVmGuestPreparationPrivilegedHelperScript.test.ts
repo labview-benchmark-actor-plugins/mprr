@@ -90,6 +90,21 @@ function buildInstallSuccessStdout() {
   ].join('\n');
 }
 
+function buildDockerReadinessSuccessStdout() {
+  return [
+    '__MPRR_DOCKER_READINESS__=yes',
+    '__MPRR_DOCKER_DAEMON_ACTIVE__=yes',
+    '__MPRR_DOCKER_DAEMON_STATUS__=active',
+    '__MPRR_EFFECTIVE_GUEST_USER_DOCKER__=yes',
+    '__MPRR_EFFECTIVE_GUEST_USER_DOCKER_SERVER_VERSION__=27.0.0',
+    '__MPRR_EFFECTIVE_GUEST_USER_DOCKER_OUTPUT__=27.0.0',
+    '__MPRR_VSCODE_DOCKER_CONTEXT__=yes',
+    '__MPRR_VSCODE_DOCKER_CONTEXT_OUTPUT__=27.0.0',
+    '__MPRR_DOCKER_PROVIDER_CLASSIFICATION__=docker-provider-ready',
+    '__MPRR_VSCODE_CONTEXT_REFRESH_MODE__=sudo-user-group'
+  ].join('\n');
+}
+
 describe('runVirtualBoxVmGuestPreparationPrivilegedHelper script', () => {
   it('builds the privileged helper boundary into the guest preparation script', () => {
     const script = buildGuestPreparationScript(
@@ -140,6 +155,13 @@ describe('runVirtualBoxVmGuestPreparationPrivilegedHelper script', () => {
           return {
             status: 0,
             stdout: buildInstallSuccessStdout(),
+            stderr: ''
+          };
+        }
+        if (script.includes('__MPRR_DOCKER_READINESS__=yes')) {
+          return {
+            status: 0,
+            stdout: buildDockerReadinessSuccessStdout(),
             stderr: ''
           };
         }

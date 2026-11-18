@@ -1,3 +1,5 @@
+import * as path from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -12,6 +14,12 @@ const {
   loadProcedureProfile,
   summarizeProcedureProfile
 } = require('../../scripts/loadProcedureProfile.js');
+
+const repoRoot = path.resolve(__dirname, '..', '..');
+
+function repoProcedureProfilePath(fileName: string) {
+  return path.join(repoRoot, 'procedures', 'vi-history-suite', fileName);
+}
 
 describe('loadProcedureProfile helper', () => {
   it('loads the governed vi-history-suite Windows-host replay procedure profile', () => {
@@ -179,8 +187,9 @@ describe('loadProcedureProfile helper', () => {
       extensionMarketplaceItemName: 'svelderrainruiz.vi-history-suite',
       extensionMarketplaceUrl:
         'https://marketplace.visualstudio.com/items?itemName=svelderrainruiz.vi-history-suite',
-      readyProcedureProfilePath:
-        '/mnt/c/home/sveld/code/standards/mprr/procedures/vi-history-suite/virtualbox-vm-guest-review-capture.procedure-profile.json',
+      readyProcedureProfilePath: repoProcedureProfilePath(
+        'virtualbox-vm-guest-review-capture.procedure-profile.json'
+      ),
       codeInstallChannel: 'snap-classic',
       enforceRepoTargetAndRightClickProof: true,
       governedRepoUrl: 'https://github.com/ni/labview-icon-editor.git',
@@ -218,10 +227,12 @@ describe('loadProcedureProfile helper', () => {
     expect(profile.zeroLineageReady).toEqual({
       guestPlatformId: 'virtualbox-ubuntu-24.04.4-desktop',
       installedExtensionId: 'svelderrainruiz.vi-history-suite',
-      kickoffProcedureProfilePath:
-        '/mnt/c/home/sveld/code/standards/mprr/procedures/vi-history-suite/virtualbox-vm-guest-kickoff.procedure-profile.json',
-      preparationProcedureProfilePath:
-        '/mnt/c/home/sveld/code/standards/mprr/procedures/vi-history-suite/virtualbox-vm-guest-preparation.procedure-profile.json'
+      kickoffProcedureProfilePath: repoProcedureProfilePath(
+        'virtualbox-vm-guest-kickoff.procedure-profile.json'
+      ),
+      preparationProcedureProfilePath: repoProcedureProfilePath(
+        'virtualbox-vm-guest-preparation.procedure-profile.json'
+      )
     });
     expect(profile.operatorWorkflow).toEqual({
       canonicalLiveTarget: 'windows-primary-laptop-screen',
