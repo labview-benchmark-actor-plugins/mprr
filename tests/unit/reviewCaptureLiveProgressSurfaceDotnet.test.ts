@@ -4,6 +4,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
+import { resolveWslWindowsTempDirectory } from './wslWindowsTempDirectory';
+
 const projectPath = path.resolve(
   __dirname,
   '..',
@@ -62,7 +64,7 @@ describe('ReviewCaptureLiveProgressSurface dotnet project', () => {
 
   it('keeps heartbeating while the retained progress state stays unchanged', async () => {
     const tempRoot = path.join(
-      '/mnt/c/Users/sveld/AppData/Local/Temp',
+      resolveWslWindowsTempDirectory(),
       `mprr-live-progress-heartbeat-${Date.now()}`
     );
     const statePath = path.join(tempRoot, 'vm-live-progress-state.json');
