@@ -3,6 +3,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { expandPortableRootPlaceholder } = require('./expandPortableRootPlaceholder.js');
+
 const repoRoot = path.resolve(__dirname, '..');
 const defaultSuccessorFixtureShadowAuthorityFloorProfilePath = path.join(
   repoRoot,
@@ -64,7 +66,10 @@ function normalizeSuccessorFixtureShadowAuthorityFloorProfile(payload, profilePa
     profileId: requireNonEmptyString(payload.profileId, 'profileId'),
     profileDescription: requireNonEmptyString(payload.profileDescription, 'profileDescription'),
     outputContract: {
-      outputRoot: requireNonEmptyString(outputContract.outputRoot, 'outputContract.outputRoot'),
+      outputRoot: requireNonEmptyString(
+        expandPortableRootPlaceholder(outputContract.outputRoot, 'outputContract.outputRoot'),
+        'outputContract.outputRoot'
+      ),
       attemptIdPrefix: requireNonEmptyString(
         outputContract.attemptIdPrefix,
         'outputContract.attemptIdPrefix'

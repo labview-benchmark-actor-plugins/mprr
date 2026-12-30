@@ -30,15 +30,46 @@ defect-discovery surface.
   governed artifact/output root.
 - The first governed fixture repo is `vi-history-suite`.
 - The canonical output root for the `vi-history-suite` fixture is
-  `E:\VI History Suite`.
+  `${MPRR_VHS_ROOT}`: `MPRR_VHS_ROOT` when set, else the WSL form of
+  `MPRR_VHS_WINDOWS_ROOT` when set, else `os.tmpdir()/vi-history-suite`. No
+  drive letter is baked in.
+- `${MPRR_VHS_ROOT}` is the single source of truth. When only
+  `MPRR_VHS_WINDOWS_ROOT` is set, `${MPRR_VHS_ROOT}` is its WSL form
+  (`D:\x` is `/mnt/d/x`, else `wslpath -u`); when both are set they must name
+  the same directory. The Windows form of `${MPRR_VHS_ROOT}` (`/mnt/d/x` is
+  `D:\x`) is what the Windows-host stopwatch and calibration surfaces receive
+  as `MPRR_VHS_WINDOWS_ROOT` from their launchers, which fail closed when the
+  root has no Windows form. Run directly, those surfaces fall back to
+  `Path.GetTempPath()/vi-history-suite`.
+- The `mprr` self-test surface root is `${MPRR_SELF_TEST_SURFACE_ROOT}`:
+  `MPRR_SELF_TEST_SURFACE_ROOT` when set, else
+  `os.tmpdir()/mprr-self-test-surface`. The fixture profile and the
+  `profiles/review-capture` profiles name both roots with these `${...}`
+  placeholders, which their loaders expand; an unknown placeholder fails
+  closed.
+- The VM bootstrap basefolder is the first existing of `D:\VirtualBox VMs` and
+  `C:\VirtualBox VMs` (VMware: `D:\VMware VMs`, `C:\VMware VMs`), and the
+  governed shared folder is `vm\shared` on the chosen basefolder's drive, so a
+  C:-only host uses `C:\vm\shared`. An existing `shared` mapping must match it.
+  The VirtualBox replay bridge reads the VM's actual `shared` mapping from
+  `VBoxManage showvminfo` and fails closed without one.
+- Both VM bootstraps read the governed ISO from
+  `C:\ubuntu-24.04.4-desktop-amd64.iso`.
+- The guest kickoff and ready-from-zero procedure profiles name the guest
+  password file `${MPRR_GUEST_PASSWORD_FILE}`: `MPRR_GUEST_PASSWORD_FILE` when
+  set, else `.codex/.sandbox-secrets/vihs-linux-vm-rebuild-password.txt` under
+  the current Windows user's profile (`powershell.exe -NoProfile -Command
+  $env:USERPROFILE`, then `wslpath -u`). No user name is baked in. Without
+  either, and without `--guest-password-file`, those lanes fail closed before
+  kickoff.
 - The canonical VM review-capture output root for the `vi-history-suite`
-  fixture is `E:\VI History Suite\vm-review-capture`.
+  fixture is `${MPRR_VHS_ROOT}/vm-review-capture`.
 - The canonical VM guest kickoff attempt root for the `vi-history-suite`
-  fixture is `E:\VI History Suite\vm-review-capture\guest-kickoff-attempts`.
+  fixture is `${MPRR_VHS_ROOT}/vm-review-capture/guest-kickoff-attempts`.
 - The canonical VM guest preparation attempt root for the `vi-history-suite`
-  fixture is `E:\VI History Suite\vm-review-capture\guest-preparation-attempts`.
+  fixture is `${MPRR_VHS_ROOT}/vm-review-capture/guest-preparation-attempts`.
 - The canonical VM guest-ready receipt root for the `vi-history-suite`
-  fixture is `E:\VI History Suite\vm-review-capture\guest-ready-receipts`.
+  fixture is `${MPRR_VHS_ROOT}/vm-review-capture/guest-ready-receipts`.
 - The first fixture lane now has one retained machine-readable fixture profile
   at `fixtures/vi-history-suite.fixture-profile.json`.
 - The first replay procedure lane now also has one retained machine-readable
@@ -131,7 +162,7 @@ in the `vi-history-suite` tranche:
   longer depends on remembered flag bundles
 - one machine-readable `vi-history-suite` Windows-host review-capture
   procedure profile plus one dedicated Windows-host capture procedure runner
-  so the real `E:\VI History Suite\vm-review-capture\attempts` start/stop
+  so the real `${MPRR_VHS_ROOT}/vm-review-capture/attempts` start/stop
   lane no longer depends on remembered start/stop flag bundles and keeps
   calibration-oracle plus independent-witness evidence under one governed
   procedure boundary
@@ -158,7 +189,7 @@ in the `vi-history-suite` tranche:
   `svelderrainruiz.vi-history-suite`, can continue through one governed
   `desktop-replay` fallback when the desktop is visible but guest-control is
   still unavailable, and then hands off to the same guest-ready receipt probe
-  under `E:\VI History Suite\vm-review-capture\guest-preparation-attempts`
+  under `${MPRR_VHS_ROOT}/vm-review-capture/guest-preparation-attempts`
 - one attempt-scoped host operator-event recorder companion plus one governed
   C# operator-event transport packager so the authoritative Windows-host
   capture lane can retain replay-ready cursor, click, replay-compatible
@@ -206,7 +237,7 @@ loaded by `scripts/loadProcedureProfile.js` and executed by
 `scripts/runWindowsHostCaptureProcedureLane.js`. That lane wraps the governed
 `startVmAttemptReviewCapture` and `stopVmAttemptReviewCapture` surfaces so the
 retained capture attempts and session receipts under
-`E:\VI History Suite\vm-review-capture` stay machine-readable and keep
+`${MPRR_VHS_ROOT}/vm-review-capture` stay machine-readable and keep
 calibration-oracle preflight plus independent-witness authority in the same
 procedure lineage. The current governed full-screen live-capture envelope for
 that first fixture lane now defaults to `12 fps` rather than `18 fps`,
@@ -294,7 +325,7 @@ starts from zero reusable VM lineage, creates one fresh governed shell,
 starts autoinstall seed delivery, review capture, and one companion
 operator-event recorder before GUI launch, and retains host-window plus GRUB
 proof boundaries under
-`E:\VI History Suite\vm-review-capture\guest-kickoff-attempts`. When one
+`${MPRR_VHS_ROOT}/vm-review-capture/guest-kickoff-attempts`. When one
 kickoff becomes poisoned, the runner destroys that VM lineage instead of
 repairing it in place, and it seals the companion operator-event recorder
 when cleanup can still reach the retained review-capture final receipt. The
@@ -308,7 +339,7 @@ and relaunches the VM from disk if the installer restart powers the VM off,
 installs VS Code through the governed `snap-classic` channel, installs the
 published Marketplace item `svelderrainruiz.vi-history-suite`, and retains
 preparation receipts under
-`E:\VI History Suite\vm-review-capture\guest-preparation-attempts`, but it now
+`${MPRR_VHS_ROOT}/vm-review-capture/guest-preparation-attempts`, but it now
 requires one authoritative kickoff receipt and is treated as an internal
 helper in the zero-lineage control plane rather than the public live entry
 surface. That preparation lane now updates the same attempt-scoped
@@ -349,13 +380,15 @@ operator-event-recorder support surfaces when the chain completes or poisons,
 updates the same live progress surface during cleanup and review-capture
 sealing, and retains one combined
 ready-from-zero receipt under
-`E:\VI History Suite\vm-review-capture\guest-ready-receipts`. The direct
+`${MPRR_VHS_ROOT}/vm-review-capture/guest-ready-receipts`. The direct
 downstream readiness proof is still produced by
 `scripts/runVirtualBoxVmGuestReadyProbe.js`, which retains receipts under
-`E:\VI History Suite\vm-review-capture\guest-ready-receipts` and defaults the
+`${MPRR_VHS_ROOT}/vm-review-capture/guest-ready-receipts` and defaults the
 guest credential source to
-`~/.codex/.sandbox-secrets/vihs-linux-vm-rebuild-password.txt` unless the
-operator overrides it explicitly. That direct probe remains a diagnostic proof
+`~/.codex/.sandbox-secrets/vihs-linux-vm-rebuild-password.txt`, else the same
+file under the current Windows user's profile, unless the operator overrides
+it with `--guest-password-file` or `MPRR_GUEST_PASSWORD_FILE`. That direct
+probe remains a diagnostic proof
 surface, not the public zero-lineage live entrypoint. When the retained receipt is
 non-authoritative, that same probe can destroy the failed VM lineage through
 `--destroy-on-non-authoritative` so the next session does not reuse it.
@@ -395,11 +428,11 @@ The first implemented slice of that roadmap now lives at
 `tools/review-capture-self-test-surface/Program.cs` and is launched through
 `npm run review:capture:self-test:host`. It retains the first repo-owned
 surface metadata at
-`E:\MPRR\review-capture-self-test-surface\dual-packet-live-inputs\surface-metadata.json`.
+`${MPRR_SELF_TEST_SURFACE_ROOT}/dual-packet-live-inputs/surface-metadata.json`.
 
 The second implemented slice now also retains one machine-readable
 ground-truth ledger at
-`E:\MPRR\review-capture-self-test-surface\dual-packet-live-inputs\ground-truth-ledger.json`.
+`${MPRR_SELF_TEST_SURFACE_ROOT}/dual-packet-live-inputs/ground-truth-ledger.json`.
 That ledger captures the periodic stopwatch timing authority, binary-strip
 encoding contract, input-driven click/trigger event ids, and status/highlight
 timing contract without depending on OCR alone.
@@ -416,7 +449,7 @@ The fourth implemented slice now adds one governed stress-profile runner at
 `npm run review:capture:self-test:stress-profiles`. It retains short-run and
 burst conformance profiles plus soak and resource-pressure writer/reader
 profiles in one aggregate receipt under
-`E:\MPRR\review-capture-self-test-surface\stress-profiles`, so lower-layer
+`${MPRR_SELF_TEST_SURFACE_ROOT}/stress-profiles`, so lower-layer
 optimization can exercise the real recorder, writer, and reader stack without
 waiting on long operator-driven Ubuntu or fixture procedures.
 
@@ -669,6 +702,13 @@ Run `npm run fixture:vihs:proof:cli-provider-selection-local-refresh` to
 retain one local host-plus-docker provider-switch receipt on this host.
 Run `npm run fixture:vihs:proof:cli-provider-selection-local` to fail closed
 until one retained local host-plus-docker provider-switch receipt is present.
+These proofs read the `vi-history-suite` checkout from `--source-root` or
+`MPRR_VIHS_SOURCE_ROOT` and fail closed without one. The local proof receipt is
+`--local-proof-receipt` (`--output-path` for the refresh), else
+`MPRR_VIHS_LOCAL_PROVIDER_PROOF_RECEIPT`, else
+`AppData/Local/VI History Suite/acceptance/runtime-provider-cli-proof/latest.json`
+under the current Windows user's profile; without any of them the proof fails
+closed.
 The next proposed successor feedback package now lives in
 `docs/architecture/adr/ADR-0041-successor-schema-paired-sealed-segments-and-deterministic-agent-feedback.md`
 and `docs/architecture/roadmaps/successor-schema-feedback-roadmap.md`. That
@@ -884,6 +924,18 @@ sealed-only fallback, and fails closed honestly when published-readable
 successor shadow evidence, screenshot fallback, synchronized review state, or
 authority-floor classification becomes missing, stale, over-budget, or
 non-authoritative.
+The fifth roadmap branch has groundwork only:
+`npm run fixture:vihs:proof:real-vm-successor-shadow-live-tail-dashboard`
+evaluates one retained ready-from-zero attempt-output directory against the
+live-tail dashboard proof profile. It blocks unless the directory holds a
+`virtualbox-vm-guest-ready-from-zero-receipt.json` with an attempt id. It also
+requires an authoritative, non-fail-closed live-tail lag gate in healthy or
+degraded mode, explicit governed-capture-floor-only authority classification,
+synchronized graph and image evidence, and disabled shadow promotion. The
+receipt check cannot tell a real VM attempt from a synthetic fixture, so the
+operator must point the script at a real attempt. No governed live Windows
+workstation proof has been retained yet, so `MPRR-REQ-181` remains planned and
+authoritative successor dashboard promotion stays blocked.
 The first implemented dual-packet live-capture slice now lives in
 `tools/review-capture-dual-packet-self-test-writer/Program.cs` and
 `scripts/runReviewCaptureSelfTestDualPacketLiveCapture.js`, and it retains one
@@ -1019,8 +1071,9 @@ same bounded-memory short-ring substrate while retaining
 `LongPacketIncompleteBlockIds`, `LongPacketLiveBlockPaths`, and
 `PinnedShortOverwritePrevented` inside the governed pressure proof set. The
 harness package
-also now reserves one dedicated real-`E:` storage-pressure target under
-`E:\MPRR\review-capture-self-test-surface\packet-harness-storage-pressure`,
+also now reserves one dedicated real-`E:` storage-pressure target, named by
+`--storage-root` or `MPRR_STORAGE_PRESSURE_ROOT` with no default and refused on
+the `os.tmpdir()` filesystem,
 with one `100 GB` remaining near-full threshold, one `150 MB/s` benchmark
 profile, and one reclaimable reserve-file strategy so real `E:` exhaustion
 behavior is characterized before a live VM capture depends on it. The first
@@ -1071,6 +1124,27 @@ one governed `live-long-pressure` profile and one live long-packet spool
 beneath the same bounded-memory substrate. That slice closes `MPRR-REQ-111`
 without reopening the current dual-packet artifact contract.
 
+## Shared Capture Contract
+
+`contracts/mprr-shared-contract.v1.json` is the upstream contract that
+downstream projects such as `labview-benchmark-actor` and `vi-history-suite`
+vendor at a tagged `mprr` release and gate against (`ADR-0046`,
+`MPRR-REQ-182`). It carries:
+
+- the governed constants (timing tick rate, block duration and horizon,
+  block-boundary limits, the `1.10` admission capacity safety factor, ring
+  capacities), each with its unit and governing requirement;
+- the canonical identifiers of the shared capture-ring packet, launch-capture
+  record, and boot-benchmark record, with the downstream identifiers already
+  in use accepted as aliases, so sealed records stay valid. Those three
+  contracts are implemented downstream, so this repository checks only their
+  internal consistency.
+
+Downstream projects vendor only that file. The bindings to requirement wording
+and implementation sources stay in the unpublished
+`contracts/mprr-shared-contract.bindings.json`, and
+`npm run contract:shared:check` fails when the contract disagrees with them.
+
 ## Agent-Operated Workflow
 
 - `develop` is the forward-progress integration trunk for normal `mprr` work.
@@ -1118,6 +1192,7 @@ npm run fixture:vihs:procedure:vm-guest-ready-probe -- --destroy-on-non-authorit
 npm run fixture:vihs:procedure:vm-guest-ready-probe -- --vm-name <name> --json
 npm run fixture:vihs:procedure:vm-guest-capture -- --phase start --guest-ready-receipt-path <path> --json
 npm run fixture:vihs:procedure:vm-guest-capture -- --phase stop --session-receipt-path <path> --json
+npm run contract:shared:check
 npm run review:capture:self-test:dual-packet-contract
 npm run review:capture:self-test:dual-packet-buffering-policy
 npm run review:capture:self-test:dual-packet-timing-authority

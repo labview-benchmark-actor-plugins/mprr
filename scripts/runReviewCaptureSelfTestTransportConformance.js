@@ -364,9 +364,13 @@ function runReviewCaptureSelfTestTransportConformance(options, deps = {}) {
     );
   }
 
-  if (surfaceMetadata.groundTruthLedgerPath !== options.groundTruthLedgerPath) {
+  const declaredGroundTruthLedgerPath =
+    typeof surfaceMetadata.groundTruthLedgerPath === 'string'
+      ? path.resolve(path.dirname(options.surfaceMetadataPath), surfaceMetadata.groundTruthLedgerPath)
+      : surfaceMetadata.groundTruthLedgerPath;
+  if (declaredGroundTruthLedgerPath !== options.groundTruthLedgerPath) {
     throw new Error(
-      `Surface metadata groundTruthLedgerPath ${surfaceMetadata.groundTruthLedgerPath} does not match ${options.groundTruthLedgerPath}.`
+      `Surface metadata groundTruthLedgerPath ${surfaceMetadata.groundTruthLedgerPath} does not resolve to ${options.groundTruthLedgerPath}.`
     );
   }
 

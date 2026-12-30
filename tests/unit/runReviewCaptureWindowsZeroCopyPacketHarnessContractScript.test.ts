@@ -22,6 +22,15 @@ const script = require(scriptPath) as {
   expectedRateProfileContractSchema: string;
 };
 
+function envWithStorageRoot(storageRoot: string | null): NodeJS.ProcessEnv {
+  const env = { ...process.env };
+  delete env.MPRR_STORAGE_PRESSURE_ROOT;
+  if (storageRoot !== null) {
+    env.MPRR_STORAGE_PRESSURE_ROOT = storageRoot;
+  }
+  return env;
+}
+
 function readJson(filePath: string) {
   return JSON.parse(fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '')) as Record<string, unknown>;
 }
@@ -37,6 +46,7 @@ describe('runReviewCaptureWindowsZeroCopyPacketHarnessContract script', () => {
       {
         cwd: tempRoot,
         encoding: 'utf8',
+        env: envWithStorageRoot(null),
         shell: false
       }
     );
@@ -150,8 +160,8 @@ describe('runReviewCaptureWindowsZeroCopyPacketHarnessContract script', () => {
       schemaVersion: script.expectedRateProfileContractSchema,
       runtimeFileName: 'packet-harness-rate-profile.json',
       storagePressureProfiles: {
-        storageTargetRoot:
-          'E:\\MPRR\\review-capture-self-test-surface\\packet-harness-storage-pressure',
+        storageTargetRoot: null,
+        storageTargetRootSource: '--storage-root or MPRR_STORAGE_PRESSURE_ROOT; no default',
         reserveFileStrategy: 'reclaimable-reserve-file',
         realENearFullRemainingFreeSpaceGb: 100,
         sustainedBenchmarkMegabytesPerSecond: 150
@@ -169,5 +179,21 @@ describe('runReviewCaptureWindowsZeroCopyPacketHarnessContract script', () => {
         'real-E-full'
       ])
     );
+  });
+
+  it('refuses a configured storage target root on the temp filesystem', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-zero-copy-harness-contract-temp-root-'));
+    const outputDirectory = path.join(tempRoot, 'contract');
+    const storageRoot = path.join(tempRoot, 'storage-root');
+
+    const result = spawnSync('node', [scriptPath, '--output-dir', outputDirectory, '--json'], {
+      cwd: tempRoot,
+      encoding: 'utf8',
+      env: envWithStorageRoot(storageRoot),
+      shell: false
+    });
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(`Refusing storage root ${storageRoot}`);
   });
 });

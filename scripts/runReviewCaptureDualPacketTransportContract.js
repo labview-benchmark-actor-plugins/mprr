@@ -11,7 +11,8 @@ const expectedCorrelationContractSchema =
   'mprr-dual-packet-correlation-receipt-contract-v1';
 const expectedResponsibilityContractSchema =
   'mprr-dual-packet-stream-responsibilities-contract-v1';
-const defaultOutputRoot = '/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-transport-contract';
+const { resolvePortableSelfTestSurfaceRoot } = require('./resolvePortableSelfTestSurfaceRoot.js');
+const defaultOutputRoot = resolvePortableSelfTestSurfaceRoot('dual-packet-transport-contract');
 
 function getUsage() {
   return [

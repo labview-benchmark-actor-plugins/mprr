@@ -6,6 +6,8 @@ const path = require('node:path');
 
 const {
   GovernedProfiles,
+  readVmSharedFolderHostPath,
+  resolveVBoxManageCommand,
   translateWindowsPathToWsl
 } = require('./runInstalledRuntimeVirtualBoxVmBootstrap.js');
 const { defaultSyntheticSinkId } = require('./runSyntheticVmReplayProof.js');
@@ -153,11 +155,27 @@ function resolveEffectiveOptions(parsed, proofReceipt, deps = {}) {
     );
   }
 
+  // The VM's own shared-folder mapping is the source of truth, not a re-derived default.
+  const vboxManageCommand = (deps.resolveVBoxManageCommandImpl ?? resolveVBoxManageCommand)(deps);
+  if (!vboxManageCommand) {
+    throw new Error('VirtualBox replay bridge requires VBoxManage to read the VM shared-folder mapping.');
+  }
+  const governedSharedFolderWindowsPath = readVmSharedFolderHostPath(
+    vboxManageCommand,
+    vmName,
+    profile.sharedFolderName,
+    deps
+  );
+  if (!governedSharedFolderWindowsPath) {
+    throw new Error(
+      `VirtualBox replay bridge found no '${profile.sharedFolderName}' shared-folder mapping on VM ${vmName}.`
+    );
+  }
   const sharedFolderRoot =
-    parsed.sharedFolderRoot ?? translateWindowsPathToWsl(profile.sharedFolderWindowsPath);
+    parsed.sharedFolderRoot ?? translateWindowsPathToWsl(governedSharedFolderWindowsPath);
   if (!sharedFolderRoot) {
     throw new Error(
-      `VirtualBox replay bridge could not resolve a shared-folder root from ${profile.sharedFolderWindowsPath}.`
+      `VirtualBox replay bridge could not resolve a shared-folder root from ${governedSharedFolderWindowsPath}.`
     );
   }
 
@@ -183,9 +201,9 @@ function resolveEffectiveOptions(parsed, proofReceipt, deps = {}) {
     vmName,
     bridgeSinkId: defaultBridgeSinkId,
     sharedFolderName: profile.sharedFolderName,
-    governedSharedFolderWindowsPath: profile.sharedFolderWindowsPath,
+    governedSharedFolderWindowsPath,
     governedSharedFolderInboxWindowsPath: path.win32.join(
-      profile.sharedFolderWindowsPath,
+      governedSharedFolderWindowsPath,
       ...defaultInboxSegments,
       stageId
     ),

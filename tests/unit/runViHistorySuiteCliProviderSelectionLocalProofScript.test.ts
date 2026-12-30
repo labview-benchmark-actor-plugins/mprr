@@ -2,14 +2,15 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const {
   buildLocalProofReceipt,
   evaluateProviderRun,
   parseArgs,
-  parseKeyValueLines
+  parseKeyValueLines,
+  runViHistorySuiteCliProviderSelectionLocalProof
 } = require('../../scripts/runViHistorySuiteCliProviderSelectionLocalProof.js');
 
 function makeTempRoot(prefix: string) {
@@ -17,6 +18,34 @@ function makeTempRoot(prefix: string) {
 }
 
 describe('runViHistorySuiteCliProviderSelectionLocalProof script', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('fails closed without a source root', () => {
+    vi.stubEnv('MPRR_VIHS_SOURCE_ROOT', '');
+    expect(() => parseArgs(['--skip-npm-ci'])).toThrow(
+      'No vi-history-suite source root: pass --source-root or set MPRR_VIHS_SOURCE_ROOT.'
+    );
+  });
+
+  it('fails closed before running any command when no receipt path is given or derivable', () => {
+    vi.stubEnv('MPRR_VIHS_LOCAL_PROVIDER_PROOF_RECEIPT', '');
+    const sourceRoot = makeTempRoot('mprr-vihs-local-proof-no-receipt-path-');
+    fs.mkdirSync(path.join(sourceRoot, '.git'));
+    const runCommandImpl = vi.fn();
+
+    expect(() =>
+      runViHistorySuiteCliProviderSelectionLocalProof(parseArgs(['--source-root', sourceRoot]), {
+        runCommandImpl,
+        resolveWindowsUserProfileImpl: () => ({ profilePath: null, failure: 'no Windows host' })
+      })
+    ).toThrow(
+      'No local provider-proof receipt path: pass --output-path or set MPRR_VIHS_LOCAL_PROVIDER_PROOF_RECEIPT.'
+    );
+    expect(runCommandImpl).not.toHaveBeenCalled();
+  });
+
   it('parses explicit local proof runner arguments', () => {
     const parsed = parseArgs([
       '--source-root',

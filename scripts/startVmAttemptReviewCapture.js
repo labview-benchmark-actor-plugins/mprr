@@ -34,7 +34,8 @@ const engineAssemblyPath = path.join(
   'net8.0',
   'ReviewCaptureEngine.dll'
 );
-const defaultOutputRoot = '/mnt/e/VI History Suite/vm-review-capture/attempts';
+const { resolveViHistorySuiteRoot } = require('./resolvePortableViHistorySuiteRoot.js');
+const defaultOutputRoot = resolveViHistorySuiteRoot('vm-review-capture', 'attempts');
 const defaultSurfaceId = 'windows-host-primary-monitor-virtualbox-full-attempt';
 const defaultValidationSinkId = 'review-capture-attempt-primary-monitor-v1';
 const defaultCalibrationSurfaceId = 'windows-host-primary-monitor-calibration-preflight';

@@ -27,7 +27,7 @@ proves the governed guest boundary before a guest-scoped procedure starts.
 
 - the first `vi-history-suite` fixture profile shall define one dedicated
   guest-ready receipt root under
-  `E:\VI History Suite\vm-review-capture\guest-ready-receipts`
+  `${MPRR_VHS_ROOT}/vm-review-capture/guest-ready-receipts`
 - `mprr` shall provide one dedicated readiness probe at
   `scripts/runVirtualBoxVmGuestReadyProbe.js`
 - the readiness probe shall resolve the governed guest lane through

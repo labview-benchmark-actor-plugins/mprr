@@ -20,8 +20,13 @@ const assemblyPath = path.join(
   'net8.0-windows',
   'ReviewCaptureCalibrationSurface.dll'
 );
+const {
+  requireViHistorySuiteWindowsRoot,
+  resolveViHistorySuiteRoot,
+  viHistorySuiteWindowsRootEnvKey
+} = require('./resolvePortableViHistorySuiteRoot.js');
 const defaultSurfaceMetadataPath =
-  '/mnt/e/VI History Suite/review-capture-calibration-surface/surface-metadata.json';
+  resolveViHistorySuiteRoot('review-capture-calibration-surface', 'surface-metadata.json');
 
 function resetSurfaceMetadataFile(
   metadataPath = defaultSurfaceMetadataPath,
@@ -88,6 +93,9 @@ function buildSurfaceExecutable(spawnImpl = spawnSync, existsImpl = fs.existsSyn
 }
 
 function startReviewCaptureWindowsHostCalibrationSurface(deps = {}) {
+  // The Windows form of the same root the WSL readers use; fail closed before building without one.
+  const windowsViHistorySuiteRoot =
+    deps.windowsViHistorySuiteRoot ?? requireViHistorySuiteWindowsRoot();
   const buildSurfaceExecutableImpl = deps.buildSurfaceExecutableImpl ?? buildSurfaceExecutable;
   const toWindowsPathImpl = deps.toWindowsPathImpl ?? toWindowsPath;
   const spawnImpl = deps.spawnImpl ?? spawnSync;
@@ -103,6 +111,7 @@ function startReviewCaptureWindowsHostCalibrationSurface(deps = {}) {
       '-NoProfile',
       '-Command',
       [
+        `$env:${viHistorySuiteWindowsRootEnvKey} = '${windowsViHistorySuiteRoot.replace(/'/g, "''")}';`,
         "$process = Start-Process -FilePath 'dotnet'",
         `-ArgumentList @('${windowsAssemblyPath.replace(/'/g, "''")}')`,
         '-PassThru;',

@@ -20,8 +20,9 @@ const {
 
 const expectedReceiptSchema =
   'mprr-successor-agent-feedback-reader-proof-receipt-v1';
+const { resolvePortableSelfTestSurfaceRoot } = require('./resolvePortableSelfTestSurfaceRoot.js');
 const defaultOutputRoot =
-  '/mnt/e/MPRR/review-capture-self-test-surface/successor-agent-feedback-reader-proof';
+  resolvePortableSelfTestSurfaceRoot('successor-agent-feedback-reader-proof');
 const samplePngBase64 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+bY7sAAAAASUVORK5CYII=';
 

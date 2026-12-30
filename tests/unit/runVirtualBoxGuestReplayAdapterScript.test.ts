@@ -66,7 +66,13 @@ function buildBridgeFixture() {
       sharedFolderRoot
     },
     {
-      now: new Date('2026-04-10T18:30:00.000Z')
+      now: new Date('2026-04-10T18:30:00.000Z'),
+      resolveVBoxManageCommandImpl: () => 'VBoxManage.exe',
+      runVBoxManageImpl: () => ({
+        status: 0,
+        stdout: 'SharedFolderNameMachineMapping1="shared"\nSharedFolderPathMachineMapping1="D:\\vm\\shared"',
+        stderr: ''
+      })
     }
   );
 

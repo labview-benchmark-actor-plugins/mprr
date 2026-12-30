@@ -8,8 +8,8 @@ const expectedSessionContractSchema =
   'mprr-dual-packet-operator-control-session-contract-v1';
 const expectedLifecycleContractSchema =
   'mprr-dual-packet-operator-control-lifecycle-contract-v1';
-const defaultOutputRoot =
-  '/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-operator-control';
+const { resolvePortableSelfTestSurfaceRoot } = require('./resolvePortableSelfTestSurfaceRoot.js');
+const defaultOutputRoot = resolvePortableSelfTestSurfaceRoot('dual-packet-operator-control');
 
 function getUsage() {
   return [

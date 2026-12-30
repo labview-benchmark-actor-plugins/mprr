@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { expandPortableRootPlaceholder } = require('./expandPortableRootPlaceholder.js');
 const { loadFixtureProfile, summarizeFixtureProfile } = require('./loadFixtureProfile.js');
 
 const repoRoot = path.resolve(__dirname, '..');
@@ -41,6 +42,12 @@ const defaultViHistorySuiteVirtualBoxVmGuestReadyFromZeroProcedureProfilePath = 
   'procedures',
   'vi-history-suite',
   'virtualbox-vm-guest-ready-from-zero.procedure-profile.json'
+);
+const defaultViHistorySuiteVmwareVmGuestReadyFromZeroProcedureProfilePath = path.join(
+  repoRoot,
+  'procedures',
+  'vi-history-suite',
+  'vmware-vm-guest-ready-from-zero.procedure-profile.json'
 );
 
 function requireNonEmptyString(value, label) {
@@ -81,6 +88,13 @@ function requireHttpsUrl(value, label) {
   }
 
   return parsed.toString();
+}
+
+function resolveGuestPasswordFileDefault(value, label) {
+  // A ${MPRR_GUEST_PASSWORD_FILE} default that cannot be derived on this host stays null; the
+  // lanes that need it fail closed through requireGuestPasswordFile.
+  const expanded = expandPortableRootPlaceholder(requireNonEmptyString(value, label), label);
+  return expanded === null ? null : requireNonEmptyString(expanded, label);
 }
 
 function resolveRepoRelativePath(candidate, label) {
@@ -202,7 +216,7 @@ function normalizeVmGuestKickoffProfile(base, payload) {
       vmName: requireNonEmptyString(defaults.vmName, 'defaults.vmName'),
       seedPort: requireInteger(defaults.seedPort, 'defaults.seedPort', 1),
       guestHost: requireNonEmptyString(defaults.guestHost, 'defaults.guestHost'),
-      guestPasswordFile: requireNonEmptyString(
+      guestPasswordFile: resolveGuestPasswordFileDefault(
         defaults.guestPasswordFile,
         'defaults.guestPasswordFile'
       )
@@ -347,7 +361,7 @@ function normalizeVmGuestReadyFromZeroProfile(base, payload) {
       vmName: requireNonEmptyString(defaults.vmName, 'defaults.vmName'),
       seedPort: requireInteger(defaults.seedPort, 'defaults.seedPort', 1),
       guestHost: requireNonEmptyString(defaults.guestHost, 'defaults.guestHost'),
-      guestPasswordFile: requireNonEmptyString(
+      guestPasswordFile: resolveGuestPasswordFileDefault(
         defaults.guestPasswordFile,
         'defaults.guestPasswordFile'
       ),
@@ -485,6 +499,7 @@ function normalizeProcedureProfile(payload, profilePath, deps = {}) {
     case 'virtualbox-vm-guest-preparation':
       return normalizeVmGuestPreparationProfile(base, payload);
     case 'virtualbox-vm-guest-ready-from-zero':
+    case 'vmware-vm-guest-ready-from-zero':
       return normalizeVmGuestReadyFromZeroProfile(base, payload);
     default:
       throw new Error(`Unsupported procedure kind in profile: ${base.procedureKind}.`);
@@ -538,6 +553,7 @@ module.exports = {
   defaultViHistorySuiteVirtualBoxVmGuestKickoffProcedureProfilePath,
   defaultViHistorySuiteVirtualBoxVmGuestPreparationProcedureProfilePath,
   defaultViHistorySuiteVirtualBoxVmGuestReadyFromZeroProcedureProfilePath,
+  defaultViHistorySuiteVmwareVmGuestReadyFromZeroProcedureProfilePath,
   defaultViHistorySuiteVirtualBoxVmGuestReviewCaptureProcedureProfilePath,
   loadProcedureProfile,
   summarizeProcedureProfile

@@ -3,7 +3,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const scriptPath = path.resolve(
   __dirname,
@@ -16,6 +16,12 @@ const scriptPath = path.resolve(
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const script = require(scriptPath) as {
   expectedReceiptSetSchema: string;
+  assertStoragePressureRoot: (
+    storageRoot: string | null,
+    options?: Record<string, unknown>,
+    deps?: Record<string, unknown>
+  ) => string;
+  parseArgs: (argv: string[]) => Record<string, unknown>;
   writeBytesWithOptionalRateLimit: (
     filePath: string,
     requestedBytes: number,
@@ -30,7 +36,186 @@ const script = require(scriptPath) as {
   ) => Record<string, unknown>;
 };
 
+function envWithoutStorageRoot(): NodeJS.ProcessEnv {
+  const env = { ...process.env };
+  delete env.MPRR_STORAGE_PRESSURE_ROOT;
+  return env;
+}
+
+// Device 2 for the storage root and everything beneath it; device 1 (the temp filesystem) elsewhere.
+function statOnDedicatedVolume(storageRoot: string) {
+  return (candidate: string) => ({
+    dev: candidate === storageRoot || candidate.startsWith(`${storageRoot}${path.sep}`) ? 2 : 1
+  });
+}
+
+function stubbedWrite() {
+  return vi.fn((_filePath: string, requestedBytes: number) => ({
+    bytesWritten: requestedBytes,
+    encounteredEnospc: false,
+    elapsedMilliseconds: 1,
+    firstFailedWriteStage: null,
+    failureErrorCode: null
+  }));
+}
+
 describe('runReviewCaptureWindowsZeroCopyPacketHarnessRealEStorageProfiles script', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('has no default storage root and takes MPRR_STORAGE_PRESSURE_ROOT or --storage-root', () => {
+    vi.stubEnv('MPRR_STORAGE_PRESSURE_ROOT', '');
+    expect(script.parseArgs([]).storageRoot).toBeNull();
+
+    vi.stubEnv('MPRR_STORAGE_PRESSURE_ROOT', '/srv/storage-drill');
+    expect(script.parseArgs([]).storageRoot).toBe(path.resolve('/srv/storage-drill'));
+    expect(script.parseArgs(['--storage-root', '/srv/other-drill']).storageRoot).toBe(
+      path.resolve('/srv/other-drill')
+    );
+  });
+
+  it('fails closed without writing when no storage root is named', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-zero-copy-real-e-no-root-'));
+    const outputDirectory = path.join(tempRoot, 'storage-output');
+
+    const result = spawnSync('node', [scriptPath, '--output-dir', outputDirectory, '--json'], {
+      cwd: tempRoot,
+      encoding: 'utf8',
+      env: envWithoutStorageRoot(),
+      shell: false
+    });
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(
+      'Name a dedicated root with --storage-root <path> or MPRR_STORAGE_PRESSURE_ROOT.'
+    );
+    expect(fs.existsSync(outputDirectory)).toBe(false);
+  });
+
+  it('refuses a real drill whose storage root is on the temp filesystem', () => {
+    const storageRoot = path.join(os.tmpdir(), 'mprr-storage-drill-not-created', 'root');
+
+    expect(() => script.assertStoragePressureRoot(storageRoot, { writableByteBudget: null })).toThrow(
+      `Refusing storage root ${storageRoot}: it is on the same filesystem as the temp directory`
+    );
+    expect(fs.existsSync(storageRoot)).toBe(false);
+  });
+
+  it('accepts a storage root on a different filesystem from the temp directory', () => {
+    const storageRoot = '/srv/dedicated-volume/storage-drill';
+
+    expect(
+      script.assertStoragePressureRoot(
+        storageRoot,
+        { writableByteBudget: null },
+        { statSyncImpl: statOnDedicatedVolume(storageRoot), tempDirectory: '/tmp' }
+      )
+    ).toBe(storageRoot);
+  });
+
+  it('lets a budgeted drill use the temp filesystem only when the budget fits in its free space', () => {
+    const storageRoot = path.join(os.tmpdir(), 'mprr-storage-drill-budgeted');
+    const statfsSyncImpl = (freeBytes: bigint) => () => ({ bavail: freeBytes, bsize: 1n });
+    const options = { writableByteBudget: 10 * 1024 * 1024, fullHeadroomBytes: 256 * 1024 * 1024 };
+
+    expect(
+      script.assertStoragePressureRoot(storageRoot, options, {
+        statfsSyncImpl: statfsSyncImpl(BigInt(1024 * 1024 * 1024))
+      })
+    ).toBe(storageRoot);
+    expect(() =>
+      script.assertStoragePressureRoot(storageRoot, options, {
+        statfsSyncImpl: statfsSyncImpl(BigInt(200 * 1024 * 1024))
+      })
+    ).toThrow(`Refusing storage root ${storageRoot}`);
+  });
+
+  it.each(['real-E-near-full', 'real-E-full'])(
+    'writes the %s fill files beneath a storage root on a different filesystem from the output directory',
+    (profileName) => {
+      const storageRoot = '/srv/dedicated-volume/storage-drill';
+      const outputDirectory = path.join(os.tmpdir(), 'mprr-storage-drill-receipts-not-created', profileName);
+      const attemptId = `mprr-storage-drill-${profileName}`;
+      const writeBytesWithOptionalRateLimitImpl = stubbedWrite();
+      const rmSyncImpl = vi.fn();
+
+      const profile = script.runStorageProfile(
+        {
+          storageRoot,
+          writableByteBudget: null,
+          targetFreeBytes: 4 * 1024 * 1024,
+          benchmarkRateBytesPerSecond: 2 * 1024 * 1024,
+          benchmarkDurationMilliseconds: 1000,
+          chunkBytes: 1024 * 1024,
+          fullHeadroomBytes: 2 * 1024 * 1024
+        },
+        profileName,
+        attemptId,
+        outputDirectory,
+        {
+          statSyncImpl: statOnDedicatedVolume(storageRoot),
+          mkdirSyncImpl: vi.fn(),
+          rmSyncImpl,
+          statFreeBytesImpl: () => 64 * 1024 * 1024,
+          writeBytesWithOptionalRateLimitImpl
+        }
+      );
+
+      const fillDirectory = path.join(storageRoot, 'fill', attemptId);
+      const writtenPaths = writeBytesWithOptionalRateLimitImpl.mock.calls.map(([filePath]) => filePath);
+      expect(writtenPaths.length).toBeGreaterThan(0);
+      for (const filePath of writtenPaths) {
+        expect(path.dirname(filePath)).toBe(fillDirectory);
+        expect(filePath.startsWith(outputDirectory)).toBe(false);
+      }
+      expect(writtenPaths[0]).toBe(path.join(fillDirectory, 'reserve.bin'));
+      expect(profile).toMatchObject({ storageRoot, fillDirectory, outputDirectory });
+      expect(rmSyncImpl).toHaveBeenCalledWith(fillDirectory, { recursive: true, force: true });
+      expect(fs.existsSync(outputDirectory)).toBe(false);
+    }
+  );
+
+  it('refuses a fill directory that is not on the storage root filesystem', () => {
+    const storageRoot = '/srv/dedicated-volume/storage-drill';
+    const writeBytesWithOptionalRateLimitImpl = stubbedWrite();
+
+    expect(() =>
+      script.runStorageProfile(
+        { storageRoot, writableByteBudget: null, fullHeadroomBytes: 2 * 1024 * 1024 },
+        'real-E-full',
+        'mprr-storage-drill-mounted-fill',
+        path.join(os.tmpdir(), 'mprr-storage-drill-receipts-not-created'),
+        {
+          statSyncImpl: (candidate: string) => ({
+            dev: candidate === storageRoot ? 2 : candidate.startsWith(`${storageRoot}${path.sep}`) ? 3 : 1
+          }),
+          mkdirSyncImpl: vi.fn(),
+          statFreeBytesImpl: () => 64 * 1024 * 1024,
+          writeBytesWithOptionalRateLimitImpl
+        }
+      )
+    ).toThrow('is not on the filesystem of storage root /srv/dedicated-volume/storage-drill');
+    expect(writeBytesWithOptionalRateLimitImpl).not.toHaveBeenCalled();
+  });
+
+  it('refuses an unbudgeted drill on the temp filesystem before writing anything', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-zero-copy-real-e-refused-'));
+    const writeBytesWithOptionalRateLimitImpl = vi.fn();
+
+    expect(() =>
+      script.runStorageProfile(
+        { storageRoot: path.join(tempRoot, 'storage-root'), writableByteBudget: null },
+        'real-E-near-full',
+        'mprr-zero-copy-real-e-refused',
+        path.join(tempRoot, 'storage-output'),
+        { writeBytesWithOptionalRateLimitImpl }
+      )
+    ).toThrow('Refusing storage root');
+    expect(writeBytesWithOptionalRateLimitImpl).not.toHaveBeenCalled();
+    expect(fs.existsSync(path.join(tempRoot, 'storage-root'))).toBe(false);
+  });
+
   it(
     'retains authoritative near-full storage evidence under a bounded writable-byte budget',
     { timeout: 20000 },
@@ -64,6 +249,7 @@ describe('runReviewCaptureWindowsZeroCopyPacketHarnessRealEStorageProfiles scrip
         {
           cwd: tempRoot,
           encoding: 'utf8',
+          env: envWithoutStorageRoot(),
           shell: false
         }
       );
@@ -120,6 +306,7 @@ describe('runReviewCaptureWindowsZeroCopyPacketHarnessRealEStorageProfiles scrip
         {
           cwd: tempRoot,
           encoding: 'utf8',
+          env: envWithoutStorageRoot(),
           shell: false
         }
       );
@@ -165,6 +352,7 @@ describe('runReviewCaptureWindowsZeroCopyPacketHarnessRealEStorageProfiles scrip
       'mprr-zero-copy-real-e-enospc',
       outputDirectory,
       {
+        statSyncImpl: statOnDedicatedVolume(storageRoot),
         statFreeBytesImpl: () => 10 * 1024 * 1024,
         writeBytesWithOptionalRateLimitImpl: (
           filePath: string,
@@ -206,6 +394,8 @@ describe('runReviewCaptureWindowsZeroCopyPacketHarnessRealEStorageProfiles scrip
       recoveryOutcome: 'recovered-space-restored'
     });
     expect(Number(profile.partialArtifactCount)).toBeGreaterThan(0);
+    expect(profile.fillDirectory).toBe(path.join(storageRoot, 'fill', 'mprr-zero-copy-real-e-enospc'));
+    expect(fs.existsSync(String(profile.fillDirectory))).toBe(false);
     expect(fs.existsSync(path.join(outputDirectory, 'reserve.bin'))).toBe(false);
     expect(fs.existsSync(path.join(outputDirectory, 'full-benchmark.bin'))).toBe(false);
   });

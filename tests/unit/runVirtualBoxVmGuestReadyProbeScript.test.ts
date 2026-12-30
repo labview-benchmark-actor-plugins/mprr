@@ -6,8 +6,10 @@ import { describe, expect, it } from 'vitest';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const {
+  defaultGuestPasswordFilePath,
   parseArgs,
   parseGuestProbeStdout,
+  resolveDefaultGuestPasswordFile,
   resolveEffectiveOptions,
   runVirtualBoxVmGuestReadyProbe,
   vmInfoFileName,
@@ -133,7 +135,7 @@ describe('runVirtualBoxVmGuestReadyProbe script', () => {
                 'memory=12288',
                 'cpus=6',
                 'SharedFolderNameMachineMapping1="shared"',
-                'SharedFolderPathMachineMapping1="E:\\\\vm\\\\shared"'
+                'SharedFolderPathMachineMapping1="D:\\\\vm\\\\shared"'
               ].join('\n'),
               stderr: ''
             };
@@ -297,5 +299,43 @@ describe('runVirtualBoxVmGuestReadyProbe script', () => {
       'vi-history-suite-ubuntu-24.04.4',
       '--delete'
     ]);
+  });
+
+  it('defaults the guest password file to the override, then the home file, then the Windows user profile file', () => {
+    const windowsProfileFile =
+      '/mnt/c/Users/runner/.codex/.sandbox-secrets/vihs-linux-vm-rebuild-password.txt';
+    const resolveWindowsUserProfileImpl = () => ({
+      profilePath: '/mnt/c/Users/runner',
+      failure: null
+    });
+
+    expect(
+      resolveDefaultGuestPasswordFile({
+        env: { MPRR_GUEST_PASSWORD_FILE: '/srv/secrets/guest-password.txt' },
+        existsSyncImpl: () => true,
+        resolveWindowsUserProfileImpl
+      })
+    ).toBe('/srv/secrets/guest-password.txt');
+    expect(
+      resolveDefaultGuestPasswordFile({
+        env: {},
+        existsSyncImpl: () => true,
+        resolveWindowsUserProfileImpl
+      })
+    ).toBe(defaultGuestPasswordFilePath);
+    expect(
+      resolveDefaultGuestPasswordFile({
+        env: {},
+        existsSyncImpl: (candidate: string) => candidate === windowsProfileFile,
+        resolveWindowsUserProfileImpl
+      })
+    ).toBe(windowsProfileFile);
+    expect(
+      resolveDefaultGuestPasswordFile({
+        env: {},
+        existsSyncImpl: () => false,
+        resolveWindowsUserProfileImpl: () => ({ profilePath: null, failure: 'no Windows host' })
+      })
+    ).toBe(defaultGuestPasswordFilePath);
   });
 });

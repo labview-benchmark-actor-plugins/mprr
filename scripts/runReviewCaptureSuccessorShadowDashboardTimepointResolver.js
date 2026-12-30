@@ -13,8 +13,11 @@ const expectedReceiptSchema =
   'mprr-successor-shadow-dashboard-timepoint-resolver-receipt-v1';
 const expectedTimepointResolutionSchema =
   'mprr-successor-shadow-dashboard-timepoint-resolution-v1';
+const {
+  resolvePortableSelfTestSurfaceRoot
+} = require('./resolvePortableSelfTestSurfaceRoot.js');
 const defaultOutputRoot =
-  '/mnt/e/MPRR/review-capture-self-test-surface/successor-shadow-dashboard-timepoint-resolver';
+  resolvePortableSelfTestSurfaceRoot('successor-shadow-dashboard-timepoint-resolver');
 
 function getUsage() {
   return [
@@ -102,7 +105,7 @@ function sha256(buffer) {
   return crypto.createHash('sha256').update(buffer).digest('hex');
 }
 
-function materializeSyntheticDataset(outputDirectory, profile) {
+function materializeSyntheticDataset(outputDirectory, profile, frameImages = null) {
   const attemptId = `vihs-vm-guest-ready-from-zero-dashboard-timepoint-${timestampForPath()}`;
   const attemptOutputDirectory = path.join(outputDirectory, 'retained-attempts', attemptId);
   const fullAttemptRoot = path.join(attemptOutputDirectory, 'full-attempt-2026-04-13T00-52-43-367Z');
@@ -143,9 +146,17 @@ function materializeSyntheticDataset(outputDirectory, profile) {
   );
   const firstTimestamp = '2026-04-12T00:00:00.120Z';
   const secondTimestamp = '2026-04-12T00:00:05.120Z';
-  const payloadBase64 =
+  const placeholderBase64 =
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+bY7sAAAAASUVORK5CYII=';
-  const payloadBuffer = Buffer.from(payloadBase64, 'base64');
+  const frameOneBytes =
+    frameImages && frameImages.frameOneBytes ? frameImages.frameOneBytes : Buffer.from(placeholderBase64, 'base64');
+  const frameTwoBytes =
+    frameImages && frameImages.frameTwoBytes ? frameImages.frameTwoBytes : Buffer.from(placeholderBase64, 'base64');
+  const payloadBase64 =
+    frameImages && frameImages.frameOneBytes ? frameOneBytes.toString('base64') : placeholderBase64;
+  const frameTwoBase64 =
+    frameImages && frameImages.frameTwoBytes ? frameTwoBytes.toString('base64') : placeholderBase64;
+  const payloadBuffer = frameOneBytes;
 
   writeJson(shortArtifactPath, {
     schemaVersion: 'mprr-successor-runtime-short-artifact-v1',
@@ -286,8 +297,8 @@ function materializeSyntheticDataset(outputDirectory, profile) {
         packetTimestamp: secondTimestamp,
         frameId: 'frame-0002',
         payloadDescriptorId: 'image-payload-0001-0002',
-        payloadByteCount: payloadBuffer.length,
-        payloadBytesBase64: payloadBase64
+        payloadByteCount: frameTwoBytes.length,
+        payloadBytesBase64: frameTwoBase64
       },
       {
         packetKind: 'synchronization-pattern',
@@ -873,6 +884,7 @@ if (require.main === module) {
 module.exports = {
   expectedReceiptSchema,
   expectedTimepointResolutionSchema,
+  materializeSyntheticDataset,
   parseArgs,
   runSuccessorShadowDashboardTimepointResolver
 };

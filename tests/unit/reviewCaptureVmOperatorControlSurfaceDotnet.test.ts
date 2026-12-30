@@ -4,6 +4,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
+import { resolveWslWindowsTempDirectory } from './wslWindowsTempDirectory';
+
 const projectPath = path.resolve(
   __dirname,
   '..',
@@ -72,7 +74,7 @@ describe('ReviewCaptureVmOperatorControlSurface dotnet project', () => {
 
   it('stays alive when the shared state file is briefly locked by another process after ready', async () => {
     const tempRoot = path.join(
-      '/mnt/c/Users/sveld/AppData/Local/Temp',
+      resolveWslWindowsTempDirectory(),
       `mprr-opctl-shared-read-${Date.now()}`
     );
     const statePath = path.join(tempRoot, 'operator-control', 'vm-operator-control-state.json');

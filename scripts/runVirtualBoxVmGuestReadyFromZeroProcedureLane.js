@@ -16,6 +16,7 @@ const {
   runVirtualBoxVmGuestPreparationProcedureLane
 } = require('./runVirtualBoxVmGuestPreparationProcedureLane.js');
 const { stopVmAttemptReviewCapture } = require('./stopVmAttemptReviewCapture.js');
+const { requireGuestPasswordFile } = require('./resolvePortableGuestPasswordFile.js');
 const {
   stopVmAttemptOperatorEventRecorder
 } = require('./stopVmAttemptOperatorEventRecorder.js');
@@ -301,8 +302,9 @@ function resolveEffectiveOptions(parsed, deps = {}) {
     procedureProfile,
     procedureProfilePath: procedureProfile.profilePath,
     targetFps: parsed.targetFps ?? procedureProfile.defaults.targetFps,
-    guestPasswordFilePath:
-      parsed.guestPasswordFile ?? procedureProfile.defaults.guestPasswordFile,
+    guestPasswordFilePath: requireGuestPasswordFile(
+      parsed.guestPasswordFile ?? procedureProfile.defaults.guestPasswordFile
+    ),
     seedPort: parsed.seedPort ?? procedureProfile.defaults.seedPort,
     waitTimeoutMs: parsed.waitTimeoutMs ?? procedureProfile.defaults.waitTimeoutMs,
     pollIntervalMs: parsed.pollIntervalMs ?? procedureProfile.defaults.pollIntervalMs,

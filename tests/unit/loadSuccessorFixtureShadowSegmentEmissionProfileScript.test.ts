@@ -1,6 +1,7 @@
+import * as os from 'node:os';
 import * as path from 'node:path';
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const loaderPath = path.resolve(
   __dirname,
@@ -25,6 +26,15 @@ const loader = require(loaderPath) as {
 };
 
 describe('successor fixture shadow segment emission profile', () => {
+  beforeEach(() => {
+    vi.stubEnv('MPRR_SELF_TEST_SURFACE_ROOT', '');
+    vi.stubEnv('MPRR_VHS_ROOT', '');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it('loads the explicit opt-in shadow segment emission runtime profile', () => {
     const profile = loader.loadSuccessorRuntimeSelfTestWriterProfile(profilePath);
     const summary = loader.summarizeSuccessorRuntimeSelfTestWriterProfile(profile);
@@ -38,6 +48,7 @@ describe('successor fixture shadow segment emission profile', () => {
       storageBudgetBytes: 104857600
     });
     expect(profile.outputContract).toMatchObject({
+      outputRoot: path.join(os.tmpdir(), 'vi-history-suite', 'vm-review-capture', 'guest-kickoff-attempts'),
       runtimeManifestFileName: 'successor-fixture-shadow-runtime-manifest.json',
       receiptFileName: 'successor-fixture-shadow-runtime-receipt.json',
       segmentsDirectoryName: 'segments',

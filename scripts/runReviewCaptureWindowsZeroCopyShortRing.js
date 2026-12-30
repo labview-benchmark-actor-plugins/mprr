@@ -26,11 +26,12 @@ const assemblyPath = path.join(
   'net8.0-windows',
   'ReviewCaptureWindowsZeroCopyRing.dll'
 );
+const { resolvePortableSelfTestSurfaceRoot } = require('./resolvePortableSelfTestSurfaceRoot.js');
 const defaultMetadataPath =
-  '/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-live-inputs/surface-metadata.json';
+  resolvePortableSelfTestSurfaceRoot('dual-packet-live-inputs', 'surface-metadata.json');
 const defaultGroundTruthLedgerPath =
-  '/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-live-inputs/ground-truth-ledger.json';
-const defaultOutputRoot = '/mnt/e/MPRR/review-capture-self-test-surface/windows-zero-copy-short-ring';
+  resolvePortableSelfTestSurfaceRoot('dual-packet-live-inputs', 'ground-truth-ledger.json');
+const defaultOutputRoot = resolvePortableSelfTestSurfaceRoot('windows-zero-copy-short-ring');
 
 function usage() {
   return [

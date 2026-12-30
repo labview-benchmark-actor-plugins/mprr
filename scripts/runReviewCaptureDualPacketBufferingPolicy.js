@@ -6,8 +6,8 @@ const path = require('node:path');
 const expectedReceiptSchema = 'mprr-dual-packet-buffering-policy-receipt-v1';
 const expectedPolicyContractSchema = 'mprr-dual-packet-buffering-policy-contract-v1';
 const expectedTelemetryContractSchema = 'mprr-dual-packet-buffering-telemetry-contract-v1';
-const defaultOutputRoot =
-  '/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-buffering-policy';
+const { resolvePortableSelfTestSurfaceRoot } = require('./resolvePortableSelfTestSurfaceRoot.js');
+const defaultOutputRoot = resolvePortableSelfTestSurfaceRoot('dual-packet-buffering-policy');
 
 function getUsage() {
   return [

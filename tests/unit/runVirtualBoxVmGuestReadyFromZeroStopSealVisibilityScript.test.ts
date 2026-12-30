@@ -227,6 +227,62 @@ function buildOperatorControlAndLiveSelfTestDeps(tempRoot: string) {
   };
 }
 
+function buildLiveProgressSurfaceSession(progressStatePath: string, processId = 7272) {
+  const surfaceDirectory = path.join(path.dirname(progressStatePath), 'live-progress-surface');
+  fs.mkdirSync(surfaceDirectory, { recursive: true });
+  const liveAtUtc = new Date().toISOString();
+  const readyReceiptPath = path.join(surfaceDirectory, 'vm-live-progress-surface-ready.json');
+  const heartbeatPath = path.join(surfaceDirectory, 'vm-live-progress-surface-heartbeat.json');
+  fs.writeFileSync(
+    readyReceiptPath,
+    `${JSON.stringify(
+      {
+        schemaVersion: 'vm-live-progress-surface-ready-v1',
+        readyAtUtc: liveAtUtc,
+        processId,
+        statePath: progressStatePath
+      },
+      null,
+      2
+    )}\n`,
+    'utf8'
+  );
+  fs.writeFileSync(
+    heartbeatPath,
+    `${JSON.stringify(
+      {
+        schemaVersion: 'vm-live-progress-surface-heartbeat-v1',
+        lastSeenAliveAtUtc: liveAtUtc,
+        processId,
+        statePath: progressStatePath,
+        surfacePhase: 'ready'
+      },
+      null,
+      2
+    )}\n`,
+    'utf8'
+  );
+
+  return {
+    statePath: progressStatePath,
+    processId,
+    sessionReceiptPath: path.join(surfaceDirectory, 'vm-live-progress-surface-session.json'),
+    readyReceiptPath,
+    heartbeatPath,
+    crashReceiptPath: path.join(surfaceDirectory, 'vm-live-progress-surface-crash.json'),
+    failureReceiptPath: path.join(surfaceDirectory, 'vm-live-progress-surface-failure.json'),
+    launchBoundaryReceiptPath: path.join(
+      surfaceDirectory,
+      'vm-live-progress-surface-launch-boundary.json'
+    ),
+    launchMode: 'repo-local-debug-dll-via-dotnet',
+    binaryBoundaryClass: 'diagnostic-only',
+    linuxBinaryPath: '/tmp/ReviewCaptureLiveProgressSurface.dll',
+    windowsBinaryPath: 'C:\\tmp\\ReviewCaptureLiveProgressSurface.dll',
+    launchedAt: liveAtUtc
+  };
+}
+
 describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane stop seal visibility', () => {
   it('keeps the visible live progress surface in sealing and cleanup until stop-path sealing finishes', async () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mprr-vm-ready-stop-visibility-'));
@@ -335,9 +391,7 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane stop seal visibility', 
           vmName: 'vi-history-suite-ubuntu-24.04.4',
           outputDirectory: path.join(tempRoot, 'kickoff-output'),
           kickoffDirectory: path.join(tempRoot, 'kickoff'),
-          progressSurface: {
-            statePath: progressStatePath
-          },
+          progressSurface: buildLiveProgressSurfaceSession(progressStatePath),
           reviewCapture: {
             sessionReceiptPath: path.join(tempRoot, 'kickoff', 'review-capture-session.json'),
             finalReceiptPath: captureFinalReceiptPath
@@ -406,7 +460,8 @@ describe('runVirtualBoxVmGuestReadyFromZeroProcedureLane stop seal visibility', 
             reason: null
           };
         }),
-        killImpl: vi.fn()
+        killImpl: vi.fn(),
+        spawnImpl: vi.fn(() => ({ status: 0, stdout: 'alive\n', stderr: '' }))
       }
     );
 

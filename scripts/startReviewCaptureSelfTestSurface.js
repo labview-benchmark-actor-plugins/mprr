@@ -5,10 +5,9 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const repoRoot = path.resolve(path.dirname(fs.realpathSync.native(__filename)), '..');
-const defaultMetadataPath =
-  '/mnt/e/MPRR/review-capture-self-test-surface/surface-metadata.json';
-const defaultGroundTruthLedgerPath =
-  '/mnt/e/MPRR/review-capture-self-test-surface/ground-truth-ledger.json';
+const { resolvePortableSelfTestSurfaceRoot } = require('./resolvePortableSelfTestSurfaceRoot.js');
+const defaultMetadataPath = resolvePortableSelfTestSurfaceRoot('surface-metadata.json');
+const defaultGroundTruthLedgerPath = resolvePortableSelfTestSurfaceRoot('ground-truth-ledger.json');
 const defaultWindowTitle = 'MPRR Self-Test Surface';
 const projectPath = path.join(
   repoRoot,

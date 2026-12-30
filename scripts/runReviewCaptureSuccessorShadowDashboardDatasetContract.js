@@ -14,8 +14,11 @@ const expectedDatasetBoundaryContractSchema =
   'mprr-successor-shadow-dashboard-dataset-contract-v1';
 const expectedWorkstationBoundaryContractSchema =
   'mprr-successor-shadow-dashboard-workstation-boundary-contract-v1';
+const {
+  resolvePortableSelfTestSurfaceRoot
+} = require('./resolvePortableSelfTestSurfaceRoot.js');
 const defaultOutputRoot =
-  '/mnt/e/MPRR/review-capture-self-test-surface/successor-shadow-dashboard-dataset-contract';
+  resolvePortableSelfTestSurfaceRoot('successor-shadow-dashboard-dataset-contract');
 
 function getUsage() {
   return [

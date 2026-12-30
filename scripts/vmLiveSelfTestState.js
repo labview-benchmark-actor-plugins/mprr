@@ -12,8 +12,9 @@ const liveStopwatchReceiptSchemaVersion = 'mprr-real-vm-live-stopwatch-receipt-v
 const liveStopwatchTimingValidationReceiptSchemaVersion =
   'mprr-real-vm-live-stopwatch-timing-validation-receipt-v1';
 const liveSelfTestGateReceiptSchemaVersion = 'mprr-real-vm-live-self-test-gate-receipt-v1';
+const { resolveViHistorySuiteRoot } = require('./resolvePortableViHistorySuiteRoot.js');
 const defaultStopwatchMetadataPath =
-  '/mnt/e/VI History Suite/review-capture-stopwatch-surface/surface-metadata.json';
+  resolveViHistorySuiteRoot('review-capture-stopwatch-surface', 'surface-metadata.json');
 const defaultFiducialSurfaceId = 'windows-host-primary-monitor-calibration-surface';
 const defaultStopwatchSurfaceId = 'windows-host-stopwatch-primary-monitor';
 const defaultStopwatchTimingValidationWindowSeconds = {

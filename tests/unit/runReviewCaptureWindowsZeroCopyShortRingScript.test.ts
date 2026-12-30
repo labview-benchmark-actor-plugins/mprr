@@ -13,7 +13,24 @@ const scriptPath = path.resolve(
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const script = require(scriptPath);
 
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { resolvePortableSelfTestSurfaceRoot } = require('../../scripts/resolvePortableSelfTestSurfaceRoot.js') as {
+  resolvePortableSelfTestSurfaceRoot: (leaf: string, ...segments: string[]) => string;
+};
+
 describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
+  it('defaults the surface inputs and output root to the portable self-test surface root', () => {
+    expect(script.defaultMetadataPath).toBe(
+      resolvePortableSelfTestSurfaceRoot('dual-packet-live-inputs', 'surface-metadata.json')
+    );
+    expect(script.defaultGroundTruthLedgerPath).toBe(
+      resolvePortableSelfTestSurfaceRoot('dual-packet-live-inputs', 'ground-truth-ledger.json')
+    );
+    expect(script.defaultOutputRoot).toBe(
+      resolvePortableSelfTestSurfaceRoot('windows-zero-copy-short-ring')
+    );
+  });
+
   it('parses the governed short-ring defaults through the packet-harness boundary', () => {
     expect(script.parseArgs([])).toEqual({
       helpRequested: false,
@@ -51,9 +68,9 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
     const result = script.ensureSurfaceArtifacts(
       {
         surfaceMetadataPath:
-          '/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-live-inputs/surface-metadata.json',
+          '/mnt/d/MPRR/review-capture-self-test-surface/dual-packet-live-inputs/surface-metadata.json',
         groundTruthLedgerPath:
-          '/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-live-inputs/ground-truth-ledger.json'
+          '/mnt/d/MPRR/review-capture-self-test-surface/dual-packet-live-inputs/ground-truth-ledger.json'
       },
       {
         existsImpl,
@@ -67,9 +84,9 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
       [
         expect.stringContaining('startReviewCaptureSelfTestSurface.js'),
         '--metadata-path',
-        '/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-live-inputs/surface-metadata.json',
+        '/mnt/d/MPRR/review-capture-self-test-surface/dual-packet-live-inputs/surface-metadata.json',
         '--ground-truth-ledger-path',
-        '/mnt/e/MPRR/review-capture-self-test-surface/dual-packet-live-inputs/ground-truth-ledger.json'
+        '/mnt/d/MPRR/review-capture-self-test-surface/dual-packet-live-inputs/ground-truth-ledger.json'
       ],
       expect.objectContaining({ shell: false })
     );
@@ -80,7 +97,7 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
       script.normalizeProofSummary({
         AttemptId: 'mprr-windows-zero-copy-short-ring-smoke',
         AuthoritativeOutcome: 'authoritative',
-        OutputDirectory: 'E:\\MPRR\\windows-zero-copy-short-ring\\smoke',
+        OutputDirectory: 'D:\\MPRR\\windows-zero-copy-short-ring\\smoke',
         ScenarioId: 'steady-state-current-plus-next',
         StreamId: 'short-packet',
         Topology: 'SPSC',
@@ -135,7 +152,7 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
     ).toEqual({
       attemptId: 'mprr-windows-zero-copy-short-ring-smoke',
       authoritativeOutcome: 'authoritative',
-      outputDirectory: 'E:\\MPRR\\windows-zero-copy-short-ring\\smoke',
+      outputDirectory: 'D:\\MPRR\\windows-zero-copy-short-ring\\smoke',
       scenarioId: 'steady-state-current-plus-next',
       streamId: 'short-packet',
       topology: 'SPSC',
@@ -195,7 +212,7 @@ describe('runReviewCaptureWindowsZeroCopyShortRing script', () => {
       stdout: JSON.stringify({
         AttemptId: 'mprr-windows-zero-copy-boundary-smoke',
         AuthoritativeOutcome: 'authoritative',
-        OutputDirectory: 'E:\\MPRR\\review-capture-self-test-surface\\windows-zero-copy-short-ring\\boundary',
+        OutputDirectory: 'D:\\MPRR\\review-capture-self-test-surface\\windows-zero-copy-short-ring\\boundary',
         ScenarioId: 'boundary-crossing-current-plus-next',
         StreamId: 'short-packet',
         Topology: 'SPSC',

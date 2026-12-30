@@ -12,7 +12,7 @@
     "mutatesGovernedTransportSchemaInPlace": false
   },
   "outputContract": {
-    "outputRoot": "/mnt/e/MPRR/review-capture-self-test-surface/successor-runtime-self-test",
+    "outputRoot": "${MPRR_SELF_TEST_SURFACE_ROOT}/successor-runtime-self-test",
     "attemptIdPrefix": "mprr-successor-runtime-self-test",
     "runtimeManifestFileName": "successor-runtime-manifest.json",
     "retentionManifestFileName": "successor-runtime-retention-manifest.json",

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import * as path from 'node:path';
 
@@ -54,6 +54,23 @@ const script = require(scriptPath) as {
 };
 
 describe('startReviewCaptureWindowsHostCalibrationSurface script', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('fails closed before building when the VI History Suite root has no Windows form', () => {
+    vi.stubEnv('MPRR_VHS_ROOT', '/var/lib/vi-history-suite');
+    vi.stubEnv('MPRR_VHS_WINDOWS_ROOT', '');
+    const buildSurfaceExecutableImpl = vi.fn(() => '/tmp/ReviewCaptureCalibrationSurface.dll');
+
+    expect(() =>
+      script.startReviewCaptureWindowsHostCalibrationSurface({ buildSurfaceExecutableImpl })
+    ).toThrow(
+      'The VI History Suite root /var/lib/vi-history-suite has no Windows form.'
+    );
+    expect(buildSurfaceExecutableImpl).not.toHaveBeenCalled();
+  });
+
   it('builds the governed calibration surface assembly and verifies the retained dll exists', () => {
     const spawnImpl = vi.fn(() => ({ status: 0, stdout: '', stderr: '' }));
     const existsImpl = vi.fn(() => true);
@@ -70,6 +87,8 @@ describe('startReviewCaptureWindowsHostCalibrationSurface script', () => {
   });
 
   it('launches the built calibration surface through Windows dotnet with Start-Process', () => {
+    vi.stubEnv('MPRR_VHS_ROOT', '');
+    vi.stubEnv('MPRR_VHS_WINDOWS_ROOT', 'F:\\VI History Suite');
     const spawnImpl = vi.fn(() => ({
       status: 0,
       stdout: JSON.stringify({ processId: 4242, metadataPath: script.defaultSurfaceMetadataPath }),
@@ -95,7 +114,9 @@ describe('startReviewCaptureWindowsHostCalibrationSurface script', () => {
       [
         '-NoProfile',
         '-Command',
-        expect.stringContaining("Start-Process -FilePath 'dotnet'")
+        expect.stringMatching(
+          /^\$env:MPRR_VHS_WINDOWS_ROOT = 'F:\\VI History Suite'; .*Start-Process -FilePath 'dotnet'/
+        )
       ],
       expect.objectContaining({ cwd: '/mnt/c', shell: false })
     );
@@ -112,5 +133,16 @@ describe('startReviewCaptureWindowsHostCalibrationSurface script', () => {
     expect(stdout.write).toHaveBeenCalledWith(
       '[review-capture-calibration-surface] launched on the Windows primary monitor pid=4242.\n'
     );
+  });
+
+  it('fails closed before building when MPRR_VHS_ROOT and MPRR_VHS_WINDOWS_ROOT disagree', () => {
+    vi.stubEnv('MPRR_VHS_ROOT', '/mnt/d/VI History Suite');
+    vi.stubEnv('MPRR_VHS_WINDOWS_ROOT', 'F:\\VI History Suite');
+    const buildSurfaceExecutableImpl = vi.fn(() => '/tmp/ReviewCaptureCalibrationSurface.dll');
+
+    expect(() =>
+      script.startReviewCaptureWindowsHostCalibrationSurface({ buildSurfaceExecutableImpl })
+    ).toThrow('name different directories');
+    expect(buildSurfaceExecutableImpl).not.toHaveBeenCalled();
   });
 });

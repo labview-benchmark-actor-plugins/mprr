@@ -190,6 +190,13 @@ function loadReplayPlan(options, deps = {}) {
   return payload;
 }
 
+function normalizeActionForPortableDigest(action) {
+  if (!action || typeof action.segmentPath !== 'string') {
+    return action;
+  }
+  return { ...action, segmentPath: path.posix.basename(action.segmentPath.replace(/\\/g, '/')) };
+}
+
 function materializeSyntheticVmReplayActions(replayPlan, options) {
   if (!Array.isArray(replayPlan.timeline) || replayPlan.timeline.length === 0) {
     throw new Error('Synthetic VM replay proof requires one non-empty replay timeline.');
@@ -359,6 +366,16 @@ function runSyntheticVmReplayProof(parsedOptions, deps = {}) {
   const actionLedgerText = `${actions.map((action) => JSON.stringify(action)).join('\n')}\n`;
   writeFileSyncImpl(actionLedgerPath, actionLedgerText, 'utf8');
   const actionDigestSha256 = crypto.createHash('sha256').update(actionLedgerText).digest('hex');
+  // Portable cross-plane digest: identical inputs replayed on different hosts embed a host-specific
+  // ABSOLUTE segmentPath, so actionDigestSha256 is not comparable across machines. Normalizing
+  // segmentPath to its basename yields an output-dir-independent key identical across planes.
+  const portableActionLedgerText = `${actions
+    .map((action) => JSON.stringify(normalizeActionForPortableDigest(action)))
+    .join('\n')}\n`;
+  const portableActionDigestSha256 = crypto
+    .createHash('sha256')
+    .update(portableActionLedgerText)
+    .digest('hex');
 
   const receiptPath = path.join(options.outputDir, proofReceiptFileName);
   const receipt = {
@@ -396,6 +413,7 @@ function runSyntheticVmReplayProof(parsedOptions, deps = {}) {
       frameReferences: replayPlan.frameReferences.length
     },
     actionDigestSha256,
+    portableActionDigestSha256,
     execution,
     fixtureManifestValidation: replayPayload.fixtureManifestValidation ?? null
   };

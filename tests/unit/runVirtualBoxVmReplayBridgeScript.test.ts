@@ -3,7 +3,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { runSyntheticVmReplayProof } = require('../../scripts/runSyntheticVmReplayProof.js');
@@ -13,6 +13,22 @@ const {
   resolveEffectiveOptions,
   runVirtualBoxVmReplayBridge
 } = require('../../scripts/runVirtualBoxVmReplayBridge.js');
+// The VM's actual shared-folder mapping, deliberately not the derived D:/C: default.
+const vmSharedFolderWindowsPath = 'F:\\vm\\shared';
+
+function vmSharedFolderDeps(mappings: Array<[string, string]> = [['shared', 'F:\\\\vm\\\\shared']]) {
+  const vmInfo = [
+    'name="fixture-vm"',
+    ...mappings.flatMap(([name, hostPath], index) => [
+      `SharedFolderNameMachineMapping${index + 1}="${name}"`,
+      `SharedFolderPathMachineMapping${index + 1}="${hostPath}"`
+    ])
+  ].join('\n');
+  return {
+    resolveVBoxManageCommandImpl: () => 'VBoxManage.exe',
+    runVBoxManageImpl: vi.fn(() => ({ status: 0, stdout: vmInfo, stderr: '' }))
+  };
+}
 
 const writerProject = path.resolve(
   __dirname,
@@ -66,7 +82,8 @@ describe('runVirtualBoxVmReplayBridge script', () => {
         vmName: 'fixture-vm'
       },
       {
-        now: new Date('2026-04-10T17:10:00.000Z')
+        now: new Date('2026-04-10T17:10:00.000Z'),
+        ...vmSharedFolderDeps()
       }
     );
 
@@ -77,6 +94,49 @@ describe('runVirtualBoxVmReplayBridge script', () => {
     expect(options.vmName).toBe('fixture-vm');
     expect(options.bridgeSinkId).toBe('virtualbox-shared-folder-replay-bridge-v1');
     expect(options.sharedFolderInboxRelativePath).toBe('mprr-replay-bridge/inbox/fixture-vm-20260410-171000z');
+    expect(options.governedSharedFolderWindowsPath).toBe(vmSharedFolderWindowsPath);
+  });
+
+  it('reads the shared-folder root from the VM mapping instead of re-deriving the default', () => {
+    const deps = vmSharedFolderDeps([
+      ['other', 'C:\\\\other'],
+      ['shared', 'F:\\\\vm\\\\shared']
+    ]);
+    const options = resolveEffectiveOptions(
+      parseArgs(['--synthetic-proof-receipt', '/tmp/proof/receipt.json', '--output-dir', '/tmp/bridge']),
+      { vmProfileId: 'ubuntu-24.04-lts-desktop-amd64', vmName: 'fixture-vm' },
+      { now: new Date('2026-04-10T17:10:00.000Z'), ...deps }
+    );
+
+    expect(deps.runVBoxManageImpl).toHaveBeenCalledWith(
+      'VBoxManage.exe',
+      ['showvminfo', 'fixture-vm', '--machinereadable'],
+      expect.any(Object)
+    );
+    expect(options.governedSharedFolderWindowsPath).toBe('F:\\vm\\shared');
+    expect(options.sharedFolderRoot).toBe('/mnt/f/vm/shared');
+    expect(options.governedSharedFolderInboxWindowsPath).toBe(
+      'F:\\vm\\shared\\mprr-replay-bridge\\inbox\\fixture-vm-20260410-171000z'
+    );
+  });
+
+  it('fails closed when the VM has no governed shared-folder mapping', () => {
+    const resolve = (deps: Record<string, unknown>) => () =>
+      resolveEffectiveOptions(
+        parseArgs(['--synthetic-proof-receipt', '/tmp/proof/receipt.json', '--shared-folder-root', '/tmp/shared']),
+        { vmProfileId: 'ubuntu-24.04-lts-desktop-amd64', vmName: 'fixture-vm' },
+        { now: new Date('2026-04-10T17:10:00.000Z'), ...deps }
+      );
+
+    expect(resolve(vmSharedFolderDeps([]))).toThrow(
+      "VirtualBox replay bridge found no 'shared' shared-folder mapping on VM fixture-vm."
+    );
+    expect(resolve(vmSharedFolderDeps([['other', 'D:\\\\vm\\\\shared']]))).toThrow(
+      "VirtualBox replay bridge found no 'shared' shared-folder mapping on VM fixture-vm."
+    );
+    expect(resolve({ resolveVBoxManageCommandImpl: () => null })).toThrow(
+      'VirtualBox replay bridge requires VBoxManage to read the VM shared-folder mapping.'
+    );
   });
 
   it('stages a governed VirtualBox shared-folder replay bridge from the synthetic proof ledger', { timeout: 20000 }, () => {
@@ -100,7 +160,8 @@ describe('runVirtualBoxVmReplayBridge script', () => {
         sharedFolderRoot
       },
       {
-        now: new Date('2026-04-10T17:20:00.000Z')
+        now: new Date('2026-04-10T17:20:00.000Z'),
+        ...vmSharedFolderDeps()
       }
     );
 
@@ -119,7 +180,7 @@ describe('runVirtualBoxVmReplayBridge script', () => {
       lastLogicalReplayTimestamp: 8000,
       delivery: {
         targetController: 'virtualbox-shared-folder-guest-adapter',
-        governedSharedFolderWindowsPath: 'E:\\vm\\shared',
+        governedSharedFolderWindowsPath: vmSharedFolderWindowsPath,
         sharedFolderRoot,
         sharedFolderInboxRelativePath: 'mprr-replay-bridge/inbox/fixture-vm-20260410-172000z',
         stagedActionCount: 8,
@@ -185,7 +246,7 @@ describe('runVirtualBoxVmReplayBridge script', () => {
         vmProfileId: 'ubuntu-24.04-lts-desktop-amd64',
         vmName: 'fixture-vm',
         sharedFolderName: 'shared',
-        governedSharedFolderWindowsPath: 'E:\\vm\\shared',
+        governedSharedFolderWindowsPath: vmSharedFolderWindowsPath,
         sharedFolderRoot,
         sharedFolderInboxPath: path.join(sharedFolderRoot, 'mprr-replay-bridge', 'inbox', 'fixture-vm-20260410-172000z'),
         sharedFolderInboxRelativePath: 'mprr-replay-bridge/inbox/fixture-vm-20260410-172000z',
