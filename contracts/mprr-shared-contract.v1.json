@@ -121,21 +121,12 @@
         "1": "BOOT-START",
         "2": "LBABUS-BUILD-START",
         "3": "LBABUS-BUILT",
-        "4": "MESH-OK",
-        "5": "OPERATOR-START",
-        "6": "OPERATOR-STOP"
-      },
-      "reservedMilestoneIdRange": [
-        7,
-        255
-      ],
-      "pinnedMilestones": {
-        "0": null,
-        "1": "BOOT-START",
-        "2": "LBABUS-BUILD-START",
-        "3": "LBABUS-BUILT",
         "4": "MESH-OK"
       },
+      "reservedMilestoneIdRange": [
+        5,
+        255
+      ],
       "workloadMilestones": {
         "11": "OPERATOR-START",
         "12": "OPERATOR-STOP"
@@ -174,8 +165,8 @@
         "meta"
       ],
       "allowedMilestones": {
-        "5": "OPERATOR-START",
-        "6": "OPERATOR-STOP"
+        "11": "OPERATOR-START",
+        "12": "OPERATOR-STOP"
       }
     },
     {
