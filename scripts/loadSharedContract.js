@@ -179,12 +179,22 @@ function validateJsonRecord(contract) {
     }
   };
   requireSubset(contract.nullableRecordFields, required, 'nullableRecordFields', 'requiredRecordFields');
+  if (contract.optionalRecordFields !== undefined) {
+    requireStringArray(contract.optionalRecordFields, `${label} optionalRecordFields`);
+  }
   if (contract.kind === 'json-record') {
     const frameFields = requireStringArray(contract.requiredFrameFields, `${label} requiredFrameFields`);
     requireSubset(contract.nullableFrameFields, frameFields, 'nullableFrameFields', 'requiredFrameFields');
     if (!Number.isInteger(contract.shortPacketBytes) || contract.shortPacketBytes <= 0) {
       fail(`${label} shortPacketBytes must be one positive integer.`);
     }
+  } else if (contract.kind === 'jsonl-record') {
+    const allowed = contract.allowedMilestones ?? {};
+    const keys = Object.keys(allowed).map(Number);
+    if (keys.length === 0 || keys.some((k) => !Number.isInteger(k) || k < 1 || k > 255)) {
+      fail(`${label} allowedMilestones must be one non-empty map keyed by integers in 1..255.`);
+    }
+    Object.entries(allowed).forEach(([k, v]) => requireString(v, `${label} allowedMilestones[${k}]`));
   }
 }
 
@@ -218,7 +228,7 @@ function validateSharedContract(payload) {
     }
     if (contract.kind === 'binary-record') {
       validateBinaryRecord(contract);
-    } else if (contract.kind === 'json-record' || contract.kind === 'json-schema') {
+    } else if (contract.kind === 'json-record' || contract.kind === 'jsonl-record' || contract.kind === 'json-schema') {
       validateJsonRecord(contract);
     } else {
       fail(`contract ${contract.id} has unsupported kind ${contract.kind}.`);

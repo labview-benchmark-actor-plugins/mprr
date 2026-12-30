@@ -264,4 +264,21 @@ describe('mprr shared contract fixture (TEST-UNIT-143)', () => {
       fs.rmSync(tempRoot, { recursive: true, force: true });
     }
   });
+  it('validates mprr/operator-trigger@1 jsonl-record and rejects empty allowedMilestones', async () => {
+    const mod = await import('../../scripts/loadSharedContract.js');
+    const loader = (mod.default ?? mod) as {
+      loadSharedContract: () => { contractRevision: number; contracts: Array<Record<string, unknown>> };
+      resolveContractId: (c: unknown, id: string) => string | null;
+      validateSharedContract: (c: unknown) => unknown;
+    };
+    const contract = loader.loadSharedContract();
+    expect(contract.contractRevision).toBeGreaterThanOrEqual(2);
+    expect(loader.resolveContractId(contract, 'mprr/operator-trigger@1')).toBe('mprr/operator-trigger@1');
+    expect(loader.resolveContractId(contract, 'labview-benchmark-actor/operator-trigger@1')).toBe('mprr/operator-trigger@1');
+
+    const broken = structuredClone(contract) as { contracts: Array<Record<string, unknown>> };
+    const trig = broken.contracts.find((entry) => entry.id === 'mprr/operator-trigger@1')!;
+    trig.allowedMilestones = {};
+    expect(() => loader.validateSharedContract(broken)).toThrow(/allowedMilestones/);
+  });
 });
